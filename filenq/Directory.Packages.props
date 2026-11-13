@@ -1,0 +1,30 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project>
+
+	<!--
+		Central package versions for the FilenQ-authored modules only (isolated from the upstream
+		repository root Directory.Packages.props). Every addition must also be recorded in
+		docs/LICENSING.md with its license identifier.
+	-->
+
+	<PropertyGroup>
+		<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!--  SSH transport. MIT. Verified from the package nuspec 2026-11-13.  -->
+		<PackageVersion Include="SSH.NET" Version="2026.0.0" />
+		<!--  PostgreSQL driver. PostgreSQL License. Verified from the package nuspec 2026-11-13.  -->
+		<PackageVersion Include="Npgsql" Version="10.0.3" />
+		<!--  Same version the upstream repository pins, so integrating these modules causes no package downgrade.  -->
+		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
+	</ItemGroup>
+
+	<!--  Test tooling: same versions as the upstream repository's test projects.  -->
+	<ItemGroup>
+		<PackageVersion Include="MSTest.TestAdapter" Version="4.5.3" />
+		<PackageVersion Include="MSTest.TestFramework" Version="4.5.3" />
+		<PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
+	</ItemGroup>
+
+</Project>

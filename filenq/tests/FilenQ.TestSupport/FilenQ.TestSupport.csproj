@@ -1,0 +1,19 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Shared fixtures for the FilenQ integration tests: throwaway sshd, PostgreSQL, TLS certificates and TCP helpers.
+		Everything is generated per run in temporary directories and removed afterwards. No credentials, keys or
+		certificates are ever committed, and nothing here touches real hosts.
+	-->
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.TestSupport</RootNamespace>
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\FilenQ.Connections\FilenQ.Connections.csproj" />
+	</ItemGroup>
+
+</Project>

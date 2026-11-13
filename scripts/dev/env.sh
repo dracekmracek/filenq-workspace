@@ -25,3 +25,6 @@ case ":$PATH:" in
 esac
 
 unset _filenq_env_dir
+# Stable English diagnostics regardless of the developer machine locale.
+export DOTNET_CLI_UI_LANGUAGE=en
+export VSLANG=1033

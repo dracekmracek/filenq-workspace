@@ -1,0 +1,219 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using FilenQ.Connections.HostKeys;
+
+namespace FilenQ.TestSupport;
+
+public sealed class SshdFixtureOptions
+{
+	/// <summary>Loopback ports the server permits forwarding to (<c>PermitOpen 127.0.0.1:port</c>). Everything else is refused.</summary>
+	public IReadOnlyList<int> PermitOpenPorts { get; init; } = [];
+}
+
+/// <summary>
+/// A real OpenSSH server running unprivileged on a loopback port with freshly generated, throwaway keys.
+/// It authenticates only the current OS user, by public key only, and allows only local forwarding to
+/// explicitly permitted loopback destinations. Used instead of mocks so host key negotiation, authentication
+/// and channel forwarding are exercised against the actual protocol implementation.
+/// </summary>
+public sealed class SshdFixture : IAsyncDisposable
+{
+	private readonly TempDirectory _directory;
+	private ManagedProcess _process;
+
+	private SshdFixture(TempDirectory directory, ManagedProcess process)
+	{
+		_directory = directory;
+		_process = process;
+	}
+
+	public int Port { get; private init; }
+
+	public string UserName { get; } = Environment.UserName;
+
+	/// <summary>Unencrypted ed25519 client key accepted by the server.</summary>
+	public string AuthorizedClientKeyPath { get; private init; } = string.Empty;
+
+	/// <summary>Accepted by the server, but encrypted with <see cref="Passphrase"/>.</summary>
+	public string PassphraseProtectedClientKeyPath { get; private init; } = string.Empty;
+
+	public string Passphrase { get; private init; } = string.Empty;
+
+	/// <summary>Valid key that the server does not know. Authentication with it must fail.</summary>
+	public string UnauthorizedClientKeyPath { get; private init; } = string.Empty;
+
+	/// <summary>The server's ed25519 host key, read from the file generated for it.</summary>
+	public HostPublicKey HostKey { get; private init; } = null!;
+
+	/// <summary>Fingerprint of the host key as printed by <c>ssh-keygen -lf</c>, an independent implementation.</summary>
+	public string HostKeyFingerprintFromSshKeygen { get; private init; } = string.Empty;
+
+	public string Log
+		=> _process.Output;
+
+	public bool IsRunning
+		=> !_process.HasExited;
+
+	public static async Task<SshdFixture> StartAsync(SshdFixtureOptions? options = null)
+	{
+		options ??= new SshdFixtureOptions();
+
+		string sshd = ToolLocator.Sshd;
+		string sshKeygen = ToolLocator.SshKeygen;
+
+		TempDirectory directory = new("filenq-sshd");
+		try
+		{
+			string hostKeyPath = directory.Combine("host_ed25519");
+			string authorizedKeyPath = directory.Combine("client_authorized");
+			string protectedKeyPath = directory.Combine("client_protected");
+			string unauthorizedKeyPath = directory.Combine("client_unauthorized");
+			string passphrase = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+
+			await GenerateKeyAsync(sshKeygen, hostKeyPath, string.Empty, "filenq-test-host").ConfigureAwait(false);
+			await GenerateKeyAsync(sshKeygen, authorizedKeyPath, string.Empty, "filenq-test-client").ConfigureAwait(false);
+			await GenerateKeyAsync(sshKeygen, protectedKeyPath, passphrase, "filenq-test-client-protected").ConfigureAwait(false);
+			await GenerateKeyAsync(sshKeygen, unauthorizedKeyPath, string.Empty, "filenq-test-unauthorized").ConfigureAwait(false);
+
+			string authorizedKeys = directory.Combine("authorized_keys");
+			await File.WriteAllTextAsync(
+				authorizedKeys,
+				await File.ReadAllTextAsync(authorizedKeyPath + ".pub").ConfigureAwait(false) +
+				await File.ReadAllTextAsync(protectedKeyPath + ".pub").ConfigureAwait(false)).ConfigureAwait(false);
+
+			HostPublicKey hostKey = HostPublicKey.ParseOpenSshPublicKey(await File.ReadAllTextAsync(hostKeyPath + ".pub").ConfigureAwait(false));
+
+			string keygenOutput = await ManagedProcess.RunAsync(sshKeygen, ["-l", "-E", "sha256", "-f", hostKeyPath + ".pub"], TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+			string fingerprintFromKeygen = keygenOutput.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1];
+
+			// A listening port can be taken between reservation and bind; retry with a fresh port.
+			for (int attempt = 1; ; attempt++)
+			{
+				int port = TestPorts.GetFreeTcpPort();
+				string configPath = directory.Combine("sshd_config");
+				string config = BuildConfig(directory, port, hostKeyPath, authorizedKeys, options);
+
+				// OpenSSH 9.8+ throttles sources that connect without authenticating, which is exactly what the refusal
+				// tests do on purpose. Older servers reject the unknown keyword, so only keep it when the config validates.
+				string withRelaxedThrottling = config + "PerSourcePenalties no" + Environment.NewLine;
+				await File.WriteAllTextAsync(configPath, withRelaxedThrottling).ConfigureAwait(false);
+				try
+				{
+					await ManagedProcess.RunAsync(sshd, ["-t", "-f", configPath], TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+				}
+				catch (InvalidOperationException)
+				{
+					await File.WriteAllTextAsync(configPath, config).ConfigureAwait(false);
+					await ManagedProcess.RunAsync(sshd, ["-t", "-f", configPath], TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+				}
+
+				ManagedProcess process = ManagedProcess.Start(sshd, ["-D", "-e", "-f", configPath]);
+				try
+				{
+					await TestPorts.WaitForListenerAsync(new IPEndPoint(IPAddress.Loopback, port), TimeSpan.FromSeconds(15), () => process.HasExited).ConfigureAwait(false);
+				}
+				catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+				{
+					string output = process.Output;
+					await process.DisposeAsync().ConfigureAwait(false);
+
+					if (attempt < 5 && output.Contains("Address already in use", StringComparison.OrdinalIgnoreCase))
+						continue;
+
+					throw new InvalidOperationException($"sshd did not start. Output:{Environment.NewLine}{output}", ex);
+				}
+
+				return new SshdFixture(directory, process)
+				{
+					Port = port,
+					AuthorizedClientKeyPath = authorizedKeyPath,
+					PassphraseProtectedClientKeyPath = protectedKeyPath,
+					Passphrase = passphrase,
+					UnauthorizedClientKeyPath = unauthorizedKeyPath,
+					HostKey = hostKey,
+					HostKeyFingerprintFromSshKeygen = fingerprintFromKeygen,
+				};
+			}
+		}
+		catch
+		{
+			directory.Dispose();
+			throw;
+		}
+	}
+
+	/// <summary>
+	/// Waits until the server log contains <paramref name="text"/>. Server output is captured asynchronously, so tests
+	/// wait for positive evidence that a connection ended before asserting that something never happened.
+	/// </summary>
+	public async Task<bool> WaitForLogAsync(string text, TimeSpan timeout)
+	{
+		using CancellationTokenSource cts = new(timeout);
+		try
+		{
+			while (!Log.Contains(text, StringComparison.Ordinal))
+				await Task.Delay(25, cts.Token).ConfigureAwait(false);
+
+			return true;
+		}
+		catch (OperationCanceledException)
+		{
+			return false;
+		}
+	}
+
+	/// <summary>Stops the server abruptly, as if the machine or network disappeared.</summary>
+	public Task KillServerAsync()
+	{
+		_process.Kill();
+		return _process.WaitForExitAsync(TimeSpan.FromSeconds(10));
+	}
+
+	public async ValueTask DisposeAsync()
+	{
+		await _process.DisposeAsync().ConfigureAwait(false);
+		_directory.Dispose();
+	}
+
+	private static Task<string> GenerateKeyAsync(string sshKeygen, string path, string passphrase, string comment)
+		=> ManagedProcess.RunAsync(sshKeygen, ["-q", "-t", "ed25519", "-N", passphrase, "-C", comment, "-f", path], TimeSpan.FromSeconds(30));
+
+	private static string BuildConfig(TempDirectory directory, int port, string hostKeyPath, string authorizedKeysPath, SshdFixtureOptions options)
+	{
+		StringBuilder config = new();
+		config.AppendLine(CultureInfoInvariant($"Port {port}"));
+		config.AppendLine("ListenAddress 127.0.0.1");
+		config.AppendLine($"HostKey {hostKeyPath}");
+		config.AppendLine($"PidFile {directory.Combine("sshd.pid")}");
+		config.AppendLine($"AuthorizedKeysFile {authorizedKeysPath}");
+		config.AppendLine($"AllowUsers {Environment.UserName}");
+		config.AppendLine("PubkeyAuthentication yes");
+		config.AppendLine("PasswordAuthentication no");
+		config.AppendLine("KbdInteractiveAuthentication no");
+		config.AppendLine("UsePAM no");
+		config.AppendLine("StrictModes no");
+		config.AppendLine("PermitRootLogin no");
+		config.AppendLine("PermitTTY no");
+		config.AppendLine("PermitTunnel no");
+		config.AppendLine("X11Forwarding no");
+		config.AppendLine("AllowAgentForwarding no");
+		config.AppendLine("GatewayPorts no");
+		config.AppendLine("AllowTcpForwarding local");
+		config.AppendLine("MaxAuthTries 3");
+		config.AppendLine("LoginGraceTime 15");
+		config.AppendLine("LogLevel VERBOSE");
+
+		string permitOpen = options.PermitOpenPorts.Count is 0
+			? "none"
+			: string.Join(' ', options.PermitOpenPorts.Select(static p => CultureInfoInvariant($"127.0.0.1:{p}")));
+		config.AppendLine($"PermitOpen {permitOpen}");
+
+		return config.ToString();
+	}
+
+	private static string CultureInfoInvariant(FormattableString value)
+		=> value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
