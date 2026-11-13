@@ -1,0 +1,52 @@
+# Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+#
+# Fails when a document cites a file, a line or a relative link that no longer exists. It runs when the documents or the code
+# they cite change. It checks that a citation RESOLVES; it cannot check that the cited line still says what the sentence claims,
+# which needs a human review (see the header of scripts/ci/Test-DocReferences.ps1).
+
+name: Documentation references
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/**'
+      - 'filenq/**'
+      - 'src/**'
+      - 'UPSTREAM.md'
+      - '.github/workflows/docs-references.yml'
+      - 'scripts/ci/Test-DocReferences.ps1'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'filenq/**'
+      - 'src/**'
+      - 'UPSTREAM.md'
+      - '.github/workflows/docs-references.yml'
+      - 'scripts/ci/Test-DocReferences.ps1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-references-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  references:
+    name: Documentation references resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check documentation references
+        shell: pwsh
+        run: ./scripts/ci/Test-DocReferences.ps1

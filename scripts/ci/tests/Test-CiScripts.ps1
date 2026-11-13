@@ -492,6 +492,236 @@ Join-String -InputObject 'x'
         Assert-Equal 1 $result.ExitCode 'a missing log fails'
     }
 
+    Test-Case 'package license report: classifies what packages declare and never follows a hostile license path' {
+        $fixture = Join-Path $tempRoot 'licenses'
+        $packages = Join-Path $fixture 'packages'
+        New-Item -ItemType Directory -Force -Path $packages | Out-Null
+
+        function New-FixturePackage {
+            param([string]$Id, [string]$Version, [string]$MetadataXml, [hashtable]$Files = @{}, [string]$Namespace = 'http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd')
+            $folder = Join-Path $packages (Join-Path $Id.ToLowerInvariant() $Version)
+            New-Item -ItemType Directory -Force -Path $folder | Out-Null
+            $nuspec = '<?xml version="1.0"?><package xmlns="{0}"><metadata><id>{1}</id><version>{2}</version>{3}</metadata></package>' -f $Namespace, $Id, $Version, $MetadataXml
+            [System.IO.File]::WriteAllText((Join-Path $folder ($Id.ToLowerInvariant() + '.nuspec')), $nuspec)
+            foreach ($name in $Files.Keys) {
+                $target = Join-Path $folder $name
+                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+                [System.IO.File]::WriteAllText($target, $Files[$name])
+            }
+        }
+
+        New-FixturePackage 'A.Expr' '1.0.0' '<license type="expression">MIT</license>'
+        New-FixturePackage 'B.File' '2.0.0' '<license type="file">LICENSE.txt</license>' @{ 'LICENSE.txt' = "`n`nApache License`n Version 2.0`n" }
+        New-FixturePackage 'C.Url' '3.0.0' '<licenseUrl>https://example.invalid/license</licenseUrl>' -Namespace 'http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd'
+        New-FixturePackage 'D.None' '4.0.0' ''
+        New-Item -ItemType Directory -Force -Path (Join-Path $packages 'e.missing/5.0.0') | Out-Null
+        # The nuspec is untrusted: "../../secret.txt" from the package folder resolves to a file outside the package.
+        New-FixturePackage 'F.Hostile' '6.0.0' '<license type="file">../../secret.txt</license>'
+        [System.IO.File]::WriteAllText((Join-Path $packages 'secret.txt'), "TOP SECRET LINE`n")
+        # <license> wins; the deprecation placeholder URL that NuGet writes next to it must not change the result.
+        New-FixturePackage 'G.Both' '7.0.0' '<license type="expression">BSD-3-Clause</license><licenseUrl>https://aka.ms/deprecateLicenseUrl</licenseUrl>'
+        New-FixturePackage 'J.MissingFile' '9.0.0' '<license type="file">NOTHERE.txt</license>'
+        # Found by running the script on real data: nuspecs written on Windows use backslashes (LibGit2Sharp.NativeBinaries).
+        New-FixturePackage 'K.Backslash' '10.0.0' '<license type="file">sub\LICENSE.txt</license>' @{ 'sub/LICENSE.txt' = "MIT License`n" }
+        # The same separator must not let a traversal through on Unix, where .NET treats a backslash as a file-name character.
+        New-FixturePackage 'L.HostileBackslash' '11.0.0' '<license type="file">..\..\secret.txt</license>'
+        New-FixturePackage 'M.Absolute' '12.0.0' ('<license type="file">{0}</license>' -f (Join-Path $packages 'secret.txt'))
+
+        $assetsPath = Join-Path $fixture 'project.assets.json'
+        $libraries = [ordered]@{
+            'A.Expr/1.0.0'          = @{ type = 'package'; path = 'a.expr/1.0.0' }
+            'B.File/2.0.0'          = @{ type = 'package'; path = 'b.file/2.0.0' }
+            'C.Url/3.0.0'           = @{ type = 'package'; path = 'c.url/3.0.0' }
+            'D.None/4.0.0'          = @{ type = 'package'; path = 'd.none/4.0.0' }
+            'E.Missing/5.0.0'       = @{ type = 'package'; path = 'e.missing/5.0.0' }
+            'F.Hostile/6.0.0'       = @{ type = 'package'; path = 'f.hostile/6.0.0' }
+            'G.Both/7.0.0'          = @{ type = 'package'; path = 'g.both/7.0.0' }
+            'H.Gone/8.0.0'          = @{ type = 'package'; path = 'h.gone/8.0.0' }
+            'I.Project/1.0.0'       = @{ type = 'project'; path = 'i.project/i.project.csproj' }
+            'J.MissingFile/9.0.0'   = @{ type = 'package'; path = 'j.missingfile/9.0.0' }
+            'K.Backslash/10.0.0'    = @{ type = 'package'; path = 'k.backslash/10.0.0' }
+            'L.HostileBackslash/11.0.0' = @{ type = 'package'; path = 'l.hostilebackslash/11.0.0' }
+            'M.Absolute/12.0.0'     = @{ type = 'package'; path = 'm.absolute/12.0.0' }
+        }
+        $assetsObject = [ordered]@{
+            version                     = 3
+            targets                     = [ordered]@{ 'net10.0/win-x64' = @{}; 'net10.0' = @{} }
+            project                     = @{ restore = @{ projectName = 'Fixture.App' } }
+            libraries                   = $libraries
+            projectFileDependencyGroups = @{ 'net10.0' = @('A.Expr >= 1.0.0', 'B.File >= 2.0.0') }
+            packageFolders              = @{ ($packages + [System.IO.Path]::DirectorySeparatorChar) = @{} }
+        }
+        [System.IO.File]::WriteAllText($assetsPath, ($assetsObject | ConvertTo-Json -Depth 6))
+        $script = Join-Path $CiDirectory 'Get-PackageLicenses.ps1'
+
+        $jsonPath = Join-Path $fixture 'report.json'
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-AssetsFile', $assetsPath, '-Format', 'Json', '-OutputPath', $jsonPath)
+        Assert-Equal 0 $result.ExitCode 'the report succeeds; the package folder comes from the assets file'
+        $report = Get-Content -LiteralPath $jsonPath -Raw | ConvertFrom-Json
+        Assert-Equal 'Fixture.App' $report.Project 'the project name is taken from the assets file'
+        Assert-Equal 'net10.0, net10.0/win-x64' (@($report.Targets) -join ', ') 'the resolved targets are reported, sorted'
+        Assert-Equal 12 $report.PackageCount 'twelve packages are reported and the project reference is ignored'
+        Assert-Equal 2 $report.Counts.Expression 'two packages declare an SPDX expression'
+        Assert-Equal 6 $report.Counts.File 'six packages declare a license file'
+        Assert-Equal 1 $report.Counts.UrlOnly 'one package declares only a URL'
+        Assert-Equal 1 $report.Counts.None 'one package declares nothing'
+        Assert-Equal 2 $report.Counts.Unknown 'a missing nuspec and a missing package folder are reported as unknown, never as fine'
+
+        $byId = @{}
+        foreach ($p in $report.Packages) { $byId[$p.Id] = $p }
+        Assert-Equal 'Expression' $byId['A.Expr'].Kind 'expression kind'
+        Assert-Equal 'MIT' $byId['A.Expr'].License 'expression text'
+        Assert-True $byId['A.Expr'].Direct 'a package listed in projectFileDependencyGroups is direct'
+        Assert-True (-not $byId['G.Both'].Direct) 'a package that is not listed is transitive'
+        Assert-Equal 'File' $byId['B.File'].Kind 'file kind'
+        Assert-Equal 'Apache License' $byId['B.File'].Detail 'the first non-empty line of the license file is shown'
+        Assert-Equal 'UrlOnly' $byId['C.Url'].Kind 'url-only kind (older nuspec namespace is matched too)'
+        Assert-Equal 'https://example.invalid/license' $byId['C.Url'].Detail 'the URL is shown for review'
+        Assert-Equal 'None' $byId['D.None'].Kind 'none kind'
+        Assert-Equal 'Unknown' $byId['E.Missing'].Kind 'folder without nuspec'
+        Assert-Equal '(nuspec not found)' $byId['E.Missing'].License 'and it says why'
+        Assert-Equal 'File' $byId['F.Hostile'].Kind 'hostile license path is still reported as a file license'
+        Assert-True ($byId['F.Hostile'].Detail -match 'outside the package') 'but the path outside the package is flagged'
+        Assert-True ($result.RawOutput -notmatch 'TOP SECRET' -and (Get-Content -LiteralPath $jsonPath -Raw) -notmatch 'TOP SECRET') 'a file outside the package is never read'
+        Assert-Equal 'Expression' $byId['G.Both'].Kind '<license> wins over the deprecated URL'
+        Assert-Equal 'BSD-3-Clause' $byId['G.Both'].License 'and the expression is the one reported'
+        Assert-Equal 'Unknown' $byId['H.Gone'].Kind 'package folder that does not exist'
+        Assert-True ($byId['J.MissingFile'].Detail -match 'missing from the package') 'declared license file that is not in the package'
+        Assert-Equal 'MIT License' $byId['K.Backslash'].Detail 'a backslash path from a Windows-authored nuspec resolves on every OS'
+        Assert-True ($byId['L.HostileBackslash'].Detail -match 'outside the package') 'a backslash traversal is refused on every OS'
+        Assert-True ($byId['M.Absolute'].Detail -match 'outside the package') 'an absolute license path is refused'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-AssetsFile', $assetsPath)
+        Assert-Equal 0 $result.ExitCode 'the markdown report succeeds'
+        $markdown = $result.RawOutput
+        Assert-True ($markdown -match 'resolved closure of `Fixture\.App`') 'the heading names the project'
+        Assert-True ($markdown -match 'Resolved for: `net10\.0`, `net10\.0/win-x64`\.') 'the heading names the targets the closure was resolved for'
+        $reviewStart = $markdown.IndexOf('## Needs manual review')
+        $reviewEnd = $markdown.IndexOf('## By SPDX expression')
+        Assert-True ($reviewStart -ge 0 -and $reviewEnd -gt $reviewStart) 'the markdown has the review and expression sections'
+        $review = $markdown.Substring($reviewStart, $reviewEnd - $reviewStart)
+        foreach ($name in 'B.File', 'C.Url', 'D.None', 'E.Missing', 'F.Hostile', 'H.Gone', 'J.MissingFile') {
+            Assert-True ($review -match [regex]::Escape($name)) "$name needs manual review"
+        }
+        Assert-True ($review -notmatch 'A\.Expr' -and $review -notmatch 'G\.Both') 'packages with an SPDX expression are not in the review list'
+        Assert-True ($markdown -match '\| MIT \| 1 \|') 'the expression table counts MIT'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-AssetsFile', (Join-Path $fixture 'nope.json'))
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'Assets file not found') 'a missing assets file fails'
+        $notAssets = Join-Path $fixture 'not-assets.json'
+        [System.IO.File]::WriteAllText($notAssets, '{}')
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-AssetsFile', $notAssets)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'Not a NuGet assets file') 'a JSON file that is not an assets file fails'
+        $noFolder = Join-Path $fixture 'no-folder.json'
+        [System.IO.File]::WriteAllText($noFolder, '{"libraries":{}}')
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-AssetsFile', $noFolder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'lists no package folder') 'without a package folder the script asks for one instead of guessing'
+    }
+
+    Test-Case 'documentation reference gate: accepts real references and fails on every kind of broken one' {
+        $repo = Join-Path $tempRoot 'docrefs-repo'
+        New-Item -ItemType Directory -Force -Path (Join-Path $repo 'src/dir'), (Join-Path $repo 'docs'), (Join-Path $repo 'docs/empty') | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $repo 'src/a.cs'), ((1..10 | ForEach-Object { "line $_" }) -join "`n") + "`n")
+        [System.IO.File]::WriteAllText((Join-Path $repo 'src/dir/b.cs'), "one`ntwo`nthree`n")
+        [System.IO.File]::WriteAllText((Join-Path $repo 'README.md'), "# readme`n")
+        [System.IO.File]::WriteAllText((Join-Path $repo 'docs/other.md'), "# other`n")
+
+        $ok = @(
+            '# Title',
+            '',
+            'A file `src/a.cs`, a line `src/a.cs:3` and a range `src/a.cs:2-10`.',
+            'Several on one line: `src/a.cs:1`, `:5`, `:7-9`.',
+            'A directory `src/dir/` and a file in it `src/dir/b.cs:3`.',
+            'A root file `README.md`, a link [other](other.md), with a fragment [x](other.md#section), [ext](https://example.com/x) and [anchor](#title).',
+            'An empty directory is a valid target: `docs/empty/`.',
+            'Prose, not references: `src/*.cs`, `Foo/bar.cs`, `HKCU\Software\Files`, `src/a b.cs`, `ssh://host:22`, `https://x/y.cs:3`.',
+            '',
+            '```text',
+            '`src/missing.cs:999` inside a fenced block is ignored',
+            '```'
+        )
+        [System.IO.File]::WriteAllText((Join-Path $repo 'docs/ok.md'), ($ok -join "`n") + "`n")
+
+        # One broken reference per line, so the report can be checked line by line.
+        $bad = @(
+            '# Bad',                                  # 1
+            '',                                       # 2
+            'Missing `src/missing.cs`.',              # 3
+            'Beyond the end `src/a.cs:11`.',          # 4
+            'Backwards `src/a.cs:5-3`.',              # 5
+            'Zero `src/a.cs:0`.',                     # 6
+            'A directory with a line `src/dir/:3`.',  # 7
+            'A real file, then a blank line: `src/a.cs`.', # 8
+            '',                                       # 9
+            'No file before `:4`.',                   # 10 (line 8 must not leak across the blank line)
+            '',                                       # 11
+            'A [broken link](nope.md).',              # 12
+            'An [escaping link](../../outside.md).',  # 13
+            'Wrong case `Src/a.cs`.',                 # 14
+            'Wrong case deeper `src/A.cs:1`.',        # 15
+            'Fine again `src/a.cs:3`.',               # 16
+            # PowerShell unrolls a collection returned from a function. src/dir holds exactly ONE entry (b.cs): a leaked string
+            # would make "b" a substring match, and an empty directory would leak $null and crash the script.
+            'A prefix of the only entry `src/dir/b`.',          # 17
+            'Inside an empty directory `docs/empty/none.md`.'   # 18
+        )
+        [System.IO.File]::WriteAllText((Join-Path $repo 'docs/bad.md'), ($bad -join "`n") + "`n")
+        $script = Join-Path $CiDirectory 'Test-DocReferences.ps1'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo, '-Path', 'docs/ok.md')
+        Assert-Equal 0 $result.ExitCode 'a document whose references all resolve passes'
+        Assert-True ($result.Output -match 'Checked 12 reference\(s\) in 1 document\(s\)') 'it reports how many references it really checked'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo, '-Path', 'docs/bad.md')
+        Assert-Equal 1 $result.ExitCode 'a document with broken references fails'
+        $report = $result.RawOutput
+        Assert-True ($report -match '(?m)docs/bad\.md:3: path does not exist') 'a missing file is reported on its line'
+        Assert-True ($report -match '(?m)docs/bad\.md:4: line 11 does not exist; the file has 10 lines') 'a line beyond the end of the file is reported with the real length'
+        Assert-True ($report -match '(?m)docs/bad\.md:5: the line range ends before it starts') 'a backwards range is reported'
+        Assert-True ($report -match '(?m)docs/bad\.md:6: line numbers start at 1') 'line 0 is reported'
+        Assert-True ($report -match '(?m)docs/bad\.md:7: a line suffix needs a file') 'a line suffix on a directory is reported'
+        Assert-True ($report -notmatch 'docs/bad\.md:8:') 'a valid file reference is not reported'
+        Assert-True ($report -match "(?m)docs/bad\.md:10: line reference ':4' has no file reference") 'a bare line reference does not borrow a file from before a blank line'
+        Assert-True ($report -match '(?m)docs/bad\.md:12: link target does not exist: nope\.md') 'a broken relative link is reported'
+        Assert-True ($report -match '(?m)docs/bad\.md:13: link points outside the repository') 'a link that escapes the repository is reported'
+        Assert-True ($report -match '(?m)docs/bad\.md:14: path does not exist \(exact letter case\)') 'a wrong-case first segment is checked, not skipped as prose'
+        Assert-True ($report -match '(?m)docs/bad\.md:15: path does not exist \(exact letter case\)') 'a wrong-case file name is reported'
+        Assert-True ($report -notmatch 'docs/bad\.md:16:') 'a valid reference after the failures is not reported'
+        Assert-True ($report -match '(?m)docs/bad\.md:17: path does not exist') 'a prefix of the only entry of a directory is not a match'
+        Assert-True ($report -match '(?m)docs/bad\.md:18: path does not exist') 'a reference into an empty directory is reported instead of crashing'
+        Assert-True ($report -match '12 broken reference\(s\)') 'every broken reference is counted, none hidden by the first failure'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo, '-Path', 'docs/empty')
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'No Markdown documents found') 'a gate that examined nothing fails instead of passing'
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo, '-Path', 'docs/nothing-here')
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'Path not found') 'a path that does not exist fails'
+    }
+
+    Test-Case 'documentation reference gate: the default scope covers docs, filenq and UPSTREAM.md' {
+        $repo = Join-Path $tempRoot 'docrefs-scope-repo'
+        New-Item -ItemType Directory -Force -Path (Join-Path $repo 'docs/sub'), (Join-Path $repo 'filenq/mod') | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $repo 'real.txt'), "x`n")
+        $documents = @('docs/a.md', 'docs/sub/b.md', 'filenq/mod/c.md', 'UPSTREAM.md')
+        $outside = Join-Path $repo 'NOTES.md'
+        foreach ($document in $documents) { [System.IO.File]::WriteAllText((Join-Path $repo $document), "A fine reference: ``real.txt``.`n") }
+        # Not an owned document: a broken reference in it must not be looked at.
+        [System.IO.File]::WriteAllText($outside, "Not scanned: ``docs/never-written.md``.`n")
+        $script = Join-Path $CiDirectory 'Test-DocReferences.ps1'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo)
+        Assert-Equal 0 $result.ExitCode 'with no -Path the owned documents are scanned and pass'
+        Assert-True ($result.Output -match 'Checked 4 reference\(s\) in 4 document\(s\)') 'all four owned documents are in the default scope, a root document that is not owned is not'
+
+        foreach ($document in $documents) {
+            $original = [System.IO.File]::ReadAllText((Join-Path $repo $document))
+            [System.IO.File]::WriteAllText((Join-Path $repo $document), "A broken reference: ``docs/never-written.md``.`n")
+            $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo)
+            Assert-Equal 1 $result.ExitCode ("a broken reference in $document fails the default run")
+            Assert-True ($result.RawOutput -match ('(?m)' + [regex]::Escape($document) + ':1: path does not exist')) ("the report names $document and its line")
+            [System.IO.File]::WriteAllText((Join-Path $repo $document), $original)
+        }
+    }
+
     Test-Case 'Windows-only scripts refuse to run elsewhere (and say why)' {
         if ($env:OS -eq 'Windows_NT') { Write-Host '    (running on Windows; skipped)'; return }
         $result = Invoke-ScriptProcess -ScriptPath (Join-Path $CiDirectory 'New-EphemeralSigningCert.ps1') -Arguments @('-PfxPath', (Join-Path $tempRoot 'x.pfx'), '-CerPath', (Join-Path $tempRoot 'x.cer'))

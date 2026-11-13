@@ -13,12 +13,14 @@ on:
     paths:
       - '.github/workflows/windows-build.yml'
       - '.github/workflows/filenq-ci.yml'
+      - '.github/workflows/docs-references.yml'
       - '.github/workflows/repository-checks.yml'
       - 'scripts/**'
   pull_request:
     paths:
       - '.github/workflows/windows-build.yml'
       - '.github/workflows/filenq-ci.yml'
+      - '.github/workflows/docs-references.yml'
       - '.github/workflows/repository-checks.yml'
       - 'scripts/**'
 
@@ -84,6 +86,7 @@ jobs:
           "$RUNNER_TEMP/actionlint" -color -shellcheck "$RUNNER_TEMP/shellcheck" \
             .github/workflows/windows-build.yml \
             .github/workflows/filenq-ci.yml \
+            .github/workflows/docs-references.yml \
             .github/workflows/repository-checks.yml
 
       - name: Shell script syntax and shellcheck
