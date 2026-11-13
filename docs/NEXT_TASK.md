@@ -18,6 +18,11 @@ Last updated: 2026-11-13.
 5. If `build-x64` is green: download the `filenq-windows-test-build-x64-*` artifact to an **authorized** Windows device, follow `RUN_WINDOWS.md` inside it, and report with `WINDOWS_TEST_CHECKLIST.md`. Use only the explorer
    items of that checklist; no FilenQ feature is connected to the application yet.
 
+6. Optional and cheap, with no application involved: on the same device, in Windows PowerShell 5.1 (and in PowerShell 7 if it is installed), run
+   `scripts/perf/New-SyntheticFixture.ps1 -Layout Smoke -OutputRoot <a temporary folder>` from a repository checkout, then the same with `-Verify`, and report the manifest digest it prints. It must be
+   `53e76372c2e5f44d8221baa52e2efc9062a82e72c142f826f8396fab713d41b2`. This is the first time any FilenQ script is tried in Windows PowerShell 5.1, and it tests the claim that the fixtures are identical on every
+   machine (`docs/PERFORMANCE_BUDGET.md`, section 2.1).
+
 Acceptance: a recorded `build-x64` run that is green, or a precise failure for the agent to fix; then the baseline may be labeled `BUILT UNTESTED`. A reported smoke test on a Windows device allows `TESTED ON WINDOWS`
 for the baseline, and only then may core explorer behavior be changed (`docs/IMPLEMENTATION_ROADMAP.md`, M0 and M1).
 
@@ -36,12 +41,11 @@ Fix what the runs reveal, root cause first, never with `continue-on-error`, and 
 
 Each item is small, real and testable on macOS. None changes upstream-owned files.
 
-1. Write the deterministic generator for the synthetic folders that the performance baseline needs (`docs/PERFORMANCE_BUDGET.md`, section 2), with tests.
-2. Find where the 18 files with a .NET Foundation header come from and whether the notice file covers them (item L8; needs network).
-3. Identify the exact 7-Zip releases behind the three tracked DLLs (item L3; needs network).
-4. Read the license texts that were only read in part (item L4).
+1. Find where the 18 files with a .NET Foundation header come from and whether the notice file covers them (item L8; needs network).
+2. Read the license texts that were only read in part (item L4); the 7-Zip text is done.
 
-Done since the last update: the license-header statistics are a script with tests (`scripts/ci/Get-LicenseHeaderStats.ps1`, item L5).
+Done since the last update: the license-header statistics are a script with tests (`scripts/ci/Get-LicenseHeaderStats.ps1`, item L5), and so is the generator for the synthetic folders of the performance
+baseline (`scripts/perf/New-SyntheticFixture.ps1`, `docs/PERFORMANCE_BUDGET.md`, section 2.1). The three 7-Zip DLLs were identified and compared with the official releases (`docs/LICENSING.md`, section 5, item L3).
 
 Deliberately **not** done yet, with the reason: a patch for the tab-host spike (milestone C1), the RDP experiment harness (steps S1 to S9) and ports of the test fixtures to Windows. All three need a Windows compile
 loop to be more than guesses; writing WinUI or COM-interop code that nobody can compile produces no evidence and is likely to waste the tester's time. They start as soon as the first Windows run exists,

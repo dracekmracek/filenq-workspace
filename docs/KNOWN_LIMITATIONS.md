@@ -15,6 +15,7 @@ Every entry says what is not true yet, where the evidence is, and what would rem
 | A5 | Windows-only script paths (certificate store, `Add-AppxPackage`, the platform guard in the tool locator) were never executed | `docs/WINDOWS_BUILD_AND_TEST.md` | the Windows run |
 | A6 | The documentation reference gate checks that a cited file and line range **exist**, not that the line says what the document claims. Citations are checked by reading them, and a wrong line number passes the gate | `scripts/ci/Test-DocReferences.ps1` | a reviewer, or a stronger gate; nothing removes this entirely |
 | A7 | Two groups of upstream files have a licensing status that was not established: 18 files with a .NET Foundation header (origin and notice coverage unknown) and 59 files without any header (not analysed) | `docs/LICENSING.md`, section 3; counts reproducible with `scripts/ci/Get-LicenseHeaderStats.ps1` | research and legal review (items L8 and L2 there) |
+| A8 | Every script ran in **PowerShell 7.7.0 on macOS** only. The tester installer, the CI helpers and the fixture generator are written for Windows PowerShell 5.1 and a gate checks their syntax, but none has run in 5.1. The `pwsh` version on the runner images is not pinned or observed, and one version-dependent behavior (`@()` on a `List[object]`) has already been met | `docs/TEST_MATRIX.md`, sections 2 and 4 | a recorded CI run and a run on an authorized Windows device (the fixture check is step 6 of `docs/NEXT_TASK.md`) |
 
 ## B. Inherited from upstream Files
 
@@ -27,7 +28,7 @@ Every entry says what is not true yet, where the evidence is, and what would rem
 | B5 | Upstream pins a non-default garbage-collector build (`PublishWithSatoriGC`) and a preview Windows SDK projection package | `src/Files.App/Files.App.csproj:4`, `Directory.Build.props:9` | evaluation during the dependency review (not started) |
 | B6 | Upstream's native-window preview depends on a Windows App SDK API marked experimental | `src/Files.App/ViewModels/UserControls/Previews/ShellPreviewViewModel.cs:25` | Microsoft stabilizing it, or a replacement |
 | B7 | Crash reporting (Sentry) is initialized in every non-`Dev` build | `docs/SECURITY_MODEL.md`, F3 | removal or hard disabling before any non-`Dev` identity |
-| B8 | The tracked `7z.dll`, `7z64.dll` and `7zArm64.dll` are different releases with undocumented provenance, and the notice file is out of date | `docs/LICENSING.md`, section 5 and 6 | identifying the releases and regenerating the notice (L3, L7) |
+| B8 | The tracked `7z.dll` (7-Zip 25.01), `7z64.dll` and `7zArm64.dll` (both 26.00) are byte-identical to official releases but come from two different ones, which nothing in the repository documents; upstream's notice file does not cover the ZSTD and XXH64 license components of those binaries and is out of date | `docs/LICENSING.md`, sections 5 and 6 | a notice generated from the installers' `License.txt` (L7); deciding whether the version mix is intended |
 
 ## C. Properties of the Windows test package
 

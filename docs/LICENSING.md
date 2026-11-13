@@ -96,16 +96,30 @@ Direct dependencies with a copyleft-style SPDX expression, declared in the packa
 
 ## 5. Binaries and local feed tracked in the repository (OBSERVED)
 
-* `src/Files.App/7z.dll` (x86), `src/Files.App/7z64.dll` (x64), `src/Files.App/7zArm64.dll` (arm64). Their PE version resources say `ProductName` "7-Zip", `CompanyName` "Igor Pavlov". The x86 file says
-  "Copyright (c) 1999-2025", the other two "1999-2026", so **they come from different 7-Zip releases**. Their provenance is not documented anywhere in the repository, and nobody compared them with official release files
-  (**UNVERIFIED**). Upstream's notice file describes 7-Zip as GNU LGPL, with an "unRAR license restriction" for some code and a BSD 3-clause license for some code, and asks that binary redistributions
-  reproduce the license information (`.github/NOTICE.md:19-29`, `:86`); that text says "Copyright (C) 1999-2022", **older than all three binaries**.
+* `src/Files.App/7z.dll` (x86), `src/Files.App/7z64.dll` (x64), `src/Files.App/7zArm64.dll` (arm64). Their PE version resources say `ProductName` "7-Zip", `CompanyName` "Igor Pavlov".
+  **Provenance, OBSERVED on 2026-11-13:** each file is **byte-identical** to the `7z.dll` inside the official installer of one release, extracted with the official `7zz` of release 26.00:
+
+  | Tracked file | Size | SHA-256 | Identical to `7z.dll` of | Declared version, PE time stamp |
+  | :--- | ---: | :--- | :--- | :--- |
+  | `src/Files.App/7z.dll` | 1,316,352 | `51075af59f6696d5dc5446ba39fabfd0022628cdcfa41c80e7cb66e3bf4ee55d` | `7z2501.exe` (7-Zip 25.01, 32-bit) | 25.01, 2025-08-03 06:00 UTC |
+  | `src/Files.App/7z64.dll` | 1,908,736 | `bbd705e3b58ca7677c1e9e67473f166a6712da034dcb567d571fbb67507a443f` | `7z2600-x64.exe` (7-Zip 26.00) | 26.00, 2026-02-12 10:00 UTC |
+  | `src/Files.App/7zArm64.dll` | 1,769,472 | `b5ac136ed5d8d1b67fe10c50b2a0c9cf6c01f9ccc3b082bc8411ac728f62d1de` | `7z2600-arm64.exe` (7-Zip 26.00) | 26.00, 2026-02-12 10:00 UTC |
+
+  The three files therefore come from two different releases, a version mix that nothing in the repository documents. "Official" here means the release assets of the GitHub project `ip7z/7zip` (the address
+  `www.7-zip.org/a/...` redirects there), downloaded over HTTPS and checked against the SHA-256 digests that GitHub publishes for them. That proves the files are the published ones, not that the publisher's
+  account is authentic; the installers' Authenticode signatures were not examined. The comparison was done with throwaway scripts that are not in the repository.
+* **The license text that goes with those binaries** (`License.txt` inside the installers; identical in 25.01 and 26.00 except for the copyright years): for `7z.dll` the "GNU LGPL" (version 2.1 or later) for most of
+  the code; the "GNU LGPL" with the "unRAR license restriction" for some code; the "BSD 3-clause License" for the LZFSE decoder (derived from Apple code) and the ZSTD decoder (written with Facebook's decoder as
+  reference), copyright Apple, Facebook and Igor Pavlov; the "BSD 2-clause License" for the XXH64 code (derived from Yann Collet's code), copyright Yann Collet and Igor Pavlov. It states: "Redistributions in binary
+  form must reproduce related license information from this file." The unRAR restriction forbids using that code to re-create the RAR compression algorithm.
+  **Upstream's notice file covers less than that**: `.github/NOTICE.md` (the 7-Zip section is lines 7 to 105) says "Copyright (C) 1999-2022", names LGPL, LGPL with the unRAR restriction and BSD 3-clause for LZFSE only,
+  and contains neither the ZSTD component nor the BSD 2-clause license for XXH64. A FilenQ distribution must reproduce the text from the installers, not this section.
 * `src/Files.App/Assets/Libraries/` is a committed local NuGet feed holding `LibGit2Sharp.0.999.32.nupkg`, `LibGit2Sharp.NativeBinaries.2.0.999.324.nupkg`, `SevenZipSharp.1.0.3.nupkg` and `Microsoft.UI.winmd`.
   Licenses of the first three are in section 4. The license of `Microsoft.UI.winmd` (Windows App SDK metadata) was not checked.
 
 ## 6. The upstream notice file is stale (OBSERVED)
 
-`.github/NOTICE.md` lists LiteDB (`.github/NOTICE.md:106`), which no build file in the repository references. It does not mention six direct dependencies that are referenced in `Directory.Packages.props`:
+`.github/NOTICE.md` lists LiteDB (`.github/NOTICE.md:106`), which no build file in the repository references, and its 7-Zip section is older than the binaries it covers (section 5). It does not mention six direct dependencies that are referenced in `Directory.Packages.props`:
 `MessageFormat` (`:24`), `OwlCore.Storage` (`:31`), `Sentry` (`:32`), `Microsoft.Graphics.Win2D` (`:41`), `TagLibSharp` (`:42`) and `UTF.Unknown` (`:43`). A FilenQ distribution must not reuse it as its notice file.
 
 ## 7. FilenQ's own dependencies (OBSERVED)
@@ -148,7 +162,7 @@ The central versions are in `filenq/Directory.Packages.props`. To regenerate any
 | :-: | :--- | :--- |
 | L1 | choose the license for FilenQ-authored files | owner |
 | L2 | legal review, in particular LGPL / MPL / GPL-with-exception duties and the Microsoft software license terms | owner |
-| L3 | identify the exact 7-Zip releases behind the three DLLs and compare them with official files | agent (needs network) |
+| L3 | identify the exact 7-Zip releases behind the three DLLs and compare them with official files | agent; **done** (section 5): 25.01 for x86, 26.00 for x64 and arm64, byte-identical. Open: whether a version mix is intended, and Authenticode signatures of the installers |
 | L4 | read the full Microsoft license texts and the WebView2 / libgit2 files | agent, then legal |
 | L5 | script the header statistics (section 3) so the numbers stop depending on a one-off snippet | agent; **done**: `scripts/ci/Get-LicenseHeaderStats.ps1` |
 | L6 | replace branding before distribution (section 8) | agent after owner's decision on the name |
