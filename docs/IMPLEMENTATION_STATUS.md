@@ -17,8 +17,11 @@ Status values: `NOT STARTED` / `IN PROGRESS` / `BUILT UNTESTED` / `TESTED ON WIN
 | An explorer smoke test on Windows before core behavior is modified | **NOT MET**: no Windows test has happened |
 | Architecture and RDP blockers are recorded | **PARTIAL**: architecture is documented from code reading; RDP research and the experiment plan are written, no experiment has run |
 
-M0 must not be declared complete, and M1 must not start, until the first four items are met by observed evidence. None of them can be done from the macOS development machine: they need a GitHub repository
+M0 must not be declared complete until the first four items are met by observed evidence. None of them can be done from the macOS development machine: they need a GitHub repository
 pushed by the owner, a Windows runner, and an authorized Windows device (`docs/NEXT_TASK.md`).
+
+**Owner override of the order (2026-11-13).** The owner declined a CI run for now and instructed the agent to keep building and to test on a Windows PC when the application is done (`docs/NEXT_TASK.md`, "Owner decisions"). M1 and later slices therefore start
+before the gate is met. That changes the order, not the gate: M0 stays `IN PROGRESS`, and everything written under the override that touches WinUI or Windows is `UNCOMPILED` until a CI run has built it (never above `IN PROGRESS` in the table below until then).
 
 ## Modules
 
@@ -52,7 +55,7 @@ None. No workflow has run on GitHub: the repository has no remote other than the
 
 The complete list with commands and counts is `docs/TEST_MATRIX.md`, section 2. In short: restore (locked), build with warnings as errors, NativeAOT publish and its warning gate, three test projects
 (58 + 48 + 11, none skipped, integration and probe required), the result gate (106 of 106 and 11 of 11 executed), lock files unchanged, the CI harness (301 assertions), the PowerShell syntax gate, `actionlint` on four workflows,
-the documentation reference gate (591 references in 18 documents, all resolving at the last run), and compile attempts of six upstream projects on macOS (three libraries compiled, the three projects that need the XAML compiler or `cswinrt.exe` could not run it).
+the documentation reference gate (all references resolve; the number it prints changes with every documentation edit and is not kept here), and compile attempts of six upstream projects on macOS (three libraries compiled, the three projects that need the XAML compiler or `cswinrt.exe` could not run it).
 **The first complete run of the library sequence at the end of the session failed**: one tunnel test, with twenty simultaneous connections, was reset (`docs/TEST_MATRIX.md`, "A failed run"). The cause was measured (a capacity limit of the SSH.NET forward, `docs/KNOWN_LIMITATIONS.md`, D5), the test now opens six connections, and the sequence then passed (58 + 48 + 11). Both integration suites were then run five times each while 12 busy processes loaded the machine, without a failure (`docs/TEST_MATRIX.md`, same section). The capacity tool was then extended to measure Tmds.Ssh's forward and run on both libraries (seven runs; `docs/TEST_MATRIX.md`, "Tmds.Ssh measured with the capacity tool"). The whole library sequence was run once more on a clean tree at `2876020cb` and passed (58 + 48 + 11, none skipped, 0 warnings, lock files unchanged; `docs/TEST_MATRIX.md`, "A failed run", last row of the table).
 
 ## Not verified

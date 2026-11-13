@@ -8,7 +8,7 @@ and how it is rolled back. Current state per module: `docs/IMPLEMENTATION_STATUS
 ## Rules that apply to every milestone
 
 * **One milestone at a time, in order.** A later milestone does not start until the previous gate holds by observed evidence. Preparing designs and UI-independent libraries that a spike needs is allowed;
-  features are not.
+  features are not. **Exception, by the owner's instruction of 2026-11-13** (`docs/NEXT_TASK.md`, "Owner decisions"): M1 and later slices are built before the M0 gate is met, with Windows testing deferred to the end. The gate itself is not changed and not claimed; whatever is built under the exception is labeled `UNCOMPILED` / `UNTESTED` until CI and the owner's tests say otherwise.
 * **Smallest end-to-end slice first**, real behavior only: no placeholder UI, no handler that looks functional but does nothing, no simulated SQL, SSH or RDP session.
 * **Evidence vocabulary:** `NOT STARTED`, `IN PROGRESS`, `BUILT UNTESTED`, `TESTED ON WINDOWS`, `VERIFIED`, `BLOCKED`. "Compiled on CI" is not "tested on Windows"; `VERIFIED` is reserved for features that were
   tested as described in `docs/TEST_MATRIX.md`.

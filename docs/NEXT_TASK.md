@@ -2,7 +2,15 @@
 
 Last updated: 2026-11-13.
 
-## The next executable task (needs the repository owner)
+## Owner decisions recorded on 2026-11-13 (given in the chat, in answer to three questions)
+
+* **No CI run yet.** To "how should the first GitHub Actions run happen?" the owner answered "not yet: keep working locally first". Nothing is pushed.
+* **Windows testing happens when the application is done.** The owner wrote (in Czech) to continue without tests on macOS and that they will do the tests on a Windows PC when the application is finished. The agent therefore builds the application's code now instead of waiting for a Windows result. It still compiles whatever can be compiled off Windows and keeps unit tests for the pure logic it adds, because that is the only compile check available, but it no longer builds macOS-only measurements or fixtures for their own sake.
+* **Legacy SSH servers must stay reachable.** `SSH.NET` is the SSH library; legacy algorithms become an explicit per-host opt-in (`docs/KNOWN_LIMITATIONS.md`, E8; `docs/SECURITY_MODEL.md`, section 3).
+
+What this changes and what it does not. The M0 gate is still **not met** and is not claimed. M1 and later slices are started on the owner's instruction instead of after a Windows run; this overrides the order in `docs/IMPLEMENTATION_ROADMAP.md` and in the master prompt, and it does not turn any gate item into a pass. Everything written from now on that touches WinUI or Windows is `UNCOMPILED` until a CI run has built it and `UNTESTED` until the owner has run it. The risk the owner accepted: the first CI run may report many compile errors at once, and a defect found late costs more than one found per slice. The agent keeps slices small and copies the patterns of the upstream code to limit it. When the owner pushes later, the order below applies unchanged.
+
+## The next executable task for the owner (still valid, deferred by the owner)
 
 **Run the workflows once and report the real results.** Nothing on the Windows side can progress until a real run exists, and the agent has no GitHub access and never pushes.
 
@@ -37,26 +45,33 @@ Fix what the runs reveal, root cause first, never with `continue-on-error`, and 
 * What "Pageant" and filenq.app's permission editing should mean for this product (`docs/PRODUCT_SPEC.md`, section 8).
 * Whether Windows 10 must be supported, how the application is distributed, and whether a windowed RDP fallback is acceptable (`docs/PRODUCT_SPEC.md`, section 8).
 * An authorized Windows device and a synthetic RDP target for the spikes (`docs/rdp-embedding-feasibility.md`, section 4).
-* Whether FilenQ must connect to old servers and network appliances that only speak legacy SSH algorithms (`ssh-rsa` with SHA-1, Diffie-Hellman groups, CBC ciphers, PuTTY `.ppk` keys), as PuTTY and WinSCP can. The answer decides the SSH library (`docs/KNOWN_LIMITATIONS.md`, E8).
+* Answered on 2026-11-13: FilenQ must connect to old servers and network appliances that only speak legacy SSH algorithms, as PuTTY and WinSCP can (`docs/KNOWN_LIMITATIONS.md`, E8).
 
-## Work the agent can do without Windows, in this order
+## The agent's plan (owner instruction of 2026-11-13: build now, test on Windows at the end)
 
-Each item is small, real and testable on macOS. None changes upstream-owned files.
+Slices in order; each is real code, compile-checked as far as the platform allows, and labeled by what was and was not run. The state of each is in `docs/IMPLEMENTATION_STATUS.md`.
+
+1. A dev harness that compiles the C# of `src/Files.App` on macOS without the XAML compiler and compares the errors with the unmodified baseline, so that changes to upstream-owned files get a semantic check (`scripts/dev/`).
+2. M1: host profiles (a new library, `FilenQ.Profiles`, under `filenq/src`), a secret store for Windows, a workspace tab kind in `Files.App` with the serialization and sidebar fixes of `docs/ARCHITECTURE.md`, 2.4, and a host-profile tile.
+3. M2: the SFTP provider on `SSH.NET` (modern algorithms by default, legacy as an opt-in, `.ppk` keys, host-key policy), then its storage adapter, site manager, transfers and remote edit.
+4. Later: key generator and permission editor in the details pane, terminal, SQL editor and MSSQL, RDP host, monitoring and network tools (`docs/IMPLEMENTATION_ROADMAP.md`).
+
+Older list, kept for what remains of it:
 
 1. Finish reading what is still unread (item L4): the 45 packages that only declare MIT, the GPL-2.0 and LGPL-2.1 texts in the UTF.Unknown repository, and the WebView2 runtime terms (no text has been found yet). The 7-Zip, Windows App SDK, WebView2, libgit2, Npgsql, SevenZipSharp (LGPL-3.0), Windows SDK build-tool, TagLibSharp (LGPL-2.1) and UTF.Unknown (MPL-1.1) texts are done. This item has little value left: the remaining texts are unlikely to change a decision.
 2. Draft the third-party notice file (item L7) from the data in `docs/LICENSING.md`: the packages that would ship, the 7-Zip license text of the official installers, the Windows Community Toolkit and PreviewHost notices. Draft only: it is checked against what a real build ships once one exists.
-3. Extend the SSH library evidence (item E8) from forwarding to SFTP and shells, without pretending to decide: small spikes that run the same transfers with `SSH.NET` and `Tmds.Ssh` against the throwaway `sshd` on macOS (one large file, many small files, progress, cancellation in the middle of a transfer, resume, memory), so that the owner's answer on legacy servers can be weighed against measured behavior. If `SSH.NET` stays, specify the host-level thread-pool setting and decide whether an own accept loop in front of its forward is worth its cost; the measurement of `Tmds.Ssh`'s forward shows what the alternative achieves (`docs/KNOWN_LIMITATIONS.md`, E8).
+3. Superseded in part by the owner's decision on legacy servers: the comparison of `SSH.NET` and `Tmds.Ssh` for SFTP and shells is not needed, and only `SSH.NET` is examined while the SFTP provider is built. What still stands: specify the host-level thread-pool setting and decide whether an own accept loop in front of `SSH.NET`'s forward is worth its cost; the measurement of `Tmds.Ssh`'s forward shows what the alternative achieves (`docs/KNOWN_LIMITATIONS.md`, D5 and E8).
 
 Done since the last update: the forward of `Tmds.Ssh` was measured with the capacity tool next to `SSH.NET`'s and its `known_hosts` handling was checked (`docs/KNOWN_LIMITATIONS.md`, E8; `docs/TEST_MATRIX.md`); the license texts of Npgsql, SevenZipSharp (LGPL-3.0), the Windows SDK build tools, TagLibSharp (LGPL-2.1) and UTF.Unknown (MPL-1.1) were read in full and summarized, with the file headers of the last two libraries' sources (`docs/LICENSING.md`, sections 4, 4.2, 4.3 and 7), and the pinned actions of the four workflows were compared with GitHub (`docs/TEST_MATRIX.md`, "Static checks of the pinned actions"); the capacity of one SSH tunnel was measured and a test that depended on it was fixed (`docs/KNOWN_LIMITATIONS.md`, D5; `docs/TEST_MATRIX.md`, "A failed run"); the license-header statistics are a script with tests (`scripts/ci/Get-LicenseHeaderStats.ps1`, item L5), and so is the generator for the synthetic folders of the performance
 baseline (`scripts/perf/New-SyntheticFixture.ps1`, `docs/PERFORMANCE_BUDGET.md`, section 2.1). The three 7-Zip DLLs were identified and compared with the official releases (`docs/LICENSING.md`, section 5, item L3). The Microsoft, WebView2, libgit2 and several MIT license texts were read in full and summarized (`docs/LICENSING.md`, sections 4 and 4.1). The 18 files with a .NET Foundation header were traced to the Windows Community Toolkit 7.x (`docs/LICENSING.md`, section 3, item L8). The 59 headerless files were traced through git history and a text search, which found one more source that the upstream notice file does not list (item L9).
 
-Deliberately **not** done yet, with the reason: a patch for the tab-host spike (milestone C1), the RDP experiment harness (steps S1 to S9) and ports of the test fixtures to Windows. All three need a Windows compile
-loop to be more than guesses; writing WinUI or COM-interop code that nobody can compile produces no evidence and is likely to waste the tester's time. They start as soon as the first Windows run exists,
-the harness on a `spike/...` branch so that the runner compiles it before any human is asked to run it.
+Until the owner's instruction of 2026-11-13, a patch for the tab-host spike (milestone C1), the RDP experiment harness (steps S1 to S9) and ports of the test fixtures to Windows were deliberately **not** done, because writing
+WinUI or COM-interop code that nobody can compile produces no evidence. The instruction changes the order: the tab-host change now comes with M1 and is checked by the semantic compile harness (item 1 of the plan), the RDP harness and the
+fixture ports stay later because their value is the Windows run itself.
 
-## Explicitly not allowed yet
+## Explicitly not allowed
 
-* Changing application code on `main` before the baseline has built and launched on Windows.
-* Starting M1 or any feature work (SFTP, terminal, RDP tiles, PostgreSQL UI).
+* Claiming that anything builds, starts or works on Windows without a CI result or a report from the owner.
 * Any UI, session or result that looks functional but is not backed by real code.
+* Changing upstream behavior silently: every change to a file under `src/` or `tests/` is small, listed in `UPSTREAM.md`, and can be switched off or reverted.
 * Pushing, publishing or installing anything without the owner's explicit authorization.
