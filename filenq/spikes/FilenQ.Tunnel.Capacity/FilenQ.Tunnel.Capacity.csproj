@@ -1,0 +1,28 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Measurement tool, not a test: how does one SshTunnel behave when many connections use it at the same time?
+		It prints what happened and never fails because of a number, so it cannot be used to turn a limitation green.
+		It needs OpenSSH (sshd and ssh-keygen) on the machine, like the integration tests, and starts a throwaway server
+		with throwaway keys on loopback. Nothing here touches a real host.
+
+		    dotnet build filenq/FilenQ.slnx -c Release
+		    dotnet filenq/spikes/FilenQ.Tunnel.Capacity/bin/Release/net10.0/FilenQ.Tunnel.Capacity.dll -h
+
+		The option -h lists the options. The results that docs/KNOWN_LIMITATIONS.md (D5) quotes are in
+		docs/generated/tunnel-capacity-macos-arm64.txt.
+	-->
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<RootNamespace>FilenQ.Tunnel.Capacity</RootNamespace>
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\FilenQ.Connections\FilenQ.Connections.csproj" />
+		<ProjectReference Include="..\..\tests\FilenQ.TestSupport\FilenQ.TestSupport.csproj" />
+	</ItemGroup>
+
+</Project>

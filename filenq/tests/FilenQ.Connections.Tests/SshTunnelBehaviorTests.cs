@@ -153,9 +153,15 @@ public sealed class SshTunnelBehaviorTests
 
 		await using SshTunnel tunnel = await SshTunnel.StartAsync(TunnelTestHelpers.Options(sshd, store, echo.Port), TestContext.CancellationToken);
 
-		await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => TunnelTestHelpers.AssertEchoAsync(tunnel.LocalEndPoint, 16 * 1024, TestContext.CancellationToken)));
+		// Six simultaneous connections is deliberate: this test is about correct multiplexing (every connection gets its own bytes back),
+		// not about capacity. SSH.NET's local listener has a backlog of five and serves each open connection on a thread-pool thread, so a
+		// larger burst can outrun the pool and overflow the backlog. Twenty connections failed once (connection reset) in a series of 77
+		// executions of this test, and bursts of 40 and 80 failed in 2 of 5 and 4 of 5 rounds in a measurement. See docs/KNOWN_LIMITATIONS.md, D5.
+		const int Connections = 6;
 
-		Assert.AreEqual(20, echo.AcceptedConnections);
+		await Task.WhenAll(Enumerable.Range(0, Connections).Select(_ => TunnelTestHelpers.AssertEchoAsync(tunnel.LocalEndPoint, 16 * 1024, TestContext.CancellationToken)));
+
+		Assert.AreEqual(Connections, echo.AcceptedConnections);
 		Assert.AreEqual(SshTunnelState.Running, tunnel.State);
 	}
 

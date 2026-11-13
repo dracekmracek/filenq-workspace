@@ -32,10 +32,19 @@ public sealed class SshTunnelFaultedEventArgs(SshTunnelException exception) : Ev
 /// never adds a key to <see cref="SshTunnelOptions.HostKeys"/>; trusting a new key is the caller's explicit decision.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Known SSH.NET limitation (verified in its source and by test): when the SSH server refuses a forwarded channel
 /// (destination refused the connection, or <c>PermitOpen</c> forbids it) no error is reported. The local connection is
 /// simply closed. Code that talks through the tunnel must therefore treat an immediate end of stream during its own
 /// protocol handshake as "the destination was unreachable through the tunnel".
+/// </para>
+/// <para>
+/// Known SSH.NET limitation (read in its source, measured on macOS only; <c>docs/KNOWN_LIMITATIONS.md</c>, D5): the local
+/// listener's backlog is five, and every open forwarded connection occupies one thread-pool thread for as long as it lives.
+/// Once the open connections outnumber the pool's minimum thread count, each further one waits for the pool to add a thread
+/// (about half a second each in the measurement), and a burst larger than the backlog can have connections reset. This library
+/// does not change process-wide settings; a host that expects many connections should raise the pool's minimum thread count.
+/// </para>
 /// </remarks>
 public sealed class SshTunnel : IAsyncDisposable
 {
