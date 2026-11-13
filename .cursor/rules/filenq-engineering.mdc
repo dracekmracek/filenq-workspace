@@ -1,0 +1,20 @@
+---
+description: Persistent FilenQ Workspace engineering constraints, milestone gates, build truthfulness and safety.
+alwaysApply: true
+---
+
+# FilenQ Workspace — mandatory engineering rule
+
+- This is a native Windows file manager plus sysadmin workstation. The file explorer is the central experience; never turn it into a decorative sidebar or external app launcher.
+- Read the repository's root and nested `AGENTS.md` guidance and `.editorconfig` before changes. Preserve upstream Files behavior and license notices.
+- Read `docs/IMPLEMENTATION_STATUS.md`, `docs/NEXT_TASK.md`, `docs/ARCHITECTURE.md` and `docs/IMPLEMENTATION_ROADMAP.md` before selecting work. If missing during bootstrap, create them according to CURSOR_MASTER_PROMPT.md.
+- Work on the next unblocked milestone only, in small genuine vertical slices. Do not create fake UI results, fake SQL/RDP sessions or empty handlers that look functional.
+- A compiled Windows project is not the same as a Windows-interactively tested feature. Never claim build/test/Windows runtime success without observed evidence (commands, GitHub run results, user test report).
+- The developer works on macOS. WinUI/RDP Windows tests are executed on Windows CI and authorized Windows devices. CI may compile/test but does not replace graphical RDP and shell integration tests.
+- Prefer upstream C#/.NET/WinUI 3 and existing file manager architecture unless documented evidence justifies a different framework. Verify native COM/RDP feasibility before deep refactoring.
+- Async/cancellable I/O; virtualized collections; bounded previews/SQL results; clean process and connection disposal; no blocking UI calls.
+- No plaintext credentials or production configs in Git, SQLite, logs, clipboard history or CI. Enforce SSH host-key and TLS validation. Use secure OS secret storage.
+- Never manipulate corporate VPN policy, disable security protections or access real production hosts as part of development. Use authorized synthetic/local test fixtures.
+- Do not auto-push, force-push, publish a release, install on a company computer or touch company resources without explicit authorization.
+- Respect licensing at file/dependency level and track third-party attribution.
+- At the end of work, update implementation status, next task, exact tests run, Windows CI verification and known limitations. Use VERIFIED only for genuinely tested features.
