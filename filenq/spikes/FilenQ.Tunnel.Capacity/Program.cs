@@ -5,17 +5,14 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using FilenQ.Connections.HostKeys;
-using FilenQ.Connections.Ssh;
 using FilenQ.TestSupport;
 
 return await CapacityMeasurement.RunAsync(args);
 
 /// <summary>Command-line options of the measurement.</summary>
-internal sealed record MeasurementOptions(IReadOnlyList<int> Bursts, int Rounds, int LiveConnections, int PayloadBytes, int? MinThreads)
+internal sealed record MeasurementOptions(IReadOnlyList<int> Bursts, int Rounds, int LiveConnections, int PayloadBytes, int? MinThreads, ForwardLibrary Library)
 {
 	public const string Usage =
 		"""
@@ -25,6 +22,7 @@ internal sealed record MeasurementOptions(IReadOnlyList<int> Bursts, int Rounds,
 		  --live 30                  connections held open one after another (0 skips the phase)
 		  --payload-bytes 16384      bytes each burst connection sends and must get back
 		  --min-threads N            raise the thread pool's minimum worker thread count first
+		  --library sshnet           whose local forward is measured: sshnet (SSH.NET through FilenQ.Connections) or tmds (Tmds.Ssh)
 
 		The two phases change the thread pool for each other: whatever runs second starts with the threads the first one
 		created. Run them in separate processes (--live 0 for the bursts, --bursts none for the live connections) when the
@@ -38,6 +36,7 @@ internal sealed record MeasurementOptions(IReadOnlyList<int> Bursts, int Rounds,
 		int live = 30;
 		int payload = 16 * 1024;
 		int? minThreads = null;
+		ForwardLibrary library = ForwardLibrary.SshNet;
 		options = null;
 		problem = null;
 
@@ -63,6 +62,9 @@ internal sealed record MeasurementOptions(IReadOnlyList<int> Bursts, int Rounds,
 				case "--min-threads" when TryParsePositive(value, out int parsedMin):
 					minThreads = parsedMin;
 					break;
+				case "--library" when TryParseLibrary(value, out ForwardLibrary parsedLibrary):
+					library = parsedLibrary;
+					break;
 				default:
 					problem = $"Unknown option or invalid value: {name} {value}";
 					return false;
@@ -75,7 +77,7 @@ internal sealed record MeasurementOptions(IReadOnlyList<int> Bursts, int Rounds,
 			return false;
 		}
 
-		options = new MeasurementOptions(bursts, rounds, live, payload, minThreads);
+		options = new MeasurementOptions(bursts, rounds, live, payload, minThreads, library);
 		return true;
 	}
 
@@ -84,6 +86,23 @@ internal sealed record MeasurementOptions(IReadOnlyList<int> Bursts, int Rounds,
 
 	private static bool TryParseNonNegative(string? text, out int value)
 		=> int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+
+	private static bool TryParseLibrary(string? text, out ForwardLibrary library)
+	{
+		library = default;
+
+		switch (text)
+		{
+			case "sshnet":
+				library = ForwardLibrary.SshNet;
+				return true;
+			case "tmds":
+				library = ForwardLibrary.Tmds;
+				return true;
+			default:
+				return false;
+		}
+	}
 
 	private static bool TryParseList(string? text, [NotNullWhen(true)] out List<int>? values)
 	{
@@ -174,39 +193,24 @@ internal static class CapacityMeasurement
 
 		await using SshdFixture sshd = started;
 
-		InMemoryHostKeyStore store = new();
-		await store.AddAsync(new TrustedHostKey(new HostEndpoint("127.0.0.1", sshd.Port), sshd.HostKey, DateTimeOffset.UtcNow), cancellationToken);
+		await using ForwardUnderTest forward = await ForwardUnderTest.StartAsync(options.Library, sshd, echo.Port, cancellationToken);
 
-		SshTunnelOptions tunnelOptions = new()
-		{
-			Host = "127.0.0.1",
-			Port = sshd.Port,
-			UserName = sshd.UserName,
-			Authentication = new PrivateKeyAuthentication(sshd.AuthorizedClientKeyPath),
-			HostKeys = store,
-			RemoteHost = "127.0.0.1",
-			RemotePort = echo.Port,
-			ConnectTimeout = TimeSpan.FromSeconds(10),
-		};
-
-		await using SshTunnel tunnel = await SshTunnel.StartAsync(tunnelOptions, cancellationToken);
-
-		PrintHeader(options);
+		PrintHeader(options, forward);
 
 		try
 		{
 			if (options.Bursts.Count > 0)
-				await MeasureBurstsAsync(tunnel.LocalEndPoint, options, cancellationToken);
+				await MeasureBurstsAsync(forward.LocalEndPoint, options, cancellationToken);
 
 			if (options.LiveConnections > 0)
-				await MeasureLiveConnectionsAsync(tunnel.LocalEndPoint, options.LiveConnections, cancellationToken);
+				await MeasureLiveConnectionsAsync(forward.LocalEndPoint, options.LiveConnections, cancellationToken);
 		}
 		catch (OperationCanceledException)
 		{
 			Console.WriteLine("Interrupted.");
 		}
 
-		Console.WriteLine($"Tunnel state at the end: {tunnel.State}");
+		Console.WriteLine($"Tunnel state at the end: {forward.State}");
 		return 0;
 	}
 
@@ -223,14 +227,13 @@ internal static class CapacityMeasurement
 		}
 	}
 
-	private static void PrintHeader(MeasurementOptions options)
+	private static void PrintHeader(MeasurementOptions options, ForwardUnderTest forward)
 	{
 		ThreadPool.GetMinThreads(out int minimumWorkers, out _);
-		string? sshNet = typeof(Renci.SshNet.SshClient).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
 
 		Console.WriteLine("FilenQ tunnel capacity measurement");
 		Console.WriteLine($"  system:        {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture}), {RuntimeInformation.FrameworkDescription}");
-		Console.WriteLine($"  SSH.NET:       {sshNet}");
+		Console.WriteLine($"  library:       {forward.Description}");
 		Console.WriteLine($"  processors:    {Environment.ProcessorCount}");
 		Console.WriteLine($"  thread pool:   minimum worker threads {minimumWorkers}{(options.MinThreads is null ? " (default)" : " (raised with --min-threads)")}");
 		Console.WriteLine("  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server");
@@ -271,7 +274,7 @@ internal static class CapacityMeasurement
 				roundsWithFailures += failures.Length > 0 ? 1 : 0;
 				slowest = Math.Max(slowest, elapsed);
 
-				// Let SSH.NET finish closing the previous channels before the next burst starts.
+				// Let the library finish closing the previous channels before the next burst starts.
 				await Task.Delay(TimeSpan.FromMilliseconds(750), cancellationToken);
 			}
 

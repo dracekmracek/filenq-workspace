@@ -29,6 +29,14 @@
 		<PackageVersion Include="FluentFTP" Version="55.1.0" />
 	</ItemGroup>
 
+	<!--
+		SSH library CANDIDATE, referenced ONLY by the measurement spike (spikes/FilenQ.Tunnel.Capacity); no FilenQ module ships it.
+		MIT, pre-1.0 (see docs/KNOWN_LIMITATIONS.md, E8). License verified from the package nuspec 2026-11-13.
+	-->
+	<ItemGroup>
+		<PackageVersion Include="Tmds.Ssh" Version="0.26.0" />
+	</ItemGroup>
+
 	<!--  Test tooling: same versions as the upstream repository's test projects.  -->
 	<ItemGroup>
 		<PackageVersion Include="MSTest.TestAdapter" Version="4.5.3" />

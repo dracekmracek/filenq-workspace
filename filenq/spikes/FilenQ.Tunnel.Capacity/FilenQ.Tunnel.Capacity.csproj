@@ -2,7 +2,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<!--
-		Measurement tool, not a test: how does one SshTunnel behave when many connections use it at the same time?
+		Measurement tool, not a test: how does one local forward behave when many connections use it at the same time?
+		A command-line option (see -h) chooses whose forward is measured: SSH.NET through FilenQ.Connections.SshTunnel
+		(the default) or Tmds.Ssh, the candidate of docs/KNOWN_LIMITATIONS.md (E8). Tmds.Ssh is referenced by this project only.
 		It prints what happened and never fails because of a number, so it cannot be used to turn a limitation green.
 		It needs OpenSSH (sshd and ssh-keygen) on the machine, like the integration tests, and starts a throwaway server
 		with throwaway keys on loopback. Nothing here touches a real host.
@@ -23,6 +25,10 @@
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\FilenQ.Connections\FilenQ.Connections.csproj" />
 		<ProjectReference Include="..\..\tests\FilenQ.TestSupport\FilenQ.TestSupport.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Tmds.Ssh" />
 	</ItemGroup>
 
 </Project>
