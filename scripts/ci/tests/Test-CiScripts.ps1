@@ -115,6 +115,72 @@ function Invoke-ScriptProcess {
     [pscustomobject]@{ ExitCode = $exitCode; Output = $normalized; RawOutput = $raw }
 }
 
+# Helpers for the synthetic-fixture tests. The checksums are written again here, on purpose and independently of the generator's C#:
+# a mistake in the generator's CRC-32 or Adler-32 must not be hidden by the same mistake in the check.
+$script:sha256 = [System.Security.Cryptography.SHA256]::Create()
+$script:crcTable = $null
+
+function Get-Sha256Hex {
+    param([byte[]]$Bytes)
+    return ([System.BitConverter]::ToString($script:sha256.ComputeHash($Bytes))).Replace('-', '').ToLowerInvariant()
+}
+
+function Get-Crc32 {
+    param([byte[]]$Bytes)
+    if ($null -eq $script:crcTable) {
+        $table = New-Object 'int64[]' 256
+        for ($n = 0; $n -lt 256; $n++) {
+            $c = [int64]$n
+            for ($k = 0; $k -lt 8; $k++) {
+                if (($c -band 1) -eq 1) { $c = [int64]3988292384 -bxor ($c -shr 1) } else { $c = $c -shr 1 }
+            }
+            $table[$n] = $c
+        }
+        $script:crcTable = $table
+    }
+    $crc = [int64]4294967295
+    foreach ($b in $Bytes) { $crc = $script:crcTable[[int](($crc -bxor $b) -band 255)] -bxor ($crc -shr 8) }
+    return ($crc -bxor [int64]4294967295)
+}
+
+function Get-Adler32 {
+    param([byte[]]$Bytes)
+    $a = [int64]1
+    $b = [int64]0
+    foreach ($value in $Bytes) {
+        $a = ($a + $value) % 65521
+        $b = ($b + $a) % 65521
+    }
+    return ($b * 65536 + $a)
+}
+
+function Read-FixtureManifest {
+    param([string]$Path)
+    $rows = New-Object System.Collections.Generic.List[object]
+    foreach ($line in ([System.IO.File]::ReadAllText($Path, (New-Object System.Text.UTF8Encoding($false))).Split([char]"`n"))) {
+        if ($line.Length -eq 0) { continue }
+        $fields = $line.Split([char]"`t")
+        [void]$rows.Add([pscustomobject]@{ Name = $fields[0]; Size = [int64]$fields[1]; Time = $fields[2]; Hash = $fields[3] })
+    }
+    return $rows.ToArray()
+}
+
+function Read-PngChunks {
+    param([byte[]]$Bytes)
+    $chunks = New-Object System.Collections.Generic.List[object]
+    $position = 8
+    while ($position -lt $Bytes.Length) {
+        $length = [int](([int64]$Bytes[$position] * 16777216) + ([int64]$Bytes[$position + 1] * 65536) + ([int64]$Bytes[$position + 2] * 256) + [int64]$Bytes[$position + 3])
+        $type = [System.Text.Encoding]::ASCII.GetString($Bytes, $position + 4, 4)
+        $body = New-Object byte[] $length
+        [System.Array]::Copy($Bytes, $position + 8, $body, 0, $length)
+        $stored = ([int64]$Bytes[$position + 8 + $length] * 16777216) + ([int64]$Bytes[$position + 9 + $length] * 65536) + ([int64]$Bytes[$position + 10 + $length] * 256) + [int64]$Bytes[$position + 11 + $length]
+        [void]$chunks.Add([pscustomobject]@{ Type = $type; Body = $body; Crc = $stored })
+        $position += 12 + $length
+    }
+    return $chunks.ToArray()
+}
+
 try {
     # ---------------------------------------------------------------------------------------------------------
     Test-Case 'publisher id / package family name match known Windows values' {
@@ -145,7 +211,7 @@ try {
         Assert-True (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB)) 'manifest has no UTF-8 BOM'
         Assert-True (-not ([System.Text.Encoding]::UTF8.GetString($bytes)).Contains("`r")) 'manifest uses LF only'
         $problems = Test-Sha256Sums -SumsPath $sums -BaseDirectory $dir
-        Assert-Equal 0 @($problems).Count 'untouched files verify'
+        Assert-Equal 0 (@($problems).Count) 'untouched files verify'
         [System.IO.File]::WriteAllText((Join-Path $dir 'a.txt'), 'tampered')
         $problems = @(Test-Sha256Sums -SumsPath $sums -BaseDirectory $dir)
         Assert-Equal 1 $problems.Count 'one problem after tampering'
@@ -236,7 +302,7 @@ Join-String -InputObject 'x'
 
         $good = New-TestCertificate
         $thumb = $good.Certificate.Thumbprint
-        Assert-Equal 0 @(Get-CertificateUsageProblem -Certificate $good.Certificate -ExpectedThumbprint $thumb -ExpectedSubject 'CN=Files').Count 'valid certificate has no problems'
+        Assert-Equal 0 (@(Get-CertificateUsageProblem -Certificate $good.Certificate -ExpectedThumbprint $thumb -ExpectedSubject 'CN=Files').Count) 'valid certificate has no problems'
         $problems = (Get-CertificateUsageProblem -Certificate $good.Certificate -ExpectedThumbprint ('0' * 40) -ExpectedSubject 'CN=Files') -join '|'
         Assert-True ($problems -match 'thumbprint') 'thumbprint mismatch is detected'
         $problems = (Get-CertificateUsageProblem -Certificate $good.Certificate -ExpectedThumbprint $thumb -ExpectedSubject 'CN=Other') -join '|'
@@ -300,7 +366,7 @@ Join-String -InputObject 'x'
         Assert-Equal 'https://github.com/owner/filenq-test/actions/runs/4242' $info.build.runUrl 'run URL'
         Assert-Equal 'NOT_PERFORMED' $info.verification.windowsInteractiveTest 'honest verification status'
         Assert-True ($info.verification.summary -match 'NOT TESTED') 'summary says not tested'
-        Assert-Equal 1 @($info.package.dependencies).Count 'exactly the x64 dependency is recorded'
+        Assert-Equal 1 (@($info.package.dependencies).Count) 'exactly the x64 dependency is recorded'
 
         $runDoc = [System.IO.File]::ReadAllText((Join-Path $out 'RUN_WINDOWS.md'))
         Assert-True (-not ($runDoc -match '\{\{')) 'no unreplaced placeholders in RUN_WINDOWS.md'
@@ -836,6 +902,227 @@ Join-String -InputObject 'x'
         Remove-Item -LiteralPath (Join-Path $goneRepo 'src/P/gone.cs')
         $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $goneRepo)
         Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'tracked file is missing from the working tree: src/P/gone\.cs') 'a tracked file that is gone from disk is an error naming the file'
+    }
+
+    Test-Case 'synthetic fixtures: the output is what the manifest says, valid, and identical on every run' {
+        $script = Join-Path $RepoRoot 'scripts/perf/New-SyntheticFixture.ps1'
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        # Recorded for generator version 1 and seed filenq-baseline-1. If this changes, the output changed: raise the generator version
+        # and record the new digests in docs/PERFORMANCE_BUDGET.md.
+        $goldenSmoke = '53e76372c2e5f44d8221baa52e2efc9062a82e72c142f826f8396fab713d41b2'
+
+        $a = Join-Path $tempRoot 'fx-a'
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Layout', 'Smoke', '-OutputRoot', $a)
+        Assert-Equal 0 $result.ExitCode 'the Smoke layout can be created'
+        $folder = Join-Path $a 'Smoke'
+        $manifestPath = Join-Path $a 'Smoke.manifest.tsv'
+        $jsonPath = Join-Path $a 'Smoke.fixture.json'
+        Assert-True ((Test-Path -LiteralPath $manifestPath -PathType Leaf) -and (Test-Path -LiteralPath $jsonPath -PathType Leaf)) 'the manifest and the fixture file lie beside the folder, not inside it'
+        $meta = [System.IO.File]::ReadAllText($jsonPath, $utf8) | ConvertFrom-Json
+        Assert-True ($meta.generator -ceq 'FilenQ.New-SyntheticFixture' -and $meta.generatorVersion -eq 1 -and $meta.layout -ceq 'Smoke' -and $meta.seed -ceq 'filenq-baseline-1' -and $meta.files -eq 120 -and $meta.images -eq 12) 'the fixture file names the generator, layout, seed and counts'
+        Assert-Equal $goldenSmoke $meta.manifestSha256 'the Smoke manifest digest is the one recorded for generator version 1'
+        Assert-Equal (Get-Sha256Hex ([System.IO.File]::ReadAllBytes($manifestPath))) $meta.manifestSha256 'the digest in the fixture file is the SHA-256 of the manifest file'
+
+        $items = @(Get-ChildItem -LiteralPath $folder -Force)
+        Assert-Equal 132 $items.Count 'the folder holds the 120 files and the 12 images and nothing else: manifest and JSON lie beside it, not inside'
+        Assert-Equal 0 (@($items | Where-Object { $_.PSIsContainer }).Count) 'there is no sub-folder'
+        $rows = @(Read-FixtureManifest $manifestPath)
+        Assert-Equal 132 $rows.Count 'the manifest has one line per item'
+        $ordered = $true
+        for ($i = 1; $i -lt $rows.Count; $i++) { if ([string]::CompareOrdinal($rows[$i - 1].Name, $rows[$i].Name) -ge 0) { $ordered = $false } }
+        Assert-True $ordered 'the manifest is sorted by ordinal comparison, so it does not depend on the culture of the machine'
+
+        $wrongHash = @($rows | Where-Object { (Get-Sha256Hex ([System.IO.File]::ReadAllBytes((Join-Path $folder $_.Name)))) -cne $_.Hash })
+        Assert-Equal 0 $wrongHash.Count 'every file has the SHA-256 that the manifest records'
+        $wrongSize = @($rows | Where-Object { (New-Object System.IO.FileInfo (Join-Path $folder $_.Name)).Length -ne $_.Size })
+        Assert-Equal 0 $wrongSize.Count 'every file has the size that the manifest records'
+        $wrongTime = @($rows | Where-Object { (New-Object System.IO.FileInfo (Join-Path $folder $_.Name)).LastWriteTimeUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [System.Globalization.CultureInfo]::InvariantCulture) -cne $_.Time })
+        Assert-Equal 0 $wrongTime.Count 'every file has the modification time that the manifest records'
+
+        $badName = @($rows | Where-Object { $_.Name -cnotmatch '^[^\\/:*?"<>|]+-\d{5}\.(txt|log|csv|json|xml|md|bin|dat|cfg|ini|yaml|tmp|png)$' })
+        Assert-Equal 0 $badName.Count 'names are valid on Windows and macOS and use only the planned extensions'
+        Assert-Equal 12 (@($rows | Where-Object { $_.Name -clike 'photo-*.png' }).Count) 'twelve images, named photo-NNNNN.png'
+        Assert-Equal 120 (@($rows | Where-Object { $_.Name -cnotlike '*.png' }).Count) 'the other 120 items are files with text-like extensions, so no thumbnail or preview handler is triggered'
+        Assert-True (@($rows | Where-Object { $_.Name -cmatch '[^\x00-\x7F]' }).Count -gt 0) 'some names use letters outside ASCII'
+        Assert-Equal 0 (@($rows | Where-Object { -not $_.Name.IsNormalized([System.Text.NormalizationForm]::FormC) }).Count) 'such names are in composed form, which is what both file systems keep'
+        Assert-True (@($rows | Where-Object { $_.Name -cnotlike '*.png' -and $_.Size -gt 32768 }).Count -eq 0 -and @($rows | Where-Object { $_.Name -clike '*.png' -and $_.Size -lt 100000 }).Count -eq 0) 'files are at most 32 KiB, images are real pictures (over 100 KB)'
+        Assert-True (@($rows | Where-Object { [string]::CompareOrdinal($_.Time, '2023-01-01T00:00:00Z') -lt 0 -or [string]::CompareOrdinal($_.Time, '2025-01-01T00:00:00Z') -ge 0 }).Count -eq 0) 'modification times lie in the two years from 2023-01-01'
+        Assert-True (@($rows | Select-Object -ExpandProperty Time -Unique).Count -gt 100) 'modification times differ from file to file, so sorting by date means something'
+
+        # A picture: signature, three chunks, header fields, checksums by an independent implementation, an inflating zlib stream of the right size.
+        $png = [System.IO.File]::ReadAllBytes((Join-Path $folder 'photo-00001.png'))
+        Assert-Equal '89504E470D0A1A0A' (([System.BitConverter]::ToString($png, 0, 8)).Replace('-', '')) 'an image starts with the PNG signature'
+        $chunks = @(Read-PngChunks $png)
+        Assert-Equal 'IHDR,IDAT,IEND' (($chunks | ForEach-Object { $_.Type }) -join ',') 'an image has the three chunks of a minimal PNG'
+        $header = $chunks[0].Body
+        Assert-True ($header.Length -eq 13 -and $header[2] -eq 1 -and $header[3] -eq 64 -and $header[6] -eq 0 -and $header[7] -eq 240 -and $header[8] -eq 8 -and $header[9] -eq 2) 'the header says 320 x 240 pixels, 8 bits per channel, RGB'
+        $crcWrong = @()
+        foreach ($chunk in $chunks) {
+            $covered = New-Object byte[] (4 + $chunk.Body.Length)
+            [System.Text.Encoding]::ASCII.GetBytes($chunk.Type).CopyTo($covered, 0)
+            [System.Array]::Copy($chunk.Body, 0, $covered, 4, $chunk.Body.Length)
+            if ((Get-Crc32 $covered) -ne $chunk.Crc) { $crcWrong += $chunk.Type }
+        }
+        Assert-Equal 0 $crcWrong.Count 'the CRC-32 of every chunk agrees with an independent implementation'
+        $zlib = New-Object System.IO.MemoryStream (, $chunks[1].Body)
+        [void]$zlib.Seek(2, [System.IO.SeekOrigin]::Begin)
+        $inflater = New-Object System.IO.Compression.DeflateStream($zlib, [System.IO.Compression.CompressionMode]::Decompress)
+        $raw = New-Object System.IO.MemoryStream
+        $inflater.CopyTo($raw)
+        Assert-Equal (240 * (1 + 320 * 3)) $raw.Length 'the zlib stream inflates to 240 rows of a filter byte and 320 RGB pixels'
+        $body = $chunks[1].Body
+        $storedAdler = ([int64]$body[$body.Length - 4] * 16777216) + ([int64]$body[$body.Length - 3] * 65536) + ([int64]$body[$body.Length - 2] * 256) + [int64]$body[$body.Length - 1]
+        Assert-Equal (Get-Adler32 $raw.ToArray()) $storedAdler 'the Adler-32 at the end of the zlib stream agrees with an independent implementation'
+
+        # The same input everywhere: a second run, even into another place, writes the same bytes.
+        $b = Join-Path $tempRoot 'fx-b'
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Layout', 'Smoke', '-OutputRoot', $b)
+        Assert-Equal 0 $result.ExitCode 'a second run succeeds'
+        Assert-Equal (Get-Sha256Hex ([System.IO.File]::ReadAllBytes($manifestPath))) (Get-Sha256Hex ([System.IO.File]::ReadAllBytes((Join-Path $b 'Smoke.manifest.tsv')))) 'the second run writes a byte-identical manifest'
+        Assert-Equal ([System.IO.File]::ReadAllText($jsonPath)) ([System.IO.File]::ReadAllText((Join-Path $b 'Smoke.fixture.json'))) 'and an identical fixture file'
+        $differs = @($rows | Where-Object { (Get-Sha256Hex ([System.IO.File]::ReadAllBytes((Join-Path (Join-Path $b 'Smoke') $_.Name)))) -cne $_.Hash })
+        Assert-Equal 0 $differs.Count 'every file of the second run has the hash that the first run recorded'
+
+        $c = Join-Path $tempRoot 'fx-c'
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Layout', 'Smoke', '-OutputRoot', $c, '-Seed', 'other-seed')
+        $metaC = [System.IO.File]::ReadAllText((Join-Path $c 'Smoke.fixture.json'), $utf8) | ConvertFrom-Json
+        Assert-True ($result.ExitCode -eq 0 -and $metaC.seed -ceq 'other-seed' -and $metaC.manifestSha256 -cne $goldenSmoke) 'another seed gives another fixture, and the fixture file records the seed'
+        $namesC = @((Read-FixtureManifest (Join-Path $c 'Smoke.manifest.tsv')) | ForEach-Object { $_.Name })
+        $namesA = @($rows | ForEach-Object { $_.Name })
+        Assert-True (@(Compare-Object $namesA $namesC).Count -gt 0) 'and different names'
+    }
+
+    Test-Case 'synthetic fixtures: verify mode reports every kind of change and nothing else' {
+        $script = Join-Path $RepoRoot 'scripts/perf/New-SyntheticFixture.ps1'
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        $root = Join-Path $tempRoot 'fx-verify'
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Layout', 'Smoke', '-OutputRoot', $root)
+        Assert-Equal 0 $result.ExitCode 'the fixture to be verified can be created'
+        $folder = Join-Path $root 'Smoke'
+        $manifestPath = Join-Path $root 'Smoke.manifest.tsv'
+        $jsonPath = Join-Path $root 'Smoke.fixture.json'
+        $verify = @('-Layout', 'Smoke', '-OutputRoot', $root, '-Verify')
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments $verify
+        Assert-True ($result.ExitCode -eq 0 -and $result.Output -match 'matches its manifest: 132 file\(s\)') 'an untouched fixture verifies'
+
+        # Victims with plain ASCII names (the child process may print other characters differently) and some content.
+        $rows = @(Read-FixtureManifest $manifestPath)
+        $victims = @($rows | Where-Object { $_.Size -gt 0 -and $_.Name -cmatch '^[\x00-\x7F]+$' -and $_.Name -cnotlike '*.png' })
+        $content = $victims[0].Name; $time = $victims[1].Name; $gone = $victims[2].Name; $grown = $victims[3].Name
+        $path = Join-Path $folder $content
+        $stamp = (Get-Item -LiteralPath $path).LastWriteTimeUtc
+        $bytes = [System.IO.File]::ReadAllBytes($path)
+        $bytes[0] = [byte](($bytes[0] + 1) % 256)
+        [System.IO.File]::WriteAllBytes($path, $bytes)
+        [System.IO.File]::SetLastWriteTimeUtc($path, $stamp)                       # same size, same time, one byte different
+        [System.IO.File]::SetLastWriteTimeUtc((Join-Path $folder $time), (New-Object System.DateTime 2020, 1, 1, 0, 0, 0, ([System.DateTimeKind]::Utc)))
+        Remove-Item -LiteralPath (Join-Path $folder $gone)
+        $path = Join-Path $folder $grown
+        $stamp = (Get-Item -LiteralPath $path).LastWriteTimeUtc
+        $bytes = [System.IO.File]::ReadAllBytes($path)
+        [System.IO.File]::WriteAllBytes($path, ($bytes + [byte]7))
+        [System.IO.File]::SetLastWriteTimeUtc($path, $stamp)                       # one byte longer, same time
+        [System.IO.File]::WriteAllText((Join-Path $folder 'stray.txt'), 'x')
+        New-Item -ItemType Directory -Path (Join-Path $folder 'subfolder') | Out-Null
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments $verify
+        Assert-Equal 1 $result.ExitCode 'a changed fixture fails verification'
+        $report = $result.RawOutput
+        Assert-True ($report -match ('(?m)content differs: ' + [regex]::Escape($content))) 'a changed byte is found even when size and time are unchanged'
+        Assert-True ($report -match ('(?m)modification time differs: ' + [regex]::Escape($time))) 'a changed modification time is found'
+        Assert-True ($report -match ('(?m)missing file: ' + [regex]::Escape($gone))) 'a missing file is found'
+        Assert-True ($report -match ('(?m)size differs: ' + [regex]::Escape($grown))) 'a changed size is found'
+        Assert-True ($report -match '(?m)extra file: stray\.txt') 'an extra file is found'
+        Assert-True ($report -match '(?m)unexpected folder: subfolder') 'an unexpected sub-folder is found'
+        Assert-True ($report -match '6 problem\(s\) found') 'all six problems are counted, none hidden by the first'
+
+        # -Force replaces a fixture that the script itself made, and nothing else is left over.
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Layout', 'Smoke', '-OutputRoot', $root, '-Force')
+        Assert-Equal 0 $result.ExitCode '-Force regenerates a changed fixture of its own'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $folder 'stray.txt')) -and -not (Test-Path -LiteralPath (Join-Path $folder 'subfolder'))) 'the stray file and folder are gone'
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments $verify
+        Assert-Equal 0 $result.ExitCode 'the regenerated fixture verifies again'
+
+        # The manifest and the fixture file are checked too.
+        $manifestBytes = [System.IO.File]::ReadAllBytes($manifestPath)
+        $edited = [byte[]]$manifestBytes.Clone()
+        $edited[$edited.Length - 3] = [byte](($edited[$edited.Length - 3] + 1) % 256)   # inside the hash of the last line
+        [System.IO.File]::WriteAllBytes($manifestPath, $edited)
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments $verify
+        Assert-True ($result.ExitCode -eq 1 -and $result.Output -match 'does not match the digest stored in the fixture file') 'an edited manifest is detected through its digest'
+        [System.IO.File]::WriteAllBytes($manifestPath, $manifestBytes)
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments $verify
+        Assert-Equal 0 $result.ExitCode 'the restored manifest verifies again'
+
+        $jsonText = [System.IO.File]::ReadAllText($jsonPath, $utf8)
+        Remove-Item -LiteralPath $jsonPath
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments $verify
+        Assert-True ($result.ExitCode -eq 1 -and $result.Output -match 'missing:') 'a missing fixture file is a failure, not a pass'
+        [System.IO.File]::WriteAllText($jsonPath, 'not json at all', $utf8)
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments $verify
+        Assert-True ($result.ExitCode -eq 1 -and $result.Output -match 'cannot be read') 'an unreadable fixture file is reported as a problem'
+        [System.IO.File]::WriteAllText($jsonPath, $jsonText, $utf8)
+    }
+
+    Test-Case 'synthetic fixtures: refuse what they must not touch' {
+        $script = Join-Path $RepoRoot 'scripts/perf/New-SyntheticFixture.ps1'
+        $create = { param([string]$Root, [string[]]$More) Invoke-ScriptProcess -ScriptPath $script -Arguments (@('-Layout', 'Smoke', '-OutputRoot', $Root) + $More) }
+
+        # A folder that is not empty and not ours: never modified, with or without -Force.
+        $d = Join-Path $tempRoot 'fx-d'
+        New-Item -ItemType Directory -Force -Path (Join-Path $d 'Smoke') | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $d 'Smoke/keep.txt'), 'precious')
+        $result = & $create $d @()
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'is not empty') 'an existing folder with content is refused'
+        $result = & $create $d @('-Force')
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'does not say that') '-Force does not delete a folder that the script did not make'
+        Assert-True (([System.IO.File]::ReadAllText((Join-Path $d 'Smoke/keep.txt')) -ceq 'precious') -and (@(Get-ChildItem -LiteralPath (Join-Path $d 'Smoke') -Force).Count -eq 1)) 'the content of that folder is untouched'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $d 'Smoke.manifest.tsv')) -and -not (Test-Path -LiteralPath (Join-Path $d 'Smoke.fixture.json'))) 'and no manifest or fixture file was written'
+
+        # A fixture file that names another generator, or cannot be read, does not make the folder ours either.
+        foreach ($foreign in @('{ "generator": "somebody-else" }', 'not json at all')) {
+            [System.IO.File]::WriteAllText((Join-Path $d 'Smoke.fixture.json'), $foreign)
+            $result = & $create $d @('-Force')
+            Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'does not say that') ("-Force refuses when the fixture file says: $foreign")
+        }
+        Assert-True (([System.IO.File]::ReadAllText((Join-Path $d 'Smoke/keep.txt')) -ceq 'precious') -and (@(Get-ChildItem -LiteralPath (Join-Path $d 'Smoke') -Force).Count -eq 1)) 'the folder is still untouched after those refusals'
+
+        # A manifest that somebody else wrote.
+        $e = Join-Path $tempRoot 'fx-e'
+        New-Item -ItemType Directory -Force -Path $e | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $e 'Smoke.manifest.tsv'), 'somebody else')
+        $result = & $create $e @()
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'was not made by this script') 'a manifest of unknown origin is not overwritten'
+        Assert-True (([System.IO.File]::ReadAllText((Join-Path $e 'Smoke.manifest.tsv')) -ceq 'somebody else') -and -not (Test-Path -LiteralPath (Join-Path $e 'Smoke'))) 'it is intact and no folder was created'
+
+        # An existing empty folder is fine.
+        $f = Join-Path $tempRoot 'fx-f'
+        New-Item -ItemType Directory -Force -Path (Join-Path $f 'Smoke') | Out-Null
+        $result = & $create $f @()
+        Assert-True ($result.ExitCode -eq 0 -and @(Get-ChildItem -LiteralPath (Join-Path $f 'Smoke') -Force).Count -eq 132) 'an empty folder is filled'
+
+        # Not a file system root, and arguments that are validated.
+        $result = & $create ([System.IO.Path]::GetPathRoot($tempRoot)) @()
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'root of a file system') 'the root of a file system is refused as an output root'
+        $result = & $create (Join-Path $tempRoot 'fx-g') @('-Seed', 'bad seed!')
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'Seed') 'a seed with spaces or punctuation is refused'
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Layout', 'Huge', '-OutputRoot', (Join-Path $tempRoot 'fx-g'))
+        Assert-True ($result.ExitCode -ne 0 -and -not (Test-Path -LiteralPath (Join-Path $tempRoot 'fx-g'))) 'an unknown layout is refused and nothing is created'
+
+        # A link where the folder should be is not followed and not deleted through.
+        if ($env:OS -eq 'Windows_NT') { Write-Host '    (running on Windows: the link case needs privileges and is skipped)'; return }
+        $h = Join-Path $tempRoot 'fx-h'
+        $result = & $create $h @()
+        Assert-Equal 0 $result.ExitCode 'a fixture for the link case can be created'
+        $elsewhere = Join-Path $tempRoot 'fx-elsewhere'
+        New-Item -ItemType Directory -Force -Path $elsewhere | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $elsewhere 'canary.txt'), 'alive')
+        Remove-Item -LiteralPath (Join-Path $h 'Smoke') -Recurse -Force
+        New-Item -ItemType SymbolicLink -Path (Join-Path $h 'Smoke') -Target $elsewhere | Out-Null
+        $result = & $create $h @('-Force')
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'is a link') '-Force refuses to work through a link'
+        Assert-True (([System.IO.File]::ReadAllText((Join-Path $elsewhere 'canary.txt')) -ceq 'alive')) 'what the link points to is untouched'
     }
 
     Test-Case 'Windows-only scripts refuse to run elsewhere (and say why)' {

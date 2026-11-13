@@ -16,7 +16,7 @@ This is a syntax check. It does NOT prove the scripts behave correctly on Window
 [CmdletBinding()]
 param(
     [string]$Root = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
-    [string[]]$Compat51Path = @('scripts/windows/Install-FilenQTest.ps1', 'scripts/windows/Uninstall-FilenQTest.ps1', 'scripts/ci/FilenQ.CI.Common.ps1')
+    [string[]]$Compat51Path = @('scripts/windows/Install-FilenQTest.ps1', 'scripts/windows/Uninstall-FilenQTest.ps1', 'scripts/ci/FilenQ.CI.Common.ps1', 'scripts/perf/New-SyntheticFixture.ps1')
 )
 
 $ErrorActionPreference = 'Stop'
