@@ -1,0 +1,35 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using Microsoft.Extensions.Logging;
+
+namespace FilenQ.Sql.PostgreSql;
+
+/// <summary>
+/// Log messages. Never logged: passwords, connection strings, SQL text, parameter values and server error messages,
+/// all of which can contain secrets or user data. Only identifiers, counts and SQLSTATE codes are recorded.
+/// </summary>
+internal static partial class PostgreSqlLog
+{
+	[LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "PostgreSQL session created for {Target} (TLS verify-full, writes allowed: {WritesAllowed})")]
+	public static partial void SessionCreated(ILogger logger, PostgreSqlConnectionOptions target, bool writesAllowed);
+
+	[LoggerMessage(EventId = 2, Level = LogLevel.Information, Message = "PostgreSQL connection established to {Target} (server {ServerVersion}, TLS {TlsProtocol})")]
+	public static partial void Connected(ILogger logger, PostgreSqlConnectionOptions target, string serverVersion, string? tlsProtocol);
+
+	[LoggerMessage(EventId = 3, Level = LogLevel.Debug, Message = "Query finished: {ResultSets} result set(s), {Rows} row(s) kept, truncated: {Truncated}, {ElapsedMilliseconds} ms")]
+	public static partial void QueryFinished(ILogger logger, int resultSets, long rows, bool truncated, long elapsedMilliseconds);
+
+	[LoggerMessage(EventId = 4, Level = LogLevel.Warning, Message = "PostgreSQL operation failed: {Reason}, SQLSTATE {SqlState}")]
+	public static partial void OperationFailed(ILogger logger, PostgreSqlFailureReason reason, string? sqlState);
+
+	[LoggerMessage(EventId = 5, Level = LogLevel.Debug, Message = "Row limit reached; canceling the rest of the query instead of downloading it")]
+	public static partial void TruncatedAndCanceled(ILogger logger);
+
+	[LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "PostgreSQL session closed")]
+	public static partial void SessionClosed(ILogger logger);
+
+	/// <summary>Raised after the reader is open and before its first row is read. Tests rely on this exact position and on the event name.</summary>
+	[LoggerMessage(EventId = 7, Level = LogLevel.Debug, Message = "Reading result set {Index}")]
+	public static partial void ReadingResultSet(ILogger logger, int index);
+
+}

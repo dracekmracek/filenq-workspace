@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/FilenQ.Connections/FilenQ.Connections.csproj" />
+    <Project Path="src/FilenQ.Sql.PostgreSql/FilenQ.Sql.PostgreSql.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj" />
+    <Project Path="tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj" />
     <Project Path="tests/FilenQ.TestSupport/FilenQ.TestSupport.csproj" />
   </Folder>
 </Solution>
