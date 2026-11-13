@@ -8,6 +8,9 @@
 #   windows  build, the tests that need no server, a NativeAOT publish with a warning gate and a startup smoke test of the
 #            native binary. The sshd and PostgreSQL fixtures have NOT been ported to Windows, so no server-based test runs there.
 #
+# FilenQ.Profiles.Tests needs no server and runs on both: its file tests (atomic replace, exclusive lock, readers during a write)
+# are the first evidence of how the profile store behaves on Windows, where the file system semantics differ from Unix.
+#
 # STATUS: authored and linted, never run on GitHub. What a green run proves, and what it does not, is written down in
 # docs/IMPLEMENTATION_STATUS.md. In short: green linux = the managed code works against real OpenSSH/PostgreSQL on Ubuntu;
 # green windows = it builds, server-free tests pass and NativeAOT compiles cleanly on Windows. Neither proves SSH or PostgreSQL
@@ -53,6 +56,7 @@ env:
   FILENQ_PROBE_PROJECT: filenq/spikes/FilenQ.NativeAot.Probe/FilenQ.NativeAot.Probe.csproj
   FILENQ_CONNECTIONS_TESTS: filenq/tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj
   FILENQ_POSTGRESQL_TESTS: filenq/tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj
+  FILENQ_PROFILES_TESTS: filenq/tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj
   FILENQ_UPSTREAM_TESTS: filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj
 
 jobs:
@@ -127,9 +131,17 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_UPSTREAM_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.UpstreamCharacterization.Tests.trx --results-directory "$RESULTS_DIR/upstream"
 
+      - name: Test - FilenQ.Profiles (profile store - atomic writes, lock, backup, migration, validation)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project "$FILENQ_PROFILES_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Profiles.Tests.trx --results-directory "$RESULTS_DIR/profiles"
+
       - name: Gate - every test must have run, none may be skipped
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR" -Title 'FilenQ libraries on Linux' -FailOnNotExecuted
+
+      - name: Gate - the profile store tests must all have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/profiles" -Title 'FilenQ.Profiles on Linux' -FailOnNotExecuted
 
       # Own directory and own strict gate: these tests read the repository, and an inconclusive result ("tree not found")
       # must fail here instead of being tolerated like the unported-fixture cases on Windows.
@@ -199,6 +211,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_UPSTREAM_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.UpstreamCharacterization.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'upstream')
 
+      - name: Test - FilenQ.Profiles (profile store; shows how the file semantics behave on Windows)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project $env:FILENQ_PROFILES_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Profiles.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'profiles')
+
       - name: Publish the NativeAOT probe (win-x64)
         id: aot
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -236,6 +252,12 @@ jobs:
       - name: Gate - the upstream tripwires must all have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'upstream') -Title 'Upstream characterization on Windows' -FailOnNotExecuted
+
+      - name: Gate - the profile store tests that ran must pass, and what was not executed is stated
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          $explanation = 'The test of Unix file modes is not applicable on Windows and reports itself as inconclusive there; the profile file inherits the permissions of the data folder. Every other test of the profile store must run.'
+          ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'profiles') -Title 'FilenQ.Profiles on Windows' -NotExecutedExplanation $explanation
 
       - name: Lock files must be unchanged by the build
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

@@ -37,8 +37,11 @@
 		<OutputType>Exe</OutputType>
 		<EnableMSTestRunner>true</EnableMSTestRunner>
 		<GenerateDocumentationFile>false</GenerateDocumentationFile>
-		<!--  Descriptive snake_case test names are intentional; the rule stays enforced for production code.  -->
-		<NoWarn>$(NoWarn);CA1707</NoWarn>
+		<!--
+			Descriptive snake_case test names are intentional (CA1707), and an assertion with a literal expected array runs once, not in a hot
+			path (CA1861); both rules stay enforced for production code.
+		-->
+		<NoWarn>$(NoWarn);CA1707;CA1861</NoWarn>
 	</PropertyGroup>
 
 	<ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">

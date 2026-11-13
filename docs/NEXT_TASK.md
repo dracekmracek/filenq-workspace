@@ -52,7 +52,11 @@ Fix what the runs reveal, root cause first, never with `continue-on-error`, and 
 Slices in order; each is real code, compile-checked as far as the platform allows, and labeled by what was and was not run. The state of each is in `docs/IMPLEMENTATION_STATUS.md`.
 
 1. **Done (2026-11-13):** a dev harness that compiles the C# of `src/Files.App` on macOS without the XAML compiler and compares the errors with the tracked baseline, so that changes to upstream-owned files get a semantic check (`scripts/dev/Invoke-SemanticCheck.ps1`; how it works, what it cannot see and the evidence: `docs/WINDOWS_BUILD_AND_TEST.md`, section 7, and `docs/TEST_MATRIX.md`). **Run it before every commit that touches `src/Files.App`**; it checks no `.xaml`, so FilenQ UI is written in C# where that is practical.
-2. M1: host profiles (a new library, `FilenQ.Profiles`, under `filenq/src`), a secret store for Windows, a workspace tab kind in `Files.App` with the serialization and sidebar fixes of `docs/ARCHITECTURE.md`, 2.4, and a host-profile tile.
+2. M1, in slices:
+   1. **Done (2026-11-13):** the host profile library `FilenQ.Profiles` under `filenq/src`: model, validation, a versioned store with atomic writes, the secret-reference contract and an in-memory secret store for tests. 208 test results on macOS, six deliberately introduced defects caught; never built on Windows (`docs/ARCHITECTURE.md`, 2.3; `docs/TEST_MATRIX.md`, section 2; `docs/KNOWN_LIMITATIONS.md`, D6).
+   2. **Next:** the secret store for Windows behind `ISecretStore` (Credential Manager or a DPAPI-protected store; the choice gets its own decision record first, `docs/SECURITY_MODEL.md`, F2), in a project that targets Windows and is compile-checked on macOS with the Windows targeting pack. `UNCOMPILED` for Windows until a CI run has built it.
+   3. A workspace tab kind in `Files.App` with the serialization and sidebar fixes of `docs/ARCHITECTURE.md`, 2.4. This is the first edit of upstream-owned files: it is listed in `UPSTREAM.md`, is small and switchable, and passes the semantic check of item 1.
+   4. A host-profile tile in that tab, written in C# so that the semantic check sees it.
 3. M2: the SFTP provider on `SSH.NET` (modern algorithms by default, legacy as an opt-in, `.ppk` keys, host-key policy), then its storage adapter, site manager, transfers and remote edit.
 4. Later: key generator and permission editor in the details pane, terminal, SQL editor and MSSQL, RDP host, monitoring and network tools (`docs/IMPLEMENTATION_ROADMAP.md`).
 

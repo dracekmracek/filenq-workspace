@@ -86,7 +86,7 @@ because **nothing has been built or tested on Windows**. "Library, macOS tests" 
 | :--- | :--- | :--- | :-: |
 | Tool tabs that are not explorers (serialization, tear-off, sidebar tolerance) | only the explorer page implements the tab-content contract | NOT STARTED; design only | M1 |
 | Four tiles on screen, connected to one host, saved locally | absent | NOT STARTED; design only; the explorer-in-a-tile question is open | M1 |
-| Host profiles and layout presets | absent | NOT STARTED | M1 |
+| Host profiles and layout presets | absent | IN PROGRESS: the model, the validation and a versioned, atomically written store exist as a library with 208 test results on macOS (`docs/ARCHITECTURE.md`, 2.3); no user interface, no secret store for Windows (only an in-memory one for tests), a layout is only a stored key; never built on Windows | M1 |
 | Persisted settings, workspaces and history | the explorer persists its own settings and tab session | inherited; FilenQ storage not started | M1 |
 
 ## Platform and delivery

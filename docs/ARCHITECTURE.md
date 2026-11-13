@@ -174,7 +174,7 @@ Details and consequences: `docs/SECURITY_MODEL.md`.
 | D1 | Stay on upstream C# / .NET / WinUI 3 and merge deliberately; no rewrite | **provisional** | `docs/DECISIONS/ADR-001-framework.md`. Contingent on a real Windows build and on the tab and RDP spikes |
 | D2 | FilenQ code lives under `filenq/` with its own build configuration, targets plain `net10.0`, uses no Windows API and no WinUI type | **decided, implemented** | no P/Invoke and no Windows or WinUI namespace in `filenq/src`, target framework `net10.0` (`filenq/Directory.Build.props:12`). Built and tested on **macOS only**; the Linux and Windows jobs exist in `.github/workflows/filenq-ci.yml` and have never run |
 | D3 | Remote file providers implement `BaseStorageFolder` / `BaseStorageFile`, the seam the folder view really uses; FTP is the template | **DESIGN, UNVERIFIED** | 1.4. Needs a Windows compile; the OwlCore `IFolder` model does not drive the view |
-| D4 | Credentials go to an OS secret store, never to settings, SQLite, logs or an in-memory static dictionary | **requirement; mechanism undecided** | the audit found one vault use (Git, `PasswordVault`); Credential Manager vs DPAPI is a later ADR |
+| D4 | Credentials go to an OS secret store, never to settings, SQLite, logs or an in-memory static dictionary | **requirement; contract written, mechanism undecided** | the audit found one vault use (Git, `PasswordVault`); Credential Manager vs DPAPI is a later ADR. The contract exists: `ISecretStore` and `SecretRef` in `FilenQ.Profiles` (2.3); the only implementation is in memory, for tests |
 | D5 | Sessions (SSH, SQL, terminals) run in the UI process, async and cancellable; an out-of-process helper is added only if the RDP or thread-affinity spike demands it | **DESIGN** | the server project shows the packaging route and its constraints (NativeAOT, WinRT component) |
 | D6 | No telemetry in any FilenQ build | **requirement** | Sentry must be removed or hard-disabled before any non-`Dev` identity ships |
 
@@ -186,16 +186,18 @@ Files.App (upstream-owned, changed as little as possible)              WinUI, Wi
         +-- FilenQ libraries  (net10.0, no Windows API, no UI type)
               FilenQ.Connections        SSH tunnel, host-key policy         implemented, tested on macOS
               FilenQ.Sql.PostgreSql     verified-TLS PostgreSQL session      implemented, tested on macOS
-              (future) credentials, file providers (SFTP/FTP), terminal,
+              FilenQ.Profiles           host profiles, secret references,   implemented, tested on macOS
+                                        versioned store
+              (future) Windows secret store, file providers (SFTP/FTP), terminal,
                        monitoring; the RDP host (Windows only by nature)
 ```
 
 A library never references WinUI, never reaches for `Application.Current`, and never writes to a UI collection. Adapters translate between library objects and view models;
 that is also where bounded results reach the UI thread.
 
-### 2.3 What the two implemented libraries guarantee (OBSERVED, run)
+### 2.3 What the three implemented libraries guarantee (OBSERVED, run)
 
-Shown by tests that ran on macOS against a real OpenSSH `sshd` and a real PostgreSQL 17 started per test. Counts and commands are in `docs/IMPLEMENTATION_STATUS.md`.
+Shown by tests that ran on macOS: the first two against a real OpenSSH `sshd` and a real PostgreSQL 17 started per test, the third against the local file system. Counts and commands are in `docs/IMPLEMENTATION_STATUS.md`.
 None of it ran on Windows or on a CI runner.
 
 * **`FilenQ.Connections`.** `SshTunnel` (`filenq/src/FilenQ.Connections/Ssh/SshTunnel.cs:49`) is a local forward with an explicit state machine (`SshTunnelState`). It listens on **loopback by default**; any
@@ -211,6 +213,21 @@ None of it ran on Windows or on a CI runner.
   (`QueryLimits`, `filenq/src/FilenQ.Sql.PostgreSql/QueryLimits.cs:9`). Cancelling a query, closing the tunnel, or disposing the session stops the statement on the server.
   `PostgreSqlTlsTrust` (`filenq/src/FilenQ.Sql.PostgreSql/PostgreSqlTlsTrust.cs:16`) offers `CustomRoots`, tested, and `SystemStore`, which has **no positive-path test** and,
   because it defers to Npgsql, lets `PGSSLROOTCERT` or `~/.postgresql/root.crt` replace the operating-system roots (documented in that file). The read-only default is a convenience, not a security boundary (test `The_read_only_guard_is_not_a_security_boundary`).
+* **`FilenQ.Profiles`.** A `HostProfile` (`filenq/src/FilenQ.Profiles/HostProfile.cs:26`) holds the name, address, environment (development, test, production), labels, notes, default folder, a layout key and typed endpoints:
+  SSH, RDP, PostgreSQL and SQL Server (`filenq/src/FilenQ.Profiles/Endpoints/ProfileEndpoint.cs:21`, written with a `kind` discriminator). **A profile cannot hold a secret.** Every password or passphrase field is a `SecretRef`
+  (`filenq/src/FilenQ.Profiles/Secrets/SecretRef.cs:27`: profile, endpoint and purpose, written as a text key of the fixed prefix "filenq", the two identities and the purpose, separated by slashes), the value lives behind `ISecretStore`
+  (`filenq/src/FilenQ.Profiles/Secrets/ISecretStore.cs:11`), and the validator refuses a reference that names another endpoint, so that one endpoint cannot be made to read another's secret. The only store implemented is in memory, for tests.
+  The legacy SSH algorithms are a per-endpoint set of flags (`LegacySshAlgorithms`, default none): the data model of the owner's requirement that legacy servers stay reachable by explicit, visible opt-in. **Nothing reads the flags yet:** the SSH library does not use them.
+  `ProfileValidator` (`filenq/src/FilenQ.Profiles/Validation/ProfileValidator.cs:14`) returns every problem of a profile or of the whole set (unique identities and names, jump host and tunnel references that must exist and be SSH, no cycles, at most five jump hosts), and
+  `ProfileLimits` bounds every list and text. `HostAddress` (`filenq/src/FilenQ.Profiles/Validation/HostAddress.cs:23`) writes an address in one canonical form and is stricter than the platform's parser on purpose: `1.2.3` and `010.1.1.1` are refused because
+  a person and a resolver would read them as different hosts.
+  `ProfileStore` (`filenq/src/FilenQ.Profiles/Storage/ProfileStore.cs:31`) keeps the profiles in one JSON file. A change is validated as a whole, written to a temporary file, flushed and moved over the real file, with the previous file kept as a backup (`WriteDocumentAsync`, `:317`);
+  an update made from an older copy of a profile is a conflict, not a merge; a second window is kept out by an exclusive lock on a sidecar file (`AcquireFileLockAsync`, `:449`) and a change is applied to what is on disk after the lock is taken. A file that cannot be read or that a newer version wrote is **never overwritten**:
+  the store reports it, refuses changes, and offers only to move it aside under a new name (`StartFreshAsync`) or to restore the backup. A migration runs in memory and the file is replaced by the next write, which first keeps the old file once. Logs carry counts and states, never a name, address, label, note or path.
+  The project sets `IsAotCompatible`, so the analyzers check it for trim and AOT problems (the build has none); it is not part of the NativeAOT probe, so no native binary has run it.
+  Tests: 208 results from 110 test methods, including a reader that polls while another store keeps writing (it fails when the write is not atomic), concurrent adds through four stores, and a mutation check of six defects (`docs/TEST_MATRIX.md`, section 2).
+  **Not shown:** anything on Windows, where rename-over, sharing modes and the exclusive lock behave differently from Unix (the tests are in the Windows job of `.github/workflows/filenq-ci.yml`, which has never run); a crash or power loss in the middle of a write (the sequence is argued, not tested); a profile file on a network share or a synchronized folder;
+  encryption of the file (it is plain JSON, protected only by the permissions of the user's data folder, and it describes the infrastructure, `docs/SECURITY_MODEL.md`, section 1).
 * **NativeAOT.** `filenq/spikes/FilenQ.NativeAot.Probe` publishes both libraries as a native binary that runs the tunnel and the verified-TLS chain against real servers, with zero trim or AOT warnings
   for the reached code (observed on macOS arm64 only). Because upstream's main app is ReadyToRun, the point is not "Files requires it" but "FilenQ must not lower the AOT-compatibility bar and may run
   in a NativeAOT helper".
