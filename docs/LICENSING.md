@@ -106,14 +106,33 @@ The 22 without an SPDX expression, with what was found:
 
 | Package | Declared | What it means here |
 | :--- | :--- | :--- |
-| 11 packages `Microsoft.WindowsAppSDK`, `.Base`, `.Foundation`, `.InteractiveExperiences`, `.WinUI`, `.Runtime`, `.AI`, `.ML`, `.DWrite`, `.Search`, `.Widgets`, plus `Microsoft.Windows.AI.MachineLearning` | `license.txt` whose first line is "MICROSOFT SOFTWARE LICENSE TERMS" | **Microsoft software license terms, not an open-source license.** Whether and how an app may redistribute these is governed by those terms, which were **not read in full**. `Microsoft.WindowsAppSDK.ML`, `.Widgets` and `Microsoft.Windows.AI.MachineLearning` are *direct* dependencies of `Files.App`; for a file manager their purpose is unclear and they are a candidate for a dependency review (size and license surface) |
+| 11 packages `Microsoft.WindowsAppSDK`, `.Base`, `.Foundation`, `.InteractiveExperiences`, `.WinUI`, `.Runtime`, `.AI`, `.ML`, `.DWrite`, `.Search`, `.Widgets`, plus `Microsoft.Windows.AI.MachineLearning` | `license.txt` whose first line is "MICROSOFT SOFTWARE LICENSE TERMS" | **Microsoft software license terms, not an open-source license.** Read in full on 2026-11-13; the clauses that matter for redistribution are summarized in section 4.1. `Microsoft.WindowsAppSDK.ML`, `.Widgets` and `Microsoft.Windows.AI.MachineLearning` are direct references of `Files.App`, but with `ExcludeAssets="all"` (`src/Files.App/Files.App.csproj:156-158`), so their files should not reach the app; this was read from the project file and **not checked in a built package** |
 | `Microsoft.Windows.SDK.BuildTools.MSIX`, `Microsoft.Windows.SDK.BuildTools` | `sdk_license.txt` (Microsoft software license terms) / URL `https://aka.ms/WinSDKLicenseURL` | build-time tools; not redistributed in the app. Terms not read |
-| `LibGit2Sharp.NativeBinaries` | `libgit2\libgit2.license.txt` | **libgit2 is GPL version 2 only, with a linking exception** that allows linking the compiled library into other programs and distributing the combination "without any restriction coming from the use of this file" (read from the first 22 lines of the shipped file). The rest of the file, which may list bundled components, was not read |
+| `LibGit2Sharp.NativeBinaries` | `libgit2\libgit2.license.txt` | **libgit2 is GPL version 2 only, with a linking exception** that allows linking the compiled library into other programs and distributing the combination "without any restriction coming from the use of this file" (lines 1 to 22 of the shipped file). **The whole file (1483 lines) was read on 2026-11-13**: after the GPL text it reproduces the licenses of 17 bundled components: zlib, Clar (ISC), PCRE2 (BSD with its own notes), the winhttp definition files (**LGPL-2.1**), SHA-1 collision detection (MIT), wildmatch (BSD), OpenSSL headers (OpenSSL and SSLeay licenses), xoroshiro256** (public domain), RFC 6234 (IETF Trust BSD), an Android function (BSD), ntlmclient (MIT), Team Explorer Everywhere (Microsoft), LLVM (University of Illinois), Unicode Inc., sheredom/utf8.h (public domain), RFC 1320 (RSA Data Security) and llhttp (MIT). A distribution of that native library must carry the file whole |
 | `SevenZipSharp` (direct) | nothing in a `license` element; the `copyright` element says "Markovtsev Vadim 2009, 2010, licensed under LGPLv3" | **LGPL-3.0 as stated in the nuspec text.** This is a package built by upstream and committed to the local feed (section 5) |
-| `Microsoft.Graphics.Win2D` (direct) | URL only, pointing to a 2014 Microsoft EULA page | the package metadata names an EULA; the license of the Win2D source itself was not checked. Treat as unclear |
-| `Microsoft.Web.WebView2` | `LICENSE.txt`, first line "Copyright (C) Microsoft Corporation. All rights reserved." | terms not read beyond the first line |
-| `MessageFormat` (direct) | nothing declared | the nuspec names the repository `github.com/jeffijoe/messageformat.net`; its license cannot be verified from the package |
-| `LibGit2Sharp` (direct), `Microsoft.Windows.CsWinRT` (direct), `OwlCore.Storage` | license files whose first line says MIT | MIT by the first line; the texts were not read in full |
+| `Microsoft.Graphics.Win2D` 1.4.0 (direct) | URL only (`http://www.microsoft.com/web/webpi/eula/eula_win2d_10012014.htm`), and the nuspec requires license acceptance | on 2026-11-13 that address redirected to an unrelated Microsoft Learn page, so **the EULA that the package names cannot be read**. The source repository `microsoft/Win2D` carries an MIT license ("Copyright (c) Microsoft Corporation", `LICENSE.txt` on its default branch; GitHub's detector calls it "Other"). Which of the two governs the binary package is **unresolved** |
+| `Microsoft.Web.WebView2` 1.0.3719.77 | `LICENSE.txt` | read in full: a three-clause BSD-style license (copyright Microsoft Corporation; source and binary redistributions keep the notice; no endorsement with Microsoft's name). The package's `NOTICE.txt` (3,894 bytes) lists third-party material. The WebView2 *runtime* is a separate Microsoft product that this file does not cover; its terms were not read |
+| `MessageFormat` (direct) | nothing declared | the nuspec names the repository `github.com/jeffijoe/messageformat.net`; that repository's `LICENSE` is MIT, "Copyright (c) 2014 Jeff Hansen" (GitHub API, 2026-11-13). This is the repository's license, not something the package declares |
+| `LibGit2Sharp` (direct), `Microsoft.Windows.CsWinRT` (direct), `OwlCore.Storage` | license files whose first line says MIT | read in full: each body equals the standard MIT text; copyright "LibGit2Sharp contributors", "Microsoft Corporation" and "2022 Arlo Godfrey" |
+
+### 4.1 The Windows App SDK license terms (read in full on 2026-11-13; not legal advice)
+
+The ten `Microsoft.WindowsAppSDK*` 2.6.5 packages of the restore carry one identical text (`license.txt`, 12,637 bytes, sha256 prefix `5b11e6347756e40f`). `Microsoft.WindowsAppSDK.ML` and
+`Microsoft.Windows.AI.MachineLearning` carry the same text plus a clause 1(d) on "Third Party Materials" (open-source or proprietary components with their own licenses; the second package ships a
+331 KB `ThirdPartyNotices.txt`); a word-level comparison found no other difference. What the text says, by clause:
+
+| Clause | Content |
+| :--- | :--- |
+| 1(a) | install and use any number of copies "to develop and test your applications, solely for use on Windows" |
+| 2(a) | the software may collect data and send it to Microsoft; many but not all scenarios can be switched off; where an app uses features that collect data from its users, the app's author must give users notice and comply with the law |
+| 3(a)(i) | files that the Windows App SDK NuGet package places next to the application are redistributable, for framework-dependent and self-contained deployment |
+| 3(b) | for code that is distributed: the application must add "significant primary functionality" to it; distributors and end users must agree to terms that protect that code and Microsoft "at least as much as this agreement"; the distributing party must **indemnify, defend and hold harmless Microsoft** against claims related to the distribution or use of the application, except claims based solely on unmodified distributable code |
+| 3(c) | no use of Microsoft's trademarks that suggests endorsement; no license on the distributable code that would force disclosure or modification rights |
+| 4 | no working around technical limitations, no reverse engineering (except as open-source terms require), no removal of Microsoft's notices, no sharing or publishing of the software other than distributable code |
+| 8, 10 | for United States customers: binding individual arbitration and a class action waiver; courts of King County, Washington |
+
+What follows for a FilenQ distribution (a reading, for item L2): end users must be given terms that protect the Microsoft code (3(b)), the distributing party takes on an indemnity (3(b)), and the app must say
+what data its features collect (2(a)). Upstream's own end-user terms were not looked for.
 
 Direct dependencies with a copyleft-style SPDX expression, declared in the package metadata:
 
@@ -192,7 +211,7 @@ The central versions are in `filenq/Directory.Packages.props`. To regenerate any
 | L1 | choose the license for FilenQ-authored files | owner |
 | L2 | legal review, in particular LGPL / MPL / GPL-with-exception duties and the Microsoft software license terms | owner |
 | L3 | identify the exact 7-Zip releases behind the three DLLs and compare them with official files | agent; **done** (section 5): 25.01 for x86, 26.00 for x64 and arm64, byte-identical. Open: whether a version mix is intended, and Authenticode signatures of the installers |
-| L4 | read the full Microsoft license texts and the WebView2 / libgit2 files | agent, then legal |
+| L4 | read the full license texts that were only read in part | agent; **mostly done** on 2026-11-13: Windows App SDK (section 4.1), WebView2, libgit2 (all 17 bundled components listed), LibGit2Sharp, CsWinRT, OwlCore.Storage. **Still unread:** the `PostgreSQL` license of Npgsql, the LGPL-3.0 text of SevenZipSharp, the Windows SDK build-tool terms (build-time only), the WebView2 runtime terms, and the 45 packages that only declare MIT |
 | L5 | script the header statistics (section 3) so the numbers stop depending on a one-off snippet | agent; **done**: `scripts/ci/Get-LicenseHeaderStats.ps1` |
 | L6 | replace branding before distribution (section 8) | agent after owner's decision on the name |
 | L7 | generate a third-party notice file that is correct for what is actually shipped | agent |

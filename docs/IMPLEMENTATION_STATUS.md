@@ -51,14 +51,14 @@ None. No workflow has run on GitHub: the repository has no remote other than the
 
 The complete list with commands and counts is `docs/TEST_MATRIX.md`, section 2. In short: restore (locked), build with warnings as errors, NativeAOT publish and its warning gate, three test projects
 (58 + 48 + 11, none skipped, integration and probe required), the result gate (106 of 106 and 11 of 11 executed), lock files unchanged, the CI harness (301 assertions), the PowerShell syntax gate, `actionlint` on four workflows,
-the documentation reference gate (539 references in 18 documents, all resolving at the last run), and compile attempts of six upstream projects on macOS (three libraries compiled, the three projects that need the XAML compiler or `cswinrt.exe` could not run it).
+the documentation reference gate (542 references in 18 documents, all resolving at the last run), and compile attempts of six upstream projects on macOS (three libraries compiled, the three projects that need the XAML compiler or `cswinrt.exe` could not run it).
 
 ## Not verified
 
 * Everything about WinUI, MSIX, the installer, the explorer and the packaging scripts on Windows.
 * Every `path:line` citation in the documents was read by hand against the code; the gate only proves that the lines exist. A reading error is possible and has happened (it was caught and fixed during review).
 * The web sources behind `docs/rdp-embedding-feasibility.md` were read once on 2026-11-13; their community statements are not results.
-* The license texts listed in `docs/KNOWN_LIMITATIONS.md`, E7.
+* The license texts listed in `docs/KNOWN_LIMITATIONS.md`, E7, and every legal reading in `docs/LICENSING.md` (nobody with legal training has reviewed it).
 
 ## Known limitations
 

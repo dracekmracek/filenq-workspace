@@ -57,4 +57,4 @@ Every entry says what is not true yet, where the evidence is, and what would rem
 | E4 | RDP embedding is not shown to be possible; the plan to find out is written, no experiment ran | `docs/rdp-embedding-feasibility.md` | the spike |
 | E5 | The tab-host and workspace design is unvalidated; it needs a Windows compile | `docs/ARCHITECTURE.md`, 2.5 | the spike |
 | E6 | The framework decision is provisional | `docs/DECISIONS/ADR-001-framework.md` | the confirmation criteria listed there |
-| E7 | The full license texts of the Microsoft packages, WebView2, libgit2 (beyond its first lines) and Win2D were not read | `docs/LICENSING.md`, item L4 | reading them |
+| E7 | Some license texts were not read: the `PostgreSQL` license of Npgsql, the LGPL-3.0 text of SevenZipSharp, the Windows SDK build-tool terms, the terms of the WebView2 runtime, and the 45 packages that only declare MIT. The Windows App SDK, WebView2, libgit2, LibGit2Sharp, CsWinRT and OwlCore.Storage texts were read in full, and Win2D's package license (a dead EULA link) cannot be read | `docs/LICENSING.md`, sections 4 and 4.1, item L4 | reading them |
