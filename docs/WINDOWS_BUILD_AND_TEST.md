@@ -145,6 +145,29 @@ dotnet test --project filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.
 
 Replace `osx-arm64` with the runtime identifier of the machine. The last run of this sequence and its exact results are in `docs/TEST_MATRIX.md`, section 2.
 
+Three upstream libraries can also be compiled on macOS with the Windows targeting pack. This is a pre-check before a CI run (it catches errors in those libraries and in package resolution) and it is not Windows
+evidence: no test exists for them and nothing is run.
+
+```bash
+source scripts/dev/env.sh
+for p in Files.SourceGenerators Files.Shared Files.Storage; do
+    dotnet build "src/$p/$p.csproj" --configuration Release -p:EnableWindowsTargeting=true -p:Platform=x64
+done
+```
+
+What happened when each upstream library project was built that way (2026-11-13, macOS arm64, SDK 10.0.404, `Release`, `x64`; each build included its package restore):
+
+| Project | Result |
+| :--- | :--- |
+| `Files.SourceGenerators` (`netstandard2.0`) | succeeded, 0 warnings, 0 errors |
+| `Files.Shared` (`net10.0`) | succeeded, 0 warnings, 0 errors |
+| `Files.Storage` (`net10.0-windows10.0.26100.0`) | succeeded, 0 warnings, 0 errors |
+| `Files.App.Controls` (WinUI) | **failed**: the XAML compiler of `Microsoft.WindowsAppSDK.WinUI` 2.6.5 (`XamlCompiler.exe`, in its `net472` folder) answered "cannot execute binary file", and the build stopped with "XamlCompiler output file ... was not created" |
+| `Files.App.Server`, `Files.App.BackgroundTasks` | **failed**: `cswinrt.exe` 2.3.1, a Windows executable, answered "cannot execute binary file" |
+| `Files.App` | not tried: it depends on the projects that failed |
+
+What follows for the work split, from these three cases only: a library without XAML or WinRT components, even one that targets Windows, compiled off Windows; the projects with XAML or a WinRT component did not. The C++ projects were not tried.
+
 These prove syntax, the cross-platform logic of the scripts and the behavior of the libraries on macOS only. WinUI, MSBuild packaging, certificate stores and
 `Add-AppxPackage` cannot run on macOS.
 

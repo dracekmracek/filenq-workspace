@@ -16,7 +16,7 @@ Evidence labels used throughout:
 | **UNVERIFIED** | claimed by the design or by documentation, not shown by evidence |
 
 Nothing in this repository has been compiled or run **on Windows or on GitHub Actions** yet. Everything labelled OBSERVED (run)
-was observed on macOS arm64. WinUI code cannot be built on macOS, so every statement about WinUI behavior is read from source and
+was observed on macOS arm64. WinUI code cannot be built on macOS (OBSERVED (run): the XAML compiler and `cswinrt.exe` are Windows executables and could not be run; `Files.Storage` and two other libraries did compile; `docs/WINDOWS_BUILD_AND_TEST.md`, section 7), so every statement about WinUI behavior is read from source and
 is not a runtime observation.
 
 ---

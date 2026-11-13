@@ -18,6 +18,7 @@ What is known (every item is a reading of the code or a macOS observation; **not
   (`docs/ARCHITECTURE.md`, 1.2 and 2.4).
 * WinUI 3 has no officially supported control for hosting a native window, and the one in-repository mechanism relies on an experimental API (`docs/rdp-embedding-feasibility.md`, 2.2 and 2.3).
 * The FilenQ libraries written so far (SSH tunnel with host-key policy, PostgreSQL session) are plain `net10.0` with no UI dependency and are tested on macOS (`docs/IMPLEMENTATION_STATUS.md`).
+* On macOS, three upstream libraries (`Files.SourceGenerators`, `Files.Shared`, and `Files.Storage` with its Windows target framework) compile, while `Files.App.Controls`, `Files.App.Server` and `Files.App.BackgroundTasks` fail because the XAML compiler and `cswinrt.exe` cannot run there (`docs/WINDOWS_BUILD_AND_TEST.md`, section 7). The projects that contain XAML or WinRT components need a Windows runner to compile; the C++ projects and `Files.App` itself were not tried.
 
 ## Decision (provisional)
 
