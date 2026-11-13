@@ -41,11 +41,11 @@ Fix what the runs reveal, root cause first, never with `continue-on-error`, and 
 
 Each item is small, real and testable on macOS. None changes upstream-owned files.
 
-1. Find where the 18 files with a .NET Foundation header come from and whether the notice file covers them (item L8; needs network).
-2. Read the license texts that were only read in part (item L4); the 7-Zip text is done.
+1. Read the license texts that were only read in part (item L4); the 7-Zip text is done.
+2. Draft the third-party notice file (item L7) from the data in `docs/LICENSING.md`: the packages that would ship, the 7-Zip license text of the official installers, the Windows Community Toolkit and PreviewHost notices. Draft only: it is checked against what a real build ships once one exists.
 
 Done since the last update: the license-header statistics are a script with tests (`scripts/ci/Get-LicenseHeaderStats.ps1`, item L5), and so is the generator for the synthetic folders of the performance
-baseline (`scripts/perf/New-SyntheticFixture.ps1`, `docs/PERFORMANCE_BUDGET.md`, section 2.1). The three 7-Zip DLLs were identified and compared with the official releases (`docs/LICENSING.md`, section 5, item L3).
+baseline (`scripts/perf/New-SyntheticFixture.ps1`, `docs/PERFORMANCE_BUDGET.md`, section 2.1). The three 7-Zip DLLs were identified and compared with the official releases (`docs/LICENSING.md`, section 5, item L3). The 18 files with a .NET Foundation header were traced to the Windows Community Toolkit 7.x (`docs/LICENSING.md`, section 3, item L8). The 59 headerless files were traced through git history and a text search, which found one more source that the upstream notice file does not list (item L9).
 
 Deliberately **not** done yet, with the reason: a patch for the tab-host spike (milestone C1), the RDP experiment harness (steps S1 to S9) and ports of the test fixtures to Windows. All three need a Windows compile
 loop to be more than guesses; writing WinUI or COM-interop code that nobody can compile produces no evidence and is likely to waste the tester's time. They start as soon as the first Windows run exists,

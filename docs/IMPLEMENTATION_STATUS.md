@@ -51,7 +51,7 @@ None. No workflow has run on GitHub: the repository has no remote other than the
 
 The complete list with commands and counts is `docs/TEST_MATRIX.md`, section 2. In short: restore (locked), build with warnings as errors, NativeAOT publish and its warning gate, three test projects
 (58 + 48 + 11, none skipped, integration and probe required), the result gate (106 of 106 and 11 of 11 executed), lock files unchanged, the CI harness (301 assertions), the PowerShell syntax gate, `actionlint` on four workflows,
-and the documentation reference gate (512 references in 18 documents, all resolving at the last run).
+and the documentation reference gate (533 references in 18 documents, all resolving at the last run).
 
 ## Not verified
 

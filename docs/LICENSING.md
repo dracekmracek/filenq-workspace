@@ -52,10 +52,39 @@ No file carries both identifiers (the script has a column for it; it is 0).
 **The 18 files with another header** are all in `src/Files.App.Controls`: 9 in `BladeView`, 6 in `GridSplitter`, 3 in `AdaptiveGridView`. Each begins with `// Licensed to the .NET Foundation under one or more agreements.` and
 `// The .NET Foundation licenses this file to you under the MIT license.` They are therefore not simply "Files" files, and they are not covered by the sentence "falls under the root licenses". The upstream notice file
 has one section named `.NET Community Toolkit` (source `https://github.com/CommunityToolkit/dotnet`, copyright "© .NET Foundation and Contributors", `.github/NOTICE.md:166-174`), and the build references twelve
-Community Toolkit packages (`Directory.Packages.props:9-20`). **Where these 18 files come from, and whether that notice section covers them, was not determined** (open item L8).
+Community Toolkit packages (`Directory.Packages.props:9-20`).
+
+**Where the 18 files come from (OBSERVED on 2026-11-13; open item L8).** They are copies, with changes, of controls of the **Windows Community Toolkit 7.x** (repository `CommunityToolkit/WindowsCommunityToolkit`):
+
+* Upstream commit `273c947c9` (2025-02-09, "Code Quality: Upgrade dependencies", pull request 16741 on `files-community/Files`) moved the application from the package `CommunityToolkit.WinUI.UI.Controls` 7.1.2 to the
+  8.2 packages, and in the same commit the three controls appeared as source in `src/Files.App.Controls`. Before it, `src/Files.App/Files.App.csproj` referenced that 7.1.2 package and listed its `.Layout` and `.Primitives`
+  assemblies for the trimmer. Neither the commit message nor the pull request text mentions the origin; the link is the package change in that very commit and the comparison below.
+* The 20 files of the three folders (the 18 above plus `BladeView.xaml` and `GridSplitter.xaml`, which have no header) correspond one to one, by name, with files of `CommunityToolkit/WindowsCommunityToolkit`:
+  `Microsoft.Toolkit.Uwp.UI.Controls.Layout/BladeView` (10 files), `.../Layout/GridSplitter` (7) and `Microsoft.Toolkit.Uwp.UI.Controls.Primitives/AdaptiveGridView` (3).
+  The current `CommunityToolkit/dotnet` (571 paths) and `CommunityToolkit/Windows` (1572 paths) contain no `BladeView` or `AdaptiveGridView` sources; the `GridSplitter` of `CommunityToolkit/Windows` is a different structure
+  (five files, named `GridSplitter.Helpers.cs` and `GridSplitter.Properties.cs` among them, no `GripperHoverWrapper.cs`, no XAML file).
+* After removing blank lines and surrounding white space, the share of identical lines (twice the matching lines divided by the sum of both line counts) is between 0.74 and 0.99 for 18 of the 20 files;
+  `BladeView.xaml` reaches 0.56 and `BladeItem.cs` 0.29 (Files' version is about twice as long). That measures textual similarity; it does not prove who wrote what.
+  The sources were fetched from branch `main` of `CommunityToolkit/WindowsCommunityToolkit` on 2026-11-13 with throwaway scripts that are not in the repository.
+* The license in `.github/NOTICE.md` has the same copyright line and, word for word, the same body as the `License.md` of `CommunityToolkit/WindowsCommunityToolkit` and of `CommunityToolkit/dotnet` (the only difference
+  is Markdown emphasis around "AS IS"). **But its heading and source link name `CommunityToolkit/dotnet`, which contains none of these controls.** The license text is present; the attribution names the wrong repository
+  for these files. Whether that is enough is a question for L2. A FilenQ notice file must name the Windows Community Toolkit for them (L7).
 
 **The 59 files without any header:** `src/Files.App` 34, `src/Files.App.SaveDialog` 13 (all of it), `src/Files.Shared` 6, `src/Files.App.Controls` 3, `src/Files.App.OpenDialog` 1, `src/Files.Storage` 1 and
-`tests/Files.App.UITests` 1. The root carries two license files that are not scoped to paths (section 2), so the status of these files is **not analysed**.
+`tests/Files.App.UITests` 1. The root carries two license files that are not scoped to paths (section 2). What follows is **not a legal analysis**: it is what `git log --follow` and a text search of the 59 files
+(for "copyright", "license", "derived from", "adapted from", "based on", "taken from", "copied from", "source:", "github.com", "microsoft.com", "(c)" and "stackoverflow") show, on 2026-11-13.
+
+| Files | What was found |
+| :--- | :--- |
+| 2: `BladeView/BladeView.xaml`, `GridSplitter/GridSplitter.xaml` (in `src/Files.App.Controls`) | belong to the toolkit-derived controls above |
+| 14: `src/Files.App.SaveDialog` (13), `src/Files.App.OpenDialog/resource.h` | added by a Files contributor (`24433cf5d`, 2021-10-01; `10b069006`, 2024-04-17). both `resource.h` files say in their second line that Visual C++ generated them, and `framework.h`, `targetver.h`, `pch.h` and `dllmain.cpp` read like the Visual Studio ATL project template (generated comments, in Italian in the SaveDialog project). `UndefInterfaces.h` is described in its first line as "undocumented interfaces declarations & helpers"; **where those declarations come from was not determined** |
+| 10: `src/Files.App/UserControls/FilePreviews` (nine `.xaml.cs`, one `.xaml`) | the preview controls, added in 2021 (`aedb51ab3`, `e3294201d`) and 2023 (`2163d646b`); eight of the `.xaml.cs` carry the Visual Studio item-template comment "The User Control item template is documented at https://go.microsoft.com/fwlink/?LinkId=234236" |
+| 1: `src/Files.App/Utils/Shell/PreviewHandler.cs` | **credits an external project** in its code: `/// Credits: https://github.com/GeeLaw/PreviewHost/` (`PreviewHandler.cs:16`). See item L9 below |
+| 32: the rest (`src/Files.App` 23, `src/Files.Shared` 6, `src/Files.Storage` 1, `tests/Files.App.UITests` 1, `src/Files.App.Controls/GlobalHelper.cs` 1) | git history shows Files contributors; no external credit in the text. `GlobalHelper.cs` was created as `Util.cs` in `26a1f7d8a` (2025-03-16) and renamed in `bd2f5f11d`; it has no counterpart in the toolkit folders |
+
+A search of all tracked `*.cs`, `*.xaml`, `*.cpp`, `*.h`, `*.csproj` and `*.props` files under `src` and `tests` for attribution phrases ("credit", "adapted from", "based on code", "borrowed", "copied from", "taken from",
+"ported from", "inspired by", "stackoverflow.com", "gist.github", "source: http") found exactly two external credits: `src/Files.App/Helpers/NaturalStringComparer.cs:6` (credits
+`https://github.com/GihanSoft/NaturalStringComparer`; the upstream notice file has a section for it, `.github/NOTICE.md:645`) and `PreviewHandler.cs:16`. Code that was copied without saying so cannot be found this way.
 
 Practical consequence for FilenQ: a change to one of the 266 MPL files keeps that file MPL-2.0, so changes to the core of `Files.App` are likely to touch MPL files.
 
@@ -120,7 +149,7 @@ Direct dependencies with a copyleft-style SPDX expression, declared in the packa
 ## 6. The upstream notice file is stale (OBSERVED)
 
 `.github/NOTICE.md` lists LiteDB (`.github/NOTICE.md:106`), which no build file in the repository references, and its 7-Zip section is older than the binaries it covers (section 5). It does not mention six direct dependencies that are referenced in `Directory.Packages.props`:
-`MessageFormat` (`:24`), `OwlCore.Storage` (`:31`), `Sentry` (`:32`), `Microsoft.Graphics.Win2D` (`:41`), `TagLibSharp` (`:42`) and `UTF.Unknown` (`:43`). A FilenQ distribution must not reuse it as its notice file.
+`MessageFormat` (`:24`), `OwlCore.Storage` (`:31`), `Sentry` (`:32`), `Microsoft.Graphics.Win2D` (`:41`), `TagLibSharp` (`:42`) and `UTF.Unknown` (`:43`). It also has no section for `GeeLaw/PreviewHost`, which `src/Files.App/Utils/Shell/PreviewHandler.cs:16` credits (item L9), and its `.NET Community Toolkit` section names a repository that does not contain the three vendored controls (section 3). A FilenQ distribution must not reuse it as its notice file.
 
 ## 7. FilenQ's own dependencies (OBSERVED)
 
@@ -167,4 +196,5 @@ The central versions are in `filenq/Directory.Packages.props`. To regenerate any
 | L5 | script the header statistics (section 3) so the numbers stop depending on a one-off snippet | agent; **done**: `scripts/ci/Get-LicenseHeaderStats.ps1` |
 | L6 | replace branding before distribution (section 8) | agent after owner's decision on the name |
 | L7 | generate a third-party notice file that is correct for what is actually shipped | agent |
-| L8 | find where the 18 files with a .NET Foundation header (section 3) come from and whether `.github/NOTICE.md` covers them; add the attribution if it does not | agent for the research, owner and legal for the decision |
+| L8 | find where the 18 files with a .NET Foundation header (section 3) come from and whether `.github/NOTICE.md` covers them; add the attribution if it does not | agent; **research done** (section 3): Windows Community Toolkit 7.x; the notice has the right license text but names another repository. Open: the owner's and legal's view on sufficiency (L2), and the attribution in the FilenQ notice file (L7) |
+| L9 | `src/Files.App/Utils/Shell/PreviewHandler.cs` credits `https://github.com/GeeLaw/PreviewHost/` (MIT, "Copyright 2018 by Gee Law" in the project's `LICENSE.md`, read on 2026-11-13), which the upstream notice file does not list. How much of that project the file contains was not assessed. The MIT text asks for its notice in "all copies or substantial portions"; the file is the precedent for hosting native windows that FilenQ's RDP work may build on | agent for the comparison, owner and legal for the decision; the cheap safe default is to carry the notice in FilenQ's notice file (L7) |
