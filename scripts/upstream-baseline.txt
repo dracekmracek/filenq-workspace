@@ -1,0 +1,3 @@
+# files-community/Files commit that this repository's application source is based on (see docs/UPSTREAM.md).
+# First non-comment line = full commit SHA. Update together with the git tag upstream-baseline-<shortsha> when upstream is merged.
+f6f35e798a81664d73aa0fbfdc6a223bd753909e

@@ -1,0 +1,135 @@
+# Windows build and test
+
+How to get a Windows build of this repository, what each CI job proves, and how a tester installs it.
+The developer works on macOS; WinUI 3, MSIX packaging and the C++ projects only build on Windows, so **every Windows build
+happens in GitHub Actions** (workflow `Windows build`). Nothing in this document has been observed running yet:
+see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the current evidence.
+
+## 1. One-time owner actions (nothing here has been done for you)
+
+The agent that prepared this repository did not push anything and has no access to your GitHub account.
+
+1. Create an empty GitHub repository for the project (private is fine).
+2. Review `git log` and `git status`, then push `main` yourself. Pushing the tag `upstream-baseline-f6f35e7` is optional.
+3. **Disable the upstream workflows that cannot work in your repository** (GitHub > Actions > select the workflow >
+   `...` > Disable workflow). Their files are intentionally left untouched so upstream merges stay clean:
+
+   | Upstream workflow | Why disable |
+   | :--- | :--- |
+   | `Files CD (Sideload Preview/Stable)`, `Files CD (Store Preview/Stable)` | manual only, but need upstream's signing and telemetry secrets |
+   | `Format XAML` | reacts to a `/format` PR comment and, with a bot token, would push commits to PR branches |
+   | `Files CI` | already skipped automatically (`github.repository_owner == 'files-community'`), leave it |
+
+4. **Cost.** Public repositories use free hosted-runner minutes. In private repositories hosted Windows minutes have historically
+   counted at a higher multiplier than Linux minutes and the free quota is limited; check current GitHub pricing before
+   enabling the `push`/`pull_request` triggers. A full `build-x64` plus `smoke-test-x64` run is expected to take on the order of an
+   hour of runner time, but **no run has been measured yet**. To avoid surprise bills, you can trigger only manually: remove the
+   `push` and `pull_request` blocks from `.github/workflows/windows-build.yml`.
+
+## 2. Running the build
+
+GitHub > Actions > **Windows build** > Run workflow. Inputs:
+
+| Input | Default | Meaning |
+| :--- | :--- | :--- |
+| `configuration` | `Release` | `Release` mirrors upstream CI and is the proven path. `Debug` packaging is untested. |
+| `run_interaction_tests` | on | install the artifact with our script, then run the upstream Appium smoke tests |
+| `build_native_helpers` | off | also compile the C++ Launcher/OpenDialog/SaveDialog projects to validate the toolchain (not packaged) |
+| `use_satori_gc` | on | upstream default. Turn off to build against the stock .NET runtime, e.g. to compare memory/pauses |
+
+Automatic triggers: push to `main` and pull requests to `main` (documentation, spikes and `scripts/dev` are ignored).
+A cheap Linux workflow, `Repository checks (Linux)`, validates the workflow YAML, PowerShell syntax and the script tests
+whenever `scripts/**` or the FilenQ workflows change.
+
+## 3. What each job proves (and what it does not)
+
+| Job | Green means | Does NOT mean |
+| :--- | :--- | :--- |
+| `Repository checks (Linux)` | workflow YAML parses and passes `actionlint`; PowerShell scripts parse, are ASCII and Windows PowerShell 5.1 compatible; 107+ cross-platform script assertions pass | anything about the Windows app or Windows-only cmdlets |
+| `build-x64` | the solution restored, compiled (`-warnaserror`, as upstream) and was packaged into an MSIX bundle signed with an ephemeral self-signed certificate on a hosted Windows runner; the artifact was assembled | that the app starts, or works |
+| `smoke-test-x64` | our installer script trusted the certificate, installed the package, and the **upstream** Appium tests (`SessionGetsInitialized` plus an Axe accessibility check) passed on the runner | RDP embedding, shell integration, DPI/multi-monitor, performance, correctness of any file operation |
+| `native-helpers` (optional) | MSVC v145 and ATL exist on the runner and the five C++ projects compile in Release | that the helpers work, or that they are packaged |
+
+A human test on a real Windows desktop is a separate, required step (see `WINDOWS_TEST_CHECKLIST.md`).
+
+### Run summary
+
+Each job writes a summary: machine description (OS, Visual Studio, MSVC), package file/size/SHA-256/identity/signer,
+and the real test counters parsed from the TRX file. If something is missing there, it was not produced.
+
+## 4. Artifacts
+
+| Artifact | Contents | Retention |
+| :--- | :--- | :--- |
+| `filenq-windows-test-build-x64-<sha>-run<n>-a<attempt>` | the tester package (see section 5) | 14 days |
+| `filenq-interaction-tests-x64-...` | compiled upstream UI tests used by the test job | 14 days |
+| `filenq-build-logs-x64-...` | MSBuild binary logs (`.binlog`) and environment diagnostics | 7 days |
+| `filenq-smoke-test-diagnostics-x64-...` | `appium.log` and `testResults.trx` | 14 days |
+
+Binary logs can be opened with the MSBuild Structured Log Viewer. They may contain file paths and MSBuild properties;
+do not publish them casually. No secrets are used by the workflow, and the signing key (PFX) is never uploaded.
+
+## 5. The tester package and how to install it
+
+The package is an **MSIX bundle signed with an ephemeral self-signed certificate** created for that single CI run.
+This is a test-distribution mechanism, not a release signature:
+
+* Windows only installs an MSIX when the signing certificate is trusted on the machine. The tester script adds the **public**
+  certificate to `LocalMachine\TrustedPeople` after explicit consent (never to the Trusted Root store). That needs an elevated
+  prompt once.
+* The private key exists only on the CI runner during the job and is deleted at the end, so nobody can later sign new packages
+  with it. The certificate expires after 90 days.
+* For anything beyond a short-lived test (company devices, wider distribution) use a real code-signing identity
+  (an enterprise CA certificate or Azure Artifact Signing). That is a future decision recorded in `docs/SECURITY_MODEL.md`.
+* The same MSIX identity as upstream's Dev build is kept on purpose (`FilesDev`, publisher `CN=Files`, family name
+  `FilesDev_ykqwq8d6ps0ag`): upstream's UI tests hard-code that application id. The identity differs from the Store build
+  of Files, so the two should install side by side (not yet observed). Changing the identity is a deliberate later task,
+  together with the tests.
+
+The artifact contains `Install-FilenQTest.ps1`, `Uninstall-FilenQTest.ps1`, `RUN_WINDOWS.md` (generated, with the real identity,
+commit and run URL), `BUILD_INFO.json`, `SHA256SUMS.txt`, the public `.cer`, the package and its dependency packages.
+`RUN_WINDOWS.md` is the tester's instruction sheet and says plainly that the build is not yet human-tested.
+
+An MSIX build of Files is **not** a portable unpackaged app: the application depends on package identity and a manifest-registered
+out-of-process server, so an unpackaged self-contained build is not feasible without a deep rework (evidence in
+[ARCHITECTURE.md](ARCHITECTURE.md)).
+
+## 6. Troubleshooting a first run
+
+Nothing in `windows-build.yml` has run on GitHub yet, so the first run may fail for reasons only the runner can reveal. Where to look:
+
+1. `Machine diagnostics` steps and the `environment-*.txt` files: confirm Visual Studio, MSVC v145, ATL, SDK versions.
+2. The failing step's log, then `restore.binlog` / `build-package.binlog` from the logs artifact.
+3. Typical suspects, in order of likelihood:
+   * a pinned tool or SDK version the runner image does not provide (`global.json` pins .NET SDK `10.0.403`);
+   * the `-warnaserror` gate failing on a warning that upstream's own CI tolerates through a different toolchain patch level;
+   * the `PublishWithSatoriGC` MSBuild SDK or its runtime packs failing to restore (re-run with `use_satori_gc` off to isolate);
+   * Native AOT publishing of `Files.App.Server` needing MSVC/Windows SDK pieces that are missing;
+   * the signing step: the manifest publisher must equal the certificate subject (the workflow reads it from the manifest);
+   * `Add-AppxPackage` failures in the test job, with the hint text printed by `Install-FilenQTest.ps1`.
+4. Send the failing step log and the diagnostics file back; do not "fix" by adding `continue-on-error`.
+
+## 7. Local checks on macOS
+
+```bash
+scripts/dev/bootstrap-tools.sh          # pinned, checksum-verified tools into .tools/ (git-excluded)
+source scripts/dev/env.sh               # PATH + telemetry opt-out for this shell only
+actionlint .github/workflows/windows-build.yml .github/workflows/repository-checks.yml
+pwsh -NoProfile -File scripts/ci/Test-PowerShellSyntax.ps1
+pwsh -NoProfile -File scripts/ci/tests/Test-CiScripts.ps1
+```
+
+These prove syntax and the cross-platform logic of the scripts only. WinUI, MSBuild packaging, certificate stores and
+`Add-AppxPackage` cannot run on macOS.
+
+## 8. Pinned versions in the workflow
+
+| Item | Version | Source |
+| :--- | :--- | :--- |
+| Runner image | `windows-2025-vs2026` | same label as upstream CI |
+| .NET SDK | `10.0.403` (roll-forward allowed) | upstream `global.json`, installed by `actions/setup-dotnet` |
+| Target framework | `net10.0-windows10.0.26100.0`, minimum Windows 10.0.19041.0 | upstream `Directory.Build.props` |
+| Windows App SDK / runtime | `2.6.5` | upstream `Directory.Packages.props`; the installer URL is derived from it |
+| C++ toolset | `v145` (needs ATL) | upstream vcxproj files |
+| GitHub Actions | pinned to commit SHAs with the tag in a comment | `.github/workflows/windows-build.yml` |
+| Appium / driver | `appium@3`, `appium-windows-driver@6` (floating within the major) | same as upstream |

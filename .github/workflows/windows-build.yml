@@ -1,0 +1,411 @@
+# Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+#
+# Windows x64 build of this repository on a GitHub-hosted runner:
+#   build-x64         restore -> build -> signed MSIX (EPHEMERAL self-signed certificate) -> tester artifact
+#   smoke-test-x64    install the artifact with our tester script, then run the upstream Appium smoke tests
+#   native-helpers    optional: build the C++ Launcher/OpenDialog/SaveDialog projects (toolchain validation only)
+#
+# What a green run proves and does not prove is written down in docs/WINDOWS_BUILD_AND_TEST.md.
+#   build-x64 green       -> the solution restored, compiled and packaged on a hosted Windows runner.
+#   smoke-test-x64 green  -> the package installed through our script and the upstream UI smoke tests passed.
+#   Neither replaces testing on a real interactive Windows desktop (RDP, shell integration, DPI, multi-monitor, ...).
+#
+# Security: no secrets are used. The signing key is generated per run, never uploaded, and deleted at the end of the
+# build job. Third-party actions are pinned to commit SHAs. The workflow has read-only repository permissions.
+
+name: Windows build
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: 'Build configuration (Release is the proven one; Debug packaging is untested)'
+        type: choice
+        options:
+          - Release
+          - Debug
+        default: Release
+      run_interaction_tests:
+        description: 'Install the package and run the upstream Appium smoke tests'
+        type: boolean
+        default: true
+      build_native_helpers:
+        description: 'Also build the C++ helper projects (toolchain validation only, not packaged)'
+        type: boolean
+        default: false
+      use_satori_gc:
+        description: 'Use the Satori GC runtime variant (upstream default). Turn off to compare with the stock .NET runtime'
+        type: boolean
+        default: true
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'spikes/**'
+      - 'scripts/dev/**'
+      - '.cursor/**'
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'spikes/**'
+      - 'scripts/dev/**'
+      - '.cursor/**'
+
+run-name: Windows build (${{ github.event_name }})
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  CONFIGURATION: ${{ inputs.configuration || 'Release' }}
+  USE_SATORI_GC: ${{ github.event_name == 'workflow_dispatch' && !inputs.use_satori_gc && 'false' || 'true' }}
+  SOLUTION_PATH: '${{ github.workspace }}\Files.slnx'
+  APP_PROJECT_PATH: '${{ github.workspace }}\src\Files.App\Files.App.csproj'
+  TESTS_PROJECT_DIR: '${{ github.workspace }}\tests\Files.InteractionTests'
+  TESTS_PROJECT_PATH: '${{ github.workspace }}\tests\Files.InteractionTests\Files.InteractionTests.csproj'
+  ARTIFACTS: '${{ github.workspace }}\artifacts'
+  APPX_PACKAGE_DIR: '${{ github.workspace }}\artifacts\AppxPackages\'
+  DIST_DIR: '${{ github.workspace }}\artifacts\dist'
+  TESTS_ASSEMBLY_DIR: '${{ github.workspace }}\artifacts\TestsAssembly'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  MSBUILDDISABLENODEREUSE: '1'
+
+jobs:
+  build-x64:
+    name: Build and package (x64)
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 120
+    outputs:
+      dist-artifact: ${{ steps.names.outputs.dist }}
+      tests-artifact: ${{ steps.names.outputs.tests }}
+      package-family-name: ${{ steps.bundle.outputs.package-family-name }}
+      aumid: ${{ steps.bundle.outputs.aumid }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Prepare directories and artifact names
+        id: names
+        run: |
+          foreach ($dir in 'logs', 'diagnostics', 'signing', 'AppxPackages') {
+            New-Item -ItemType Directory -Force -Path (Join-Path $env:ARTIFACTS $dir) | Out-Null
+          }
+          $suffix = '{0}-run{1}-a{2}' -f $env:GITHUB_SHA.Substring(0, 7), $env:GITHUB_RUN_NUMBER, $env:GITHUB_RUN_ATTEMPT
+          "dist=filenq-windows-test-build-x64-$suffix" >> $env:GITHUB_OUTPUT
+          "tests=filenq-interaction-tests-x64-$suffix" >> $env:GITHUB_OUTPUT
+          "logs=filenq-build-logs-x64-$suffix" >> $env:GITHUB_OUTPUT
+
+      - name: Machine diagnostics (before tool setup)
+        run: ./scripts/ci/Write-BuildDiagnostics.ps1 -OutputPath "$env:ARTIFACTS\diagnostics\environment-before-setup.txt"
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
+
+      - name: Setup .NET (version from global.json)
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+
+      - name: Machine diagnostics (after tool setup)
+        run: |
+          ./scripts/ci/Write-BuildDiagnostics.ps1 -OutputPath "$env:ARTIFACTS\diagnostics\environment-after-setup.txt"
+          dotnet --info | Select-Object -First 80 | Tee-Object -FilePath "$env:ARTIFACTS\diagnostics\dotnet-info.txt"
+
+      - name: Restore solution
+        run: |
+          msbuild $env:SOLUTION_PATH `
+            -t:Restore `
+            -p:Platform=x64 `
+            -p:Configuration=$env:CONFIGURATION `
+            -p:PublishReadyToRun=true `
+            -p:UseSatoriGC=$env:USE_SATORI_GC `
+            "-bl:$env:ARTIFACTS\logs\restore.binlog" `
+            -v:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Create ephemeral signing certificate
+        id: cert
+        run: |
+          [xml]$manifest = Get-Content -LiteralPath 'src\Files.App\Package.appxmanifest' -Raw
+          $publisher = $manifest.Package.Identity.Publisher
+          if ([string]::IsNullOrWhiteSpace($publisher)) { throw 'Could not read Identity/Publisher from Package.appxmanifest.' }
+          $pfx = Join-Path $env:RUNNER_TEMP 'filenq-signing\FilenQ-CI-Signing.pfx'
+          ./scripts/ci/New-EphemeralSigningCert.ps1 `
+            -Subject $publisher `
+            -PfxPath $pfx `
+            -CerPath "$env:ARTIFACTS\signing\FilenQ-CI-Signing.cer"
+          "FILENQ_PFX_PATH=$pfx" >> $env:GITHUB_ENV
+
+      - name: Build and package (signed MSIX bundle, x64)
+        run: |
+          msbuild `
+            -warnaserror `
+            -warnnotaserror:CS0612,CS0618,CS0672,IL2104 `
+            $env:APP_PROJECT_PATH `
+            -t:Build `
+            -p:Configuration=$env:CONFIGURATION `
+            -p:Platform=x64 `
+            -p:AppxBundlePlatforms=x64 `
+            -p:AppxBundle=Always `
+            -p:GenerateAppxPackageOnBuild=true `
+            -p:UapAppxPackageBuildMode=SideloadOnly `
+            -p:AppxPackageDir=$env:APPX_PACKAGE_DIR `
+            -p:AppxPackageSigningEnabled=true `
+            -p:PackageCertificateKeyFile=$env:FILENQ_PFX_PATH `
+            -p:PackageCertificatePassword="" `
+            -p:PackageCertificateThumbprint="" `
+            -p:UseSatoriGC=$env:USE_SATORI_GC `
+            "-bl:$env:ARTIFACTS\logs\build-package.binlog" `
+            -v:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build upstream interaction tests
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_interaction_tests }}
+        run: |
+          msbuild $env:TESTS_PROJECT_PATH `
+            -t:Build `
+            -p:Configuration=Release `
+            -p:Platform=x64 `
+            "-bl:$env:ARTIFACTS\logs\build-interaction-tests.binlog" `
+            -v:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path $env:TESTS_ASSEMBLY_DIR | Out-Null
+          Copy-Item -Path "$env:TESTS_PROJECT_DIR\bin\*" -Destination $env:TESTS_ASSEMBLY_DIR -Recurse
+
+      - name: Assemble tester artifact
+        id: bundle
+        env:
+          CERT_THUMBPRINT: ${{ steps.cert.outputs.thumbprint }}
+          CERT_NOT_AFTER_UTC: ${{ steps.cert.outputs.not-after-utc }}
+        run: |
+          ./scripts/ci/New-DistributionBundle.ps1 `
+            -AppxPackageDirectory $env:APPX_PACKAGE_DIR `
+            -CertificatePath "$env:ARTIFACTS\signing\FilenQ-CI-Signing.cer" `
+            -ExpectedThumbprint $env:CERT_THUMBPRINT `
+            -OutputDirectory $env:DIST_DIR `
+            -RepoRoot $env:GITHUB_WORKSPACE `
+            -Configuration $env:CONFIGURATION `
+            -Platform x64 `
+            -UseSatoriGC $env:USE_SATORI_GC `
+            -CertificateNotAfterUtc $env:CERT_NOT_AFTER_UTC
+
+      - name: Upload tester artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.names.outputs.dist }}
+          path: ${{ env.DIST_DIR }}
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload interaction-test binaries
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_interaction_tests }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.names.outputs.tests }}
+          path: ${{ env.TESTS_ASSEMBLY_DIR }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build logs and diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.names.outputs.logs }}
+          path: |
+            ${{ env.ARTIFACTS }}\logs
+            ${{ env.ARTIFACTS }}\diagnostics
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Delete the ephemeral signing key
+        if: ${{ always() }}
+        env:
+          CERT_THUMBPRINT: ${{ steps.cert.outputs.thumbprint }}
+        run: ./scripts/ci/Remove-EphemeralSigningCert.ps1 -Thumbprint $env:CERT_THUMBPRINT -PfxPath $env:FILENQ_PFX_PATH
+
+      - name: Honest status
+        if: ${{ always() }}
+        run: |
+          . ./scripts/ci/FilenQ.CI.Common.ps1
+          Add-GitHubStepSummary -Line @(
+            '### Status of this run',
+            '',
+            '* This job only shows what the steps above report: restore, compile, package, sign, assemble.',
+            '* The package has **not** been tested by a human on a Windows desktop.',
+            '* RDP embedding, shell integration, DPI and multi-monitor behaviour are not covered by any automated job here.',
+            '')
+
+  smoke-test-x64:
+    name: Install and Appium smoke test (x64)
+    needs: build-x64
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_interaction_tests }}
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup .NET (version from global.json)
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+
+      - name: Download tester artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build-x64.outputs.dist-artifact }}
+          path: ${{ env.DIST_DIR }}
+
+      - name: Download interaction-test binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build-x64.outputs.tests-artifact }}
+          path: ${{ env.TESTS_ASSEMBLY_DIR }}
+
+      - name: Check that the upstream tests look for the package we built
+        env:
+          BUILT_AUMID: ${{ needs.build-x64.outputs.aumid }}
+        run: |
+          $sessionManager = Get-Content -LiteralPath 'tests\Files.InteractionTests\SessionManager.cs' -Raw
+          if ($sessionManager -notmatch [regex]::Escape($env:BUILT_AUMID)) {
+            throw "The interaction tests do not list the AUMID of the built package ($env:BUILT_AUMID). The package identity changed; update the tests deliberately."
+          }
+          Write-Host "Interaction tests know the AUMID $env:BUILT_AUMID."
+
+      - name: Install with the tester script (the same path a human tester uses)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The hosted runner is not a company device; the managed-device guard is acknowledged only for CI.
+          & "$env:DIST_DIR\Install-FilenQTest.ps1" -InstallWindowsAppRuntime -AcceptCertificateTrust -AcknowledgeManagedDevice -NonInteractive
+
+      - name: Set full HD resolution
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Install Appium (version range as upstream)
+        run: |
+          npm install --global appium@3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          appium driver install --source=npm appium-windows-driver@6
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Start Appium server
+        run: |
+          Start-Process -FilePath 'appium.cmd' -ArgumentList '--log', "$env:TESTS_ASSEMBLY_DIR\appium.log"
+          $ready = $false
+          for ($i = 0; $i -lt 30 -and -not $ready; $i++) {
+            try { Invoke-RestMethod -Uri 'http://127.0.0.1:4723/status' -TimeoutSec 2 | Out-Null; $ready = $true } catch { Start-Sleep -Seconds 2 }
+          }
+          if ($ready) { Write-Host 'Appium server answers on 127.0.0.1:4723.' } else { Write-Warning 'Appium did not answer within 60 s; the tests will try to start it themselves.' }
+
+      - name: Run upstream interaction tests (retry up to 3 times, as upstream does)
+        id: tests
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        with:
+          timeout_minutes: 20
+          max_attempts: 3
+          shell: pwsh
+          command: |
+            dotnet test `
+              --test-modules **\Files.InteractionTests.dll `
+              --root-directory $env:TESTS_ASSEMBLY_DIR `
+              --results-directory $env:TESTS_ASSEMBLY_DIR `
+              --report-trx `
+              --report-trx-filename testResults.trx
+
+      - name: Summarize test results
+        if: ${{ !cancelled() }}
+        run: ./scripts/ci/Write-TrxSummary.ps1 -TrxPath "$env:TESTS_ASSEMBLY_DIR\testResults.trx" -Title 'Appium interaction smoke tests (upstream tests, unmodified)'
+
+      - name: Upload test diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: filenq-smoke-test-diagnostics-x64-${{ github.run_number }}-a${{ github.run_attempt }}
+          path: |
+            ${{ env.TESTS_ASSEMBLY_DIR }}\appium.log
+            ${{ env.TESTS_ASSEMBLY_DIR }}\testResults.trx
+          if-no-files-found: warn
+          retention-days: 14
+
+  native-helpers:
+    name: Native C++ helpers (toolchain validation)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_native_helpers }}
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
+
+      - name: Machine diagnostics (fails when MSVC v145 or ATL is missing)
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:ARTIFACTS\diagnostics" | Out-Null
+          ./scripts/ci/Write-BuildDiagnostics.ps1 -OutputPath "$env:ARTIFACTS\diagnostics\environment-native.txt" -RequireNativeToolchain
+
+      - name: Build native helper projects (Release)
+        run: |
+          $builds = @(
+            @{ Project = 'src\Files.App.Launcher\Files.App.Launcher.vcxproj'; Platform = 'x64' },
+            @{ Project = 'src\Files.App.OpenDialog\Files.App.OpenDialog.vcxproj'; Platform = 'x64' },
+            @{ Project = 'src\Files.App.SaveDialog\Files.App.SaveDialog.vcxproj'; Platform = 'x64' },
+            @{ Project = 'src\Files.App.OpenDialog\Files.App.OpenDialog.Win32.vcxproj'; Platform = 'Win32' },
+            @{ Project = 'src\Files.App.SaveDialog\Files.App.SaveDialog.Win32.vcxproj'; Platform = 'Win32' }
+          )
+          New-Item -ItemType Directory -Force -Path "$env:ARTIFACTS\logs" | Out-Null
+          foreach ($build in $builds) {
+            $project = $build.Project
+            $platform = $build.Platform
+            $name = [System.IO.Path]::GetFileNameWithoutExtension($project)
+            Write-Host "::group::$name ($platform)"
+            msbuild $project `
+              -restore `
+              -t:Build `
+              -p:Configuration=Release `
+              "-p:Platform=$platform" `
+              "-bl:$env:ARTIFACTS\logs\native-$name-$platform.binlog" `
+              -v:minimal
+            $code = $LASTEXITCODE
+            Write-Host '::endgroup::'
+            if ($code -ne 0) { throw "Native build failed: $name ($platform), exit code $code" }
+          }
+
+      - name: Upload native build logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: filenq-native-helpers-logs-${{ github.run_number }}-a${{ github.run_attempt }}
+          path: |
+            ${{ env.ARTIFACTS }}\logs
+            ${{ env.ARTIFACTS }}\diagnostics
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,5 @@
+# FilenQ-authored scripts. Nested on purpose so upstream's root .gitattributes stays unmodified.
+# Shell scripts must keep LF endings even when a Windows checkout uses core.autocrlf=true.
+*.sh text eol=lf
+# PowerShell and YAML are fine with either; keep Git's default normalization (LF in the repository).
+*.ps1 text
