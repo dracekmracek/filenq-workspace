@@ -20,6 +20,34 @@ public sealed class SshdFixtureOptions
 	/// longer than ed25519 and nearly every test starts its own server.
 	/// </summary>
 	public bool GenerateRsaAndEcdsaClientKeys { get; init; }
+
+	/// <summary>
+	/// Serves the SFTP subsystem (<c>internal-sftp</c>, built into sshd). The server runs as the current user without a chroot, so
+	/// it sees the whole file system as that user; tests must confine themselves to a <see cref="TempDirectory"/>.
+	/// </summary>
+	public bool EnableSftp { get; init; }
+
+	/// <summary>
+	/// Replaces the server's default algorithm lists (<c>sshd_config</c> syntax, comma separated), to make a server that speaks only old
+	/// algorithms, like an appliance or an aging switch. <see langword="null"/> keeps the server default. A server whose build or crypto
+	/// policy lacks one of the algorithms cannot start; that is reported as a missing prerequisite, not as a test failure.
+	/// </summary>
+	public string? KexAlgorithms { get; init; }
+
+	/// <inheritdoc cref="KexAlgorithms"/>
+	public string? Ciphers { get; init; }
+
+	/// <inheritdoc cref="KexAlgorithms"/>
+	public string? Macs { get; init; }
+
+	/// <summary>Signature algorithms the server may use with its host key, for example <c>ssh-rsa</c> (SHA-1) with an RSA host key. See <see cref="KexAlgorithms"/>.</summary>
+	public string? HostKeyAlgorithms { get; init; }
+
+	/// <summary>Signature algorithms the server accepts for user authentication, for example <c>ssh-rsa</c> only. See <see cref="KexAlgorithms"/>.</summary>
+	public string? PubkeyAcceptedAlgorithms { get; init; }
+
+	internal bool RestrictsAlgorithms
+		=> KexAlgorithms is not null || Ciphers is not null || Macs is not null || HostKeyAlgorithms is not null || PubkeyAcceptedAlgorithms is not null;
 }
 
 /// <summary>
@@ -139,7 +167,17 @@ public sealed class SshdFixture : IAsyncDisposable
 				catch (InvalidOperationException)
 				{
 					await File.WriteAllTextAsync(configPath, config).ConfigureAwait(false);
-					await ManagedProcess.RunAsync(sshd, ["-t", "-f", configPath], TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+
+					try
+					{
+						await ManagedProcess.RunAsync(sshd, ["-t", "-f", configPath], TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+					}
+					catch (InvalidOperationException ex) when (options.RestrictsAlgorithms)
+					{
+						// Newer OpenSSH builds and distribution crypto policies remove old algorithms; the test cannot be run here.
+						throw new IntegrationPrerequisiteMissingException(
+							"This sshd rejects the configured algorithm lists, so it cannot play a legacy server: " + ex.Message);
+					}
 				}
 
 				ManagedProcess process = ManagedProcess.Start(sshd, ["-D", "-e", "-f", configPath]);
@@ -246,7 +284,22 @@ public sealed class SshdFixture : IAsyncDisposable
 			: string.Join(' ', options.PermitOpenPorts.Select(static p => CultureInfoInvariant($"127.0.0.1:{p}")));
 		config.AppendLine($"PermitOpen {permitOpen}");
 
+		if (options.EnableSftp)
+			config.AppendLine("Subsystem sftp internal-sftp");
+
+		AppendIfSet(config, "KexAlgorithms", options.KexAlgorithms);
+		AppendIfSet(config, "Ciphers", options.Ciphers);
+		AppendIfSet(config, "MACs", options.Macs);
+		AppendIfSet(config, "HostKeyAlgorithms", options.HostKeyAlgorithms);
+		AppendIfSet(config, "PubkeyAcceptedAlgorithms", options.PubkeyAcceptedAlgorithms);
+
 		return config.ToString();
+	}
+
+	private static void AppendIfSet(StringBuilder config, string keyword, string? value)
+	{
+		if (value is not null)
+			config.AppendLine($"{keyword} {value}");
 	}
 
 	private static string CultureInfoInvariant(FormattableString value)

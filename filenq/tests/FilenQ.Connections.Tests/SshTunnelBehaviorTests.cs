@@ -26,9 +26,9 @@ public sealed class SshTunnelBehaviorTests
 
 		SshTunnelOptions options = TunnelTestHelpers.Options(sshd, store, echo.Port, privateKeyPath: sshd.UnauthorizedClientKeyPath);
 
-		SshTunnelException failure = await Assert.ThrowsAsync<SshTunnelException>(() => SshTunnel.StartAsync(options, TestContext.CancellationToken));
+		SshConnectionFailedException failure = await Assert.ThrowsAsync<SshConnectionFailedException>(() => SshTunnel.StartAsync(options, TestContext.CancellationToken));
 
-		Assert.AreEqual(SshTunnelFailureReason.AuthenticationFailed, failure.Reason);
+		Assert.AreEqual(SshConnectionFailureReason.AuthenticationFailed, failure.Reason);
 		Assert.IsNotInstanceOfType<SshHostKeyVerificationException>(failure);
 		Assert.DoesNotContain(sshd.UnauthorizedClientKeyPath, failure.Message, StringComparison.Ordinal);
 		Assert.AreEqual(0, echo.AcceptedConnections);
@@ -83,9 +83,9 @@ public sealed class SshTunnelBehaviorTests
 
 		foreach (SshTunnelOptions options in new[] { wrongPassphrase, noPassphrase })
 		{
-			SshTunnelException failure = await Assert.ThrowsAsync<SshTunnelException>(() => SshTunnel.StartAsync(options, TestContext.CancellationToken));
+			SshConnectionFailedException failure = await Assert.ThrowsAsync<SshConnectionFailedException>(() => SshTunnel.StartAsync(options, TestContext.CancellationToken));
 
-			Assert.AreEqual(SshTunnelFailureReason.KeyLoadFailed, failure.Reason);
+			Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
 			Assert.DoesNotContain(wrong, failure.ToString(), StringComparison.Ordinal);
 			Assert.DoesNotContain(sshd.Passphrase, failure.ToString(), StringComparison.Ordinal);
 		}
@@ -104,9 +104,9 @@ public sealed class SshTunnelBehaviorTests
 		string missing = Path.Combine(Path.GetTempPath(), "filenq-no-such-dir", "id_missing");
 		SshTunnelOptions options = TunnelTestHelpers.Options(sshd, store, remotePort: 1, privateKeyPath: missing);
 
-		SshTunnelException failure = await Assert.ThrowsAsync<SshTunnelException>(() => SshTunnel.StartAsync(options, TestContext.CancellationToken));
+		SshConnectionFailedException failure = await Assert.ThrowsAsync<SshConnectionFailedException>(() => SshTunnel.StartAsync(options, TestContext.CancellationToken));
 
-		Assert.AreEqual(SshTunnelFailureReason.KeyLoadFailed, failure.Reason);
+		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
 		Assert.Contains("id_missing", failure.Message);
 		Assert.DoesNotContain("filenq-no-such-dir", failure.Message, StringComparison.Ordinal);
 	}
@@ -175,10 +175,10 @@ public sealed class SshTunnelBehaviorTests
 		SshTunnelOptions options = SilentServerOptions(keys, silent.Port, connectTimeout: TimeSpan.FromSeconds(1));
 
 		Stopwatch stopwatch = Stopwatch.StartNew();
-		SshTunnelException failure = await Assert.ThrowsAsync<SshTunnelException>(() => SshTunnel.StartAsync(options, TestContext.CancellationToken));
+		SshConnectionFailedException failure = await Assert.ThrowsAsync<SshConnectionFailedException>(() => SshTunnel.StartAsync(options, TestContext.CancellationToken));
 		stopwatch.Stop();
 
-		Assert.AreEqual(SshTunnelFailureReason.ConnectTimeout, failure.Reason, failure.ToString());
+		Assert.AreEqual(SshConnectionFailureReason.ConnectTimeout, failure.Reason, failure.ToString());
 		Assert.IsLessThan(TimeSpan.FromSeconds(8), stopwatch.Elapsed, "the configured timeout must bound the attempt");
 		Assert.IsTrue(await silent.AllClientsClosedAsync(TimeSpan.FromSeconds(5)), "the timed-out attempt must close its socket");
 	}
@@ -329,7 +329,7 @@ public sealed class SshTunnelBehaviorTests
 			await TunnelTestHelpers.AssertEchoAsync(tunnel.LocalEndPoint, 512, TestContext.CancellationToken);
 
 		SshTunnelOptions unauthorized = TunnelTestHelpers.Options(sshd, store, echo.Port, privateKeyPath: sshd.UnauthorizedClientKeyPath, logger: logger);
-		await Assert.ThrowsAsync<SshTunnelException>(() => SshTunnel.StartAsync(unauthorized, TestContext.CancellationToken));
+		await Assert.ThrowsAsync<SshConnectionFailedException>(() => SshTunnel.StartAsync(unauthorized, TestContext.CancellationToken));
 
 		IReadOnlyList<string> messages = logger.Messages;
 		Assert.IsGreaterThanOrEqualTo(4, messages.Count, "the tunnel must actually log its lifecycle, or this test proves nothing");

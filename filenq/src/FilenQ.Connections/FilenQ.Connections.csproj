@@ -11,4 +11,13 @@
 		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
 	</ItemGroup>
 
+	<!--
+		The shared SSH connector (host key verification, algorithm policy, authentication) is internal on purpose: components that talk SSH
+		build on it, applications use their public API. Only components of this repository see it.
+	-->
+	<ItemGroup>
+		<InternalsVisibleTo Include="FilenQ.Connections.Tests" />
+		<InternalsVisibleTo Include="FilenQ.Sftp" />
+	</ItemGroup>
+
 </Project>

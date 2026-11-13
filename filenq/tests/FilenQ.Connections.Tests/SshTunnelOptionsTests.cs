@@ -18,9 +18,9 @@ public sealed class SshTunnelOptionsTests
 	[TestMethod]
 	public async Task A_valid_configuration_passes_validation_and_fails_only_on_the_missing_key()
 	{
-		SshTunnelException failure = await Assert.ThrowsAsync<SshTunnelException>(() => SshTunnel.StartAsync(Make(), TestContext.CancellationToken));
+		SshConnectionFailedException failure = await Assert.ThrowsAsync<SshConnectionFailedException>(() => SshTunnel.StartAsync(Make(), TestContext.CancellationToken));
 
-		Assert.AreEqual(SshTunnelFailureReason.KeyLoadFailed, failure.Reason);
+		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
 	}
 
 	[TestMethod]
@@ -52,8 +52,8 @@ public sealed class SshTunnelOptionsTests
 		await AssertInvalidAsync(Make(keepAlive: TimeSpan.FromMilliseconds(100)));
 
 		// Zero disables keep-alives and is valid.
-		SshTunnelException failure = await Assert.ThrowsAsync<SshTunnelException>(() => SshTunnel.StartAsync(Make(keepAlive: TimeSpan.Zero), TestContext.CancellationToken));
-		Assert.AreEqual(SshTunnelFailureReason.KeyLoadFailed, failure.Reason);
+		SshConnectionFailedException failure = await Assert.ThrowsAsync<SshConnectionFailedException>(() => SshTunnel.StartAsync(Make(keepAlive: TimeSpan.Zero), TestContext.CancellationToken));
+		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
 	}
 
 	[TestMethod]
@@ -62,11 +62,11 @@ public sealed class SshTunnelOptionsTests
 		await AssertInvalidAsync(Make(localAddress: IPAddress.Any));
 		await AssertInvalidAsync(Make(localAddress: IPAddress.Parse("192.0.2.10")));
 
-		SshTunnelException failure = await Assert.ThrowsAsync<SshTunnelException>(
+		SshConnectionFailedException failure = await Assert.ThrowsAsync<SshConnectionFailedException>(
 			() => SshTunnel.StartAsync(Make(localAddress: IPAddress.Any, allowNonLoopback: true), TestContext.CancellationToken));
-		Assert.AreEqual(SshTunnelFailureReason.KeyLoadFailed, failure.Reason, "with the opt-in, validation passes");
+		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason, "with the opt-in, validation passes");
 
-		Assert.AreEqual(SshTunnelFailureReason.KeyLoadFailed, (await Assert.ThrowsAsync<SshTunnelException>(
+		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, (await Assert.ThrowsAsync<SshConnectionFailedException>(
 			() => SshTunnel.StartAsync(Make(localAddress: IPAddress.IPv6Loopback), TestContext.CancellationToken))).Reason, "IPv6 loopback is loopback");
 	}
 
@@ -77,9 +77,9 @@ public sealed class SshTunnelOptionsTests
 		await AssertInvalidAsync(Make(pins: ["MD5:aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"]));
 		await AssertInvalidAsync(Make(pins: [TestKeys.Key(1).FingerprintSha256, "not a fingerprint"]));
 
-		SshTunnelException failure = await Assert.ThrowsAsync<SshTunnelException>(
+		SshConnectionFailedException failure = await Assert.ThrowsAsync<SshConnectionFailedException>(
 			() => SshTunnel.StartAsync(Make(pins: [TestKeys.Key(1).FingerprintSha256]), TestContext.CancellationToken));
-		Assert.AreEqual(SshTunnelFailureReason.KeyLoadFailed, failure.Reason);
+		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
 	}
 
 	private async Task AssertInvalidAsync(SshTunnelOptions options)

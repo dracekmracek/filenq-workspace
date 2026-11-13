@@ -1,0 +1,73 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using FilenQ.Connections.HostKeys;
+using Microsoft.Extensions.Logging;
+
+namespace FilenQ.Connections.Ssh;
+
+/// <summary>
+/// What every component needs to connect to an SSH server: where it is, who connects and how, which host keys to trust, and which
+/// old algorithms to tolerate. Tunnels, file transfers and terminals extend it with their own settings.
+/// </summary>
+public class SshConnectionOptions
+{
+	/// <summary>SSH server host name or IP literal.</summary>
+	public required string Host { get; init; }
+
+	public int Port { get; init; } = 22;
+
+	public required string UserName { get; init; }
+
+	public required SshAuthentication Authentication { get; init; }
+
+	/// <summary>Trusted host keys. Unknown or changed keys fail the connection; see <see cref="SshHostKeyVerificationException"/>.</summary>
+	public required IHostKeyStore HostKeys { get; init; }
+
+	/// <summary>
+	/// Optional <c>SHA256:...</c> fingerprints. When set, only a pinned key is trusted and <see cref="HostKeys"/>
+	/// is not consulted (for hosts whose fingerprint was obtained out of band).
+	/// </summary>
+	public IReadOnlyCollection<string>? PinnedHostKeyFingerprints { get; init; }
+
+	/// <summary>
+	/// Old algorithms that this connection may use in addition to the modern ones. <see cref="SshLegacyAlgorithms.None"/> by default.
+	/// A server that needs one fails with <see cref="SshConnectionFailureReason.NoCommonAlgorithm"/>; enabling the flag is the user's decision.
+	/// </summary>
+	public SshLegacyAlgorithms LegacyAlgorithms { get; init; }
+
+	public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(15);
+
+	/// <summary>SSH keep-alive period used to detect a dead connection. <see cref="TimeSpan.Zero"/> disables keep-alives.</summary>
+	public TimeSpan KeepAliveInterval { get; init; } = TimeSpan.FromSeconds(30);
+
+	public ILogger? Logger { get; init; }
+
+	internal virtual void Validate()
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(Host);
+		ArgumentException.ThrowIfNullOrWhiteSpace(UserName);
+		ArgumentNullException.ThrowIfNull(Authentication);
+		ArgumentNullException.ThrowIfNull(HostKeys);
+
+		ArgumentOutOfRangeException.ThrowIfLessThan(Port, 1);
+		ArgumentOutOfRangeException.ThrowIfGreaterThan(Port, 65535);
+
+		if (ConnectTimeout <= TimeSpan.Zero || ConnectTimeout > TimeSpan.FromMinutes(5))
+			throw new ArgumentOutOfRangeException(nameof(ConnectTimeout), "The connect timeout must be between 0 and 5 minutes.");
+
+		if (KeepAliveInterval < TimeSpan.Zero || (KeepAliveInterval > TimeSpan.Zero && KeepAliveInterval < TimeSpan.FromMilliseconds(500)))
+			throw new ArgumentOutOfRangeException(nameof(KeepAliveInterval), "The keep-alive interval must be zero (disabled) or at least 500 ms.");
+
+		if ((LegacyAlgorithms & ~SshAlgorithmPolicy.AllFlags) is not SshLegacyAlgorithms.None)
+			throw new ArgumentOutOfRangeException(nameof(LegacyAlgorithms), "The value contains a flag that is not defined.");
+
+		if (PinnedHostKeyFingerprints is not null)
+		{
+			foreach (string pin in PinnedHostKeyFingerprints)
+			{
+				if (!HostKeyPolicy.IsValidFingerprint(pin))
+					throw new ArgumentException("Pinned host key fingerprints must use the 'SHA256:<base64>' format.", nameof(PinnedHostKeyFingerprints));
+			}
+		}
+	}
+}

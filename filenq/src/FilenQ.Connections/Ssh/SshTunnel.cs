@@ -29,7 +29,7 @@ public sealed class SshTunnelFaultedEventArgs(SshTunnelException exception) : Ev
 /// <summary>
 /// A local port forward through an SSH server (<c>ssh -L</c>). The host key is verified before any credential is
 /// sent: an unknown, changed or unpinned key fails with <see cref="SshHostKeyVerificationException"/>. The tunnel
-/// never adds a key to <see cref="SshTunnelOptions.HostKeys"/>; trusting a new key is the caller's explicit decision.
+/// never adds a key to <see cref="SshConnectionOptions.HostKeys"/>; trusting a new key is the caller's explicit decision.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -52,9 +52,8 @@ public sealed class SshTunnel : IAsyncDisposable
 	private readonly HostEndpoint _endpoint;
 	private readonly ILogger _logger;
 
-	private SshClient? _client;
+	private SshConnection<SshClient>? _connection;
 	private ForwardedPortLocal? _forward;
-	private PreparedAuthentication? _authentication;
 	private IPEndPoint? _localEndPoint;
 
 	private int _state = (int)SshTunnelState.Starting;
@@ -80,7 +79,8 @@ public sealed class SshTunnel : IAsyncDisposable
 
 	/// <summary>Connects, verifies the host key, authenticates and starts listening locally.</summary>
 	/// <exception cref="SshHostKeyVerificationException">The host key is unknown, changed or not pinned. No credential was sent.</exception>
-	/// <exception cref="SshTunnelException">The tunnel could not be established.</exception>
+	/// <exception cref="SshConnectionFailedException">The SSH connection could not be established.</exception>
+	/// <exception cref="SshTunnelException">The SSH connection was established but the local listener could not be started.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled. All resources are released.</exception>
 	public static async Task<SshTunnel> StartAsync(SshTunnelOptions options, CancellationToken cancellationToken = default)
 	{
@@ -119,78 +119,10 @@ public sealed class SshTunnel : IAsyncDisposable
 
 		SshTunnelLog.Connecting(_logger, _endpoint, _options.UserName, _options.RemoteHost, _options.RemotePort);
 
-		IReadOnlyList<HostPublicKey> storedKeys = _options.PinnedHostKeyFingerprints is { Count: > 0 }
-			? []
-			: await _options.HostKeys.GetKeysAsync(_endpoint, cancellationToken).ConfigureAwait(false);
+		// The connector verifies the host key and authenticates; it throws before anything is forwarded.
+		_connection = await SshConnector.ConnectAsync(_options, static info => new SshClient(info), OnConnectionLost, cancellationToken).ConfigureAwait(false);
 
-		_authentication = await _options.Authentication.PrepareAsync(_options.UserName, cancellationToken).ConfigureAwait(false);
-
-		ConnectionInfo info = new(_endpoint.Host, _endpoint.Port, _options.UserName, _authentication.Method)
-		{
-			Timeout = _options.ConnectTimeout,
-		};
-
-		RestrictHostKeyAlgorithms(info);
-
-		SshClient client = new(info)
-		{
-			KeepAliveInterval = _options.KeepAliveInterval > TimeSpan.Zero ? _options.KeepAliveInterval : Timeout.InfiniteTimeSpan,
-		};
-
-		_client = client;
-
-		// The host key arrives during key exchange, before user authentication. Declining it here aborts the
-		// handshake without sending any credential.
-		HostKeyVerdict? verdict = null;
-		client.HostKeyReceived += (_, e) =>
-		{
-			// SSH.NET trusts the key by default; fail closed and only opt in on an explicit "trusted" verdict.
-			e.CanTrust = false;
-
-			try
-			{
-				HostPublicKey presented = new(e.HostKey);
-				HostKeyVerdict decision = HostKeyPolicy.Evaluate(presented, storedKeys, _options.PinnedHostKeyFingerprints);
-
-				verdict = decision;
-				SshTunnelLog.HostKeyDecision(_logger, _endpoint, decision.Trust, presented.KeyType, presented.FingerprintSha256);
-
-				e.CanTrust = decision.IsTrusted;
-			}
-			catch (ArgumentException)
-			{
-				// Malformed key blob from the server: stays untrusted.
-				e.CanTrust = false;
-			}
-		};
-
-		client.ErrorOccurred += (_, e) => OnConnectionLost(e.Exception);
-
-		Task connect = client.ConnectAsync(cancellationToken);
-		try
-		{
-			// WaitAsync guarantees prompt cancellation even if a handshake phase does not observe the token.
-			await connect.WaitAsync(cancellationToken).ConfigureAwait(false);
-		}
-		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-		{
-			ObserveAbandoned(connect);
-			throw;
-		}
-		catch (Exception ex)
-		{
-			throw ClassifyConnectFailure(ex, verdict);
-		}
-
-		if (verdict is not { IsTrusted: true })
-		{
-			// Defense in depth: a connection must never proceed without a positive trust decision.
-			throw verdict is null
-				? new SshTunnelException(SshTunnelFailureReason.HostKeyRejected, $"No host key decision was made for {_endpoint}; the connection was refused.")
-				: new SshHostKeyVerificationException(_endpoint, verdict);
-		}
-
-		StartForwarding(client);
+		StartForwarding(_connection.Client);
 
 		Volatile.Write(ref _state, (int)SshTunnelState.Running);
 		SshTunnelLog.Running(_logger, _endpoint, _localEndPoint!);
@@ -218,30 +150,6 @@ public sealed class SshTunnel : IAsyncDisposable
 		}
 
 		_localEndPoint = new IPEndPoint(IPAddress.Parse(forward.BoundHost), (int)forward.BoundPort);
-	}
-
-	private void RestrictHostKeyAlgorithms(ConnectionInfo info)
-	{
-		// DSA is obsolete. SHA-1 RSA signatures are only offered when the caller explicitly opts in.
-		info.HostKeyAlgorithms.Remove("ssh-dss");
-
-		if (!_options.AllowLegacySha1HostKeys)
-			info.HostKeyAlgorithms.Remove("ssh-rsa");
-	}
-
-	private SshTunnelException ClassifyConnectFailure(Exception exception, HostKeyVerdict? verdict)
-	{
-		SshTunnelException result = exception switch
-		{
-			// A declined host key surfaces as an SSH.NET key exchange failure; report the real cause.
-			_ when verdict is { IsTrusted: false } => new SshHostKeyVerificationException(_endpoint, verdict, exception),
-			SshAuthenticationException => new SshTunnelException(SshTunnelFailureReason.AuthenticationFailed, $"The SSH server {_endpoint} rejected the credentials for user '{_options.UserName}'.", exception),
-			SshOperationTimeoutException or TimeoutException => new SshTunnelException(SshTunnelFailureReason.ConnectTimeout, $"Connecting to SSH server {_endpoint} timed out.", exception),
-			_ => new SshTunnelException(SshTunnelFailureReason.ConnectionFailed, $"Could not establish an SSH connection to {_endpoint}: {exception.GetType().Name}.", exception),
-		};
-
-		SshTunnelLog.Failed(_logger, _endpoint, result.Reason);
-		return result;
 	}
 
 	private void OnConnectionLost(Exception exception)
@@ -284,27 +192,7 @@ public sealed class SshTunnel : IAsyncDisposable
 			// The session may already be gone.
 		}
 
-		try
-		{
-			_client?.Disconnect();
-		}
-		catch (Exception ex) when (ex is SshException or ObjectDisposedException or SocketException)
-		{
-			// Best-effort disconnect.
-		}
-
 		_forward?.Dispose();
-		_client?.Dispose();
-		_authentication?.Dispose();
-	}
-
-	private static void ObserveAbandoned(Task task)
-	{
-		// The handshake is abandoned when the caller cancels; make sure its eventual failure is observed.
-		_ = task.ContinueWith(
-			static t => _ = t.Exception,
-			CancellationToken.None,
-			TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
-			TaskScheduler.Default);
+		_connection?.Dispose();
 	}
 }

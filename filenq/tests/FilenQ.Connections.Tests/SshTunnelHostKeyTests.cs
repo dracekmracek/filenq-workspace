@@ -28,7 +28,7 @@ public sealed class SshTunnelHostKeyTests
 		SshHostKeyVerificationException refused = await Assert.ThrowsAsync<SshHostKeyVerificationException>(
 			() => SshTunnel.StartAsync(options, TestContext.CancellationToken));
 
-		Assert.AreEqual(SshTunnelFailureReason.HostKeyRejected, refused.Reason);
+		Assert.AreEqual(SshConnectionFailureReason.HostKeyRejected, refused.Reason);
 		Assert.AreEqual(HostKeyTrust.UnknownHost, refused.Verdict.Trust);
 		Assert.AreEqual(TunnelTestHelpers.EndpointOf(sshd), refused.Endpoint);
 

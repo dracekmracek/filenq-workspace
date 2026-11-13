@@ -3,13 +3,16 @@
 using System.Buffers.Binary;
 using System.Text;
 using FilenQ.Connections.HostKeys;
+using FilenQ.Connections.Ssh;
+using FilenQ.Profiles.Endpoints;
 
 namespace FilenQ.Profiles.Tests;
 
 /// <summary>
-/// A profile feeds <c>FilenQ.Connections</c>: its address becomes the identity of a trusted host and its host key pin is compared with the
-/// key a server presents. The two libraries must mean the same thing by both, or a pin that looks valid would never match and an address
-/// would be trusted under two identities.
+/// A profile feeds <c>FilenQ.Connections</c>: its address becomes the identity of a trusted host, its host key pin is compared with the
+/// key a server presents, and its legacy algorithm flags decide what the client offers. The two libraries must mean the same thing by all of
+/// them, or a pin that looks valid would never match, an address would be trusted under two identities, and an opt-in the user saved would
+/// switch on a different algorithm.
 /// </summary>
 [TestClass]
 public sealed class ConnectionsConsistencyTests
@@ -83,5 +86,19 @@ public sealed class ConnectionsConsistencyTests
 
 		Assert.AreNotEqual(new HostEndpoint(Long, 22).Host, new HostEndpoint(Short, 22).Host, "the connection library alone would trust one server under two identities");
 		Assert.AreEqual(new HostEndpoint(HostAddress.Normalize(Long), 22).Host, new HostEndpoint(HostAddress.Normalize(Short), 22).Host);
+	}
+
+	[TestMethod]
+	public void The_stored_legacy_algorithm_flags_mean_the_same_as_the_ones_the_connection_library_applies()
+	{
+		// The profile stores the flags as a number or a name; the connection library receives them by a cast. Every flag must exist under the
+		// same name with the same value on both sides, and neither side may have one more.
+		Dictionary<string, int> stored = Enum.GetValues<LegacySshAlgorithms>().ToDictionary(static v => v.ToString(), static v => (int)v);
+		Dictionary<string, int> applied = Enum.GetValues<SshLegacyAlgorithms>().ToDictionary(static v => v.ToString(), static v => (int)v);
+
+		CollectionAssert.AreEquivalent(stored.Keys.ToArray(), applied.Keys.ToArray(), "the two enums define different flags");
+
+		foreach ((string name, int value) in stored)
+			Assert.AreEqual(value, applied[name], $"{name} has a different value in the connection library");
 	}
 }

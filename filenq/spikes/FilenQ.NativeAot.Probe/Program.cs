@@ -80,11 +80,11 @@ internal static class Program
 
 		// 1. A pin that does not match the server's host key must stop the tunnel before anything is authenticated.
 		string wrongPin = "SHA256:" + Convert.ToBase64String(new byte[32]).TrimEnd('=');
-		SshTunnelException rejected = await ExpectThrowsAsync<SshTunnelException>(async () =>
+		SshConnectionFailedException rejected = await ExpectThrowsAsync<SshConnectionFailedException>(async () =>
 		{
 			await using SshTunnel unexpected = await SshTunnel.StartAsync(TunnelOptions(wrongPin), overall.Token).ConfigureAwait(false);
 		}).ConfigureAwait(false);
-		Expect(rejected.Reason is SshTunnelFailureReason.HostKeyRejected, $"a wrong pin must be rejected as HostKeyRejected, got {rejected.Reason}");
+		Expect(rejected.Reason is SshConnectionFailureReason.HostKeyRejected, $"a wrong pin must be rejected as HostKeyRejected, got {rejected.Reason}");
 		Console.WriteLine("hostkey-mismatch=rejected");
 
 		// 2. The right pin opens the tunnel.

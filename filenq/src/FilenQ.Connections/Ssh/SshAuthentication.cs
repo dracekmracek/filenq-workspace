@@ -25,7 +25,7 @@ internal sealed class PreparedAuthentication : IDisposable
 	}
 }
 
-/// <summary>How the tunnel authenticates to the SSH server. Secrets are fetched lazily and never stored in options.</summary>
+/// <summary>How a connection authenticates to the SSH server. Secrets are fetched lazily and never stored in options.</summary>
 public abstract class SshAuthentication
 {
 	internal SshAuthentication()
@@ -35,7 +35,7 @@ public abstract class SshAuthentication
 	internal abstract ValueTask<PreparedAuthentication> PrepareAsync(string userName, CancellationToken cancellationToken);
 }
 
-/// <summary>Public-key authentication with a private key file (OpenSSH or PEM format).</summary>
+/// <summary>Public-key authentication with a private key file (OpenSSH, PEM or PuTTY format).</summary>
 public sealed class PrivateKeyAuthentication : SshAuthentication
 {
 	private readonly string _privateKeyPath;
@@ -74,10 +74,38 @@ public sealed class PrivateKeyAuthentication : SshAuthentication
 			keyFile?.Dispose();
 
 			// Only the file name is reported; the exception chain never contains key bytes or the passphrase.
-			throw new SshTunnelException(
-				SshTunnelFailureReason.KeyLoadFailed,
+			throw new SshConnectionFailedException(
+				SshConnectionFailureReason.KeyLoadFailed,
 				$"The SSH private key '{Path.GetFileName(_privateKeyPath)}' could not be loaded: {ex.GetType().Name}.",
 				ex);
 		}
+	}
+}
+
+/// <summary>Password authentication. The password is requested when the connection is made and is never stored in the options.</summary>
+public sealed class PasswordAuthentication : SshAuthentication
+{
+	private readonly Func<CancellationToken, ValueTask<string?>> _passwordProvider;
+
+	/// <param name="passwordProvider">
+	/// Called when the connection is made, so the password can come from a secret vault or a prompt on demand. Return
+	/// <see langword="null"/> when no password is available (for example the user dismissed the prompt); the connection then fails with
+	/// <see cref="SshConnectionFailureReason.AuthenticationFailed"/> before anything is sent to the server.
+	/// </param>
+	public PasswordAuthentication(Func<CancellationToken, ValueTask<string?>> passwordProvider)
+	{
+		ArgumentNullException.ThrowIfNull(passwordProvider);
+
+		_passwordProvider = passwordProvider;
+	}
+
+	internal override async ValueTask<PreparedAuthentication> PrepareAsync(string userName, CancellationToken cancellationToken)
+	{
+		string? password = await _passwordProvider(cancellationToken).ConfigureAwait(false);
+
+		if (password is null)
+			throw new SshConnectionFailedException(SshConnectionFailureReason.AuthenticationFailed, $"No password was supplied for user '{userName}'.");
+
+		return new PreparedAuthentication(new PasswordAuthenticationMethod(userName, password));
 	}
 }
