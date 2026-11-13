@@ -47,7 +47,7 @@ Three more workflows are not part of the Windows build and have never run on Git
 
 | Job | Green means | Does NOT mean |
 | :--- | :--- | :--- |
-| `Repository checks (Linux)` | workflow YAML parses and passes `actionlint`; PowerShell scripts parse, are ASCII and use a Windows PowerShell 5.1-compatible subset; the cross-platform script assertions pass (205 at the last local run) | anything about the Windows app or Windows-only cmdlets |
+| `Repository checks (Linux)` | workflow YAML parses and passes `actionlint`; PowerShell scripts parse, are ASCII and use a Windows PowerShell 5.1-compatible subset; the cross-platform script assertions pass (the count at the last local run is in `docs/TEST_MATRIX.md`) | anything about the Windows app or Windows-only cmdlets |
 | `build-x64` | the solution restored, compiled (`-warnaserror`, as upstream) and was packaged into an MSIX bundle signed with an ephemeral self-signed certificate on a hosted Windows runner; the artifact was assembled | that the app starts, or works |
 | `smoke-test-x64` | our installer script trusted the certificate, installed the package, and the **upstream** Appium tests (`SessionGetsInitialized` plus an Axe accessibility check) passed on the runner | RDP embedding, shell integration, DPI/multi-monitor, performance, correctness of any file operation |
 | `native-helpers` (optional) | MSVC v145 and ATL exist on the runner and the five C++ projects compile in Release | that the helpers work, or that they are packaged |

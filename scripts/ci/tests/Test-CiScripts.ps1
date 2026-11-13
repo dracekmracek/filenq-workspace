@@ -722,6 +722,122 @@ Join-String -InputObject 'x'
         }
     }
 
+    Test-Case 'license header statistics: classify tracked files by their first lines, group them, and fail rather than report zeros' {
+        if ($null -eq (Get-Command git -ErrorAction SilentlyContinue)) { Assert-True $false 'git is needed for this test and was not found on PATH'; return }
+        $script = Join-Path $CiDirectory 'Get-LicenseHeaderStats.ps1'
+        $plain = New-Object System.Text.UTF8Encoding($false)
+        $withBom = New-Object System.Text.UTF8Encoding($true)
+        $mitLine = '// Copyright (c) Files Community. Licensed under the MIT License.'
+        function Write-Fixture {
+            param([string]$Repo, [string]$Relative, [string]$Text, $Encoding = $plain)
+            $full = Join-Path $Repo $Relative
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $full) | Out-Null
+            [System.IO.File]::WriteAllText($full, $Text, $Encoding)
+        }
+        $filler = { param([int]$Count) (1..$Count | ForEach-Object { "// filler $_" }) -join "`n" }
+
+        $repo = Join-Path $tempRoot 'license-stats-repo'
+        New-Item -ItemType Directory -Force -Path $repo | Out-Null
+        & git -C $repo init -q
+        Assert-Equal 0 $LASTEXITCODE 'the fixture repository can be created'
+
+        Write-Fixture $repo 'src/ProjA/mit.cs' "$mitLine`nclass A {}`n"
+        Write-Fixture $repo 'src/ProjA/mpl.cs' "// SPDX-License-Identifier: MPL-2.0`nclass B {}`n"
+        Write-Fixture $repo 'src/ProjA/sub/deeper/both.cs' "// Licensed under the MIT License`n// SPDX-License-Identifier: MPL-2.0`n"
+        Write-Fixture $repo 'src/ProjB/dotnet.cs' "// Licensed to the .NET Foundation under one or more agreements.`n// The .NET Foundation licenses this file to you under the MIT license.`n"
+        Write-Fixture $repo 'src/ProjB/none.xaml' "<Page />`n"
+        Write-Fixture $repo 'src/ProjB/late.cs' ((& $filler 15) + "`n// Licensed under the MIT License`n")      # the header starts on line 16
+        Write-Fixture $repo 'src/ProjB/late-ok.cs' ((& $filler 14) + "`n// Licensed under the MIT License`n")           # ... and this one on line 15
+        Write-Fixture $repo 'src/ProjB/bom.h' "// Licensed under the MIT License`n" $withBom
+        Write-Fixture $repo 'src/ProjB/Upper.CS' "$mitLine`n"
+        Write-Fixture $repo 'src/ProjB/empty.cs' ''
+        Write-Fixture $repo 'src/ProjB/copyright-only.cs' "// Copyright (c) Someone`n"
+        Write-Fixture $repo 'src/ProjB/other-spdx.cs' "// SPDX-License-Identifier: Apache-2.0`n"
+        Write-Fixture $repo 'src/ProjB/pipe.cs' "// Licensed to the X | Y group`n"
+        Write-Fixture $repo 'src/ProjB/notes.txt' "$mitLine`n"                       # tracked, but not a counted extension
+        Write-Fixture $repo 'src/loose.cs' "$mitLine`n"                              # directly below the root
+        Write-Fixture $repo 'tests/T1/t.cpp' "// SPDX-License-Identifier: MPL-2.0`n"
+        Write-Fixture $repo 'other/outside.cs' "$mitLine`n"                          # not below a default root
+        & git -C $repo add -A
+        Assert-Equal 0 $LASTEXITCODE 'the fixture files can be tracked'
+        Write-Fixture $repo 'src/ProjB/untracked.cs' "$mitLine`n"                    # created after git add: never counted
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo, '-Format', 'Json', '-ListFiles')
+        Assert-Equal 0 $result.ExitCode 'the statistics run on the fixture repository'
+        $stats = $result.RawOutput | ConvertFrom-Json
+        $total = $stats.total
+        Assert-Equal 15 $total.Files 'tracked files with a counted extension below src and tests: untracked, other-extension and other-root files are excluded'
+        Assert-Equal 5 $total.Mit 'MIT: plain, header on line 15, with a byte order mark, upper-case extension, directly below the root'
+        Assert-Equal 2 $total.Mpl 'MPL-2.0 in a .cs and in a .cpp file'
+        Assert-Equal 1 $total.Both 'a file with both identifiers is counted once, as Both'
+        Assert-Equal 4 $total.OtherHeader 'a .NET Foundation header, a bare copyright line, another SPDX identifier and a line with a pipe character'
+        Assert-Equal 3 $total.None 'a header on line 16, an empty file and a file without any header'
+        Assert-Equal $total.Files ($total.Mit + $total.Mpl + $total.Both + $total.OtherHeader + $total.None) 'every file falls in exactly one class'
+
+        $byGroup = @{}
+        foreach ($entry in $stats.groups) { $byGroup[$entry.group] = $entry.counts }
+        Assert-Equal 4 $byGroup.Count 'files are grouped by their first two path segments (a nested file belongs to its project, a root file to the root)'
+        Assert-True ($byGroup['src'].Files -eq 1 -and $byGroup['src'].Mit -eq 1) 'a file directly below src is grouped under src'
+        Assert-True ($byGroup['src/ProjA'].Files -eq 3 -and $byGroup['src/ProjA'].Both -eq 1 -and $byGroup['src/ProjA'].Mit -eq 1 -and $byGroup['src/ProjA'].Mpl -eq 1) 'a file three folders deep is counted in its project'
+        Assert-True ($byGroup['src/ProjB'].Files -eq 10 -and $byGroup['src/ProjB'].Mit -eq 3 -and $byGroup['src/ProjB'].OtherHeader -eq 4 -and $byGroup['src/ProjB'].None -eq 3) 'the busiest project is counted class by class'
+        Assert-True ($byGroup['tests/T1'].Files -eq 1 -and $byGroup['tests/T1'].Mpl -eq 1) 'tests are grouped like sources'
+
+        $dotnet = @($stats.otherHeaders | Where-Object { $_.header -ceq '// Licensed to the .NET Foundation under one or more agreements.' })
+        Assert-True ($dotnet.Count -eq 1 -and $dotnet[0].count -eq 1 -and $dotnet[0].files[0] -ceq 'src/ProjB/dotnet.cs') 'another header is reported with its first matching line and the file'
+        $listed = @{}
+        foreach ($entry in $stats.files) { $listed[$entry.Path] = $entry.Class }
+        Assert-Equal 8 $listed.Count '-ListFiles names exactly the files that are neither Mit nor Mpl'
+        Assert-Equal 'Both' $listed['src/ProjA/sub/deeper/both.cs'] 'a Both file is listed as Both'
+        Assert-Equal 'None' $listed['src/ProjB/late.cs'] 'a header that starts after the examined lines is not a header'
+        Assert-True (-not $listed.ContainsKey('src/ProjB/late-ok.cs')) 'a header on the last examined line counts'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo, '-Format', 'Json', '-HeaderLines', '16')
+        $wider = ($result.RawOutput | ConvertFrom-Json).total
+        Assert-True ($wider.Mit -eq 6 -and $wider.None -eq 2) 'a wider window finds the header on line 16, so the limit really is the parameter'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo, '-Roots', 'other')
+        Assert-True ($result.ExitCode -eq 0 -and $result.RawOutput -match '(?m)^\| \*\*Total\*\* \| \*\*1\*\* \| \*\*1\*\* \| \*\*0\*\* \| \*\*0\*\* \| \*\*0\*\* \| \*\*0\*\* \|') 'the roots are a parameter: the file below other is counted when asked for, and only then'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo)
+        Assert-True ($result.RawOutput -match '(?m)^\| `src/ProjB` \| 10 \| 3 \| 0 \| 0 \| 4 \| 3 \|') 'the Markdown table has one row per group with all six numbers'
+        Assert-True ($result.RawOutput -match 'Licensed to the X \\\| Y group') 'a pipe character in a quoted header line cannot break the table'
+        Assert-True ($result.RawOutput -notmatch 'Files that are neither') 'the per-file list appears only when asked for'
+
+        $reportFile = Join-Path $tempRoot 'license-stats.md'
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo, '-OutputPath', $reportFile)
+        $bytes = [System.IO.File]::ReadAllBytes($reportFile)
+        Assert-True ($result.ExitCode -eq 0 -and $bytes.Length -gt 0 -and -not ($bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB) -and $bytes[$bytes.Length - 1] -eq 10) '-OutputPath writes the report as UTF-8 without a byte order mark and with one final newline'
+
+        # Failure modes: none of them may end in a report of zeros or a quiet success.
+        $notRepo = Join-Path $tempRoot 'license-stats-not-a-repo'
+        New-Item -ItemType Directory -Force -Path (Join-Path $notRepo 'src') | Out-Null
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $notRepo)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'git ls-files failed') 'a directory that is not a git repository is an error'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $repo, '-Roots', 'nothing-here')
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'refusing to report zeros') 'a scope without a single matching file is an error, not a table of zeros'
+
+        # A repository in which every file is MIT: the lists of other headers and of listed files are empty (and must stay lists in JSON).
+        $cleanRepo = Join-Path $tempRoot 'license-stats-clean'
+        New-Item -ItemType Directory -Force -Path $cleanRepo | Out-Null
+        & git -C $cleanRepo init -q
+        Write-Fixture $cleanRepo 'src/P/a.cs' "$mitLine`n"
+        & git -C $cleanRepo add -A
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $cleanRepo, '-Format', 'Json', '-ListFiles')
+        Assert-Equal 0 $result.ExitCode 'a repository without any other or missing header is reported, not crashed on'
+        Assert-True ($result.RawOutput -match '"files":\s*\[\s*\]' -and $result.RawOutput -match '"otherHeaders":\s*\[\s*\]') 'nothing to list stays an empty list in the JSON'
+
+        $goneRepo = Join-Path $tempRoot 'license-stats-gone'
+        New-Item -ItemType Directory -Force -Path $goneRepo | Out-Null
+        & git -C $goneRepo init -q
+        Write-Fixture $goneRepo 'src/P/kept.cs' "$mitLine`n"
+        Write-Fixture $goneRepo 'src/P/gone.cs' "$mitLine`n"
+        & git -C $goneRepo add -A
+        Remove-Item -LiteralPath (Join-Path $goneRepo 'src/P/gone.cs')
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-RepositoryRoot', $goneRepo)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'tracked file is missing from the working tree: src/P/gone\.cs') 'a tracked file that is gone from disk is an error naming the file'
+    }
+
     Test-Case 'Windows-only scripts refuse to run elsewhere (and say why)' {
         if ($env:OS -eq 'Windows_NT') { Write-Host '    (running on Windows; skipped)'; return }
         $result = Invoke-ScriptProcess -ScriptPath (Join-Path $CiDirectory 'New-EphemeralSigningCert.ps1') -Arguments @('-PfxPath', (Join-Path $tempRoot 'x.pfx'), '-CerPath', (Join-Path $tempRoot 'x.cer'))

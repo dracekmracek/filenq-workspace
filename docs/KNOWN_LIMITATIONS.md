@@ -14,7 +14,7 @@ Every entry says what is not true yet, where the evidence is, and what would rem
 | A4 | NativeAOT was exercised on macOS arm64 only, and only for the code the probe reaches (not SFTP, not shell channels, not keyboard-interactive authentication) | `filenq/spikes/FilenQ.NativeAot.Probe` | probes for those paths on Windows and Linux |
 | A5 | Windows-only script paths (certificate store, `Add-AppxPackage`, the platform guard in the tool locator) were never executed | `docs/WINDOWS_BUILD_AND_TEST.md` | the Windows run |
 | A6 | The documentation reference gate checks that a cited file and line range **exist**, not that the line says what the document claims. Citations are checked by reading them, and a wrong line number passes the gate | `scripts/ci/Test-DocReferences.ps1` | a reviewer, or a stronger gate; nothing removes this entirely |
-| A7 | The license-header statistics in `docs/LICENSING.md` come from a one-off snippet that is not committed as a script | `docs/LICENSING.md`, section 3 | scripting it (item L5 there) |
+| A7 | Two groups of upstream files have a licensing status that was not established: 18 files with a .NET Foundation header (origin and notice coverage unknown) and 59 files without any header (not analysed) | `docs/LICENSING.md`, section 3; counts reproducible with `scripts/ci/Get-LicenseHeaderStats.ps1` | research and legal review (items L8 and L2 there) |
 
 ## B. Inherited from upstream Files
 

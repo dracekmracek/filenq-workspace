@@ -24,27 +24,39 @@ which points here and promises nothing else. Consequences the owner should weigh
 * Upstream: `files-community/Files` at commit `f6f35e798a81664d73aa0fbfdc6a223bd753909e`, local tag `upstream-baseline-f6f35e7`. The adoption procedure is in `UPSTREAM.md`.
 * The root carries two license files, `LICENSE-MIT` and `LICENSE-MPL` (`LICENSE-MPL` is the Mozilla Public License 2.0). Neither is scoped to paths; the scope is stated per file in the headers.
 
-## 3. License headers in the adopted source (OBSERVED; ad-hoc count, to be scripted)
+## 3. License headers in the adopted source (OBSERVED; reproducible with a script)
 
-Method: all tracked `*.cs`, `*.xaml`, `*.cpp` and `*.h` files under `src` and `tests` (`git ls-files`); a file counts as MIT if one of its first 15 lines contains
-`Licensed under the MIT License`, as MPL if it contains `SPDX-License-Identifier: MPL-2.0`. The counting was done with a one-off Python snippet that is not committed; making it a script
-is on `docs/NEXT_TASK.md`. An earlier count in a working note gave 1383 files, so treat the numbers as indicative until scripted.
+`pwsh scripts/ci/Get-LicenseHeaderStats.ps1` counts the tracked `*.cs`, `*.xaml`, `*.cpp` and `*.h` files under `src` and `tests` (`git ls-files`) by what their first 15 lines say:
+**MIT** if a line contains `Licensed under the MIT License`, **MPL** if a line contains `SPDX-License-Identifier: MPL-2.0`, **other header** if neither but a line looks like a license or copyright
+statement, **none** otherwise. It reads text; what a header means legally is a question for L2. The script has tests in `scripts/ci/tests/Test-CiScripts.ps1`.
+The numbers below were produced on 2026-11-13 on macOS. `src` and `tests` are identical to upstream's baseline at that moment (`git diff --name-only upstream-baseline-f6f35e7 HEAD -- src tests` lists nothing).
 
-| Directory | MIT header | MPL-2.0 header | no header |
-| :--- | ---: | ---: | ---: |
-| `src/Files.App` | 758 | 201 | 34 |
-| `src/Files.App.Controls` | 103 | 20 | 21 |
-| `src/Files.App.Server` | 78 | 2 | 0 |
-| `src/Files.Storage` | 43 | 30 | 1 |
-| `src/Files.Shared` | 23 | 2 | 6 |
-| `src/Files.App.OpenDialog` | 9 | 1 | 1 |
-| `src/Files.App.SaveDialog` | 0 | 0 | 13 |
-| `src/Files.SourceGenerators` | 9 | 0 | 0 |
-| `src/Files.App.Launcher`, `src/Files.App.BackgroundTasks` | 4 | 0 | 0 |
-| `tests/*` | 21 | 10 | 1 |
-| **Total (1391 files)** | **1048** | **266** | **77** |
+| Directory | Files | MIT header | MPL-2.0 header | other header | no header |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `src/Files.App` | 993 | 758 | 201 | 0 | 34 |
+| `src/Files.App.Controls` | 144 | 103 | 20 | 18 | 3 |
+| `src/Files.App.Server` | 80 | 78 | 2 | 0 | 0 |
+| `src/Files.Storage` | 74 | 43 | 30 | 0 | 1 |
+| `src/Files.Shared` | 31 | 23 | 2 | 0 | 6 |
+| `src/Files.App.OpenDialog` | 11 | 9 | 1 | 0 | 1 |
+| `src/Files.App.SaveDialog` | 13 | 0 | 0 | 0 | 13 |
+| `src/Files.SourceGenerators` | 9 | 9 | 0 | 0 | 0 |
+| `src/Files.App.Launcher` | 3 | 3 | 0 | 0 | 0 |
+| `src/Files.App.BackgroundTasks` | 1 | 1 | 0 | 0 | 0 |
+| `tests/Files.App.UITests` | 22 | 14 | 7 | 0 | 1 |
+| `tests/Files.InteractionTests` | 10 | 7 | 3 | 0 | 0 |
+| **Total** | **1391** | **1048** | **266** | **18** | **59** |
 
-No file carries both identifiers. The 77 files without a header (13 of them are all of `src/Files.App.SaveDialog`) fall under whatever the root licenses say; their status was **not analysed**.
+No file carries both identifiers (the script has a column for it; it is 0).
+
+**The 18 files with another header** are all in `src/Files.App.Controls`: 9 in `BladeView`, 6 in `GridSplitter`, 3 in `AdaptiveGridView`. Each begins with `// Licensed to the .NET Foundation under one or more agreements.` and
+`// The .NET Foundation licenses this file to you under the MIT license.` They are therefore not simply "Files" files, and they are not covered by the sentence "falls under the root licenses". The upstream notice file
+has one section named `.NET Community Toolkit` (source `https://github.com/CommunityToolkit/dotnet`, copyright "© .NET Foundation and Contributors", `.github/NOTICE.md:166-174`), and the build references twelve
+Community Toolkit packages (`Directory.Packages.props:9-20`). **Where these 18 files come from, and whether that notice section covers them, was not determined** (open item L8).
+
+**The 59 files without any header:** `src/Files.App` 34, `src/Files.App.SaveDialog` 13 (all of it), `src/Files.Shared` 6, `src/Files.App.Controls` 3, `src/Files.App.OpenDialog` 1, `src/Files.Storage` 1 and
+`tests/Files.App.UITests` 1. The root carries two license files that are not scoped to paths (section 2), so the status of these files is **not analysed**.
+
 Practical consequence for FilenQ: a change to one of the 266 MPL files keeps that file MPL-2.0, so changes to the core of `Files.App` are likely to touch MPL files.
 
 ## 4. Third-party packages of the upstream app (OBSERVED, declared metadata only)
@@ -138,6 +150,7 @@ The central versions are in `filenq/Directory.Packages.props`. To regenerate any
 | L2 | legal review, in particular LGPL / MPL / GPL-with-exception duties and the Microsoft software license terms | owner |
 | L3 | identify the exact 7-Zip releases behind the three DLLs and compare them with official files | agent (needs network) |
 | L4 | read the full Microsoft license texts and the WebView2 / libgit2 files | agent, then legal |
-| L5 | script the header statistics (section 3) so the numbers stop depending on a one-off snippet | agent |
+| L5 | script the header statistics (section 3) so the numbers stop depending on a one-off snippet | agent; **done**: `scripts/ci/Get-LicenseHeaderStats.ps1` |
 | L6 | replace branding before distribution (section 8) | agent after owner's decision on the name |
 | L7 | generate a third-party notice file that is correct for what is actually shipped | agent |
+| L8 | find where the 18 files with a .NET Foundation header (section 3) come from and whether `.github/NOTICE.md` covers them; add the attribution if it does not | agent for the research, owner and legal for the decision |

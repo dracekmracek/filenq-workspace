@@ -36,7 +36,7 @@ pushed by the owner, a Windows runner, and an authorized Windows device (`docs/N
 | `FilenQ.Sql.PostgreSql`: TLS-verified session, bounded results | IN PROGRESS | library, 48 of 48 tests on macOS against a real PostgreSQL through a real tunnel; **no UI, never built on Windows or Linux** |
 | Upstream characterization tests | IN PROGRESS | 11 of 11 on macOS (fake FTP servers and source tripwires) |
 | NativeAOT probe | IN PROGRESS | publish and warning gate passed on macOS arm64 only, for the code paths the probe reaches |
-| Script tooling: license report, documentation reference gate, CI harness | IN PROGRESS | 205 harness assertions pass on macOS; in mutation checks the harness caught every deliberately introduced defect in the license script (5 of 5) and in the reference checker (8 of 8, plus the dropped default scope), see `docs/TEST_MATRIX.md` |
+| Script tooling: package license report, license-header statistics, documentation reference gate, CI harness | IN PROGRESS | 236 harness assertions pass on macOS; in mutation checks the harness caught every deliberately introduced defect in the package license script (5 of 5), the reference checker (8 of 8, plus the dropped default scope) and the header statistics script (15 of 15), see `docs/TEST_MATRIX.md` |
 | Documentation set | IN PROGRESS | all fourteen documents of master prompt M0-D exist; the performance document defines a method and contains no measurement; the others are bounded by what is listed under "Not verified" |
 | Workspace tiles and tab host | NOT STARTED | design only (`docs/ARCHITECTURE.md`, 2.5). A patch is deliberately not written before a Windows compile loop exists (`docs/NEXT_TASK.md`) |
 | RDP embedding | NOT STARTED | research and a nine-step experiment plan (`docs/rdp-embedding-feasibility.md`). **Feasibility is not established.** The product feature is BLOCKED until the experiments have results |
@@ -49,7 +49,7 @@ None. No workflow has run on GitHub: the repository has no remote other than the
 ## What was run (all on macOS arm64, .NET SDK 10.0.404, PowerShell 7.7.0, 2026-11-13)
 
 The complete list with commands and counts is `docs/TEST_MATRIX.md`, section 2. In short: restore (locked), build with warnings as errors, NativeAOT publish and its warning gate, three test projects
-(58 + 48 + 11, none skipped, integration and probe required), the result gate (106 of 106 and 11 of 11 executed), lock files unchanged, the CI harness (205 assertions), the PowerShell syntax gate, `actionlint` on four workflows,
+(58 + 48 + 11, none skipped, integration and probe required), the result gate (106 of 106 and 11 of 11 executed), lock files unchanged, the CI harness (236 assertions), the PowerShell syntax gate, `actionlint` on four workflows,
 and the documentation reference gate (449 references in 18 documents, all resolving at the last run).
 
 ## Not verified

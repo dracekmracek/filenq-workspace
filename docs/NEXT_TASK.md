@@ -36,10 +36,12 @@ Fix what the runs reveal, root cause first, never with `continue-on-error`, and 
 
 Each item is small, real and testable on macOS. None changes upstream-owned files.
 
-1. Script the license-header statistics so `docs/LICENSING.md` stops depending on a one-off snippet (item L5).
-2. Write the deterministic generator for the synthetic folders that the performance baseline needs (`docs/PERFORMANCE_BUDGET.md`, section 2), with tests.
+1. Write the deterministic generator for the synthetic folders that the performance baseline needs (`docs/PERFORMANCE_BUDGET.md`, section 2), with tests.
+2. Find where the 18 files with a .NET Foundation header come from and whether the notice file covers them (item L8; needs network).
 3. Identify the exact 7-Zip releases behind the three tracked DLLs (item L3; needs network).
 4. Read the license texts that were only read in part (item L4).
+
+Done since the last update: the license-header statistics are a script with tests (`scripts/ci/Get-LicenseHeaderStats.ps1`, item L5).
 
 Deliberately **not** done yet, with the reason: a patch for the tab-host spike (milestone C1), the RDP experiment harness (steps S1 to S9) and ports of the test fixtures to Windows. All three need a Windows compile
 loop to be more than guesses; writing WinUI or COM-interop code that nobody can compile produces no evidence and is likely to waste the tester's time. They start as soon as the first Windows run exists,

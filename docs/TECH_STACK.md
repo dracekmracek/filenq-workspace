@@ -56,7 +56,7 @@ about Windows, and nothing about paths the probe does not call.
 | Telemetry opt-outs for local tools | `DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`, `POWERSHELL_TELEMETRY_OPTOUT` | `scripts/dev/env.sh` |
 | GitHub Actions, pinned to commit SHAs | `actions/checkout` v6.1.0, `actions/setup-dotnet` v5.4.0, `actions/upload-artifact` v7.0.2 | `.github/workflows/*.yml` |
 | Workflows | Windows build and test package, FilenQ libraries (Linux and Windows), repository checks, documentation references | `.github/workflows/windows-build.yml`, `.github/workflows/filenq-ci.yml`, `.github/workflows/repository-checks.yml`, `.github/workflows/docs-references.yml` |
-| Script checks | PowerShell syntax gate, harness with 205 assertions, license report, reference checker | `scripts/ci/Test-PowerShellSyntax.ps1`, `scripts/ci/tests/Test-CiScripts.ps1`, `scripts/ci/Get-PackageLicenses.ps1`, `scripts/ci/Test-DocReferences.ps1` |
+| Script checks | PowerShell syntax gate, test harness (assertion count: `docs/TEST_MATRIX.md`), package license report, license-header statistics, reference checker | `scripts/ci/Test-PowerShellSyntax.ps1`, `scripts/ci/tests/Test-CiScripts.ps1`, `scripts/ci/Get-PackageLicenses.ps1`, `scripts/ci/Get-LicenseHeaderStats.ps1`, `scripts/ci/Test-DocReferences.ps1` |
 
 None of the four FilenQ workflows has run on GitHub. The Windows pins used by the build workflow are listed in `docs/WINDOWS_BUILD_AND_TEST.md`, section 8.
 

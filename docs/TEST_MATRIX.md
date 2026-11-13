@@ -13,7 +13,7 @@ RDP, shell integration and real drag and drop need a Windows tester (master prom
 | Library tests with real servers: `FilenQ.Sql.PostgreSql.Tests` | TLS verification, authentication, bounded results, cancel on limit, read-only mode, through a real tunnel, plus runs of the published NativeAOT probe | macOS (done); Linux CI (never run); not on Windows (fixtures not ported) | macOS: 48 of 48 |
 | Characterization: `FilenQ.UpstreamCharacterization.Tests` | facts about upstream's FTP stack against fake FTP servers, and tripwires on the adopted source | macOS (done); Linux and Windows CI (never run) | macOS: 11 of 11 |
 | NativeAOT publish and warning gate | the two libraries compile ahead of time without trim or AOT analysis warnings for the code the probe reaches | macOS arm64 (done); Linux and Windows CI (never run) | macOS: publish and gate passed |
-| Script harness | the PowerShell scripts that CI and the tester package depend on | macOS (done); repository-checks workflow (never run) | 205 assertions passed (last run) |
+| Script harness | the PowerShell scripts that CI and the tester package depend on | macOS (done); repository-checks workflow (never run) | 236 assertions passed (last run, section 2) |
 | PowerShell syntax gate | every script parses and uses only a Windows PowerShell 5.1-compatible subset | macOS (done) | passed; the scripts were never run in PowerShell 5.1 |
 | Workflow lint | the four FilenQ workflows with `actionlint` and `shellcheck` | macOS (done) | exit 0 |
 | Documentation references | every cited path, line range and relative link in `docs/` and `filenq/` exists | macOS (done); docs-references workflow (never run) | see section 2 |
@@ -46,6 +46,15 @@ The sequence mirrors the Linux job of `.github/workflows/filenq-ci.yml`, with `F
 | `actionlint` on `windows-build.yml`, `repository-checks.yml`, `filenq-ci.yml`, `docs-references.yml` | exit 0 |
 | `pwsh scripts/ci/Test-DocReferences.ps1` | first run in this sequence: 419 references in 16 documents, 11 broken (3 pointing at this file before it existed, 8 shorthand line numbers separated from their file reference); after the fixes and with `UPSTREAM.md` in the default scope: 449 references in 18 documents, all resolve |
 
+### Later runs on the same machine (2026-11-13, after commit `d5d465733`)
+
+| Command | Result |
+| :--- | :--- |
+| `pwsh scripts/ci/tests/Test-CiScripts.ps1`, first run with the new test for `scripts/ci/Get-LicenseHeaderStats.ps1` | **failed**, and the failure was a real defect: in PowerShell 7.7.0 `@($list)` throws "Argument types do not match" when `$list` is a `List[object]` (it works for `List[string]`) |
+| the same after the fix (`ToArray()`) and a regression case for a repository without any other or missing header | 236 assertions passed |
+| 15 deliberate defects in `Get-LicenseHeaderStats.ps1`, one at a time, each followed by a harness run | 15 of 15 caught, each by the assertion written for it; the file was restored byte for byte (sha256 prefix `f174d436983e15c7`). A first attempt was lost: the background runner was killed together with its shell and left one defect in the file; the checksum showed it, and the change was reversed by hand |
+| `pwsh scripts/ci/Get-LicenseHeaderStats.ps1` on the repository | 1391 files: 1048 MIT, 266 MPL-2.0, 18 other header, 59 none; the table in `docs/LICENSING.md` was compared with the script's JSON output by a program: 12 groups and the total, no difference |
+
 Mutation checks done earlier in this project and **not re-run for this table**: the tunnel and PostgreSQL tests caught 13 of 13 deliberately introduced defects in that code (recorded when the code was committed,
 when the suites were smaller), the license script 5 of 5, the reference checker 8 of 8. A mutation that survived once exposed a real bug in the reference checker, which is why they are kept.
 
@@ -65,7 +74,7 @@ The master prompt lists the values (`NOT STARTED`, `IN PROGRESS`, `BUILT UNTESTE
 ## 4. Tests that do not exist yet
 
 * Anything that exercises the application: no test starts the application and uses a FilenQ feature (no FilenQ feature is connected to it).
-* The Windows paths of the scripts, in Windows PowerShell 5.1 and in PowerShell 7 on Windows.
+* The Windows paths of the scripts, in Windows PowerShell 5.1 and in PowerShell 7 on Windows. Every run so far used PowerShell 7.7.0; the runner images ship their own `pwsh`, whose version was not observed, and one version-dependent behavior has already been met (above).
 * The sshd and PostgreSQL fixtures on Windows.
 * Regression tests for explorer behavior (upstream has only the 13 Appium tests, and nothing has run).
 * Long-running sessions, rapid open and close, weak network, suspend and resume, multi-monitor DPI, memory-leak checks (master prompt, section 9).
