@@ -52,7 +52,7 @@ None. No workflow has run on GitHub: the repository has no remote other than the
 
 The complete list with commands and counts is `docs/TEST_MATRIX.md`, section 2. In short: restore (locked), build with warnings as errors, NativeAOT publish and its warning gate, three test projects
 (58 + 48 + 11, none skipped, integration and probe required), the result gate (106 of 106 and 11 of 11 executed), lock files unchanged, the CI harness (301 assertions), the PowerShell syntax gate, `actionlint` on four workflows,
-the documentation reference gate (572 references in 18 documents, all resolving at the last run), and compile attempts of six upstream projects on macOS (three libraries compiled, the three projects that need the XAML compiler or `cswinrt.exe` could not run it).
+the documentation reference gate (577 references in 18 documents, all resolving at the last run), and compile attempts of six upstream projects on macOS (three libraries compiled, the three projects that need the XAML compiler or `cswinrt.exe` could not run it).
 **The first complete run of the library sequence at the end of the session failed**: one tunnel test, with twenty simultaneous connections, was reset (`docs/TEST_MATRIX.md`, "A failed run"). The cause was measured (a capacity limit of the SSH.NET forward, `docs/KNOWN_LIMITATIONS.md`, D5), the test now opens six connections, and the sequence then passed (58 + 48 + 11). Both integration suites were then run five times each while 12 busy processes loaded the machine, without a failure (`docs/TEST_MATRIX.md`, same section).
 
 ## Not verified
