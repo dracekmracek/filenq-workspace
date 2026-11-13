@@ -11,6 +11,15 @@ public sealed class SshdFixtureOptions
 {
 	/// <summary>Loopback ports the server permits forwarding to (<c>PermitOpen 127.0.0.1:port</c>). Everything else is refused.</summary>
 	public IReadOnlyList<int> PermitOpenPorts { get; init; } = [];
+
+	/// <summary>Type of the server's only host key. Servers in FIPS mode and older servers often have no ed25519 host key at all.</summary>
+	public SshKeyType HostKeyType { get; init; } = SshKeyType.Ed25519;
+
+	/// <summary>
+	/// Also generate and authorize an RSA and an ECDSA client key. Off by default: generating an RSA key takes noticeably
+	/// longer than ed25519 and nearly every test starts its own server.
+	/// </summary>
+	public bool GenerateRsaAndEcdsaClientKeys { get; init; }
 }
 
 /// <summary>
@@ -37,6 +46,12 @@ public sealed class SshdFixture : IAsyncDisposable
 	/// <summary>Unencrypted ed25519 client key accepted by the server.</summary>
 	public string AuthorizedClientKeyPath { get; private init; } = string.Empty;
 
+	/// <summary>Unencrypted RSA client key accepted by the server. Empty unless <see cref="SshdFixtureOptions.GenerateRsaAndEcdsaClientKeys"/> was set.</summary>
+	public string AuthorizedRsaClientKeyPath { get; private init; } = string.Empty;
+
+	/// <summary>Unencrypted ECDSA (nistp256) client key accepted by the server. Empty unless <see cref="SshdFixtureOptions.GenerateRsaAndEcdsaClientKeys"/> was set.</summary>
+	public string AuthorizedEcdsaClientKeyPath { get; private init; } = string.Empty;
+
 	/// <summary>Accepted by the server, but encrypted with <see cref="Passphrase"/>.</summary>
 	public string PassphraseProtectedClientKeyPath { get; private init; } = string.Empty;
 
@@ -45,7 +60,10 @@ public sealed class SshdFixture : IAsyncDisposable
 	/// <summary>Valid key that the server does not know. Authentication with it must fail.</summary>
 	public string UnauthorizedClientKeyPath { get; private init; } = string.Empty;
 
-	/// <summary>The server's ed25519 host key, read from the file generated for it.</summary>
+	/// <summary>The type of the server's host key.</summary>
+	public SshKeyType HostKeyType { get; private init; }
+
+	/// <summary>The server's host key, read from the file generated for it.</summary>
 	public HostPublicKey HostKey { get; private init; } = null!;
 
 	/// <summary>Fingerprint of the host key as printed by <c>ssh-keygen -lf</c>, an independent implementation.</summary>
@@ -67,22 +85,36 @@ public sealed class SshdFixture : IAsyncDisposable
 		TempDirectory directory = new("filenq-sshd");
 		try
 		{
-			string hostKeyPath = directory.Combine("host_ed25519");
+			string hostKeyPath = directory.Combine("host_key");
 			string authorizedKeyPath = directory.Combine("client_authorized");
 			string protectedKeyPath = directory.Combine("client_protected");
 			string unauthorizedKeyPath = directory.Combine("client_unauthorized");
 			string passphrase = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 
-			await GenerateKeyAsync(sshKeygen, hostKeyPath, string.Empty, "filenq-test-host").ConfigureAwait(false);
-			await GenerateKeyAsync(sshKeygen, authorizedKeyPath, string.Empty, "filenq-test-client").ConfigureAwait(false);
-			await GenerateKeyAsync(sshKeygen, protectedKeyPath, passphrase, "filenq-test-client-protected").ConfigureAwait(false);
-			await GenerateKeyAsync(sshKeygen, unauthorizedKeyPath, string.Empty, "filenq-test-unauthorized").ConfigureAwait(false);
+			await GenerateKeyAsync(sshKeygen, hostKeyPath, string.Empty, "filenq-test-host", options.HostKeyType).ConfigureAwait(false);
+			await GenerateKeyAsync(sshKeygen, authorizedKeyPath, string.Empty, "filenq-test-client", SshKeyType.Ed25519).ConfigureAwait(false);
+			await GenerateKeyAsync(sshKeygen, protectedKeyPath, passphrase, "filenq-test-client-protected", SshKeyType.Ed25519).ConfigureAwait(false);
+			await GenerateKeyAsync(sshKeygen, unauthorizedKeyPath, string.Empty, "filenq-test-unauthorized", SshKeyType.Ed25519).ConfigureAwait(false);
+
+			string authorizedKeysText =
+				await File.ReadAllTextAsync(authorizedKeyPath + ".pub").ConfigureAwait(false) +
+				await File.ReadAllTextAsync(protectedKeyPath + ".pub").ConfigureAwait(false);
+
+			string rsaKeyPath = string.Empty;
+			string ecdsaKeyPath = string.Empty;
+			if (options.GenerateRsaAndEcdsaClientKeys)
+			{
+				rsaKeyPath = directory.Combine("client_rsa");
+				ecdsaKeyPath = directory.Combine("client_ecdsa");
+				await GenerateKeyAsync(sshKeygen, rsaKeyPath, string.Empty, "filenq-test-client-rsa", SshKeyType.Rsa).ConfigureAwait(false);
+				await GenerateKeyAsync(sshKeygen, ecdsaKeyPath, string.Empty, "filenq-test-client-ecdsa", SshKeyType.Ecdsa).ConfigureAwait(false);
+				authorizedKeysText +=
+					await File.ReadAllTextAsync(rsaKeyPath + ".pub").ConfigureAwait(false) +
+					await File.ReadAllTextAsync(ecdsaKeyPath + ".pub").ConfigureAwait(false);
+			}
 
 			string authorizedKeys = directory.Combine("authorized_keys");
-			await File.WriteAllTextAsync(
-				authorizedKeys,
-				await File.ReadAllTextAsync(authorizedKeyPath + ".pub").ConfigureAwait(false) +
-				await File.ReadAllTextAsync(protectedKeyPath + ".pub").ConfigureAwait(false)).ConfigureAwait(false);
+			await File.WriteAllTextAsync(authorizedKeys, authorizedKeysText).ConfigureAwait(false);
 
 			HostPublicKey hostKey = HostPublicKey.ParseOpenSshPublicKey(await File.ReadAllTextAsync(hostKeyPath + ".pub").ConfigureAwait(false));
 
@@ -130,9 +162,12 @@ public sealed class SshdFixture : IAsyncDisposable
 				{
 					Port = port,
 					AuthorizedClientKeyPath = authorizedKeyPath,
+					AuthorizedRsaClientKeyPath = rsaKeyPath,
+					AuthorizedEcdsaClientKeyPath = ecdsaKeyPath,
 					PassphraseProtectedClientKeyPath = protectedKeyPath,
 					Passphrase = passphrase,
 					UnauthorizedClientKeyPath = unauthorizedKeyPath,
+					HostKeyType = options.HostKeyType,
 					HostKey = hostKey,
 					HostKeyFingerprintFromSshKeygen = fingerprintFromKeygen,
 				};
@@ -178,8 +213,8 @@ public sealed class SshdFixture : IAsyncDisposable
 		_directory.Dispose();
 	}
 
-	private static Task<string> GenerateKeyAsync(string sshKeygen, string path, string passphrase, string comment)
-		=> ManagedProcess.RunAsync(sshKeygen, ["-q", "-t", "ed25519", "-N", passphrase, "-C", comment, "-f", path], TimeSpan.FromSeconds(30));
+	private static Task<string> GenerateKeyAsync(string sshKeygen, string path, string passphrase, string comment, SshKeyType type)
+		=> ManagedProcess.RunAsync(sshKeygen, ["-q", .. type.KeygenArguments(), "-N", passphrase, "-C", comment, "-f", path], TimeSpan.FromSeconds(60));
 
 	private static string BuildConfig(TempDirectory directory, int port, string hostKeyPath, string authorizedKeysPath, SshdFixtureOptions options)
 	{

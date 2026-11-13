@@ -1,0 +1,30 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		NativeAOT probe. Files ships NativeAOT, so every dependency FilenQ adds must be checked under it.
+		This project is NOT part of FilenQ.slnx and does not set PublishAot itself, because that would make every
+		restore download the ILCompiler pack and invalidate the committed lock files. Publish it explicitly:
+
+		    dotnet publish spikes/FilenQ.NativeAot.Probe -c Release -r <rid> -p:PublishAot=true
+
+		and let the integration tests run the result (see README.md next to this file).
+	-->
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<RootNamespace>FilenQ.NativeAot.Probe</RootNamespace>
+		<IsPackable>false</IsPackable>
+		<RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+
+		<!--  The point is to see every warning the trimming and AOT analysis raises for the dependencies. Nothing is silenced.  -->
+		<TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+		<TrimmerSingleWarn>false</TrimmerSingleWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\FilenQ.Connections\FilenQ.Connections.csproj" />
+		<ProjectReference Include="..\..\src\FilenQ.Sql.PostgreSql\FilenQ.Sql.PostgreSql.csproj" />
+	</ItemGroup>
+
+</Project>

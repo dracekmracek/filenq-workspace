@@ -1,0 +1,137 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using System.Globalization;
+using FilenQ.TestSupport;
+
+namespace FilenQ.Sql.PostgreSql.Tests;
+
+/// <summary>
+/// Runs the published NativeAOT probe (<c>spikes/FilenQ.NativeAot.Probe</c>) against a real <c>sshd</c> and a real PostgreSQL.
+/// Files ships NativeAOT, so SSH.NET, BouncyCastle and Npgsql have to work there, not only under the JIT.
+/// <para>
+/// The solution does not publish the probe (that needs the ILCompiler pack), so these tests run only when
+/// <c>FILENQ_AOT_PROBE_EXE</c> names a published binary. <c>FILENQ_REQUIRE_AOT_PROBE=1</c> turns "not provided" into a failure.
+/// The probe's own output is not trusted on its own: what the servers logged is checked as well.
+/// </para>
+/// </summary>
+[TestClass]
+public sealed class NativeAotProbeTests
+{
+	public enum ProbeClientKey
+	{
+		Ed25519,
+		Rsa,
+		Ecdsa,
+		PassphraseProtectedEd25519,
+	}
+
+	public TestContext TestContext { get; set; } = null!;
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public Task The_full_scenario_tunnels_verifies_TLS_queries_and_cancels_with_ed25519_keys()
+		=> RunProbeAsync(SshKeyType.Ed25519, ProbeClientKey.Ed25519, full: true);
+
+	// Other key types go through different crypto code (platform RSA/ECDSA, BouncyCastle ed25519, passphrase decryption).
+	[TestMethod]
+	[DataRow(SshKeyType.Rsa, ProbeClientKey.Rsa)]
+	[DataRow(SshKeyType.Ecdsa, ProbeClientKey.Ecdsa)]
+	[DataRow(SshKeyType.Ed25519, ProbeClientKey.PassphraseProtectedEd25519)]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public Task Other_host_key_and_client_key_types_work(SshKeyType hostKeyType, ProbeClientKey clientKey)
+		=> RunProbeAsync(hostKeyType, clientKey, full: false);
+
+	private async Task RunProbeAsync(SshKeyType hostKeyType, ProbeClientKey clientKey, bool full)
+	{
+		string? probe = Environment.GetEnvironmentVariable("FILENQ_AOT_PROBE_EXE");
+		if (string.IsNullOrWhiteSpace(probe))
+		{
+			if (Environment.GetEnvironmentVariable("FILENQ_REQUIRE_AOT_PROBE") is "1" or "true")
+				Assert.Fail("FILENQ_REQUIRE_AOT_PROBE is set but FILENQ_AOT_PROBE_EXE is not.");
+
+			Assert.Inconclusive("Publish spikes/FilenQ.NativeAot.Probe with -p:PublishAot=true and set FILENQ_AOT_PROBE_EXE to the binary.");
+		}
+
+		Assert.IsTrue(File.Exists(probe), $"FILENQ_AOT_PROBE_EXE does not point at a file: {probe}");
+
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		await using SshdFixture sshd = await Integration.RequireAsync(() => SshdFixture.StartAsync(new SshdFixtureOptions
+		{
+			PermitOpenPorts = [pg.Port],
+			HostKeyType = hostKeyType,
+			GenerateRsaAndEcdsaClientKeys = true,
+		}));
+		using TempDirectory temp = new("filenq-aot-probe");
+
+		(string keyPath, string? passphrase, SshKeyType keyType) = clientKey switch
+		{
+			ProbeClientKey.Ed25519 => (sshd.AuthorizedClientKeyPath, null, SshKeyType.Ed25519),
+			ProbeClientKey.Rsa => (sshd.AuthorizedRsaClientKeyPath, null, SshKeyType.Rsa),
+			ProbeClientKey.Ecdsa => (sshd.AuthorizedEcdsaClientKeyPath, null, SshKeyType.Ecdsa),
+			ProbeClientKey.PassphraseProtectedEd25519 => (sshd.PassphraseProtectedClientKeyPath, sshd.Passphrase, SshKeyType.Ed25519),
+			_ => throw new ArgumentOutOfRangeException(nameof(clientKey)),
+		};
+
+		Assert.AreEqual(hostKeyType.WireName(), sshd.HostKey.KeyType, "the fixture must really run a host key of the requested type");
+
+		string rootPath = temp.Combine("root.crt");
+		await File.WriteAllTextAsync(rootPath, pg.Pki.RootCertificatePem, TestContext.CancellationToken);
+
+		Dictionary<string, string> environment = new() { ["FILENQ_PROBE_PG_PASSWORD"] = pg.AppPassword };
+		if (passphrase is not null)
+			environment["FILENQ_PROBE_SSH_PASSPHRASE"] = passphrase;
+
+		long mark = pg.LogMark;
+		string output = await ManagedProcess.RunAsync(
+			probe,
+			[
+				"--scenario", full ? "full" : "quick",
+				"--ssh-host", "127.0.0.1",
+				"--ssh-port", sshd.Port.ToString(CultureInfo.InvariantCulture),
+				"--ssh-user", sshd.UserName,
+				"--ssh-key", keyPath,
+				"--host-fingerprint", sshd.HostKeyFingerprintFromSshKeygen,
+				"--pg-host", PostgreSqlFixture.ServerName,
+				"--pg-port", pg.Port.ToString(CultureInfo.InvariantCulture),
+				"--pg-database", PostgreSqlFixture.DatabaseName,
+				"--pg-user", PostgreSqlFixture.AppUser,
+				"--pg-root-cert", rootPath,
+			],
+			TimeSpan.FromSeconds(100),
+			environment: environment);
+
+		List<string> expectedMarkers = ["hostkey-mismatch=rejected", "tunnel=running", "answer=42", "wrong-server-name=rejected", "PROBE-OK"];
+		if (full)
+			expectedMarkers.AddRange(["text-rendering=ok", "bounded-rows=ok", "cancel=ok"]);
+
+		foreach (string expected in expectedMarkers)
+			Assert.Contains(expected, output, StringComparison.Ordinal, "the probe did not report its result. Output:" + Environment.NewLine + output);
+
+		// The secrets given through the environment must not show up in what the probe prints.
+		Assert.DoesNotContain(pg.AppPassword, output, StringComparison.Ordinal);
+		if (passphrase is not null)
+			Assert.DoesNotContain(passphrase, output, StringComparison.Ordinal);
+
+		// What the servers saw, independent of what the probe says about itself.
+		Assert.IsTrue(
+			await pg.WaitForLogAsync("database=filenq_test application_name=FilenQ SSL enabled", mark, TimeSpan.FromSeconds(10)),
+			"PostgreSQL did not log an authorized TLS session from the probe. Log:" + Environment.NewLine + pg.ReadLogSince(mark));
+
+		Assert.IsTrue(
+			await sshd.WaitForLogAsync("[preauth]", TimeSpan.FromSeconds(10)),
+			"sshd never logged a connection that ended before authentication, so the pin mismatch was not observed. Log:" + Environment.NewLine + sshd.Log);
+
+		Assert.AreEqual(1, Count(sshd.Log, "Accepted publickey"), "exactly one tunnel (the one with the right pin) may have authenticated. Log:" + Environment.NewLine + sshd.Log);
+		Assert.DoesNotContain("Failed publickey", sshd.Log, StringComparison.Ordinal, "the mismatching-pin attempt must not have reached authentication");
+		Assert.Contains(keyType.ServerLogLabel(), sshd.Log, StringComparison.Ordinal, $"the server should have authenticated a {keyType} client key. Log:{Environment.NewLine}{sshd.Log}");
+	}
+
+	private static int Count(string text, string value)
+	{
+		int count = 0;
+		for (int index = text.IndexOf(value, StringComparison.Ordinal); index >= 0; index = text.IndexOf(value, index + value.Length, StringComparison.Ordinal))
+			count++;
+
+		return count;
+	}
+}
