@@ -7,5 +7,6 @@
     <Project Path="tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj" />
     <Project Path="tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj" />
     <Project Path="tests/FilenQ.TestSupport/FilenQ.TestSupport.csproj" />
+    <Project Path="tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj" />
   </Folder>
 </Solution>

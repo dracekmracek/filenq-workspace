@@ -20,6 +20,15 @@
 		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
 	</ItemGroup>
 
+	<!--
+		FTP client library of the upstream Files app, referenced ONLY by the characterization tests
+		(tests/FilenQ.UpstreamCharacterization.Tests); no FilenQ module ships it. The version must equal the one the upstream
+		root Directory.Packages.props pins, and a test enforces that. License verified from the package nuspec 2026-11-13.
+	-->
+	<ItemGroup>
+		<PackageVersion Include="FluentFTP" Version="55.1.0" />
+	</ItemGroup>
+
 	<!--  Test tooling: same versions as the upstream repository's test projects.  -->
 	<ItemGroup>
 		<PackageVersion Include="MSTest.TestAdapter" Version="4.5.3" />

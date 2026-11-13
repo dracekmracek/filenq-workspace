@@ -1,0 +1,18 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Characterization tests: they pin down what the adopted UPSTREAM code does today (observed, not assumed), so that an
+		upstream merge or a dependency bump that changes it fails a test and forces the documentation to be revisited.
+		They deliberately reference no FilenQ module and no WinUI project, so they run on macOS, Linux and Windows.
+	-->
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.UpstreamCharacterization.Tests</RootNamespace>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="FluentFTP" />
+	</ItemGroup>
+
+</Project>

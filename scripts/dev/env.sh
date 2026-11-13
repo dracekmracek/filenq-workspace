@@ -14,6 +14,8 @@ export DOTNET_ROOT="$FILENQ_TOOLS/dotnet"
 export DOTNET_CLI_HOME="$FILENQ_TOOLS/dotnet-home"
 export NUGET_PACKAGES="$FILENQ_TOOLS/nuget-packages"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
+# The Microsoft.Testing.Platform test runner (MSTest) ships an Application Insights telemetry extension and reads both variables.
+export TESTINGPLATFORM_TELEMETRY_OPTOUT=1
 export DOTNET_NOLOGO=1
 export DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 export POWERSHELL_TELEMETRY_OPTOUT=1

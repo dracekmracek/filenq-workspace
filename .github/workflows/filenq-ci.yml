@@ -46,11 +46,14 @@ concurrency:
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  # The test runner (Microsoft.Testing.Platform) has its own Application Insights extension and reads this variable too.
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
   FILENQ_SOLUTION: filenq/FilenQ.slnx
   FILENQ_PROBE_PROJECT: filenq/spikes/FilenQ.NativeAot.Probe/FilenQ.NativeAot.Probe.csproj
   FILENQ_CONNECTIONS_TESTS: filenq/tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj
   FILENQ_POSTGRESQL_TESTS: filenq/tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj
+  FILENQ_UPSTREAM_TESTS: filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj
 
 jobs:
   linux:
@@ -96,9 +99,11 @@ jobs:
         run: dotnet restore "$FILENQ_SOLUTION" --locked-mode
 
       - name: Build (warnings are errors)
+        id: build
         run: dotnet build "$FILENQ_SOLUTION" --no-restore --configuration Release
 
       - name: Publish the NativeAOT probe (linux-x64)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set -euo pipefail
           mkdir -p "$RESULTS_DIR"
@@ -107,19 +112,33 @@ jobs:
           dotnet publish "$FILENQ_PROBE_PROJECT" --configuration Release -p:ProbeRuntimeIdentifier=linux-x64 --output "$AOT_DIR" 2>&1 | tee "$RESULTS_DIR/aot-publish.log"
 
       - name: Gate - no trim/AOT analysis warnings, and the native compiler really ran
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-NoAotWarnings.ps1 -LogPath "$RESULTS_DIR/aot-publish.log" -Title 'NativeAOT publish (linux-x64)'
 
       - name: Test - FilenQ.Connections (real sshd)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_CONNECTIONS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Connections.Tests.trx --results-directory "$RESULTS_DIR"
 
       - name: Test - FilenQ.Sql.PostgreSql (real PostgreSQL through a real sshd, published NativeAOT probe)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_POSTGRESQL_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Sql.PostgreSql.Tests.trx --results-directory "$RESULTS_DIR"
 
+      - name: Test - FilenQ.UpstreamCharacterization (fake FTP servers, tripwires on the adopted upstream sources)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project "$FILENQ_UPSTREAM_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.UpstreamCharacterization.Tests.trx --results-directory "$RESULTS_DIR/upstream"
+
       - name: Gate - every test must have run, none may be skipped
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR" -Title 'FilenQ libraries on Linux' -FailOnNotExecuted
 
+      # Own directory and own strict gate: these tests read the repository, and an inconclusive result ("tree not found")
+      # must fail here instead of being tolerated like the unported-fixture cases on Windows.
+      - name: Gate - the upstream tripwires must all have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/upstream" -Title 'Upstream characterization on Linux' -FailOnNotExecuted
+
       - name: Lock files must be unchanged by the build
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: git diff --exit-code -- 'filenq/**/packages.lock.json'
 
       - name: State what this job does not prove
@@ -169,12 +188,20 @@ jobs:
         run: dotnet restore $env:FILENQ_SOLUTION --locked-mode
 
       - name: Build (warnings are errors)
+        id: build
         run: dotnet build $env:FILENQ_SOLUTION --no-restore --configuration Release
 
       - name: Test - FilenQ.Connections (server-free tests; tests that need sshd are not executed on Windows yet)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_CONNECTIONS_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Connections.Tests.trx --results-directory $env:RESULTS_DIR
 
+      - name: Test - FilenQ.UpstreamCharacterization (fake FTP servers; shows what the FTP library does with SChannel)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project $env:FILENQ_UPSTREAM_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.UpstreamCharacterization.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'upstream')
+
       - name: Publish the NativeAOT probe (win-x64)
+        id: aot
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           New-Item -ItemType Directory -Force -Path $env:RESULTS_DIR | Out-Null
           # One project-level switch instead of '-r' and '-p:PublishAot': global properties would leak into the libraries and
@@ -183,9 +210,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 
       - name: Gate - no trim/AOT analysis warnings, and the native compiler really ran
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ./scripts/ci/Assert-NoAotWarnings.ps1 -LogPath (Join-Path $env:RESULTS_DIR 'aot-publish.log') -Title 'NativeAOT publish (win-x64)'
 
       - name: Smoke - the native binary starts and fails closed without arguments
+        if: ${{ !cancelled() && steps.aot.outcome == 'success' }}
         run: |
           # Startup only: the probe needs sshd and PostgreSQL, which are not available here. This shows that the binary
           # loads and runs managed startup code on Windows, nothing more.
@@ -199,12 +228,17 @@ jobs:
           }
 
       - name: Gate - tests that ran must pass, and what was not executed is stated
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           $explanation = 'The sshd and PostgreSQL integration fixtures have not been ported to Windows, so every test that needs a server is not executed here. This job shows that the code builds, that the server-free tests pass and that the NativeAOT publish has no analysis warnings on Windows. It does not show SSH or PostgreSQL behavior on Windows.'
           ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory $env:RESULTS_DIR -Title 'FilenQ.Connections on Windows' -NotExecutedExplanation $explanation
 
+      - name: Gate - the upstream tripwires must all have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'upstream') -Title 'Upstream characterization on Windows' -FailOnNotExecuted
+
       - name: Lock files must be unchanged by the build
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: git diff --exit-code -- 'filenq/**/packages.lock.json'
 
       - name: Upload test reports and the NativeAOT publish log
