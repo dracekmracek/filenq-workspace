@@ -14,12 +14,25 @@ against **real** servers and exits `0` only if every expectation held:
 
 ## Build and run
 
-The project is not part of `FilenQ.slnx` and does not set `PublishAot` itself (that would make every restore download the
-ILCompiler pack and invalidate the lock files). Publish it explicitly, with the runtime identifier of the machine you are on:
+The project is not part of `FilenQ.slnx`. A plain `dotnet build` compiles it for the JIT. To publish a native binary, give it
+the runtime identifier of the machine you are on with **one project property**:
 
 ```sh
-dotnet publish filenq/spikes/FilenQ.NativeAot.Probe -c Release -r osx-arm64 -p:PublishAot=true -o /tmp/filenq-aot-probe
+rm -rf filenq/spikes/FilenQ.NativeAot.Probe/obj   # see "clean publish" below
+dotnet publish filenq/spikes/FilenQ.NativeAot.Probe -c Release -p:ProbeRuntimeIdentifier=osx-arm64 -o /tmp/filenq-aot-probe
 ```
+
+Do **not** use `-r <rid> -p:PublishAot=true` instead. Those are global MSBuild properties and they flow into the referenced
+libraries: the SDK then adds the ILCompiler package and a runtime target to the libraries' committed `packages.lock.json`
+files, so a publish silently rewrites tracked files (and CI's "lock files unchanged" check would fail). Switching the lock
+files off for that run does not help either; NuGet rejects it with `NU1005` while a lock file exists. `ProbeRuntimeIdentifier`
+sets `RuntimeIdentifier` and `PublishAot` inside the probe's own project file, which does not leak.
+
+Clean publish: ILC prints its progress line (`Generating native code`) only when it actually runs. An incremental publish that
+finds its native object up to date prints nothing, and `--no-incremental` does not force it. A fresh CI checkout always runs
+ILC; locally, delete the probe's `obj/` first. `scripts/ci/Assert-NoAotWarnings.ps1` requires that line, because a publish that
+silently ignored the AOT request (a misspelled property gives exit code 0 and a normal managed build) has no AOT warnings either.
+If the output directory contains `FilenQ.NativeAot.Probe.dll`, it was not an AOT publish.
 
 Linux needs `clang` and `zlib1g-dev`, Windows needs the "Desktop development with C++" workload. ILC prints every trim/AOT
 analysis warning (`TrimmerSingleWarn=false`); read the publish log, do not only look at the exit code.

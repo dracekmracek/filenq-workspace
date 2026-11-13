@@ -3,12 +3,17 @@
 
 	<!--
 		NativeAOT probe. Files ships NativeAOT, so every dependency FilenQ adds must be checked under it.
-		This project is NOT part of FilenQ.slnx and does not set PublishAot itself, because that would make every
-		restore download the ILCompiler pack and invalidate the committed lock files. Publish it explicitly:
+		This project is NOT part of FilenQ.slnx. A plain build compiles it for the JIT. To publish it as a native
+		binary, name the runtime identifier with ONE property:
 
-		    dotnet publish spikes/FilenQ.NativeAot.Probe -c Release -r <rid> -p:PublishAot=true
+		    dotnet publish spikes/FilenQ.NativeAot.Probe -c Release -p:ProbeRuntimeIdentifier=<rid>
 
 		and let the integration tests run the result (see README.md next to this file).
+
+		Do not publish with `-r <rid> -p:PublishAot=true` instead. Those are global properties, and global properties flow
+		into the referenced libraries: the SDK then adds the ILCompiler package and a runtime target to THEIR committed
+		packages.lock.json files, so the publish silently rewrites tracked files. (Turning the lock files off for that
+		invocation is not an option either: NuGet rejects it with NU1005 while a lock file exists.)
 	-->
 
 	<PropertyGroup>
@@ -20,6 +25,12 @@
 		<!--  The point is to see every warning the trimming and AOT analysis raises for the dependencies. Nothing is silenced.  -->
 		<TreatWarningsAsErrors>false</TreatWarningsAsErrors>
 		<TrimmerSingleWarn>false</TrimmerSingleWarn>
+	</PropertyGroup>
+
+	<!--  Project-level properties, deliberately not global ones: see the comment at the top.  -->
+	<PropertyGroup Condition="'$(ProbeRuntimeIdentifier)' != ''">
+		<RuntimeIdentifier>$(ProbeRuntimeIdentifier)</RuntimeIdentifier>
+		<PublishAot>true</PublishAot>
 	</PropertyGroup>
 
 	<ItemGroup>

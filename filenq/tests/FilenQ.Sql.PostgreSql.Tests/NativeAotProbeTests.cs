@@ -49,7 +49,7 @@ public sealed class NativeAotProbeTests
 			if (Environment.GetEnvironmentVariable("FILENQ_REQUIRE_AOT_PROBE") is "1" or "true")
 				Assert.Fail("FILENQ_REQUIRE_AOT_PROBE is set but FILENQ_AOT_PROBE_EXE is not.");
 
-			Assert.Inconclusive("Publish spikes/FilenQ.NativeAot.Probe with -p:PublishAot=true and set FILENQ_AOT_PROBE_EXE to the binary.");
+			Assert.Inconclusive("Publish spikes/FilenQ.NativeAot.Probe with -p:ProbeRuntimeIdentifier=<rid> and set FILENQ_AOT_PROBE_EXE to the binary (see the README next to the probe).");
 		}
 
 		Assert.IsTrue(File.Exists(probe), $"FILENQ_AOT_PROBE_EXE does not point at a file: {probe}");
