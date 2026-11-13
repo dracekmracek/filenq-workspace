@@ -1,8 +1,14 @@
 # FilenQ NativeAOT probe
 
-Files ships NativeAOT. Every library FilenQ adds (SSH.NET, BouncyCastle, Npgsql) therefore has to work in an AOT-compiled
-process, not only under the JIT. This console app exercises `FilenQ.Connections` and `FilenQ.Sql.PostgreSql` end to end
-against **real** servers and exits `0` only if every expectation held:
+Why this exists. Upstream `Files.App` is annotated `IsAotCompatible` and `IsTrimmable`, but it is **published as ReadyToRun
+composite, not NativeAOT**; only the separate `Files.App.Server` process sets `PublishAot` (checked in the project files, see
+`docs/ARCHITECTURE.md`). FilenQ's libraries must not lower that bar, and a helper process that hosts them may be NativeAOT-published
+later. So the question here is narrow: do SSH.NET, BouncyCastle and Npgsql, as FilenQ uses them, work in an AOT-compiled
+process, with no trim/AOT warning for the code that is reached? A green run says nothing about whether `Files.App` itself
+could be published as NativeAOT.
+
+This console app exercises `FilenQ.Connections` and `FilenQ.Sql.PostgreSql` end to end against **real** servers and exits `0`
+only if every expectation held:
 
 | Marker | Meaning |
 | --- | --- |

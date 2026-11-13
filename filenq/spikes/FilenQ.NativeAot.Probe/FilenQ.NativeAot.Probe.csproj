@@ -2,7 +2,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<!--
-		NativeAOT probe. Files ships NativeAOT, so every dependency FilenQ adds must be checked under it.
+		NativeAOT probe. Upstream Files.App is AOT-compatible by annotation but published as ReadyToRun composite (only its
+		server process is NativeAOT), so FilenQ's dependencies must not lower that bar and must work AOT-compiled.
 		This project is NOT part of FilenQ.slnx. A plain build compiles it for the JIT. To publish it as a native
 		binary, name the runtime identifier with ONE property:
 

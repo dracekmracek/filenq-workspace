@@ -7,7 +7,9 @@ namespace FilenQ.Sql.PostgreSql.Tests;
 
 /// <summary>
 /// Runs the published NativeAOT probe (<c>spikes/FilenQ.NativeAot.Probe</c>) against a real <c>sshd</c> and a real PostgreSQL.
-/// Files ships NativeAOT, so SSH.NET, BouncyCastle and Npgsql have to work there, not only under the JIT.
+/// Upstream Files.App is AOT-compatible by annotation but published as ReadyToRun composite; only its server process is
+/// NativeAOT. The point here is that FilenQ's libraries must not lower that bar and may run in a NativeAOT helper process:
+/// SSH.NET, BouncyCastle and Npgsql have to work AOT-compiled, not only under the JIT.
 /// <para>
 /// The solution does not publish the probe (that needs the ILCompiler pack), so these tests run only when
 /// <c>FILENQ_AOT_PROBE_EXE</c> names a published binary. <c>FILENQ_REQUIRE_AOT_PROBE=1</c> turns "not provided" into a failure.
