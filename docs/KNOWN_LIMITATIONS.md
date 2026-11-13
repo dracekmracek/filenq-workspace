@@ -1,0 +1,59 @@
+# Known limitations
+
+Last updated: 2026-11-13 (milestone M0, in progress).
+
+Every entry says what is not true yet, where the evidence is, and what would remove the limitation. An entry is removed only when the evidence that removes it has been recorded, not when the work is believed done.
+
+## A. Verification gaps
+
+| Id | Limitation | Evidence | Removed by |
+| :-: | :--- | :--- | :--- |
+| A1 | **No Windows build, CI run or interactive test has ever happened.** Every statement about WinUI, packaging, the installer and the explorer is read from source or written without running | `docs/IMPLEMENTATION_STATUS.md` | the first Windows run reported by the owner (`docs/NEXT_TASK.md`) |
+| A2 | The FilenQ libraries were built and tested on **macOS arm64 only**. The Linux and Windows jobs exist and have never run on GitHub | `.github/workflows/filenq-ci.yml`; `docs/TEST_MATRIX.md` | a recorded run of that workflow |
+| A3 | The sshd and PostgreSQL test fixtures are not ported to Windows, so no server-based test runs there even when the workflow does | `.github/workflows/filenq-ci.yml` (header comment) | porting the fixtures |
+| A4 | NativeAOT was exercised on macOS arm64 only, and only for the code the probe reaches (not SFTP, not shell channels, not keyboard-interactive authentication) | `filenq/spikes/FilenQ.NativeAot.Probe` | probes for those paths on Windows and Linux |
+| A5 | Windows-only script paths (certificate store, `Add-AppxPackage`, the platform guard in the tool locator) were never executed | `docs/WINDOWS_BUILD_AND_TEST.md` | the Windows run |
+| A6 | The documentation reference gate checks that a cited file and line range **exist**, not that the line says what the document claims. Citations are checked by reading them, and a wrong line number passes the gate | `scripts/ci/Test-DocReferences.ps1` | a reviewer, or a stronger gate; nothing removes this entirely |
+| A7 | The license-header statistics in `docs/LICENSING.md` come from a one-off snippet that is not committed as a script | `docs/LICENSING.md`, section 3 | scripting it (item L5 there) |
+
+## B. Inherited from upstream Files
+
+| Id | Limitation | Evidence | Removed by |
+| :-: | :--- | :--- | :--- |
+| B1 | FTP sends credentials unencrypted and never requests TLS; FTP credentials are held in a static in-memory dictionary; there is no SFTP | `docs/SECURITY_MODEL.md`, F1 and F2 | a FilenQ remote provider with explicit encryption (not started) |
+| B2 | Permission (ACL) editing is switched off in the upstream UI, and its Security page saves nothing | `docs/SECURITY_MODEL.md`, F5 | FilenQ's own permission editor (not started) |
+| B3 | "Open terminal" starts an external terminal; there is no embedded terminal | `docs/ARCHITECTURE.md`, 1.5 | M3 |
+| B4 | Upstream has no unit-test project. Its automated tests are 13 Appium interaction tests (`tests/Files.InteractionTests`, 7 classes); `tests/Files.App.UITests` is a WinUI host application that contains no test method | counted from the sources | FilenQ tests added with each feature |
+| B5 | Upstream pins a non-default garbage-collector build (`PublishWithSatoriGC`) and a preview Windows SDK projection package | `src/Files.App/Files.App.csproj:4`, `Directory.Build.props:9` | evaluation during the dependency review (not started) |
+| B6 | Upstream's native-window preview depends on a Windows App SDK API marked experimental | `src/Files.App/ViewModels/UserControls/Previews/ShellPreviewViewModel.cs:25` | Microsoft stabilizing it, or a replacement |
+| B7 | Crash reporting (Sentry) is initialized in every non-`Dev` build | `docs/SECURITY_MODEL.md`, F3 | removal or hard disabling before any non-`Dev` identity |
+| B8 | The tracked `7z.dll`, `7z64.dll` and `7zArm64.dll` are different releases with undocumented provenance, and the notice file is out of date | `docs/LICENSING.md`, section 5 and 6 | identifying the releases and regenerating the notice (L3, L7) |
+
+## C. Properties of the Windows test package
+
+| Id | Limitation | Evidence | Removed by |
+| :-: | :--- | :--- | :--- |
+| C1 | It keeps upstream's `Dev` identity (`FilesDev`, `CN=Files`) because the upstream interaction tests hard-code it | `docs/WINDOWS_BUILD_AND_TEST.md` | a FilenQ identity (needs the branding decision) |
+| C2 | It is signed with a certificate created for the run: acceptable on authorized test devices only, not for distribution | `docs/WINDOWS_BUILD_AND_TEST.md` | real code signing (M8) |
+| C3 | It deliberately omits the native Launcher, Open dialog and Save dialog helpers, so "default file manager" and "replace the Open/Save dialog" do not work in it and must not be used | `docs/WINDOWS_BUILD_AND_TEST.md` | building and packaging those helpers, once the baseline works |
+
+## D. Libraries written so far
+
+| Id | Limitation | Evidence | Removed by |
+| :-: | :--- | :--- | :--- |
+| D1 | They are not connected to any user interface; nothing in the application can start a tunnel or a SQL session | `docs/IMPLEMENTATION_STATUS.md` | M1 and later |
+| D2 | `PostgreSqlTlsTrust.SystemStore` has no positive-path test and, through Npgsql, can have its trust anchors replaced by `PGSSLROOTCERT` or `~/.postgresql/root.crt` | `docs/SECURITY_MODEL.md`, F6 | a test with a real chain in the system store, and an explicit decision about environment overrides |
+| D3 | The read-only session mode is a convenience, not a security boundary | `docs/SECURITY_MODEL.md`, section 3 | the server-side role used for the connection |
+| D4 | MSSQL, SFTP, terminal, RDP, monitoring and network tools do not exist | `docs/FEATURE_MATRIX.md` | M2 to M6 |
+
+## E. Decisions and measurements that do not exist yet
+
+| Id | Limitation | Evidence | Removed by |
+| :-: | :--- | :--- | :--- |
+| E1 | No license has been chosen for FilenQ-authored files, no legal review has been done, and no name or trademark search for "FilenQ" has been done | `docs/LICENSING.md`, items L1, L2, L6 | the owner |
+| E2 | No credential store has been chosen | `docs/SECURITY_MODEL.md`, F2 | an ADR before the first persisted secret |
+| E3 | No performance number exists, for the baseline or for FilenQ | `docs/PERFORMANCE_BUDGET.md` | measurements on Windows hardware |
+| E4 | RDP embedding is not shown to be possible; the plan to find out is written, no experiment ran | `docs/rdp-embedding-feasibility.md` | the spike |
+| E5 | The tab-host and workspace design is unvalidated; it needs a Windows compile | `docs/ARCHITECTURE.md`, 2.5 | the spike |
+| E6 | The framework decision is provisional | `docs/DECISIONS/ADR-001-framework.md` | the confirmation criteria listed there |
+| E7 | The full license texts of the Microsoft packages, WebView2, libgit2 (beyond its first lines) and Win2D were not read | `docs/LICENSING.md`, item L4 | reading them |

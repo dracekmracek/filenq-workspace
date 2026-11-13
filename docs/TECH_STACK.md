@@ -1,0 +1,78 @@
+# Technology stack
+
+Last updated: 2026-11-13 (milestone M0, in progress).
+
+Evidence labels: **OBSERVED (code)** = read in a repository file at the cited line, **OBSERVED (run)** = a command that was executed (macOS only unless stated), **CANDIDATE** = an option that is
+not decided and has not been tried. Nothing in this file has been built or run on Windows. Rationale for the framework choice: `docs/DECISIONS/ADR-001-framework.md`.
+
+## 1. Upstream baseline (the explorer application)
+
+| Item | Value | Where |
+| :--- | :--- | :--- |
+| .NET SDK | `10.0.403`, `rollForward: latestMajor`; test runner `Microsoft.Testing.Platform` | `global.json` |
+| Target framework | `net10.0-windows10.0.26100.0` | `Directory.Build.props:6-7`, `:10` |
+| Minimum Windows declared by upstream | `10.0.19041.0` (not verified at runtime by FilenQ) | `Directory.Build.props:8` |
+| Windows SDK projection package | `10.0.26100.67-preview` (a preview package) | `Directory.Build.props:9` |
+| Windows App SDK | `2.6.5` | `Directory.Packages.props:36` |
+| Language | C# with `LangVersion` `preview`, nullable warnings as errors, strict Roslyn features | `Directory.Build.props:11-12`, `:18` |
+| UI | WinUI 3 (`UseWinUI`), packaged as MSIX for `x86`, `x64`, `arm64` | `src/Files.App/Files.App.csproj:23`, `:29-32` |
+| Publish mode | ReadyToRun composite for non-Debug; only the out-of-process server is NativeAOT | `src/Files.App/Files.App.csproj:39-41`, `src/Files.App.Server/Files.App.Server.csproj` |
+| Garbage collector | a non-default build supplied by the `PublishWithSatoriGC` MSBuild SDK, version `10.0.15-satori.42242472690.2` | `src/Files.App/Files.App.csproj:4` |
+| MVVM and UI helpers | `CommunityToolkit.Mvvm 8.4.2`, `CommunityToolkit.WinUI.*` `8.2.251219` | `Directory.Packages.props:11-20` |
+| Win32 interop | `Microsoft.Windows.CsWin32 0.3.371` | `Directory.Packages.props:46` |
+| FTP | `FluentFTP 55.1.0` (see `docs/SECURITY_MODEL.md`, F1) | `Directory.Packages.props:22` |
+| Storage abstraction (limited use) | `OwlCore.Storage 0.15.1` | `Directory.Packages.props:31` |
+| Local data | `Microsoft.Data.Sqlite.Core 11.0.0` | `Directory.Packages.props:25` |
+| Crash reporting | `Sentry 6.12.1` (`docs/SECURITY_MODEL.md`, F3) | `Directory.Packages.props:32` |
+| Other | `LibGit2Sharp 0.999.32`, `SevenZipSharp 1.0.3`, `TagLibSharp 2.3.0`, `Microsoft.Graphics.Win2D 1.4.0` | `Directory.Packages.props:23`, `:33`, `:41-42` |
+| UI tests | Appium (`Appium.WebDriver 9.0.0`), MSTest `4.5.3` | `Directory.Packages.props:52-55` |
+
+The full resolved closure (70 packages with their license declarations) is in `docs/generated/upstream-files-app-package-licenses.md`. Project structure, processes and seams: `docs/ARCHITECTURE.md`, Part 1.
+
+## 2. FilenQ libraries (`filenq/`)
+
+All target plain `net10.0` (`filenq/Directory.Build.props:12`), use central package management with lock files, NuGet audit in `all` mode and warnings as errors (`filenq/Directory.Build.props:16`, `:26-28`).
+Built and tested on **macOS arm64 only**.
+
+| Package | Version | Role | Where |
+| :--- | :--- | :--- | :--- |
+| `SSH.NET` | `2026.0.0` | SSH transport for the tunnel | `filenq/Directory.Packages.props:16` |
+| `Npgsql` | `10.0.3` | PostgreSQL driver | `filenq/Directory.Packages.props:18` |
+| `Microsoft.Extensions.Logging.Abstractions` | `11.0.0` | logging contract, same version upstream pins | `filenq/Directory.Packages.props:20` |
+| `FluentFTP` | `55.1.0` | only in the upstream characterization tests; no FilenQ module ships it | `filenq/Directory.Packages.props:29` |
+| `MSTest.*`, `Microsoft.Testing.Extensions.TrxReport` | `4.5.3`, `2.5.3` | tests, same runner as upstream | `filenq/Directory.Packages.props:34-36` |
+
+License identifiers for each package, and the transitive closure: `docs/LICENSING.md`, section 7. Modules: `filenq/src/FilenQ.Connections` (SSH tunnel and host-key policy), `filenq/src/FilenQ.Sql.PostgreSql`
+(TLS-verified PostgreSQL session with bounded results). What they guarantee, and the evidence: `docs/ARCHITECTURE.md`, 2.3.
+
+NativeAOT: a probe publishes both libraries ahead of time on macOS arm64 and produced no trimming or AOT warnings for the code paths it reaches (`filenq/spikes/FilenQ.NativeAot.Probe`). That says nothing
+about Windows, and nothing about paths the probe does not call.
+
+## 3. Build, CI and development tooling
+
+| Item | Value | Where |
+| :--- | :--- | :--- |
+| Local tools, project-local and checksum-verified | .NET SDK `10.0.404`, PowerShell `7.7.0`, actionlint `1.7.12`, shellcheck `0.11.0` | `scripts/dev/bootstrap-tools.sh`, `.tools/` (not committed) |
+| Telemetry opt-outs for local tools | `DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`, `POWERSHELL_TELEMETRY_OPTOUT` | `scripts/dev/env.sh` |
+| GitHub Actions, pinned to commit SHAs | `actions/checkout` v6.1.0, `actions/setup-dotnet` v5.4.0, `actions/upload-artifact` v7.0.2 | `.github/workflows/*.yml` |
+| Workflows | Windows build and test package, FilenQ libraries (Linux and Windows), repository checks, documentation references | `.github/workflows/windows-build.yml`, `.github/workflows/filenq-ci.yml`, `.github/workflows/repository-checks.yml`, `.github/workflows/docs-references.yml` |
+| Script checks | PowerShell syntax gate, harness with 205 assertions, license report, reference checker | `scripts/ci/Test-PowerShellSyntax.ps1`, `scripts/ci/tests/Test-CiScripts.ps1`, `scripts/ci/Get-PackageLicenses.ps1`, `scripts/ci/Test-DocReferences.ps1` |
+
+None of the four FilenQ workflows has run on GitHub. The Windows pins used by the build workflow are listed in `docs/WINDOWS_BUILD_AND_TEST.md`, section 8.
+
+## 4. Candidates for later capabilities (NOT DECIDED)
+
+Each row is a starting point for a spike or an ADR. None has been tried here.
+
+| Capability | Candidate | Why it is a candidate | Open questions |
+| :--- | :--- | :--- | :--- |
+| SFTP provider | `SSH.NET` `SftpClient` behind the `BaseStorageFolder` seam | already in the FilenQ closure; the host-key policy exists | streaming and cancellation behavior; resume; atomic upload; integration with the folder view (`docs/ARCHITECTURE.md`, 1.4) |
+| Local terminal | ConPTY through `CsWin32` | Windows' supported pseudo-console | the rendering component (own XAML renderer, a third-party control, or a WebView2 hosted renderer that must stay isolated, per the master prompt) is open |
+| SQL Server | `Microsoft.Data.SqlClient` | the standard driver | TLS validation without `TrustServerCertificate=true`; integrated authentication; cancellation semantics |
+| SQL editor | undecided | needs highlighting and completion | no control has been evaluated |
+| Persistence | `Microsoft.Data.Sqlite.Core` (already pinned) | no new dependency | which native provider package is used today was not audited; schema migrations and backup behavior |
+| Secret storage | Windows Credential Manager, DPAPI-protected store or `PasswordVault` | OS-provided | ADR pending (`docs/SECURITY_MODEL.md`, F2) |
+| RDP | the Remote Desktop ActiveX control | the supported embeddable control | hosting inside WinUI 3 is the open question (`docs/rdp-embedding-feasibility.md`) |
+| Windows host monitoring | CIM or WinRM | agentless, built in | authorization model; which client library |
+| Linux host monitoring | commands over SSH | agentless | distribution differences; never build a command from untrusted text |
+| HTTP, TLS, DNS, TCP tools | `HttpClient`, `SslStream`, the framework's DNS and socket APIs | in the base library | certificate display without weakening validation |

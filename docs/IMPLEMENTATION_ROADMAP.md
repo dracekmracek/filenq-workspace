@@ -1,0 +1,140 @@
+# Implementation roadmap
+
+Last updated: 2026-11-13 (milestone M0, in progress).
+
+This roadmap follows `CURSOR_MASTER_PROMPT.md` (sections 9 to 12). It lists what each milestone is for, what has to be true before it starts, the smallest first vertical slice, the evidence that closes it,
+and how it is rolled back. Current state per module: `docs/IMPLEMENTATION_STATUS.md`. The next task: `docs/NEXT_TASK.md`.
+
+## Rules that apply to every milestone
+
+* **One milestone at a time, in order.** A later milestone does not start until the previous gate holds by observed evidence. Preparing designs and UI-independent libraries that a spike needs is allowed;
+  features are not.
+* **Smallest end-to-end slice first**, real behavior only: no placeholder UI, no handler that looks functional but does nothing, no simulated SQL, SSH or RDP session.
+* **Evidence vocabulary:** `NOT STARTED`, `IN PROGRESS`, `BUILT UNTESTED`, `TESTED ON WINDOWS`, `VERIFIED`, `BLOCKED`. "Compiled on CI" is not "tested on Windows"; `VERIFIED` is reserved for features that were
+  tested as described in `docs/TEST_MATRIX.md`.
+* **Every gate is closed by a report** in the format of master prompt section 12 (commit, branch, implemented, tests on macOS, Windows CI run and result, Windows interactive test status, limitations, blockers).
+* **Changes to upstream-owned files** are small, listed in `UPSTREAM.md` and covered by a test or a manual check.
+* Nothing is pushed, released or installed on a company machine without the owner's explicit authorization.
+
+## M0 Baseline and feasibility (IN PROGRESS)
+
+Goal: a real, buildable baseline, and honest answers to the three feasibility questions before any deep change.
+
+| Gate item (master prompt) | State |
+| :--- | :--- |
+| The baseline compiles on Windows CI | **NOT MET.** The workflow is written and lint-clean; it has never run |
+| A demonstrably testable artifact, or a documented signing/distribution blocker | **NOT MET.** The packaging path is written and tested only on synthetic input |
+| An explorer smoke test on Windows before core behavior is modified | **NOT MET.** No Windows test has happened |
+| Architecture and RDP blockers are recorded | **PARTIAL.** Architecture is documented from code reading, the RDP experiments are planned, none has been run |
+
+Work inside M0:
+
+| Task | State |
+| :--- | :--- |
+| A: adopt upstream, audit architecture, licensing and dependencies | done locally (`UPSTREAM.md`, `docs/ARCHITECTURE.md`, `docs/LICENSING.md`) |
+| B: reproducible Windows CI build and test package | written, never run (`docs/WINDOWS_BUILD_AND_TEST.md`) |
+| C1: tab-host spike | design only (`docs/ARCHITECTURE.md`, 2.5); no patch, no compile |
+| C2: RDP spike | plan only (`docs/rdp-embedding-feasibility.md`); no code, no experiment |
+| C3: SSH tunnel and PostgreSQL spike | done and tested on **macOS only** (`filenq/`) |
+| D: documentation set | in progress |
+
+Rollback: nothing in M0 changes upstream-owned files; everything FilenQ added can be removed by deleting the added paths (`UPSTREAM.md`).
+
+**M0 closes when all four gate items are met and the owner has read the report.** The first two need a GitHub repository and a Windows runner; the third needs an authorized Windows device. None can be done from the macOS
+development machine.
+
+## Cross-cutting tracks
+
+| Track | What | Needed before | Notes |
+| :--- | :--- | :--- | :--- |
+| Performance baseline | measure the **unmodified** baseline on the same Windows hardware (method in `docs/PERFORMANCE_BUDGET.md`) | any change to core explorer behavior (M1) | needs a Windows machine; no number exists today |
+| Credential storage | decide the OS secret store and write an ADR | the first persisted secret (M2) | `docs/SECURITY_MODEL.md`, F2 |
+| Licensing | owner chooses the license for FilenQ-authored files; legal review; third-party notice file | any distribution | `docs/LICENSING.md`, items L1 to L7 |
+| Branding | replace upstream names, identity and publisher before any build with another identity | any distribution | `docs/LICENSING.md`, section 8 |
+| Telemetry | remove or hard-disable Sentry | any non-`Dev` identity | `docs/SECURITY_MODEL.md`, F3 |
+| CI | run the four FilenQ workflows and the Windows build, fix what they reveal | M0 gate | none has run |
+
+## Milestones after M0
+
+Each row describes the plan, not the state: all are `NOT STARTED`.
+
+### M1 Workspace foundation
+
+* **Goal:** independent tool tabs or tiles, layouts, host profiles, settings persistence, navigation integration.
+* **Starts when:** M0 gate met; performance baseline recorded or consciously deferred by the owner; the tab-host spike has a result.
+* **First slice:** make the shell **tolerate non-explorer tab content** (session serialization, tear-off, the sidebar's pane holder; `docs/ARCHITECTURE.md`, 2.4), proven by a tab that shows and edits real, persisted host profiles
+  (no connections yet).
+* **Closes when:** serialization tests pass; Windows CI is green; on a Windows device the profile survives restart, a tab can be dragged and torn off without a crash, and explorer tabs behave as before (regression checklist).
+* **Rollback:** revert the merge; the profile store is versioned and a failed migration keeps the previous file.
+
+### M2 SFTP / SSH
+
+* **Goal:** a real SFTP provider, site manager, transfers between local and remote, remote edit with change detection, recovery from failures.
+* **Starts when:** M1 closed; credential-storage ADR accepted.
+* **First slice:** a read-only SFTP folder, implemented through the storage seam the folder view uses (`docs/ARCHITECTURE.md`, 1.4), against a synthetic local SSH server, with the host-key prompt (the policy exists in `filenq/src/FilenQ.Connections`).
+* **Closes when:** provider tests pass against the fixture on Linux and Windows; a Windows interactive test covers unknown-host, changed-host-key, listing, cancellation and disconnect; transfer and edit slices each have their own tests.
+* **Rollback:** the provider is registered behind a setting; removing the registration restores upstream behavior.
+
+### M3 Terminal
+
+* **Goal:** local and SSH terminals in tabs, resizing, Unicode, working directory awareness.
+* **Starts when:** M1 closed; the decision on the terminal rendering component is written down (open).
+* **First slice:** one local shell through ConPTY in a tab, with resize and a proven clean-up of the process tree when the tab closes.
+* **Closes when:** automated process-tree and disposal tests on Windows CI; interactive test of rapid open/close, resizing, paste of large text, Unicode.
+* **Rollback:** the terminal tab type is removed from the tab allow-list.
+
+### M4 Databases
+
+* **Goal:** PostgreSQL and MSSQL: object tree, editor, results, transactions, read-only mode, SSH forwarding.
+* **Starts when:** M1 closed; M2's SSH site and credential handling exist if forwarding is used.
+* **First slice:** connect through the existing tunnel and library, run a bounded read-only query, show the result in a virtualized grid. MSSQL needs its own library with the same TLS rules (no `TrustServerCertificate=true`).
+* **Closes when:** library tests on Windows CI; interactive test of cancel, network loss, bounded results and the production indicator.
+* **Rollback:** the database tab type is removed from the tab allow-list.
+
+### M5 RDP and monitoring
+
+* **Goal:** an embedded RDP session as validated by the spike; host monitoring and a dashboard.
+* **Starts when:** the RDP spike has a result and ADR-002 is written (`docs/rdp-embedding-feasibility.md`, 6). **BLOCKED until then.**
+* **First slice:** one session using the approach the spike selected, with the lifecycle criteria of the spike.
+* **Closes when:** the spike's criteria hold in the product on an authorized Windows device, including focus, DPI and overlays.
+* **Rollback:** the RDP tab type is removed; sessions are never auto-started.
+
+### M6 Network administration tools
+
+* **Goal:** HTTP/API client, TLS, DNS and TCP utilities, a tunnel manager, controlled vendor VPN integration.
+* **Starts when:** M2 closed (tunnels share the SSH layer).
+* **First slice:** the tunnel manager over the existing tunnel library, listing real tunnels with state and the host-key policy.
+* **Closes when:** tests per tool; sensitive headers are excluded from persisted logs (test).
+* **Constraint:** VPN integration never changes corporate VPN policy; it is limited to what an authorized, documented client interface allows and needs the owner's approval first.
+* **Rollback:** each tool is a separate tab type and can be removed individually.
+
+### M7 Explorer enhancements
+
+* **Goal:** clipboard history, Quick Look, safe previews and editors, search, smart collections, Shelf and favorites.
+* **Starts when:** M1 closed. Compare with what upstream already provides (it has a shelf and preview panes) before building anything.
+* **First slice:** chosen after that comparison; no duplicate of an upstream feature.
+* **Closes when:** explorer performance is compared with the recorded baseline.
+* **Rollback:** each enhancement is behind its own setting.
+
+### M8 Hardening and delivery
+
+* **Goal:** deployment choices, update strategy, code signing, a performance regression suite, notices, manual, real-world smoke tests.
+* **Starts when:** M1 to M7 closed or consciously descoped by the owner; license and branding items closed.
+* **Closes when:** a signed package installs on an authorized device, the regression suite runs in CI, the third-party notice file is generated and reviewed, and the final acceptance scenarios of master prompt section 11 are walked through.
+* **Rollback:** a release is withdrawn by the owner; no automatic update exists until this milestone.
+
+## Dependencies at a glance
+
+```
+M0 gate ──► M1 ──┬─► M2 ──┬─► M4 (forwarding)
+                 │        └─► M6
+                 ├─► M3
+                 ├─► M4
+                 ├─► M7
+                 └─► M5 (also needs the RDP spike result)
+M1..M7 ──► M8
+```
+
+## What is deliberately not on this list
+
+Multi-monitor RDP, a plugin system, cloud sync of settings, and anything that touches production hosts. They need the owner's explicit decision and a documented threat analysis before they enter a milestone.

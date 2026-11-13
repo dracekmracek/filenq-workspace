@@ -32,20 +32,22 @@ GitHub > Actions > **Windows build** > Run workflow. Inputs:
 
 | Input | Default | Meaning |
 | :--- | :--- | :--- |
-| `configuration` | `Release` | `Release` mirrors upstream CI and is the proven path. `Debug` packaging is untested. |
+| `configuration` | `Release` | `Release` is the configuration upstream's own CI builds; we have not run it. `Debug` packaging is untested. |
 | `run_interaction_tests` | on | install the artifact with our script, then run the upstream Appium smoke tests |
 | `build_native_helpers` | off | also compile the C++ Launcher/OpenDialog/SaveDialog projects to validate the toolchain (not packaged) |
 | `use_satori_gc` | on | upstream default. Turn off to build against the stock .NET runtime, e.g. to compare memory/pauses |
 
 Automatic triggers: push to `main` and pull requests to `main` (documentation, spikes and `scripts/dev` are ignored).
-A cheap Linux workflow, `Repository checks (Linux)`, validates the workflow YAML, PowerShell syntax and the script tests
-whenever `scripts/**` or the FilenQ workflows change.
+Three more workflows are not part of the Windows build and have never run on GitHub either:
+`Repository checks (Linux)` validates the workflow YAML, PowerShell syntax and the script tests whenever `scripts/**` or the FilenQ workflows change;
+`FilenQ libraries` builds and tests the libraries under `filenq/` on Linux (real sshd and PostgreSQL) and on Windows (server-free tests only, because the fixtures are not ported);
+`Documentation references` checks that the files and lines the documents cite exist. What they cover: `docs/TEST_MATRIX.md`.
 
 ## 3. What each job proves (and what it does not)
 
 | Job | Green means | Does NOT mean |
 | :--- | :--- | :--- |
-| `Repository checks (Linux)` | workflow YAML parses and passes `actionlint`; PowerShell scripts parse, are ASCII and Windows PowerShell 5.1 compatible; 107+ cross-platform script assertions pass | anything about the Windows app or Windows-only cmdlets |
+| `Repository checks (Linux)` | workflow YAML parses and passes `actionlint`; PowerShell scripts parse, are ASCII and use a Windows PowerShell 5.1-compatible subset; the cross-platform script assertions pass (205 at the last local run) | anything about the Windows app or Windows-only cmdlets |
 | `build-x64` | the solution restored, compiled (`-warnaserror`, as upstream) and was packaged into an MSIX bundle signed with an ephemeral self-signed certificate on a hosted Windows runner; the artifact was assembled | that the app starts, or works |
 | `smoke-test-x64` | our installer script trusted the certificate, installed the package, and the **upstream** Appium tests (`SessionGetsInitialized` plus an Axe accessibility check) passed on the runner | RDP embedding, shell integration, DPI/multi-monitor, performance, correctness of any file operation |
 | `native-helpers` (optional) | MSVC v145 and ATL exist on the runner and the five C++ projects compile in Release | that the helpers work, or that they are packaged |
@@ -80,7 +82,7 @@ This is a test-distribution mechanism, not a release signature:
 * The private key exists only on the CI runner during the job and is deleted at the end, so nobody can later sign new packages
   with it. The certificate expires after 90 days.
 * For anything beyond a short-lived test (company devices, wider distribution) use a real code-signing identity
-  (an enterprise CA certificate or Azure Artifact Signing). That is a future decision recorded in `docs/SECURITY_MODEL.md`.
+  (an enterprise CA certificate or Azure Artifact Signing). That is a later decision, scheduled in `docs/IMPLEMENTATION_ROADMAP.md` (M8).
 * The same MSIX identity as upstream's Dev build is kept on purpose (`FilesDev`, publisher `CN=Files`, family name
   `FilesDev_ykqwq8d6ps0ag`): upstream's UI tests hard-code that application id. The identity differs from the Store build
   of Files, so the two should install side by side (not yet observed). Changing the identity is a deliberate later task,
@@ -111,15 +113,39 @@ Nothing in `windows-build.yml` has run on GitHub yet, so the first run may fail 
 
 ## 7. Local checks on macOS
 
+Scripts, workflows and documents:
+
 ```bash
 scripts/dev/bootstrap-tools.sh          # pinned, checksum-verified tools into .tools/ (git-excluded)
 source scripts/dev/env.sh               # PATH + telemetry opt-out for this shell only
-actionlint .github/workflows/windows-build.yml .github/workflows/repository-checks.yml
+actionlint .github/workflows/windows-build.yml .github/workflows/repository-checks.yml \
+           .github/workflows/filenq-ci.yml .github/workflows/docs-references.yml
 pwsh -NoProfile -File scripts/ci/Test-PowerShellSyntax.ps1
 pwsh -NoProfile -File scripts/ci/tests/Test-CiScripts.ps1
+pwsh -NoProfile -File scripts/ci/Test-DocReferences.ps1
 ```
 
-These prove syntax and the cross-platform logic of the scripts only. WinUI, MSBuild packaging, certificate stores and
+The libraries under `filenq/` (the same sequence the Linux job of `filenq-ci.yml` runs). The integration tests start an unprivileged OpenSSH `sshd` and a PostgreSQL server
+on loopback with throwaway keys and certificates. They need `sshd` and `ssh-keygen` (found in the usual system locations, or set `FILENQ_TEST_SSHD` and `FILENQ_TEST_SSH_KEYGEN`) and the PostgreSQL
+server binaries (Homebrew `postgresql@17` or `@16` and the Debian layout are searched, or set `FILENQ_TEST_PG_BIN`). With `FILENQ_REQUIRE_INTEGRATION=1` a missing tool fails the run instead of
+skipping the test, and with `FILENQ_REQUIRE_AOT_PROBE=1` and `FILENQ_AOT_PROBE_EXE` a missing probe binary fails it too:
+
+```bash
+export FILENQ_REQUIRE_INTEGRATION=1 FILENQ_REQUIRE_AOT_PROBE=1 FILENQ_AOT_PROBE_EXE="$PWD/artifacts/aot-probe/FilenQ.NativeAot.Probe"
+dotnet restore filenq/FilenQ.slnx --locked-mode
+dotnet build filenq/FilenQ.slnx --no-restore --configuration Release
+mkdir -p artifacts                      # git-ignored
+dotnet publish filenq/spikes/FilenQ.NativeAot.Probe/FilenQ.NativeAot.Probe.csproj --configuration Release \
+    -p:ProbeRuntimeIdentifier=osx-arm64 --output artifacts/aot-probe 2>&1 | tee artifacts/aot-publish.log
+pwsh -NoProfile -File scripts/ci/Assert-NoAotWarnings.ps1 -LogPath artifacts/aot-publish.log -Title 'NativeAOT publish (osx-arm64)'
+dotnet test --project filenq/tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj --no-build --configuration Release
+dotnet test --project filenq/tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj --no-build --configuration Release
+dotnet test --project filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj --no-build --configuration Release
+```
+
+Replace `osx-arm64` with the runtime identifier of the machine. The last run of this sequence and its exact results are in `docs/TEST_MATRIX.md`, section 2.
+
+These prove syntax, the cross-platform logic of the scripts and the behavior of the libraries on macOS only. WinUI, MSBuild packaging, certificate stores and
 `Add-AppxPackage` cannot run on macOS.
 
 ## 8. Pinned versions in the workflow

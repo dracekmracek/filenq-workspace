@@ -1,0 +1,260 @@
+# Architecture
+
+Last updated: 2026-11-13 (milestone M0, in progress).
+
+This document has two halves. Part 1 describes the **adopted upstream baseline** (Files at `f6f35e7`, tag
+`upstream-baseline-f6f35e7`) as it was read in the source. Part 2 is the **FilenQ design**: what is implemented and tested,
+what is only a design, and which decisions are still open.
+
+Evidence labels used throughout:
+
+| Label | Meaning |
+| :--- | :--- |
+| **OBSERVED (code)** | read in the source; the citation is `path:line` |
+| **OBSERVED (run)** | produced by a command or test that was actually executed; the commands are recorded in `docs/IMPLEMENTATION_STATUS.md` |
+| **DESIGN** | a proposal. Nothing of it is compiled or tested |
+| **UNVERIFIED** | claimed by the design or by documentation, not shown by evidence |
+
+Nothing in this repository has been compiled or run **on Windows or on GitHub Actions** yet. Everything labelled OBSERVED (run)
+was observed on macOS arm64. WinUI code cannot be built on macOS, so every statement about WinUI behavior is read from source and
+is not a runtime observation.
+
+---
+
+## Part 1. The upstream baseline
+
+### 1.1 Projects and processes (OBSERVED, code)
+
+C# file counts are `find <project> -name '*.cs'` excluding `obj` and `bin`.
+
+| Project | Kind | Role | C# files |
+| :--- | :--- | :--- | ---: |
+| `src/Files.App` | WinUI 3 app | the file manager; `IsTrimmable` and `IsAotCompatible` (`src/Files.App/Files.App.csproj:43-44`), **published as ReadyToRun composite, not NativeAOT** (`src/Files.App/Files.App.csproj:39-41`) | 899 |
+| `src/Files.App.Controls` | WinUI control library | Sidebar, Omnibar, Toolbar, BreadcrumbBar, GridSplitter, StorageBar, BladeView | 102 |
+| `src/Files.Storage` | library on OwlCore.Storage | Windows shell storables, folder watchers, file tags registry store; referenced by `Files.App` and `Files.App.Server` | 74 |
+| `src/Files.Shared` | library | shared contracts, the `GeneratedRichCommand` attribute | 31 |
+| `src/Files.SourceGenerators` | Roslyn generator | generates the command manager (`src/Files.SourceGenerators/Generators/CommandManagerGenerator.cs:7`) | 9 |
+| `src/Files.App.Server` | **out-of-process WinRT server** | drives, locations, cloud detection, recycle bin, icons, jump list, pinned folders, update checks, settings store; **NativeAOT** (`src/Files.App.Server/Files.App.Server.csproj:26`), self-contained | 80 |
+| `src/Files.App.BackgroundTasks` | in-proc activatable class | the update task | 1 |
+| `src/Files.App.Launcher`, `src/Files.App.OpenDialog`, `src/Files.App.SaveDialog` | native C++ | launcher and Open/Save dialog integration | n/a |
+| `tests/Files.InteractionTests` | Appium UI tests | drive an installed app | n/a |
+| `tests/Files.App.UITests` | control gallery | references only `Files.App.Controls`; **no unit-test project exists** | n/a |
+
+The server is registered in the package manifest as an out-of-process activatable server with eleven classes, single instance
+(`src/Files.App/Package.appxmanifest:199-214`). It is the in-tree precedent for long-running work outside the UI process, and it owns
+the settings files `user_settings.json` and `filetags.json` under `LocalFolder/settings`
+(`src/Files.App.Server/Settings/SettingsStore.cs:11-12`, `:35`).
+
+```
+                 MSIX package
+ +----------------------------------------------+      WinRT out-of-proc activation
+ |  Files.App.exe  (WinUI 3, UI + all logic)    | <------------------------------------+
+ |   MainWindow -> MainPage -> tabs / panes     |                                      |
+ +----------------------------------------------+      +-----------------------------------+
+ |  Files.App.BackgroundTasks (in-proc)         |      |  Files.App.Server.exe (NativeAOT) |
+ |  Files.App.Launcher / Open+SaveDialog (C++)  |      |  drives, locations, tags, icons,  |
+ +----------------------------------------------+      |  pinned folders, updates, settings|
+                                                       +-----------------------------------+
+```
+
+### 1.2 UI composition (OBSERVED, code)
+
+* `src/Files.App/Views/MainPage.xaml` stacks a `TabBar` (`:129`), the `NavigationToolbar` (`:137`) and a `SidebarView` (`:148`) whose
+  inner content holds the selected tab's frame in a `ContentPresenter` (`:234`), the `InfoPane` with its splitter (`:243`, `:254`; the
+  layout has both a row slot, `:181`, and a column slot, `:189`) and an optional `ShelfPane` (`:264`).
+* A tab is a `TabBarItem` (`src/Files.App/UserControls/TabBar/TabBarItem.cs:12`): chrome plus its **own `Frame`**, created with
+  `CacheSize = 0` and no navigation stack (`src/Files.App/UserControls/TabBar/TabBarItem.cs:80-84`). The content is a `Page` implementing
+  `ITabBarItemContent` (`src/Files.App/UserControls/TabBar/ITabBarItemContent.cs:11`), chosen by `TabBarItemParameter.InitialPageType` and
+  created with `ContentFrame.Navigate(...)` (`src/Files.App/UserControls/TabBar/TabBarItem.cs:64`). The interface requires `IsCurrentInstance`,
+  a `TabBarItemParameter`, a `ContentChanged` event, tab drag-over and drop handlers, and `IDisposable`.
+* Tabs live in a static collection, `MainPageViewModel.AppInstances` (`src/Files.App/ViewModels/MainPageViewModel.cs:35`), and are created
+  through `NavigationHelpers.AddNewTabByParamAsync` (`src/Files.App/Helpers/Navigation/NavigationHelpers.cs:90`). `TabBarItem.Unload()` detaches
+  its handler and calls `Dispose()`, which disposes the content (`src/Files.App/UserControls/TabBar/TabBarItem.cs:89-125`).
+* **Only `ShellPanesPage` implements `ITabBarItemContent` at the tab root** (`src/Files.App/Views/ShellPanesPage.xaml.cs:29`). It hosts one or
+  two `ModernShellPage` panes (`src/Files.App/Views/Shells/ModernShellPage.xaml.cs:14`). "Home", "Release notes" and "Settings" are routes
+  *inside* the shell page, not other tab root types.
+* Selecting a tab makes `BaseTabBar` assign `IsCurrentInstance` to **every** tab content through the interface
+  (`src/Files.App/UserControls/TabBar/BaseTabBar.cs:61`). The shell page's setter raises a static event
+  (`src/Files.App/Views/ShellPanesPage.xaml.cs:251`, declared at `:258`), and `MultiPanesContext` clears its page when the current shell page is no
+  longer current (`src/Files.App/Data/Contexts/MultiPanes/MultiPanesContext.cs:43-48`). So context-based file actions see "no active shell"
+  while a non-shell tab is selected. This is read from code; no test or run confirmed it, and whether each action copes with a null shell was not audited.
+
+### 1.3 Persistence (OBSERVED, code)
+
+| Data | Where | Note |
+| :--- | :--- | :--- |
+| open tabs | `GeneralSettingsService.LastSessionTabList` (`src/Files.App/Services/Settings/GeneralSettingsService.cs:50`), written by `AppLifecycleHelper.SaveSessionTabs` (`src/Files.App/Helpers/Application/AppLifecycleHelper.cs:379`) | one JSON string per tab |
+| user settings, file-tag definitions | JSON files owned by the server process (`src/Files.App.Server/Settings/SettingsStore.cs:11-12`) | read through `ServerSettingsDatabase` (`src/Files.App/Utils/Serialization/Implementation/ServerSettingsDatabase.cs:9`) |
+| per-folder layout preferences | registry `Software\Files Community\<package>\v1\LayoutPreferences` (`src/Files.App/Helpers/Layout/LayoutPreferencesDatabase.cs:15`) | |
+| file tags per file | registry under `HKCU\Software\Files Community` (`src/Files.Storage/Windows/Tags/FileTagRegistryStore.cs:17`) | |
+| FTP credentials | static in-memory dictionary (`src/Files.App/Utils/Storage/Helpers/FtpManager.cs:10`) | never persisted and never in a vault |
+| Git credentials | Windows `PasswordVault` (`src/Files.App/Helpers/CredentialsHelpers.cs:9`) | the only vault use found |
+
+**Tab serialization is narrow.** `TabBarItemParameter.Serialize` accepts a `PaneNavigationArguments`, a string or null and throws for any other
+parameter type (`src/Files.App/Data/Parameters/TabBarItemParameter.cs:22-28`). `Deserialize` has an allow-list of three page types and maps every
+other name to `ShellPanesPage` (`src/Files.App/Data/Parameters/TabBarItemParameter.cs:46-52`). The same payload is used for session restore
+(`src/Files.App/ViewModels/MainPageViewModel.cs:270`), for dragging a tab (`src/Files.App/UserControls/TabBar/TabBar.xaml.cs:186`, `:262`), and for
+moving a tab into a new window (`src/Files.App/UserControls/TabBar/TabBar.xaml.cs:314`, `src/Files.App/MainWindow.xaml.cs:172`). A new tab kind has to go through all of them.
+
+### 1.4 File access: two storage models (OBSERVED, code)
+
+1. **The folder view runs on `BaseStorageFolder` / `BaseStorageFile`** (WinRT-shaped,
+   `src/Files.App/Utils/Storage/StorageBaseItems/BaseStorageFolder.cs:13`). A path is resolved by trying, in this order, **Zip, FTP, Shell, System**
+   (`src/Files.App/Utils/Storage/StorageBaseItems/BaseStorageFolder.cs:146`). Local paths are enumerated with Win32; FTP is routed through the
+   storage-folder object instead (`src/Files.App/ViewModels/ShellViewModel.cs:2305-2306`, `:2551`,
+   `src/Files.App/Utils/Storage/Enumerators/UniversalStorageEnumerator.cs:13`). The view model branches on `FtpHelpers.IsFtpPath` in several places
+   (`src/Files.App/ViewModels/ShellViewModel.cs:259`, `:1723`, `:1789`, `:2074`).
+2. **`Files.Storage` on OwlCore.Storage** (`IFolder`, `IFile`). In `Files.App` only three files use it (`src/Files.App/GlobalUsings.cs`,
+   `src/Files.App/Services/Storage/ServerTrashWatcher.cs`, `src/Files.App/Services/Storage/StorageDevicesService.cs`); it does **not** drive the folder view and
+   contains no FTP.
+
+FTP uses FluentFTP. The URL schemes `ftp://`, `ftps://` and `ftpes://` are recognized (`src/Files.App/Utils/Storage/Helpers/FtpHelpers.cs:25-27`) but
+the scheme only selects the default port, 990 for `ftps://` and 21 otherwise (`src/Files.App/Utils/Storage/Helpers/FtpHelpers.cs:54`). There is no SFTP anywhere in `src/`.
+
+What the code does for remote files:
+
+* **Reading and writing a remote file uses non-seekable streams** over `OpenRead` / `OpenWrite`, with the connection disposed when the stream is
+  (`src/Files.App/Utils/Storage/StorageItems/FtpStorageFile.cs:100-117`). Anything that needs random access, or an editor that expects a seekable file, cannot use these
+  streams directly. A local-copy-then-upload-on-save flow, which the product needs for "open a remote file and edit it", **does not exist in the code read**.
+* **The shell-accelerated operations hand FTP over to the built-in file operations**, each with its own guard: copy when the source or the destination is FTP or Zip
+  (`src/Files.App/Utils/Storage/Operations/ShellFilesystemOperations.cs:48-53`), create (`:213`), rename (`:662`), delete when a source is FTP (`:358`), and move only when the
+  **destination** is FTP or Zip (`:502`). The move guard does not test the source, so a move from an FTP source to a local destination is not diverted by it; what happens then was not
+  determined (UNVERIFIED). The conflict check calls an FTP existence check (`src/Files.App/Utils/Storage/Operations/FilesystemHelpers.cs:724`).
+* **Progress** is shown by the status center, which is in-memory and cancellable (`src/Files.App/ViewModels/UserControls/StatusCenterViewModel.cs:6`,
+  `src/Files.App/Utils/StatusCenter/StatusCenterItem.cs:16`). It is **not** a durable or resumable transfer queue.
+* **UNVERIFIED (not determined in this audit):** how an FTP folder refreshes after remote changes; how an FTP file is launched in an external application;
+  whether drag-and-drop out of an FTP folder works.
+
+**Security finding (OBSERVED, code and run).** Both FTP client factories end in `return new(host, credentials, port);`
+(`src/Files.App/Utils/Storage/StorageItems/FtpStorageFolder.cs:380`, `src/Files.App/Utils/Storage/StorageItems/FtpStorageFile.cs:270`), and no file in `src/Files.App`
+configures an encryption mode or certificate handling. A client built that way with the pinned FluentFTP 55.1.0 **sends the password in cleartext and never asks for TLS**,
+even for `ftps://` and `ftpes://` URLs and even when the server offers TLS. This was observed against a synthetic local server
+(`filenq/tests/FilenQ.UpstreamCharacterization.Tests/FtpTlsCharacterizationTests.cs`) on macOS. It was not observed inside the Files app, and the SChannel behavior on Windows is not yet observed.
+Details and consequences: `docs/SECURITY_MODEL.md`.
+
+### 1.5 Commands, details pane, permissions, terminal, hosting (OBSERVED, code)
+
+* **Commands.** An action implements `IAction` (`src/Files.App/Actions/IAction.cs:6`) and carries `[GeneratedRichCommand]`; a source generator emits
+  `CommandCodes` and the command manager. The command palette is an omnibar mode that lists commands marked `IsAccessibleGlobally`
+  (`src/Files.App/ViewModels/UserControls/NavigationToolbarViewModel.cs:1277-1291`). Hotkeys are resolved in
+  `MainPage.OnPreviewKeyDownAsync` (`src/Files.App/Views/MainPage.xaml.cs:267`). A new command means a new action class, resource strings and a rebuild.
+* **Details pane.** The info pane has exactly two tabs, `Details` and `Preview` (`src/Files.App/Data/Enums/InfoPaneTabs.cs:9`). The details sections are fixed XAML bound to a
+  property list; there is **no registry of sections** to plug into.
+* **Permissions.** `StorageSecurityService` wraps the Windows security APIs with `GetOwner`, `SetOwner`, `GetAcl`, `AddAce` and `DeleteAce`
+  (`src/Files.App/Services/Storage/StorageSecurityService.cs:16`; methods at `:19`, `:54`, `:96`, `:203`, `:304`). **The UI does not use them to edit:**
+  `AccessControlEntry.IsEditable` is `IsSelected && !IsInherited && false` (`src/Files.App/Data/Items/AccessControlEntry.cs:30-31`), and both Security pages' `SaveChangesAsync` only
+  return `true` (`src/Files.App/Views/Properties/SecurityPage.xaml.cs:36-37`, `src/Files.App/Views/Properties/SecurityAdvancedPage.xaml.cs:26-27`). There is no POSIX/chmod concept.
+* **Terminal.** External only: `OpenTerminalAction` starts Windows Terminal (`src/Files.App/Actions/Open/OpenTerminalAction.cs:12`). No embedded terminal, no ConPTY, no terminal package.
+* **Hosting non-XAML content.** WebView2 is used for the HTML preview and the release notes (`src/Files.App/UserControls/FilePreviews/HtmlPreview.xaml.cs`,
+  `src/Files.App/Views/ReleaseNotesPage.xaml.cs`). There is **one native-window mechanism**: shell preview handlers run in a child window created with `WS_CHILD`
+  and are placed in the XAML tree with a `ContentExternalOutputLink` and a placement visual (`src/Files.App/ViewModels/UserControls/Previews/ShellPreviewViewModel.cs:174-178`, `:236-243`,
+  repositioned with `SetWindowPos` at `:95`). A search of `src` for `SwapChainPanel`, `DesktopWindowXamlSource`, `SetParent`, `AxHost`, `MsRdp`, `mstsc` and `ActiveX` finds no match.
+* **Dependency injection.** `AppLifecycleHelper.ConfigureHost` (`src/Files.App/Helpers/Application/AppLifecycleHelper.cs:272`) registers almost everything as a singleton (76 `AddSingleton`
+  calls, one `AddTransient`) and services are resolved with `Ioc.Default` (531 uses in `Files.App`).
+
+### 1.6 Telemetry, updates and outbound hosts (OBSERVED, code; not a traffic capture)
+
+* **Sentry** is initialized unless the build environment is `Dev` (`src/Files.App/App.xaml.cs:177-179`). The environment is `Dev` unless the literal `cd_app_env_placeholder` has been replaced by
+  a valid environment name (`src/Files.App/Helpers/Application/AppLifecycleHelper.cs:74-77`). Only `.github/scripts/Configure-AppxManifest.ps1:164` replaces it, and only the four upstream
+  `cd-*` workflows call that script. FilenQ's `windows-build.yml` does not, so a FilenQ test artifact runs as `Dev` and does not initialize Sentry. Any build that sets another environment would.
+* **Update checks** in the server run only for the four CD environments (`src/Files.App.Server/Catalogs/UpdateCatalog.cs:58-61`) and name `files.community` / `cdn.files.community` hosts
+  (`src/Files.App.Server/Catalogs/UpdateCatalog.cs:89`, `:98-99`).
+* Host names appearing in C# string literals of `src/Files.App`, `src/Files.App.Server`, `src/Files.Storage` and `src/Files.Shared` are mostly help and documentation links:
+  `github.com` (52 occurrences), `go.microsoft.com` (11), `learn.microsoft.com` (8), `files.community` (7), `cdn.files.community` (4). **This is a count of text, not an analysis of what the app sends at runtime.**
+  No traffic was captured.
+
+---
+
+## Part 2. FilenQ design
+
+### 2.1 Decisions
+
+| # | Decision | State | Basis |
+| :-: | :--- | :--- | :--- |
+| D1 | Stay on upstream C# / .NET / WinUI 3 and merge deliberately; no rewrite | **provisional** | `docs/DECISIONS/ADR-001-framework.md`. Contingent on a real Windows build and on the tab and RDP spikes |
+| D2 | FilenQ code lives under `filenq/` with its own build configuration, targets plain `net10.0`, uses no Windows API and no WinUI type | **decided, implemented** | no P/Invoke and no Windows or WinUI namespace in `filenq/src`, target framework `net10.0` (`filenq/Directory.Build.props:12`). Built and tested on **macOS only**; the Linux and Windows jobs exist in `.github/workflows/filenq-ci.yml` and have never run |
+| D3 | Remote file providers implement `BaseStorageFolder` / `BaseStorageFile`, the seam the folder view really uses; FTP is the template | **DESIGN, UNVERIFIED** | 1.4. Needs a Windows compile; the OwlCore `IFolder` model does not drive the view |
+| D4 | Credentials go to an OS secret store, never to settings, SQLite, logs or an in-memory static dictionary | **requirement; mechanism undecided** | the audit found one vault use (Git, `PasswordVault`); Credential Manager vs DPAPI is a later ADR |
+| D5 | Sessions (SSH, SQL, terminals) run in the UI process, async and cancellable; an out-of-process helper is added only if the RDP or thread-affinity spike demands it | **DESIGN** | the server project shows the packaging route and its constraints (NativeAOT, WinRT component) |
+| D6 | No telemetry in any FilenQ build | **requirement** | Sentry must be removed or hard-disabled before any non-`Dev` identity ships |
+
+### 2.2 Layering
+
+```
+Files.App (upstream-owned, changed as little as possible)              WinUI, Windows only
+  +-- FilenQ adapters  (pages, controls, command wiring, storage items)  NOT STARTED
+        +-- FilenQ libraries  (net10.0, no Windows API, no UI type)
+              FilenQ.Connections        SSH tunnel, host-key policy         implemented, tested on macOS
+              FilenQ.Sql.PostgreSql     verified-TLS PostgreSQL session      implemented, tested on macOS
+              (future) credentials, file providers (SFTP/FTP), terminal,
+                       monitoring; the RDP host (Windows only by nature)
+```
+
+A library never references WinUI, never reaches for `Application.Current`, and never writes to a UI collection. Adapters translate between library objects and view models;
+that is also where bounded results reach the UI thread.
+
+### 2.3 What the two implemented libraries guarantee (OBSERVED, run)
+
+Shown by tests that ran on macOS against a real OpenSSH `sshd` and a real PostgreSQL 17 started per test. Counts and commands are in `docs/IMPLEMENTATION_STATUS.md`.
+None of it ran on Windows or on a CI runner.
+
+* **`FilenQ.Connections`.** `SshTunnel` (`filenq/src/FilenQ.Connections/Ssh/SshTunnel.cs:40`) is a local forward with an explicit state machine (`SshTunnelState`). It listens on **loopback by default**; any
+  other address needs `AllowNonLoopbackLocalAddress` (`filenq/src/FilenQ.Connections/Ssh/SshTunnelOptions.cs:36-42`, `:76`). Host-key identity is the exact wire blob. `HostKeyPolicy`
+  (`filenq/src/FilenQ.Connections/HostKeys/HostKeyPolicy.cs:35`) yields `Trusted`, `UnknownHost`, `KeyChanged` or `PinMismatch`. An unknown host is refused before authentication
+  and works after the user trusts the shown key; a pin overrides the store; a changed key cannot be approved through and needs an explicit forget; there is no "accept all" path.
+  Failures are typed (`SshTunnelFailureReason`). Cancellation, disposal and server loss are covered by tests (`SshTunnelBehaviorTests`).
+* **`FilenQ.Sql.PostgreSql`.** `PostgreSqlSession` (`filenq/src/FilenQ.Sql.PostgreSql/PostgreSqlSession.cs:21`) verifies the certificate chain **and** the name on every connection; there is no option to weaken
+  this (test `No_public_option_can_weaken_certificate_or_name_verification`). The password provider is not asked when verification fails (tests in `PostgreSqlTlsTests`). Every result is bounded
+  (`QueryLimits`, `filenq/src/FilenQ.Sql.PostgreSql/QueryLimits.cs:9`). Cancelling a query, closing the tunnel, or disposing the session stops the statement on the server.
+  `PostgreSqlTlsTrust` (`filenq/src/FilenQ.Sql.PostgreSql/PostgreSqlTlsTrust.cs:16`) offers `CustomRoots`, tested, and `SystemStore`, which has **no positive-path test** and,
+  because it defers to Npgsql, lets `PGSSLROOTCERT` or `~/.postgresql/root.crt` replace the operating-system roots (documented in that file). The read-only default is a convenience, not a security boundary (test `The_read_only_guard_is_not_a_security_boundary`).
+* **NativeAOT.** `filenq/spikes/FilenQ.NativeAot.Probe` publishes both libraries as a native binary that runs the tunnel and the verified-TLS chain against real servers, with zero trim or AOT warnings
+  for the reached code (observed on macOS arm64 only). Because upstream's main app is ReadyToRun, the point is not "Files requires it" but "FilenQ must not lower the AOT-compatibility bar and may run
+  in a NativeAOT helper".
+
+### 2.4 Extension points and hazards (OBSERVED facts, DESIGN consequences)
+
+| What FilenQ needs | Existing hook | Hazard found in the code |
+| :--- | :--- | :--- |
+| a new **tab content kind** (workspace, terminal, RDP, SQL) | a `Page` implementing `ITabBarItemContent` and a new `InitialPageType` | **Serialization:** the throw and the allow-list (1.3) mean a new kind cannot be restored, dragged or moved to a new window until `TabBarItemParameter` is extended. **Sidebar:** `MainPage` assigns the sidebar's `PaneHolder` only when the selected content is an `IShellPanesPage` and never clears it otherwise (`src/Files.App/Views/MainPage.xaml.cs:206-210`), and then reads the status bar view model through it (`:215`), so with a non-shell tab selected the sidebar keeps referencing the last shell page. **Casts:** `as ShellPanesPage` casts are null-safe but silently skip the behavior for other content (`src/Files.App/App.xaml.cs:272`, `src/Files.App/Helpers/Layout/LayoutHelpers.cs:16`, `:25`). **Not a hazard as read:** `MultiPanesContext` clears when the shell is deselected (1.2) |
+| an **embedded native window** (RDP) in a tab | the HWND + `ContentExternalOutputLink` technique (1.5) | a non-selected tab's `Frame` is detached from the tree (`src/Files.App/Views/MainPage.xaml:234`; the frame is created with `CacheSize = 0`), so the native window must be hidden, resized and restored together with the XAML tree and survive that cycle. **Untested** |
+| **tool panels** beside the explorer | `InfoPane` and `ShelfPane` in `MainPage.xaml` as precedent | the info pane has two fixed tabs; a new panel means new rows, columns and visual states in `MainPage.xaml` |
+| an **SFTP provider** | the `BaseStorageFolder` chain plus `UniversalStorageEnumerator`; FTP as template (D3) | the `IsFtpPath` branches (1.4) must be generalized; non-seekable streams; no durable or resumable transfer queue; FTP security posture must not be copied |
+| **sidebar entries** for hosts | mirror the WSL section: `WSLDistroManager` (`src/Files.App/Utils/Global/WSLDistroManager.cs:10`), wired by hand in `SidebarViewModel` (`src/Files.App/ViewModels/UserControls/SidebarViewModel.cs:210`, `:337`, `:395`, `:685`) | not a plug-in interface; each section is wired by hand |
+| **commands** and hotkeys | `IAction` + `[GeneratedRichCommand]` | generated code, rebuild required |
+| SSH-key generator and **permission editor** in the details area | none | fixed XAML; the existing ACL editing is switched off in the UI and is Windows ACL only (no chmod) |
+| **long-lived services** | the out-of-process server precedent | NativeAOT and WinRT-component constraints apply to anything added there |
+| **embedded terminal** | none (external `wt.exe` only) | needs a renderer, ConPTY and process-tree ownership; nothing to extend |
+
+### 2.5 Workspace host: options (DESIGN; the M0-C1 spike is not done)
+
+The product asks for several tool views visible at once (files, SSH, terminal, RDP, PostgreSQL). Three shapes fit the observed code:
+
+| | Shape | Fits "4 panels in squares" | Main risk |
+| :-: | :--- | :--- | :--- |
+| A | one **workspace tab** whose root page (an `ITabBarItemContent`) hosts a grid of tiles, each tile one tool view | yes | the file tile needs the explorer inside a container that is not the tab root, while `MultiPanesContext` follows the shell page's `IsCurrentInstance` and several pieces assume the selected tab's content *is* a `ShellPanesPage` (2.4) |
+| B | **one tab per tool** (terminal tab, RDP tab, SQL tab), arranged by the user | not without a later split view | the non-shell-content hazards of A, but no embedding of the file view |
+| C | **panels around** the explorer, like the info pane and shelf | only one or two | cannot host RDP-sized content; every panel edits `MainPage.xaml` |
+
+Direction (provisional): A and B both need the shell to **tolerate non-shell tab content** (serialization, sidebar pane holder; 2.4), so that comes first as a small independent change.
+A is built on top of it. Whether the file explorer can live inside a tile is **UNVERIFIED** and is the first thing the spike must answer. The spike can only be compiled on a Windows runner,
+so any patch for it stays on a spike branch and is labelled uncompiled until CI has built it.
+
+### 2.6 RDP
+
+Upstream has nothing to extend (1.5). The constraints that follow from the code are in `docs/rdp-embedding-feasibility.md`. **Feasibility is not asserted anywhere in this repository.** The only claims
+are that one HWND-in-WinUI mechanism exists in the code base (it mirrors a cloaked child window through an API that upstream itself marks as experimental, and it has only been read, not run) and is the first
+candidate to test, and that a tab switch detaches the content's visual tree.
+
+### 2.7 Rules every module follows
+
+* I/O is async and cancellable; collections shown in the UI are virtualized and results are bounded (the bounds are part of the options type, not a UI concern).
+* A session is disposed deterministically. Closing a tab disposes its content (1.2), so a tab-hosted session must implement `Dispose` correctly.
+* Host keys and TLS certificates are verified; there is no unconditional accept; an unknown host is refused until the user confirms a shown fingerprint.
+* No credential in Git, settings, SQLite, logs, the clipboard history or CI. Test fixtures use synthetic keys, certificates and passwords generated per run.
+* The explorer stays the central experience: new views are tabs or panels of the explorer shell, never an external launcher.
+
+### 2.8 Verification status
+
+See `docs/IMPLEMENTATION_STATUS.md`. In short: the two libraries are tested on macOS only and have never been built on Windows or Linux; the upstream FTP finding is observed on macOS; every WinUI statement above
+is read from source; **no Windows build, run or interactive test has happened.**

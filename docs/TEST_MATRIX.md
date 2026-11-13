@@ -1,0 +1,76 @@
+# Test matrix
+
+Last updated: 2026-11-13 (milestone M0, in progress).
+
+What is tested, at which level, where it can run, and what has actually been observed. "Never run" means no run exists; it does not mean "expected to pass". CI cannot replace interactive graphical testing:
+RDP, shell integration and real drag and drop need a Windows tester (master prompt, section 12).
+
+## 1. Levels
+
+| Level | What it covers | Runs on | Observed |
+| :--- | :--- | :--- | :--- |
+| Library tests with real servers: `FilenQ.Connections.Tests` | SSH tunnel, host-key policy, cancellation, disposal, logging, options, against a real OpenSSH `sshd` on loopback with throwaway keys | macOS (done); Linux CI (never run); Windows CI (server-free tests only, by design; never run) | macOS: 58 of 58 |
+| Library tests with real servers: `FilenQ.Sql.PostgreSql.Tests` | TLS verification, authentication, bounded results, cancel on limit, read-only mode, through a real tunnel, plus runs of the published NativeAOT probe | macOS (done); Linux CI (never run); not on Windows (fixtures not ported) | macOS: 48 of 48 |
+| Characterization: `FilenQ.UpstreamCharacterization.Tests` | facts about upstream's FTP stack against fake FTP servers, and tripwires on the adopted source | macOS (done); Linux and Windows CI (never run) | macOS: 11 of 11 |
+| NativeAOT publish and warning gate | the two libraries compile ahead of time without trim or AOT analysis warnings for the code the probe reaches | macOS arm64 (done); Linux and Windows CI (never run) | macOS: publish and gate passed |
+| Script harness | the PowerShell scripts that CI and the tester package depend on | macOS (done); repository-checks workflow (never run) | 205 assertions passed (last run) |
+| PowerShell syntax gate | every script parses and uses only a Windows PowerShell 5.1-compatible subset | macOS (done) | passed; the scripts were never run in PowerShell 5.1 |
+| Workflow lint | the four FilenQ workflows with `actionlint` and `shellcheck` | macOS (done) | exit 0 |
+| Documentation references | every cited path, line range and relative link in `docs/` and `filenq/` exists | macOS (done); docs-references workflow (never run) | see section 2 |
+| Upstream interaction tests (Appium) | 13 test methods in 7 classes against the installed application | Windows CI job `smoke-test-x64` (never run) | none |
+| Windows interactive tests | the explorer baseline and, later, each feature | an authorized Windows device | none (`WINDOWS_TEST_CHECKLIST.md`, in Czech, is the form to fill in) |
+| Spikes | tab host, RDP steps S1 to S9 | Windows only | none |
+| Performance baseline | the metrics of `docs/PERFORMANCE_BUDGET.md` | Windows hardware | none |
+
+## 2. Exact runs on the development machine
+
+macOS 27.3, Apple Silicon, .NET SDK 10.0.404, PowerShell 7.7.0, run on 2026-11-13 against commit `668e52c3e` plus the uncommitted working tree of that moment (comment-only edits in three NativeAOT files,
+new documents and scripts). Documents were edited after this run; no source file was.
+The sequence mirrors the Linux job of `.github/workflows/filenq-ci.yml`, with `FILENQ_REQUIRE_INTEGRATION=1` and `FILENQ_REQUIRE_AOT_PROBE=1`, so that a missing server tool or probe fails instead of skipping.
+
+| Command | Result |
+| :--- | :--- |
+| `dotnet restore filenq/FilenQ.slnx --locked-mode` | exit 0 |
+| `dotnet build filenq/FilenQ.slnx --no-restore --configuration Release` (warnings are errors) | exit 0 |
+| `dotnet publish` of the probe with `-p:ProbeRuntimeIdentifier=osx-arm64` | exit 0 |
+| `scripts/ci/Assert-NoAotWarnings.ps1` on that log | exit 0: no IL2xxx or IL3xxx warning for the code reachable from the probe |
+| `dotnet test --project filenq/tests/FilenQ.Connections.Tests/... --no-build --configuration Release` | 58 total, 58 succeeded, 0 failed, 0 skipped |
+| the same for `FilenQ.Sql.PostgreSql.Tests` | 48 total, 48 succeeded, 0 failed, 0 skipped |
+| the same for `FilenQ.UpstreamCharacterization.Tests` | 11 total, 11 succeeded, 0 failed, 0 skipped |
+| `scripts/ci/Assert-TrxResults.ps1 -FailOnNotExecuted` on the library results | 106 of 106 executed and passed, 0 not executed |
+| the same on the upstream results | 11 of 11 executed and passed |
+| `git diff --exit-code -- 'filenq/**/packages.lock.json'` | exit 0: the build did not change the lock files |
+| `pwsh scripts/ci/tests/Test-CiScripts.ps1` | 195 assertions passed in this run |
+| the same after a test was added that pins the default scope of the reference gate (`docs/`, `filenq/`, `UPSTREAM.md`) | 205 assertions passed; with `UPSTREAM.md` removed from the default scope 3 assertions failed (the mutation was caught), and with the file restored byte for byte the run passed again |
+| `pwsh scripts/ci/Test-PowerShellSyntax.ps1` | passed |
+| `actionlint` on `windows-build.yml`, `repository-checks.yml`, `filenq-ci.yml`, `docs-references.yml` | exit 0 |
+| `pwsh scripts/ci/Test-DocReferences.ps1` | first run in this sequence: 419 references in 16 documents, 11 broken (3 pointing at this file before it existed, 8 shorthand line numbers separated from their file reference); after the fixes and with `UPSTREAM.md` in the default scope: 449 references in 18 documents, all resolve |
+
+Mutation checks done earlier in this project and **not re-run for this table**: the tunnel and PostgreSQL tests caught 13 of 13 deliberately introduced defects in that code (recorded when the code was committed,
+when the suites were smaller), the license script 5 of 5, the reference checker 8 of 8. A mutation that survived once exposed a real bug in the reference checker, which is why they are kept.
+
+## 3. What a status requires
+
+The master prompt lists the values (`NOT STARTED`, `IN PROGRESS`, `BUILT UNTESTED`, `TESTED ON WINDOWS`, `VERIFIED`, `BLOCKED`) and says never to equate `BUILT UNTESTED` with `VERIFIED`. This is the project's reading of them.
+
+| Status | Evidence required |
+| :--- | :--- |
+| `NOT STARTED` | no code |
+| `IN PROGRESS` | code exists; the only evidence is from outside Windows (for example macOS tests) |
+| `BUILT UNTESTED` | a Windows CI run compiled it; the run URL and commit are recorded; no Windows test covers it |
+| `TESTED ON WINDOWS` | automated tests ran on Windows (executed, not skipped) or an authorized tester ran the acceptance steps; commit and report recorded; not every item below is shown |
+| `VERIFIED` | each item of the master prompt's definition of done is shown on Windows with recorded evidence: the code, a usable interface, keyboard and accessibility, documented limitations, tests, Windows build evidence, no explorer regression, resource lifecycle, no raw secrets in logs, acceptance steps for the tester |
+| `BLOCKED` | waiting for something that is named, with the person who can provide it |
+
+## 4. Tests that do not exist yet
+
+* Anything that exercises the application: no test starts the application and uses a FilenQ feature (no FilenQ feature is connected to it).
+* The Windows paths of the scripts, in Windows PowerShell 5.1 and in PowerShell 7 on Windows.
+* The sshd and PostgreSQL fixtures on Windows.
+* Regression tests for explorer behavior (upstream has only the 13 Appium tests, and nothing has run).
+* Long-running sessions, rapid open and close, weak network, suspend and resume, multi-monitor DPI, memory-leak checks (master prompt, section 9).
+
+## 5. Per-milestone test plan
+
+The closing evidence of each milestone is listed in `docs/IMPLEMENTATION_ROADMAP.md`. In every case the macOS or Linux library tests come first, then the Windows CI run, then the interactive test on an
+authorized device with the checklist updated for that feature.

@@ -2,61 +2,68 @@
 
 Last updated: 2026-11-13 (milestone M0, in progress).
 
-Status values: `NOT STARTED` / `IN PROGRESS` / `BUILT UNTESTED` / `TESTED ON WINDOWS` / `VERIFIED` / `BLOCKED`.
-`BUILT UNTESTED` is never `VERIFIED`. **No Windows CI run and no interactive Windows test has happened yet.**
-Everything below that touches Windows is therefore `IN PROGRESS` at best.
+Status values: `NOT STARTED` / `IN PROGRESS` / `BUILT UNTESTED` / `TESTED ON WINDOWS` / `VERIFIED` / `BLOCKED`. What each requires: `docs/TEST_MATRIX.md`, section 3.
+`BUILT UNTESTED` is never `VERIFIED`.
+
+**No Windows build, no GitHub Actions run and no interactive Windows test has happened.** Nothing here is `BUILT UNTESTED` or higher for that reason. Everything that was run, was run on one macOS machine.
 
 ## Milestone M0 gate
 
-| Gate | State |
+| Gate item (master prompt) | State |
 | :--- | :--- |
-| Upstream Files adopted with history, license notices and pin | done locally (evidence below) |
-| Baseline compiles on Windows CI | **NOT MET** (workflow authored, never run) |
-| Baseline MSIX installs and launches on Windows | **NOT MET** (never run) |
-| Feasibility spikes (tab host, RDP, SSH tunnel) | not started |
-| Documentation set | partial |
+| Upstream Files adopted with history, notices and a pinned commit | done and verified locally (below) |
+| The baseline compiles on Windows CI | **NOT MET**: the workflow is written and lint-clean, never run |
+| A demonstrably testable artifact, or a documented signing/distribution blocker | **NOT MET**: packaging is written and tested on synthetic input only; the signing path is documented |
+| An explorer smoke test on Windows before core behavior is modified | **NOT MET**: no Windows test has happened |
+| Architecture and RDP blockers are recorded | **PARTIAL**: architecture is documented from code reading; RDP research and the experiment plan are written, no experiment has run |
 
-M0 must not be declared complete, and later milestones must not start, until the first two rows are met by observed evidence.
+M0 must not be declared complete, and M1 must not start, until the first four items are met by observed evidence. None of them can be done from the macOS development machine: they need a GitHub repository
+pushed by the owner, a Windows runner, and an authorized Windows device (`docs/NEXT_TASK.md`).
 
 ## Modules
 
-| Module | Status | Evidence / note |
+| Module | Status | Evidence and limits |
 | :--- | :--- | :--- |
-| Upstream adoption (`files-community/Files` @ `f6f35e7`) | VERIFIED (locally) | merge commit `aae9deae8`, tag `upstream-baseline-f6f35e7`; 2446 of 2446 files byte-identical to the downloaded ZIP (raw blob SHA comparison) |
-| Windows CI workflow (`windows-build.yml`) | IN PROGRESS | `actionlint` clean; deliberately broken copy rejected; **never executed on GitHub** |
-| Linux checks workflow (`repository-checks.yml`) | IN PROGRESS | same script checks pass on macOS; **never executed on GitHub** |
-| MSIX packaging with ephemeral self-signed certificate | IN PROGRESS | MSBuild flags copied from upstream CI; bundle/installer scripts tested only on synthetic input (macOS) |
-| Tester installer (`Install-FilenQTest.ps1`) | IN PROGRESS | certificate/manifest logic tested on macOS; Windows cmdlets (`Add-AppxPackage`, cert store) **never executed** |
-| Native C++ helpers in CI | NOT STARTED | optional job written; never executed; deliberately not packaged |
-| Workspace tiles / tab host | NOT STARTED | design pending (M0-C1) |
-| RDP embedding | NOT STARTED | research pending (M0-C2) |
-| SFTP/SSH, terminal, PostgreSQL, MSSQL, monitoring | NOT STARTED | later milestones |
+| Upstream adoption (`files-community/Files` at `f6f35e7`) | VERIFIED (locally) | merge commit `aae9deae8`, tag `upstream-baseline-f6f35e7`; the owner's ZIP was compared with the pinned commit: 2446 of 2446 files identical by raw blob SHA-1. At HEAD no upstream file is modified, deleted or renamed (`UPSTREAM.md`) |
+| Windows build workflow (`windows-build.yml`) | IN PROGRESS | `actionlint` clean; a deliberately broken copy was rejected; **never executed** |
+| Repository checks workflow | IN PROGRESS | same checks pass locally; never executed on GitHub |
+| FilenQ libraries workflow (`filenq-ci.yml`) | IN PROGRESS | `actionlint` and `shellcheck` clean; the Linux sequence was reproduced locally on macOS (below); **never executed on GitHub, no Linux or Windows run** |
+| Documentation references workflow | IN PROGRESS | `actionlint` clean; the script it runs passes locally; never executed on GitHub |
+| MSIX packaging with an ephemeral certificate | IN PROGRESS | tested on synthetic input only |
+| Tester installer (`Install-FilenQTest.ps1`) | IN PROGRESS | logic tested on macOS; the Windows cmdlets never ran |
+| Native C++ helpers job | NOT STARTED | optional job written, never run, deliberately not packaged |
+| `FilenQ.Connections`: SSH tunnel and host-key policy | IN PROGRESS | library, 58 of 58 tests on macOS against a real `sshd`; **no UI, never built on Windows or Linux** |
+| `FilenQ.Sql.PostgreSql`: TLS-verified session, bounded results | IN PROGRESS | library, 48 of 48 tests on macOS against a real PostgreSQL through a real tunnel; **no UI, never built on Windows or Linux** |
+| Upstream characterization tests | IN PROGRESS | 11 of 11 on macOS (fake FTP servers and source tripwires) |
+| NativeAOT probe | IN PROGRESS | publish and warning gate passed on macOS arm64 only, for the code paths the probe reaches |
+| Script tooling: license report, documentation reference gate, CI harness | IN PROGRESS | 205 harness assertions pass on macOS; in mutation checks the harness caught every deliberately introduced defect in the license script (5 of 5) and in the reference checker (8 of 8, plus the dropped default scope), see `docs/TEST_MATRIX.md` |
+| Documentation set | IN PROGRESS | all fourteen documents of master prompt M0-D exist; the performance document defines a method and contains no measurement; the others are bounded by what is listed under "Not verified" |
+| Workspace tiles and tab host | NOT STARTED | design only (`docs/ARCHITECTURE.md`, 2.5). A patch is deliberately not written before a Windows compile loop exists (`docs/NEXT_TASK.md`) |
+| RDP embedding | NOT STARTED | research and a nine-step experiment plan (`docs/rdp-embedding-feasibility.md`). **Feasibility is not established.** The product feature is BLOCKED until the experiments have results |
+| SFTP, terminal, MSSQL, monitoring, network tools, explorer enhancements | NOT STARTED | later milestones (`docs/IMPLEMENTATION_ROADMAP.md`) |
 
-## Evidence log (what was actually run)
+## Windows CI verification
 
-All on macOS (Apple Silicon) with project-local tools from `scripts/dev/bootstrap-tools.sh`
-(.NET SDK 10.0.404, PowerShell 7.7.0, actionlint 1.7.12; all downloads checksum-verified).
+None. No workflow has run on GitHub: the repository has no remote other than the upstream one, whose push URL is disabled. No Windows device has been used.
 
-| Command | Result |
-| :--- | :--- |
-| `scripts/dev/bootstrap-tools.sh all` | installed the three tools, all SHA-256/SHA-512 checks passed |
-| `actionlint .github/workflows/windows-build.yml .github/workflows/repository-checks.yml` | exit 0 |
-| `actionlint` on a copy with an unknown input, step id and job output | exit 1, all three reported |
-| `pwsh scripts/ci/Test-PowerShellSyntax.ps1` | passed (9 files parse, ASCII only, 5.1-compatible subset) |
-| `pwsh scripts/ci/tests/Test-CiScripts.ps1` | 107 assertions passed |
-| publisher-id algorithm vs known Windows values (`CN=Files` = `ykqwq8d6ps0ag`, Microsoft Corporation = `8wekyb3d8bbwe`, Microsoft Windows = `cw5n1h2txyewy`) | all three match |
-| `curl -I https://aka.ms/windowsappsdk/2.6/2.6.5/windowsappruntimeinstall-x64.exe` | HTTP 200 (redirects to download.microsoft.com) |
-| `git ls-remote` for each pinned action tag | all six pinned SHAs are the tagged commits |
+## What was run (all on macOS arm64, .NET SDK 10.0.404, PowerShell 7.7.0, 2026-11-13)
 
-What these do **not** establish: that the solution restores, compiles, packages, signs, installs or runs on Windows.
+The complete list with commands and counts is `docs/TEST_MATRIX.md`, section 2. In short: restore (locked), build with warnings as errors, NativeAOT publish and its warning gate, three test projects
+(58 + 48 + 11, none skipped, integration and probe required), the result gate (106 of 106 and 11 of 11 executed), lock files unchanged, the CI harness (205 assertions), the PowerShell syntax gate, `actionlint` on four workflows,
+and the documentation reference gate (449 references in 18 documents, all resolving at the last run).
 
-## Known limitations (current)
+## Not verified
 
-* The Windows build has never run. Expect first-run failures that only the runner can reveal; see `WINDOWS_BUILD_AND_TEST.md` section 6.
-* The test artifact keeps upstream's Dev identity (`FilesDev`, `CN=Files`) because upstream's UI tests hard-code it.
-* The artifact is signed with an ephemeral self-signed certificate: acceptable for authorized test devices only.
-* The artifact intentionally omits the native Launcher/OpenDialog/SaveDialog binaries (see `WINDOWS_BUILD_AND_TEST.md`), so the
-  "default file manager" and "replace Open/Save dialog" features are non-functional in it and must not be used.
-* FTP support in the baseline: no SFTP, credentials only in memory, FTPS enforcement not proven (static finding, needs a runtime test).
-* No unit-test project exists upstream; only UI tests (Appium) exist.
-* Upstream pins an experimental GC (Satori) and a preview Windows SDK projection package; both are risks recorded for the dependency audit.
+* Everything about WinUI, MSIX, the installer, the explorer and the packaging scripts on Windows.
+* Every `path:line` citation in the documents was read by hand against the code; the gate only proves that the lines exist. A reading error is possible and has happened (it was caught and fixed during review).
+* The web sources behind `docs/rdp-embedding-feasibility.md` were read once on 2026-11-13; their community statements are not results.
+* The license texts listed in `docs/KNOWN_LIMITATIONS.md`, E7.
+
+## Known limitations
+
+`docs/KNOWN_LIMITATIONS.md` is the single list.
+
+## Local commits (not pushed)
+
+Nothing has been pushed anywhere. Order, oldest first: `4cf19ddb3` (starter kit), `aae9deae8` (upstream adoption), `64668cefa` (Windows build workflow), `0aa4140f7` and `b68ae999d` (SSH tunnel, PostgreSQL),
+`eef7e4f28` and `e9e2148f4` (NativeAOT probe), `d49b587a1` (CI gates), `aeef0111e` (FilenQ libraries workflow), `668e52c3e` (upstream FTP characterization), then the documentation commits of this session (`git log`).
