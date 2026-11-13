@@ -13,16 +13,30 @@ public static class ToolLocator
 		=> Environment.GetEnvironmentVariable("FILENQ_REQUIRE_INTEGRATION") is "1" or "true";
 
 	public static string Sshd
-		=> FindExecutable("sshd", "FILENQ_TEST_SSHD", ["/usr/sbin/sshd", "/usr/local/sbin/sshd", "/opt/homebrew/sbin/sshd"]);
+	{
+		get
+		{
+			EnsureFixturesSupportedOnThisOs();
+			return FindExecutable("sshd", "FILENQ_TEST_SSHD", ["/usr/sbin/sshd", "/usr/local/sbin/sshd", "/opt/homebrew/sbin/sshd"]);
+		}
+	}
 
 	public static string SshKeygen
-		=> FindExecutable("ssh-keygen", "FILENQ_TEST_SSH_KEYGEN", ["/usr/bin/ssh-keygen", "/usr/local/bin/ssh-keygen", "/opt/homebrew/bin/ssh-keygen"]);
+	{
+		get
+		{
+			EnsureFixturesSupportedOnThisOs();
+			return FindExecutable("ssh-keygen", "FILENQ_TEST_SSH_KEYGEN", ["/usr/bin/ssh-keygen", "/usr/local/bin/ssh-keygen", "/opt/homebrew/bin/ssh-keygen"]);
+		}
+	}
 
 	/// <summary>Directory containing <c>initdb</c>, <c>pg_ctl</c> and <c>postgres</c>. Override with <c>FILENQ_TEST_PG_BIN</c>.</summary>
 	public static string PostgreSqlBinDirectory
 	{
 		get
 		{
+			EnsureFixturesSupportedOnThisOs();
+
 			string? configured = Environment.GetEnvironmentVariable("FILENQ_TEST_PG_BIN");
 			if (!string.IsNullOrWhiteSpace(configured))
 			{
@@ -57,6 +71,19 @@ public static class ToolLocator
 			throw new IntegrationPrerequisiteMissingException(
 				"PostgreSQL server binaries (initdb, pg_ctl, postgres) were not found. Install PostgreSQL or set FILENQ_TEST_PG_BIN.");
 		}
+	}
+
+	/// <summary>
+	/// The sshd and PostgreSQL fixtures were written for, and verified on, Linux and macOS only: they rely on an unprivileged
+	/// Unix sshd, Unix file permissions and the Unix <c>initdb</c> layout. A Windows machine may well have an <c>sshd.exe</c> on
+	/// its PATH, and half-working fixtures would produce confusing failures. Until the fixtures are ported and have actually
+	/// been run on Windows (see docs/NEXT_TASK.md), they say so, so Windows runs show these tests as not executed rather than
+	/// green or randomly red. With <c>FILENQ_REQUIRE_INTEGRATION</c> set that becomes a failure, as for any missing prerequisite.
+	/// </summary>
+	private static void EnsureFixturesSupportedOnThisOs()
+	{
+		if (OperatingSystem.IsWindows())
+			throw new IntegrationPrerequisiteMissingException("The sshd and PostgreSQL test fixtures have not been ported to Windows yet, so this integration test was not executed.");
 	}
 
 	private static string FindExecutable(string name, string environmentVariable, string[] candidates)

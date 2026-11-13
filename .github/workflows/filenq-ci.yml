@@ -1,0 +1,217 @@
+# Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+#
+# Build and test of the FilenQ libraries under filenq/ (SSH tunnel, PostgreSQL session). They are not part of Files.slnx;
+# the Windows application build is windows-build.yml.
+#
+#   linux    real OpenSSH sshd + real PostgreSQL, both unprivileged on loopback with throwaway keys. Every integration test
+#            must run (a skipped test fails the job), under the JIT and as a NativeAOT binary.
+#   windows  build, the tests that need no server, a NativeAOT publish with a warning gate and a startup smoke test of the
+#            native binary. The sshd and PostgreSQL fixtures have NOT been ported to Windows, so no server-based test runs there.
+#
+# STATUS: authored and linted, never run on GitHub. What a green run proves, and what it does not, is written down in
+# docs/IMPLEMENTATION_STATUS.md. In short: green linux = the managed code works against real OpenSSH/PostgreSQL on Ubuntu;
+# green windows = it builds, server-free tests pass and NativeAOT compiles cleanly on Windows. Neither proves SSH or PostgreSQL
+# behavior on Windows (SChannel, CNG), and neither replaces testing on a real interactive Windows desktop.
+#
+# Security: no secrets are used. The workflow has read-only repository permissions, third-party code is not used (only
+# actions/* pinned to commit SHAs), and the servers listen on 127.0.0.1 only with keys and passwords generated per test run.
+
+name: FilenQ libraries
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'filenq/**'
+      - 'scripts/ci/**'
+      - 'global.json'
+      - '.github/workflows/filenq-ci.yml'
+  pull_request:
+    paths:
+      - 'filenq/**'
+      - 'scripts/ci/**'
+      - 'global.json'
+      - '.github/workflows/filenq-ci.yml'
+
+run-name: FilenQ libraries (${{ github.event_name }})
+
+permissions:
+  contents: read
+
+concurrency:
+  group: filenq-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  FILENQ_SOLUTION: filenq/FilenQ.slnx
+  FILENQ_PROBE_PROJECT: filenq/spikes/FilenQ.NativeAot.Probe/FilenQ.NativeAot.Probe.csproj
+  FILENQ_CONNECTIONS_TESTS: filenq/tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj
+  FILENQ_POSTGRESQL_TESTS: filenq/tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj
+
+jobs:
+  linux:
+    name: Linux - real sshd and PostgreSQL, JIT and NativeAOT
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      RESULTS_DIR: ${{ github.workspace }}/artifacts/test-results
+      AOT_DIR: ${{ github.workspace }}/artifacts/aot-probe
+      # A missing server tool or a missing probe binary is a failure here, never an inconclusive test.
+      FILENQ_REQUIRE_INTEGRATION: '1'
+      FILENQ_REQUIRE_AOT_PROBE: '1'
+      FILENQ_AOT_PROBE_EXE: ${{ github.workspace }}/artifacts/aot-probe/FilenQ.NativeAot.Probe
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install the servers and the native toolchain the tests need
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends openssh-server postgresql-16 postgresql-client-16 clang zlib1g-dev
+          # Debian's sshd looks for this directory when privilege separation is on. Creating it is harmless if it exists
+          # and avoids "Missing privilege separation directory" where the packaging did not create it.
+          sudo mkdir -p /run/sshd
+          # The tests start their own unprivileged servers; record exactly which versions they run against.
+          dpkg-query --show --showformat='${Package} ${Version}\n' openssh-server postgresql-16 clang zlib1g-dev
+          ls /usr/lib/postgresql/*/bin/initdb /usr/sbin/sshd /usr/bin/ssh-keygen
+
+      - name: Setup .NET (version from global.json)
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore (locked - the committed lock files must match)
+        run: dotnet restore "$FILENQ_SOLUTION" --locked-mode
+
+      - name: Build (warnings are errors)
+        run: dotnet build "$FILENQ_SOLUTION" --no-restore --configuration Release
+
+      - name: Publish the NativeAOT probe (linux-x64)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RESULTS_DIR"
+          # One project-level switch instead of "-r" and "-p:PublishAot": global properties would leak into the libraries and
+          # make NuGet rewrite their committed lock files (see the comment in the probe project).
+          dotnet publish "$FILENQ_PROBE_PROJECT" --configuration Release -p:ProbeRuntimeIdentifier=linux-x64 --output "$AOT_DIR" 2>&1 | tee "$RESULTS_DIR/aot-publish.log"
+
+      - name: Gate - no trim/AOT analysis warnings, and the native compiler really ran
+        run: pwsh -NoProfile -File scripts/ci/Assert-NoAotWarnings.ps1 -LogPath "$RESULTS_DIR/aot-publish.log" -Title 'NativeAOT publish (linux-x64)'
+
+      - name: Test - FilenQ.Connections (real sshd)
+        run: dotnet test --project "$FILENQ_CONNECTIONS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Connections.Tests.trx --results-directory "$RESULTS_DIR"
+
+      - name: Test - FilenQ.Sql.PostgreSql (real PostgreSQL through a real sshd, published NativeAOT probe)
+        run: dotnet test --project "$FILENQ_POSTGRESQL_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Sql.PostgreSql.Tests.trx --results-directory "$RESULTS_DIR"
+
+      - name: Gate - every test must have run, none may be skipped
+        if: ${{ !cancelled() }}
+        run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR" -Title 'FilenQ libraries on Linux' -FailOnNotExecuted
+
+      - name: Lock files must be unchanged by the build
+        run: git diff --exit-code -- 'filenq/**/packages.lock.json'
+
+      - name: State what this job does not prove
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo '### Scope of the Linux job'
+            echo ''
+            echo 'Real OpenSSH sshd and PostgreSQL from the Ubuntu packages, unprivileged on loopback, synthetic keys and certificates.'
+            echo 'This does **not** prove behavior on Windows (SChannel, CNG), other PostgreSQL major versions, connection poolers,'
+            echo 'SSH servers other than OpenSSH, or real networks, and it does not replace testing on an interactive Windows desktop.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports and the NativeAOT publish log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: filenq-linux-results-${{ github.run_number }}-a${{ github.run_attempt }}
+          path: ${{ github.workspace }}/artifacts/test-results
+          if-no-files-found: warn
+          retention-days: 14
+
+  windows:
+    name: Windows - build, server-free tests, NativeAOT publish
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      RESULTS_DIR: ${{ github.workspace }}\artifacts\test-results
+      AOT_DIR: ${{ github.workspace }}\artifacts\aot-probe
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup .NET (version from global.json)
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore (locked - the committed lock files must match)
+        run: dotnet restore $env:FILENQ_SOLUTION --locked-mode
+
+      - name: Build (warnings are errors)
+        run: dotnet build $env:FILENQ_SOLUTION --no-restore --configuration Release
+
+      - name: Test - FilenQ.Connections (server-free tests; tests that need sshd are not executed on Windows yet)
+        run: dotnet test --project $env:FILENQ_CONNECTIONS_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Connections.Tests.trx --results-directory $env:RESULTS_DIR
+
+      - name: Publish the NativeAOT probe (win-x64)
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:RESULTS_DIR | Out-Null
+          # One project-level switch instead of '-r' and '-p:PublishAot': global properties would leak into the libraries and
+          # make NuGet rewrite their committed lock files (see the comment in the probe project).
+          dotnet publish $env:FILENQ_PROBE_PROJECT --configuration Release -p:ProbeRuntimeIdentifier=win-x64 --output $env:AOT_DIR 2>&1 | Tee-Object -FilePath (Join-Path $env:RESULTS_DIR 'aot-publish.log')
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+
+      - name: Gate - no trim/AOT analysis warnings, and the native compiler really ran
+        run: ./scripts/ci/Assert-NoAotWarnings.ps1 -LogPath (Join-Path $env:RESULTS_DIR 'aot-publish.log') -Title 'NativeAOT publish (win-x64)'
+
+      - name: Smoke - the native binary starts and fails closed without arguments
+        run: |
+          # Startup only: the probe needs sshd and PostgreSQL, which are not available here. This shows that the binary
+          # loads and runs managed startup code on Windows, nothing more.
+          $exe = Join-Path $env:AOT_DIR 'FilenQ.NativeAot.Probe.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw "The published binary does not exist: $exe" }
+          $output = (& $exe 2>&1 | Out-String)
+          $exitCode = $LASTEXITCODE
+          Write-Host $output
+          if ($exitCode -ne 1 -or $output -notmatch 'PROBE-FAILED System\.ArgumentException: Missing --ssh-host') {
+            throw "Unexpected result from the native binary (exit code $exitCode)."
+          }
+
+      - name: Gate - tests that ran must pass, and what was not executed is stated
+        if: ${{ !cancelled() }}
+        run: |
+          $explanation = 'The sshd and PostgreSQL integration fixtures have not been ported to Windows, so every test that needs a server is not executed here. This job shows that the code builds, that the server-free tests pass and that the NativeAOT publish has no analysis warnings on Windows. It does not show SSH or PostgreSQL behavior on Windows.'
+          ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory $env:RESULTS_DIR -Title 'FilenQ.Connections on Windows' -NotExecutedExplanation $explanation
+
+      - name: Lock files must be unchanged by the build
+        run: git diff --exit-code -- 'filenq/**/packages.lock.json'
+
+      - name: Upload test reports and the NativeAOT publish log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: filenq-windows-results-${{ github.run_number }}-a${{ github.run_attempt }}
+          path: ${{ github.workspace }}\artifacts\test-results
+          if-no-files-found: warn
+          retention-days: 14

@@ -10,6 +10,9 @@
 #   smoke-test-x64 green  -> the package installed through our script and the upstream UI smoke tests passed.
 #   Neither replaces testing on a real interactive Windows desktop (RDP, shell integration, DPI, multi-monitor, ...).
 #
+# The FilenQ libraries under filenq/ are not part of Files.slnx. filenq-ci.yml builds and tests them, so changes there
+# deliberately do not trigger this (very long) workflow.
+#
 # Security: no secrets are used. The signing key is generated per run, never uploaded, and deleted at the end of the
 # build job. Third-party actions are pinned to commit SHAs. The workflow has read-only repository permissions.
 
@@ -44,6 +47,7 @@ on:
       - 'docs/**'
       - '**/*.md'
       - 'spikes/**'
+      - 'filenq/**'
       - 'scripts/dev/**'
       - '.cursor/**'
   pull_request:
@@ -53,6 +57,7 @@ on:
       - 'docs/**'
       - '**/*.md'
       - 'spikes/**'
+      - 'filenq/**'
       - 'scripts/dev/**'
       - '.cursor/**'
 

@@ -12,11 +12,13 @@ on:
       - main
     paths:
       - '.github/workflows/windows-build.yml'
+      - '.github/workflows/filenq-ci.yml'
       - '.github/workflows/repository-checks.yml'
       - 'scripts/**'
   pull_request:
     paths:
       - '.github/workflows/windows-build.yml'
+      - '.github/workflows/filenq-ci.yml'
       - '.github/workflows/repository-checks.yml'
       - 'scripts/**'
 
@@ -51,18 +53,46 @@ jobs:
           echo "${sha256}  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check --strict
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
 
+      - name: Install shellcheck (pinned, checksum verified)
+        run: |
+          set -euo pipefail
+          version=0.11.0
+          sha256=8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/shellcheck.tar.xz" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${version}/shellcheck-v${version}.linux.x86_64.tar.xz"
+          echo "${sha256}  $RUNNER_TEMP/shellcheck.tar.xz" | sha256sum --check --strict
+          tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP" --strip-components=1 "shellcheck-v${version}/shellcheck"
+          "$RUNNER_TEMP/shellcheck" --version
+
+      - name: Positive control - actionlint must really run shellcheck (a missing shellcheck is skipped silently)
+        run: |
+          set -uo pipefail
+          # GitHub starts bash with -e. A failing command substitution in a plain assignment would end the script right
+          # here, silently, and the failure is exactly what this control expects. Hence "|| status=$?".
+          status=0
+          output="$("$RUNNER_TEMP/actionlint" -color=false -shellcheck "$RUNNER_TEMP/shellcheck" scripts/ci/tests/fixtures/shellcheck-control.yml 2>&1)" || status=$?
+          echo "$output"
+          if [ "$status" -eq 0 ] || ! grep -q 'SC2086' <<<"$output"; then
+            echo "::error::actionlint did not report the deliberate shellcheck finding, so its shellcheck integration is not active and a clean lint would prove nothing."
+            exit 1
+          fi
+          echo "Confirmed: shellcheck integration is active (the deliberate SC2086 finding was reported)."
+
       - name: Lint the FilenQ workflows (upstream workflows are not ours to lint)
         run: |
-          "$RUNNER_TEMP/actionlint" -color \
+          "$RUNNER_TEMP/actionlint" -color -shellcheck "$RUNNER_TEMP/shellcheck" \
             .github/workflows/windows-build.yml \
+            .github/workflows/filenq-ci.yml \
             .github/workflows/repository-checks.yml
 
-      - name: Shell script syntax
+      - name: Shell script syntax and shellcheck
         run: |
           set -euo pipefail
           for script in scripts/dev/*.sh; do
             bash -n "$script"
-            echo "syntax ok: $script"
+            "$RUNNER_TEMP/shellcheck" "$script"
+            echo "ok: $script"
           done
 
       - name: PowerShell syntax and Windows PowerShell 5.1 compatibility gate

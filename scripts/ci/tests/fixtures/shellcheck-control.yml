@@ -1,0 +1,21 @@
+# Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+#
+# POSITIVE CONTROL for repository-checks.yml. This is NOT a workflow and must never be moved into .github/workflows/.
+#
+# The script below contains a deliberate shellcheck finding (SC2086, unquoted variable). repository-checks.yml lints this
+# file and requires actionlint to FAIL with that exact finding. Reason: actionlint skips its shellcheck integration silently
+# when shellcheck is missing (it exits 0 without checking anything), so "the workflows lint clean" proves nothing unless
+# this control shows that shellcheck really ran.
+
+name: shellcheck positive control
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  control:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Unquoted variable (shellcheck SC2086)
+        run: |
+          file=$RUNNER_TEMP/some file
+          rm -f $file
