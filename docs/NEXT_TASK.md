@@ -25,7 +25,7 @@ What this changes and what it does not. The M0 gate is still **not met** and is 
    4. **Windows build** (`windows-build.yml`) with the defaults (Release, interaction tests on). A full run is expected to take on the order of an hour; no run has been measured.
 4. Send back for each run: the URL, which jobs were green or red, and for a red job the failing step log plus, for the Windows build, the `environment-after-setup.txt` file from the logs artifact.
 5. If `build-x64` is green: download the `filenq-windows-test-build-x64-*` artifact to an **authorized** Windows device, follow `RUN_WINDOWS.md` inside it, and report with `WINDOWS_TEST_CHECKLIST.md`. Use only the explorer
-   items of that checklist; no FilenQ feature is connected to the application yet.
+   items of that checklist and, since the Hosts tab exists, its section "Záložka Hosts"; no FilenQ connection feature (SFTP, terminal, database, remote desktop) is built yet.
 
 6. Optional and cheap, with no application involved: on the same device, in Windows PowerShell 5.1 (and in PowerShell 7 if it is installed), run
    `scripts/perf/New-SyntheticFixture.ps1 -Layout Smoke -OutputRoot <a temporary folder>` from a repository checkout, then the same with `-Verify`, and report the manifest digest it prints. It must be
@@ -37,7 +37,7 @@ for the baseline, and only then may core explorer behavior be changed (`docs/IMP
 
 ## The agent's first task when the results arrive
 
-Fix what the runs reveal, root cause first, never with `continue-on-error`, and re-run. Expect failures: nothing in these workflows has been executed anywhere (`docs/WINDOWS_BUILD_AND_TEST.md`, section 6).
+Fix what the runs reveal, root cause first, never with `continue-on-error`, and re-run. Expect failures: nothing in these workflows has been executed anywhere (`docs/WINDOWS_BUILD_AND_TEST.md`, section 6), and the first Windows compile of FilenQ's code inside `Files.App` (the Hosts page, its XAML, the project reference to `FilenQ.Profiles`) is the likeliest place for the first errors (`docs/KNOWN_LIMITATIONS.md`, F1).
 
 ## Decisions only the owner can make (none blocks the runs above)
 
@@ -56,9 +56,11 @@ Slices in order; each is real code, compile-checked as far as the platform allow
 2. M1, in slices:
    1. **Done (2026-11-13):** the host profile library `FilenQ.Profiles` under `filenq/src`: model, validation, a versioned store with atomic writes, the secret-reference contract and an in-memory secret store for tests. 208 test results on macOS, six deliberately introduced defects caught; never built on Windows (`docs/ARCHITECTURE.md`, 2.3; `docs/TEST_MATRIX.md`, section 2; `docs/KNOWN_LIMITATIONS.md`, D6).
    2. **Done (2026-11-13):** the secret store for Windows behind `ISecretStore`: `FilenQ.Secrets.Windows` on the Windows Credential Manager, with its decision record `docs/DECISIONS/ADR-002-windows-secret-storage.md` (provisional). It targets plain `net10.0`, so it compiles and its logic is tested on macOS against a fake. **Every call into the real Windows API is untested:** 17 tests wait for Windows (`docs/KNOWN_LIMITATIONS.md`, D7).
-   3. **Next:** a workspace tab kind in `Files.App` with the serialization and sidebar fixes of `docs/ARCHITECTURE.md`, 2.4. This is the first edit of upstream-owned files: it is listed in `UPSTREAM.md`, is small and switchable, and passes the semantic check of item 1.
-   4. A host-profile tile in that tab, written in C# so that the semantic check sees it.
-3. M2: the SFTP provider on `SSH.NET` (modern algorithms by default, legacy as an opt-in, `.ppk` keys, host-key policy), then its storage adapter, site manager, transfers and remote edit.
+   3. **Done (2026-11-13), UNCOMPILED on Windows and UNTESTED:** a tab kind that is not an explorer, with the serialization and sidebar fixes of `docs/ARCHITECTURE.md`, 2.4 and 2.4.1. This is the first edit of upstream-owned files: six files, 40 lines added and 2 removed, each marked `// FilenQ` and listed in `UPSTREAM.md`;
+      the semantic check reports no new diagnostic against its baseline (its first run found one real warning, which was fixed).
+   4. **Done together with item 3, same labels:** the host list is the **Hosts tab** (`src/Files.App/Workspace/Hosts`): list, filter, add, edit, remove, recovery from an unreadable file, on the real store. It is XAML (with a text-level check, `scripts/dev/Test-FilenQXaml.ps1`) and not C# as planned, because a list that stays responsive with
+      thousands of rows is what a `ListView` is for; the logic that could be separated is `HostListQuery` with tests. It has no connections, no secret store and no tile host: `docs/KNOWN_LIMITATIONS.md`, section F.
+3. **Next, M2:** the SFTP provider on `SSH.NET` (modern algorithms by default, legacy as an opt-in, `.ppk` keys, host-key policy), then its storage adapter, site manager, transfers and remote edit. The library part can be tested on macOS against the local `sshd`, like `FilenQ.Connections`; the endpoint editor for the Hosts tab and the connection of `WindowsSecretStore` come with it.
 4. Later: key generator and permission editor in the details pane, terminal, SQL editor and MSSQL, RDP host, monitoring and network tools (`docs/IMPLEMENTATION_ROADMAP.md`).
 
 Older list, kept for what remains of it:

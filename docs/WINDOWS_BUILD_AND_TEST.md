@@ -108,7 +108,10 @@ Nothing in `windows-build.yml` has run on GitHub yet, so the first run may fail 
    * the `PublishWithSatoriGC` MSBuild SDK or its runtime packs failing to restore (re-run with `use_satori_gc` off to isolate);
    * Native AOT publishing of `Files.App.Server` needing MSVC/Windows SDK pieces that are missing;
    * the signing step: the manifest publisher must equal the certificate subject (the workflow reads it from the manifest);
-   * `Add-AppxPackage` failures in the test job, with the hint text printed by `Install-FilenQTest.ps1`.
+   * `Add-AppxPackage` failures in the test job, with the hint text printed by `Install-FilenQTest.ps1`;
+   * **FilenQ's own code in `Files.App`**, which no Windows compiler has seen (`UPSTREAM.md`, `docs/KNOWN_LIMITATIONS.md`, F1): the XAML of the Hosts page (`src/Files.App/Workspace/Hosts/HostsPage.xaml`) and the `x:Bind` code generated for it,
+     the `ProjectReference` from `Files.App.csproj` to `filenq/src/FilenQ.Profiles` (a plain `net10.0` project inside a Windows application: restore, the `-warnaserror` gate, the lock files and `PublishReadyToRun` all pass through it), NativeAOT or
+     CsWinRT warnings in the new classes, and the generated command manager (`OpenHostsAction` is found by a source generator). The C# was compiled off Windows by the semantic check (section 7), so an error here is more likely in the XAML, the project reference or the generators.
 4. Send the failing step log and the diagnostics file back; do not "fix" by adding `continue-on-error`.
 
 ## 7. Local checks on macOS
@@ -123,6 +126,7 @@ actionlint .github/workflows/windows-build.yml .github/workflows/repository-chec
 pwsh -NoProfile -File scripts/ci/Test-PowerShellSyntax.ps1
 pwsh -NoProfile -File scripts/ci/tests/Test-CiScripts.ps1
 pwsh -NoProfile -File scripts/ci/Test-DocReferences.ps1
+pwsh -NoProfile -File scripts/dev/Test-FilenQXaml.ps1     # FilenQ's own XAML pages against their C#, as text (below)
 ```
 
 The libraries under `filenq/` (the same sequence the Linux job of `filenq-ci.yml` runs). The integration tests start an unprivileged OpenSSH `sshd` and a PostgreSQL server
@@ -184,7 +188,8 @@ It generates three throwaway projects under `artifacts/semcheck` (git-ignored) a
 
 1. `Files.App.Controls` as a reference assembly: the compiler compiles no method bodies, so a member generated from XAML cannot fail it. It must build with no error.
 2. `Files.App.Server` as a reference assembly, standing in for the types that the real build projects from the Server's metadata. It must build with no error.
-3. `Files.App` compiled completely, method bodies included, against 1 and 2, `Files.Shared`, `Files.Storage` and the `Files.SourceGenerators` analyzer.
+3. `Files.App` compiled completely, method bodies included, against 1 and 2, `Files.Shared`, `Files.Storage`, the `Files.SourceGenerators` analyzer and, since the Hosts tab, the FilenQ projects that `Files.App.csproj` references (the script reads the
+   `ProjectReference` entries that point into `filenq/` and compiles those sources into the same run; a FilenQ XAML page gets a stub `InitializeComponent`, written to `artifacts/semcheck/FilenQXamlStubs.cs`).
 
 Three things are stand-ins written by the script, because the real source is not available here: `ContentExternalOutputLink` (cswinrt generates it), `ServerFactoryCache` (a generator output that needs the cswinrt projection) and the
 `Strings` class. The `Strings` class comes from a generator in `Files.SourceGenerators` that recognizes only Windows-style paths (`en-US\Resources`), so on macOS it generates nothing; the script rebuilds the class from `Resources.resw` with the same
@@ -198,9 +203,14 @@ Baseline mode (`-Mode Baseline`) refuses to run when `src/` differs from the ups
 Observed on 2026-11-13 (macOS arm64, SDK 10.0.404): on the unmodified tree a run reports 0 new diagnostics. A mutation test changed `TabBarItemParameter.cs` (a string returned as `int`, a nonexistent `Environment` member, a dereference of a
 possibly null string) and added a file using a `Strings` key that does not exist; the run reported all four as new, with file, line and column, and the files were restored to the same checksum.
 
-What it does not do: it compiles no `.xaml`, so a misspelled resource key, binding or event handler name in XAML is invisible to it; it checks no method body of `Files.App.Controls` or `Files.App.Server` and does not compile
+The same run ends with a second, separate check, `scripts/dev/Test-FilenQXaml.ps1`, which reads FilenQ's own XAML (`src/Files.App/Workspace`) as XML and its C# as text. It finds a handler that the code-behind does not have (by name; not its signature), an `x:Bind`
+path whose first member does not exist in the page or in the `x:DataType` of a template, or that continues through FilenQ's types to a member that does not exist, a static `x:Bind` path to a missing member, a `{Binding}` (refused: reflection binding does not work in the
+NativeAOT build), a `StaticResource` or `ThemeResource` key that no upstream XAML defines or uses, an `x:Class` without a partial class, an unknown `x:DataType`, and malformed XML. It refuses what it does not understand instead of passing it. Thirteen deliberate defects were all reported
+(`docs/TEST_MATRIX.md`, "The workspace tab and the Hosts tab"). It checks no property name or value, control type, template part or layout, and it checks no upstream XAML. **A pass is not proof that the XAML compiles.**
+
+What the semantic check does not do: it compiles no `.xaml` (the text check above is a different, weaker thing), so a misspelled property or control in XAML is invisible to it; it checks no method body of `Files.App.Controls` or `Files.App.Server` and does not compile
 `Files.App.BackgroundTasks`; a new use of a member that the XAML compiler generates cannot be told apart from an old one with the same message (new code should not use `x:Name` members); it runs nothing. A pass is not a Windows
-build and changes no status in `docs/IMPLEMENTATION_STATUS.md`. FilenQ UI that is written in C# instead of XAML is checked by it; FilenQ UI written in XAML is not.
+build and changes no status in `docs/IMPLEMENTATION_STATUS.md`. FilenQ UI written in C# is checked by it; FilenQ UI written in XAML gets only the text check.
 
 These prove syntax, the cross-platform logic of the scripts and the behavior of the libraries on macOS only. WinUI, MSBuild packaging, certificate stores and
 `Add-AppxPackage` cannot run on macOS.

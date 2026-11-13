@@ -208,6 +208,11 @@ namespace Files.App.Views
 				SidebarAdaptiveViewModel.PaneHolder = currentInstance;
 				SidebarAdaptiveViewModel.PaneHolder.PropertyChanged += PaneHolder_PropertyChanged;
 			}
+			// FilenQ: the selected tab is not an explorer shell; the sidebar must not go on following the shell of the tab that was left.
+			else if (SidebarAdaptiveViewModel is not null)
+			{
+				SidebarAdaptiveViewModel.PaneHolder = null;
+			}
 
 			SidebarAdaptiveViewModel?.NotifyInstanceRelatedPropertiesChanged((navArgs as PaneNavigationArguments)?.LeftPaneNavPathParam);
 

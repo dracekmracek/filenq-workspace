@@ -878,6 +878,8 @@ namespace Files.App.ViewModels.UserControls
 
 				if (PaneHolder?.ActivePane is IShellPage settingsShellPage)
 					settingsShellPage.NavigateToSettings();
+				else
+					_ = NavigationHelpers.OpenPathInNewTab("Settings"); // FilenQ: the selected tab is not an explorer shell
 				return;
 			}
 
@@ -939,6 +941,8 @@ namespace Files.App.ViewModels.UserControls
 
 			if (PaneHolder?.ActivePane is IShellPage shellPage)
 				shellPage.NavigateToPath(navigationPath, sourcePageType);
+			else if (navigationPath is not null)
+				await NavigationHelpers.OpenPathInNewTab(navigationPath); // FilenQ: the selected tab is not an explorer shell
 		}
 
 		public readonly ICommand CreateLibraryCommand = new AsyncRelayCommand(LibraryManager.ShowCreateNewLibraryDialogAsync);
@@ -1019,8 +1023,9 @@ namespace Files.App.ViewModels.UserControls
 				var item = rightClickedItem;
 				if (item is not (DriveItem or LibraryLocationItem or LocationItem))
 					return;
-				var activePane = PaneHolder?.ActivePane
-					?? throw new InvalidOperationException("There is no active pane for sidebar properties.");
+				// FilenQ: with a tab selected that is not an explorer shell there is no pane to show the properties for
+				if (PaneHolder?.ActivePane is not { } activePane)
+					return;
 
 				if (item is DriveItem)
 					FilePropertiesHelpers.OpenPropertiesWindow(item, activePane);

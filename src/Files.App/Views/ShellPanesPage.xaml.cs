@@ -831,6 +831,15 @@ namespace Files.App.Views
 				return;
 			}
 
+			// FilenQ: a tab that is not an explorer shell (such as Hosts) has no path that could become a pane.
+			if (e.DataView.Properties.TryGetValue(BaseTabBar.TabPathIdentifier, out var draggedTab) &&
+				global::Files.App.Workspace.NonShellTabKinds.IsNonShellPayload(draggedTab as string))
+			{
+				HideDropIndicator();
+				e.AcceptedOperation = DataPackageOperation.None;
+				return;
+			}
+
 			var zone = GetDropZone(e);
 			if (zone is PaneDropZone.None)
 			{
@@ -892,6 +901,10 @@ namespace Files.App.Views
 
 			if (!e.DataView.Properties.TryGetValue(BaseTabBar.TabPathIdentifier, out var raw) ||
 				raw is not string serialized)
+				return;
+
+			// FilenQ: a tab that is not an explorer shell cannot become a pane, and it must not be closed as if it had.
+			if (global::Files.App.Workspace.NonShellTabKinds.IsNonShellPayload(serialized))
 				return;
 
 			var zone = GetDropZone(e);

@@ -48,6 +48,7 @@ namespace Files.App.Data.Parameters
 				var name when name == typeof(ShellPanesPage).FullName => typeof(ShellPanesPage),
 				var name when name == typeof(ModernShellPage).FullName => typeof(ModernShellPage),
 				var name when name == typeof(ColumnShellPage).FullName => typeof(ColumnShellPage),
+				var name when global::Files.App.Workspace.NonShellTabKinds.TryFindByTypeName(name, out var kind) => kind.PageType, // FilenQ: a tab that is not an explorer shell
 				_ => typeof(ShellPanesPage),
 			};
 

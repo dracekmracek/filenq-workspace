@@ -1,7 +1,8 @@
 # Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 #
 # Cheap Linux checks for the FilenQ-authored automation. They validate YAML/PowerShell/shell syntax and run the
-# cross-platform script tests. They do NOT build or test the Windows application; that is windows-build.yml.
+# cross-platform script tests, and read FilenQ's own XAML pages against their code-behind as text. They do NOT build or
+# test the Windows application; that is windows-build.yml.
 
 name: Repository checks (Linux)
 
@@ -16,6 +17,8 @@ on:
       - '.github/workflows/docs-references.yml'
       - '.github/workflows/repository-checks.yml'
       - 'scripts/**'
+      - 'src/Files.App/Workspace/**'
+      - 'src/Files.App/**/*.xaml'
   pull_request:
     paths:
       - '.github/workflows/windows-build.yml'
@@ -23,6 +26,8 @@ on:
       - '.github/workflows/docs-references.yml'
       - '.github/workflows/repository-checks.yml'
       - 'scripts/**'
+      - 'src/Files.App/Workspace/**'
+      - 'src/Files.App/**/*.xaml'
 
 permissions:
   contents: read
@@ -105,3 +110,7 @@ jobs:
       - name: PowerShell script tests
         shell: pwsh
         run: ./scripts/ci/tests/Test-CiScripts.ps1
+
+      - name: FilenQ XAML pages against their code-behind (text-level; a pass is not the XAML compiler)
+        shell: pwsh
+        run: ./scripts/dev/Test-FilenQXaml.ps1

@@ -84,9 +84,9 @@ because **nothing has been built or tested on Windows**. "Library, macOS tests" 
 
 | Capability | Upstream | FilenQ state | Milestone |
 | :--- | :--- | :--- | :-: |
-| Tool tabs that are not explorers (serialization, tear-off, sidebar tolerance) | only the explorer page implements the tab-content contract | NOT STARTED; design only | M1 |
+| Tool tabs that are not explorers (serialization, tear-off, sidebar tolerance) | only the explorer page implements the tab-content contract | IN PROGRESS: written, with one tab on it (Hosts); six upstream-owned files edited (`UPSTREAM.md`); **UNCOMPILED on Windows, UNTESTED**; while such a tab is selected the toolbar and the preview pane stay visible and inert (`docs/KNOWN_LIMITATIONS.md`, F2) | M1 |
 | Four tiles on screen, connected to one host, saved locally | absent | NOT STARTED; design only; the explorer-in-a-tile question is open | M1 |
-| Host profiles and layout presets | absent | IN PROGRESS: the model, the validation and a versioned, atomically written store exist as a library with 221 test results on macOS (`docs/ARCHITECTURE.md`, 2.3); no user interface, no secret store for Windows (only an in-memory one for tests), a layout is only a stored key; never built on Windows | M1 |
+| Host profiles and layout presets | absent | IN PROGRESS: the model, the validation and a versioned, atomically written store exist as a library with 249 test results on macOS (`docs/ARCHITECTURE.md`, 2.3). A **Hosts tab** lists, filters, adds, edits and removes them and offers recovery when the file is unreadable (written, **UNCOMPILED on Windows, UNTESTED**, `docs/ARCHITECTURE.md`, 2.4.1); a host has no connections yet, no secret store is connected to it, a layout is only a stored key | M1 |
 | Credential storage for saved passwords and key passphrases | upstream: Git credentials in `PasswordVault`, FTP credentials in memory | IN PROGRESS: a store on the Windows Credential Manager exists (`docs/DECISIONS/ADR-002-windows-secret-storage.md`, provisional); its logic is tested against a fake on macOS and **every call into the real Windows API is untested**; no UI uses it | M1 |
 | Persisted settings, workspaces and history | the explorer persists its own settings and tab session | inherited; FilenQ storage not started | M1 |
 

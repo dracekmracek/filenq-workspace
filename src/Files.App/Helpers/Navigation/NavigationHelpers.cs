@@ -89,6 +89,13 @@ namespace Files.App.Helpers
 
 		public static async Task AddNewTabByParamAsync(Type type, object? tabViewItemArgs, int atIndex = -1, bool switchToNewTab = true)
 		{
+			// FilenQ: a tab whose content is not an explorer shell describes itself (header, icon) and has no path to look up.
+			if (global::Files.App.Workspace.NonShellTabKinds.TryFind(type, out var nonShellKind))
+			{
+				global::Files.App.Workspace.NonShellTabKinds.AddTab(nonShellKind, tabViewItemArgs, atIndex, switchToNewTab);
+				return;
+			}
+
 			var tabItem = new Files.App.UserControls.TabBar.TabBarItem()
 			{
 				Header = GetInitialTabHeader(tabViewItemArgs),
@@ -408,6 +415,11 @@ namespace Files.App.Helpers
 				}
 				else if (navigationArg is string pathArgs)
 					(windowTitle, _, _) = await GetSelectedTabInfoAsync(pathArgs);
+				// FilenQ: a tab that is not an explorer shell has no path to look up; it names itself.
+				else if (navigationArg is null &&
+					MainPageViewModel.SelectedTabItem?.NavigationParameter is { } selectedParameter &&
+					global::Files.App.Workspace.NonShellTabKinds.TryFind(selectedParameter.InitialPageType, out var selectedKind))
+					windowTitle = selectedKind.Header;
 
 				if (navigationArg == MainPageViewModel.SelectedTabItem?.NavigationParameter?.NavigationParameter)
 					MainWindow.Instance.AppWindow.Title = $"{windowTitle} - Files";

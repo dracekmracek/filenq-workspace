@@ -11,6 +11,21 @@
 - [ ] Copy/move/rename/delete, Undo, drag-and-drop, tags, favorites a preview.
 - [ ] 1000/10000 položek, hledání, řazení, změna pohledu a restart app.
 
+## Záložka Hosts (první záložka mimo průzkumník; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn)
+- [ ] Příkazová paleta najde příkaz „Hosts“ a otevře záložku; druhé spuštění vybere už otevřenou záložku. Příkaz nemá výchozí zkratku.
+- [ ] Přidání hostu (název, adresa, prostředí, štítky, poznámka, složka): host se uloží a je v seznamu seřazen podle názvu. Neplatná adresa (např. `1.2.3`, `host:22`, URL) a duplicitní název ukážou chybu v dialogu; dialog zůstane otevřený a údaje se neztratí.
+- [ ] Prostředí „Production“ má výrazný červený štítek, ostatní prostředí neutrální. Úprava i odebrání hostu fungují (potvrzení říká, že se na serveru nic nemění).
+- [ ] Filtr: podle názvu, adresy a štítku; více slov znamená, že musí sedět všechna; souhrn „N of M hosts match.“ a text „No host matches the filter.“.
+- [ ] Data zůstanou po restartu aplikace. Soubor `profiles.json` ve složce FilenQ v lokálních datech aplikace obsahuje jen testovací údaje; nikde v něm ani v logu nesmí být heslo.
+- [ ] Obnova relace: restart s otevřenou záložkou Hosts, včetně případu, kdy je jediná otevřená. Vrátí se jako Hosts (ne jako průzkumník) a aplikace nespadne.
+- [ ] Záložku Hosts přetáhnout do nového okna, duplikovat, zavřít a znovu otevřít příkazem pro zavřenou záložku: pokaždé zůstane Hosts; po zavření nezůstane proces ani výjimka v logu.
+- [ ] Záložku Hosts přetáhnout na panel průzkumníku: nic se neotevře a záložka se nezavře.
+- [ ] S vybranou záložkou Hosts: postranní panel (složka a disk otevřou novou záložku, Nastavení otevře novou záložku, klik na štítek a Properties nic neudělají a nespadnou), nástrojová lišta a panel náhledu jsou vidět a nic nedělají. Zapsat všechno, co vypadá rozbitě; okno se nesmí zavřít chybou.
+- [ ] Klávesnice a čtečka obrazovky: Tab projde filtr, tlačítka a řádky; Enter a Escape v dialogu; zkratky okna (nové a zavřít záložku) fungují, když fokus není v textovém poli; řádek se přečte jako „název, adresa, prostředí“.
+- [ ] Poškozený `profiles.json` (jen testovací kopie): záložka ukáže varování a nabídne obnovení zálohy a nový začátek; soubor se nikdy nepřepíše sám. Soubor od novější verze: totéž.
+- [ ] 10 000 testovacích hostů: otevření záložky, psaní do filtru a rolování jsou plynulé. Zapsat dobu načtení a odezvu filtru (zatím není stanoven rozpočet).
+- [ ] Regrese průzkumníku po použití záložky Hosts: dvojpanel, záložky, drag-and-drop a postranní panel se chovají jako dřív.
+
 ## Admin moduly
 - [ ] SFTP lokal↔server, upload/download, progress, cancel/retry, disconnect, edited file conflict.
 - [ ] PowerShell/CMD/WSL pokud dostupný, SSH terminal, escape sequences, resize.

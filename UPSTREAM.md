@@ -21,12 +21,30 @@ The upstream licenses, notices, `AGENTS.md` and `.editorconfig` are preserved un
 
 ## What FilenQ changed in upstream-owned files (OBSERVED)
 
-At commit `668e52c3e` (the last one before this document was written), `git diff --name-status upstream-baseline-f6f35e7 HEAD` lists **no modified, deleted or renamed file**.
-FilenQ has only **added** files: 70 under `filenq/`, 18 under `scripts/`, 5 at the root, 3 under `docs/`, 3 under `.github/` and 1 under `.cursor/`.
-Check it again at any time with the command above (`rg "^[MDR]"` on its output must print nothing); this section must be updated when that stops being true, with the reason for each exception.
+Until the commit that introduced the workspace tab kind (milestone M1, "a tab that is not an explorer"), `git diff --name-status upstream-baseline-f6f35e7 HEAD` listed **no modified, deleted or renamed file**:
+FilenQ had only **added** files. From that commit on it lists exactly the six modified files below (and still no deleted or renamed one). Check it at any time:
 
-Consequences: merging upstream is currently conflict-free by construction. This will change as soon as FilenQ touches shared files (the tab model, `MainPage.xaml`, the storage chain; see
-`docs/ARCHITECTURE.md`, section 2.4), and every such change must be small, listed here, and covered by a test or a documented manual check.
+```
+git diff --name-status upstream-baseline-f6f35e7 HEAD | rg "^[MDR]"
+```
+
+The output must be the six `M` lines of this table and nothing else; this section must be updated, with the reason, whenever that stops being true. Every changed line carries a `// FilenQ` comment (an XML comment in the project file), so
+`rg "FilenQ" src --glob "!src/Files.App/Workspace/**"` finds all of them. Together the six files have 40 added and 2 removed lines.
+
+| File | Change | Why | Effect without a non-explorer tab (argued from the code; nothing was run) |
+| :--- | :--- | :--- | :--- |
+| `src/Files.App/Data/Parameters/TabBarItemParameter.cs` | +1 line in the `Deserialize` switch: a page type name that `NonShellTabKinds` knows is restored as that page (the other names still fall back to `ShellPanesPage`) | a saved session, a dragged tab and a tab moved to a new window must bring a Hosts tab back instead of turning it into an explorer | none: the extra arm matches nothing |
+| `src/Files.App/Helpers/Navigation/NavigationHelpers.cs` | +12 lines: `AddNewTabByParamAsync` hands a page type that is a non-explorer tab kind to `NonShellTabKinds.AddTab` and returns; the window title code names such a tab by its header instead of looking up a path | every tab, restored, duplicated, reopened or torn off, is created through this method, and the rest of it assumes a folder path | none: `TryFind` is false for the three explorer page types |
+| `src/Files.App/ViewModels/UserControls/SidebarViewModel.cs` | +7 / -2 lines: the sidebar's Settings entry and its item invocation open a new tab when the selected tab is not an explorer shell (instead of doing nothing); the sidebar's Properties flyout returns instead of throwing `InvalidOperationException("There is no active pane for sidebar properties.")` | with a Hosts tab selected the sidebar has no pane to act on | none: these branches run only when `PaneHolder` or its active pane is null |
+| `src/Files.App/Views/MainPage.xaml.cs` | +5 lines: when the selected tab's content is not an `IShellPanesPage`, the sidebar's `PaneHolder` is set to null | upstream never cleared it, so the sidebar kept following the shell of the tab that was left (`docs/ARCHITECTURE.md`, 2.4) | none: every explorer tab takes the `if` branch above |
+| `src/Files.App/Views/ShellPanesPage.xaml.cs` | +13 lines: the pane drop overlay refuses and ignores a dragged tab whose payload is a non-explorer tab kind | dropping a Hosts tab on an explorer must not try to open it as a pane (`NavigationParameter` is not a path) and must not close it as if it had been | none: the check is false for explorer tab payloads |
+| `src/Files.App/Files.App.csproj` | +2 lines: a `ProjectReference` to `filenq/src/FilenQ.Profiles` | the Hosts tab reads and writes host profiles with that library | none at run time; **the effect on the Windows build (restore, `-warnaserror`, the lock file) is unverified** until a Windows run has built it |
+
+New files in an upstream-owned directory: the nine files of `src/Files.App/Workspace/` (the tab kind registry, the Hosts page, its view model, texts, dialog, store location and the `OpenHostsAction` command). They are FilenQ-authored and carry FilenQ's header.
+Nothing there is referenced by upstream code except through the five hooks above. **None of this was built on Windows or run** (`docs/IMPLEMENTATION_STATUS.md`); the C# was compiled on macOS by the semantic check (`docs/WINDOWS_BUILD_AND_TEST.md`, section 7) with no new diagnostic against the baseline.
+
+Consequences for merging upstream: conflicts are now possible in the five C# files, and the likeliest place is `SidebarViewModel.cs`, a large file upstream edits often. A conflict is resolved by keeping upstream's code and re-adding the FilenQ lines.
+The shared files of the tab model, `MainPage.xaml` and the storage chain (`docs/ARCHITECTURE.md`, section 2.4) are still untouched.
 
 ## Taking upstream updates
 

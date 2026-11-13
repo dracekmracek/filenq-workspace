@@ -92,7 +92,7 @@ the settings files `user_settings.json` and `filetags.json` under `LocalFolder/s
 
 **Tab serialization is narrow.** `TabBarItemParameter.Serialize` accepts a `PaneNavigationArguments`, a string or null and throws for any other
 parameter type (`src/Files.App/Data/Parameters/TabBarItemParameter.cs:22-28`). `Deserialize` has an allow-list of three page types and maps every
-other name to `ShellPanesPage` (`src/Files.App/Data/Parameters/TabBarItemParameter.cs:46-52`). The same payload is used for session restore
+other name to `ShellPanesPage` (`src/Files.App/Data/Parameters/TabBarItemParameter.cs:46-53`; the arm at `:51` is FilenQ's, for its own tab kinds, 2.4.1). The same payload is used for session restore
 (`src/Files.App/ViewModels/MainPageViewModel.cs:270`), for dragging a tab (`src/Files.App/UserControls/TabBar/TabBar.xaml.cs:186`, `:262`), and for
 moving a tab into a new window (`src/Files.App/UserControls/TabBar/TabBar.xaml.cs:314`, `src/Files.App/MainWindow.xaml.cs:172`). A new tab kind has to go through all of them.
 
@@ -137,7 +137,7 @@ Details and consequences: `docs/SECURITY_MODEL.md`.
 * **Commands.** An action implements `IAction` (`src/Files.App/Actions/IAction.cs:6`) and carries `[GeneratedRichCommand]`; a source generator emits
   `CommandCodes` and the command manager. The command palette is an omnibar mode that lists commands marked `IsAccessibleGlobally`
   (`src/Files.App/ViewModels/UserControls/NavigationToolbarViewModel.cs:1277-1291`). Hotkeys are resolved in
-  `MainPage.OnPreviewKeyDownAsync` (`src/Files.App/Views/MainPage.xaml.cs:267`). A new command means a new action class, resource strings and a rebuild.
+  `MainPage.OnPreviewKeyDownAsync` (`src/Files.App/Views/MainPage.xaml.cs:272`). A new command means a new action class, resource strings and a rebuild.
 * **Details pane.** The info pane has exactly two tabs, `Details` and `Preview` (`src/Files.App/Data/Enums/InfoPaneTabs.cs:9`). The details sections are fixed XAML bound to a
   property list; there is **no registry of sections** to plug into.
 * **Permissions.** `StorageSecurityService` wraps the Windows security APIs with `GetOwner`, `SetOwner`, `GetAcl`, `AddAce` and `DeleteAce`
@@ -182,7 +182,9 @@ Details and consequences: `docs/SECURITY_MODEL.md`.
 
 ```
 Files.App (upstream-owned, changed as little as possible)              WinUI, Windows only
-  +-- FilenQ adapters  (pages, controls, command wiring, storage items)  NOT STARTED
+  +-- FilenQ adapters  (pages, controls, command wiring, storage items)  IN PROGRESS: the Hosts tab only
+                                                                        (src/Files.App/Workspace); written,
+                                                                        never built on Windows, never run
         +-- FilenQ libraries  (net10.0, no UI type; only the secret store calls a Windows API)
               FilenQ.Connections        SSH tunnel, host-key policy         implemented, tested on macOS
               FilenQ.Sql.PostgreSql     verified-TLS PostgreSQL session      implemented, tested on macOS
@@ -228,7 +230,9 @@ None of it ran on Windows or on a CI runner.
   an update made from an older copy of a profile is a conflict, not a merge; a second window is kept out by an exclusive lock on a sidecar file (`AcquireFileLockAsync`, `:449`) and a change is applied to what is on disk after the lock is taken. A file that cannot be read or that a newer version wrote is **never overwritten**:
   the store reports it, refuses changes, and offers only to move it aside under a new name (`StartFreshAsync`) or to restore the backup. A migration runs in memory and the file is replaced by the next write, which first keeps the old file once. Logs carry counts and states, never a name, address, label, note or path.
   The project sets `IsAotCompatible`, so the analyzers check it for trim and AOT problems (the build has none); it is not part of the NativeAOT probe, so no native binary has run it.
-  Tests: 221 results from 123 test methods (13 of them are the contract tests that every secret store runs, `filenq/tests/FilenQ.TestSupport/Secrets/SecretStoreContractTests.cs`), including a reader that polls while another store keeps writing (it fails when the write is not atomic), concurrent adds through four stores, and a mutation check of six defects (`docs/TEST_MATRIX.md`, section 2).
+  `HostListQuery` (`filenq/src/FilenQ.Profiles/HostListQuery.cs`) is the part of a host list that needs no user interface: which profiles to show for what the user typed (terms separated by spaces, each found in the name, the address or a label, ignoring case), in name order and
+  cut to a given number of rows with the real counts kept, and the line that tells a host's connections and labels. It exists so that this logic is tested on every platform, and the Hosts tab (2.4.1) uses it.
+  Tests: 249 results from 139 test methods (13 of them are the contract tests that every secret store runs, `filenq/tests/FilenQ.TestSupport/Secrets/SecretStoreContractTests.cs`; 28 results from 16 methods are `HostListQueryTests`), including a reader that polls while another store keeps writing (it fails when the write is not atomic), concurrent adds through four stores, and mutation checks of six defects in the store and of thirteen in `HostListQuery` (`docs/TEST_MATRIX.md`, section 2).
   **Not shown:** anything on Windows, where rename-over, sharing modes and the exclusive lock behave differently from Unix (the tests are in the Windows job of `.github/workflows/filenq-ci.yml`, which has never run); a crash or power loss in the middle of a write (the sequence is argued, not tested); a profile file on a network share or a synchronized folder;
   encryption of the file (it is plain JSON, protected only by the permissions of the user's data folder, and it describes the infrastructure, `docs/SECURITY_MODEL.md`, section 1).
 * **`FilenQ.Secrets.Windows`.** `WindowsSecretStore` (`filenq/src/FilenQ.Secrets.Windows/WindowsSecretStore.cs:29`) implements `ISecretStore` over the Windows Credential Manager (`docs/DECISIONS/ADR-002-windows-secret-storage.md`, provisional): one generic
@@ -245,7 +249,7 @@ None of it ran on Windows or on a CI runner.
 
 | What FilenQ needs | Existing hook | Hazard found in the code |
 | :--- | :--- | :--- |
-| a new **tab content kind** (workspace, terminal, RDP, SQL) | a `Page` implementing `ITabBarItemContent` and a new `InitialPageType` | **Serialization:** the throw and the allow-list (1.3) mean a new kind cannot be restored, dragged or moved to a new window until `TabBarItemParameter` is extended. **Sidebar:** `MainPage` assigns the sidebar's `PaneHolder` only when the selected content is an `IShellPanesPage` and never clears it otherwise (`src/Files.App/Views/MainPage.xaml.cs:206-210`), and then reads the status bar view model through it (`:215`), so with a non-shell tab selected the sidebar keeps referencing the last shell page. **Casts:** `as ShellPanesPage` casts are null-safe but silently skip the behavior for other content (`src/Files.App/App.xaml.cs:272`, `src/Files.App/Helpers/Layout/LayoutHelpers.cs:16`, `:25`). **Not a hazard as read:** `MultiPanesContext` clears when the shell is deselected (1.2) |
+| a new **tab content kind** (workspace, terminal, RDP, SQL) | a `Page` implementing `ITabBarItemContent` and a new `InitialPageType` | **Handled for FilenQ's own kinds, written 2026-11-13, UNCOMPILED on Windows and UNTESTED (2.4.1):** the allow-list of 1.3 has one FilenQ arm; `NavigationHelpers.AddNewTabByParamAsync` creates such a tab without looking for a path; the sidebar's `PaneHolder` is cleared when the selected content is not a shell (`src/Files.App/Views/MainPage.xaml.cs:211-215`; upstream assigned it only for shells and never cleared it, so the sidebar kept following the shell of the tab that was left, and read the status bar view model through it at `:220`); the sidebar's Settings entry, item invocation and Properties flyout no longer assume a pane; the pane drop overlay ignores such tabs. **Still true while such a tab is selected:** the navigation toolbar and the preview pane stay visible and do nothing useful; sidebar actions that need a pane either open a new tab or do nothing; `as ShellPanesPage` casts are null-safe but silently skip their behavior (`src/Files.App/App.xaml.cs:272`, `src/Files.App/Helpers/Layout/LayoutHelpers.cs:16`, `:25`) and **were not audited one by one**. **Not a hazard as read:** `MultiPanesContext` clears when the shell is deselected (1.2) |
 | an **embedded native window** (RDP) in a tab | the HWND + `ContentExternalOutputLink` technique (1.5) | a non-selected tab's `Frame` is detached from the tree (`src/Files.App/Views/MainPage.xaml:234`; the frame is created with `CacheSize = 0`), so the native window must be hidden, resized and restored together with the XAML tree and survive that cycle. **Untested** |
 | **tool panels** beside the explorer | `InfoPane` and `ShelfPane` in `MainPage.xaml` as precedent | the info pane has two fixed tabs; a new panel means new rows, columns and visual states in `MainPage.xaml` |
 | an **SFTP provider** | the `BaseStorageFolder` chain plus `UniversalStorageEnumerator`; FTP as template (D3) | the `IsFtpPath` branches (1.4) must be generalized; non-seekable streams; no durable or resumable transfer queue; FTP security posture must not be copied |
@@ -254,6 +258,23 @@ None of it ran on Windows or on a CI runner.
 | SSH-key generator and **permission editor** in the details area | none | fixed XAML; the existing ACL editing is switched off in the UI and is Windows ACL only (no chmod) |
 | **long-lived services** | the out-of-process server precedent | NativeAOT and WinRT-component constraints apply to anything added there |
 | **embedded terminal** | none (external `wt.exe` only) | needs a renderer, ConPTY and process-tree ownership; nothing to extend |
+
+### 2.4.1 The tab kind registry and the Hosts tab (code written 2026-11-13; UNCOMPILED on Windows, UNTESTED)
+
+The first slice of milestone M1: the shell tolerates a tab that is not an explorer, proven by a tab that edits real, saved host profiles. Everything below was written by reading the upstream code and was compiled only by the semantic check on macOS
+(`docs/WINDOWS_BUILD_AND_TEST.md`, section 7), which finds C# errors, not XAML errors, and does not run anything. The changes to upstream-owned files are listed in `UPSTREAM.md`.
+
+* **The registry.** `NonShellTabKinds` (`src/Files.App/Workspace/NonShellTabKinds.cs`) lists the tab kinds that are not explorers: page type, header and icon glyph. A new kind is one entry plus a page that implements `ITabBarItemContent`. The upstream hooks ask the registry before they
+  treat a tab's navigation parameter as a path (restore, drag, tear-off, window title, drop overlay); the registry also creates such a tab (`AddTab`) and finds an open one (`TrySelectExisting`).
+* **The Hosts tab** (`src/Files.App/Workspace/Hosts/`). `HostsPage` is XAML written with `x:Bind` only, because the shipping application is NativeAOT (no reflection binding), over `HostsViewModel`. The list is a virtualized `ListView`, bounded at 500 rows with the true counts shown
+  in a summary line, and filtered as the user types by `HostListQuery` (2.3). A host can be added, edited and removed (after a confirmation that says nothing changes on the server); a production host carries a badge. Reading and writing is asynchronous and is cancelled when the tab closes,
+  and a change made in another window of the same process arrives through the store's `Changed` event. If the profile file cannot be read or was written by a newer version, the tab says so and offers only what the store allows (restore the backup, or move the file aside and start fresh): it never writes over it.
+  The editor is a `ContentDialog` built in code; it edits name, address, environment, labels, notes and the default local folder and shows the store's validation messages without closing. **The connections of a host (SSH, RDP, databases) are shown and kept but cannot be created or edited yet**, so a host added here has none.
+* **Where the data is.** One `ProfileStore` per process (`HostProfileStore`) on `profiles.json` in a folder named FilenQ inside the application's local data folder (`ApplicationData.Current.LocalFolder`), plain JSON (`docs/KNOWN_LIMITATIONS.md`, D6). **No secret store is connected to it** (the Windows one exists and nothing uses it yet),
+  so the tab cannot save a secret.
+* **How it is reached.** The command `OpenHostsAction` ("Hosts", category Open) opens the tab, or selects it when one is open. It is in the command palette; it has **no default shortcut** (one can be assigned in the settings). Nothing in the sidebar or the toolbar leads to it yet.
+* **What it does not do.** No connection of any kind. No drop target (`AllowStorageItemDrop` is off for this tab). The strings are English only: FilenQ's texts are not in upstream's resource file (`src/Files.App/Workspace/Hosts/HostsText.cs` is the one place to move them from).
+  Keyboard use and screen reader names were written in (every control has a name, the row reads as "name, address, environment") and **never tried**.
 
 ### 2.5 Workspace host: options (DESIGN; the M0-C1 spike is not done)
 
@@ -266,6 +287,7 @@ The product asks for several tool views visible at once (files, SSH, terminal, R
 | C | **panels around** the explorer, like the info pane and shelf | only one or two | cannot host RDP-sized content; every panel edits `MainPage.xaml` |
 
 Direction (provisional): A and B both need the shell to **tolerate non-shell tab content** (serialization, sidebar pane holder; 2.4), so that comes first as a small independent change.
+**State (2026-11-13):** that change and the first tool tab of shape B, the Hosts tab, are written (2.4.1), **UNCOMPILED on Windows and UNTESTED**. No tile host exists, so shape A and the explorer-in-a-tile question are as open as before.
 A is built on top of it. Whether the file explorer can live inside a tile is **UNVERIFIED** and is the first thing the spike must answer. The spike can only be compiled on a Windows runner,
 so any patch for it stays on a spike branch and is labelled uncompiled until CI has built it.
 
@@ -285,5 +307,5 @@ candidate to test, and that a tab switch detaches the content's visual tree.
 
 ### 2.8 Verification status
 
-See `docs/IMPLEMENTATION_STATUS.md`. In short: the two libraries are tested on macOS only and have never been built on Windows or Linux; the upstream FTP finding is observed on macOS; every WinUI statement above
-is read from source; **no Windows build, run or interactive test has happened.**
+See `docs/IMPLEMENTATION_STATUS.md`. In short: the libraries are tested on macOS only and have never been built on Windows or Linux; the upstream FTP finding is observed on macOS; every WinUI statement above
+is read from source, and the Hosts tab (2.4.1) is C# that the semantic check compiled on macOS and XAML that only a text-level check has read; **no Windows build, run or interactive test has happened.**
