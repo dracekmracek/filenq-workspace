@@ -5,15 +5,26 @@
 		Shared fixtures for the FilenQ integration tests: throwaway sshd, PostgreSQL, TLS certificates and TCP helpers.
 		Everything is generated per run in temporary directories and removed afterwards. No credentials, keys or
 		certificates are ever committed, and nothing here touches real hosts.
+
+		It also holds test classes that are written once and inherited by the test projects of several implementations
+		(Secrets/SecretStoreContractTests.cs). It references the MSTest framework for that, but not the adapter or the runner:
+		it is a library, not a test project.
 	-->
 
 	<PropertyGroup>
 		<RootNamespace>FilenQ.TestSupport</RootNamespace>
 		<IsPackable>false</IsPackable>
+		<!--  Descriptive snake_case test names are intentional here as in the test projects (see Directory.Build.props).  -->
+		<NoWarn>$(NoWarn);CA1707</NoWarn>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\FilenQ.Connections\FilenQ.Connections.csproj" />
+		<ProjectReference Include="..\..\src\FilenQ.Profiles\FilenQ.Profiles.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="MSTest.TestFramework" />
 	</ItemGroup>
 
 </Project>

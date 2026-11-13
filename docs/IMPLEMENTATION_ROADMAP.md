@@ -48,7 +48,7 @@ development machine.
 | Track | What | Needed before | Notes |
 | :--- | :--- | :--- | :--- |
 | Performance baseline | measure the **unmodified** baseline on the same Windows hardware (method in `docs/PERFORMANCE_BUDGET.md`) | any change to core explorer behavior (M1) | needs a Windows machine; no number exists today |
-| Credential storage | decide the OS secret store and write an ADR | the first persisted secret (M2) | `docs/SECURITY_MODEL.md`, F2 |
+| Credential storage | ADR-002 written (provisional: Windows Credential Manager) and the store written; **confirm on Windows** (the 17 native tests, the packaged application, a company-managed device) | the first persisted secret reaches a user (M2) | `docs/DECISIONS/ADR-002-windows-secret-storage.md`; `docs/SECURITY_MODEL.md`, F2 |
 | Licensing | owner chooses the license for FilenQ-authored files; legal review; third-party notice file | any distribution | `docs/LICENSING.md`, items L1 to L7 |
 | Branding | replace upstream names, identity and publisher before any build with another identity | any distribution | `docs/LICENSING.md`, section 8 |
 | Telemetry | remove or hard-disable Sentry | any non-`Dev` identity | `docs/SECURITY_MODEL.md`, F3 |

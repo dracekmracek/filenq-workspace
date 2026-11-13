@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/FilenQ.Connections/FilenQ.Connections.csproj" />
     <Project Path="src/FilenQ.Profiles/FilenQ.Profiles.csproj" />
+    <Project Path="src/FilenQ.Secrets.Windows/FilenQ.Secrets.Windows.csproj" />
     <Project Path="src/FilenQ.Sql.PostgreSql/FilenQ.Sql.PostgreSql.csproj" />
   </Folder>
   <Folder Name="/spikes/">
@@ -10,6 +11,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj" />
     <Project Path="tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj" />
+    <Project Path="tests/FilenQ.Secrets.Windows.Tests/FilenQ.Secrets.Windows.Tests.csproj" />
     <Project Path="tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj" />
     <Project Path="tests/FilenQ.TestSupport/FilenQ.TestSupport.csproj" />
     <Project Path="tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj" />

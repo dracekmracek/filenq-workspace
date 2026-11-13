@@ -30,6 +30,10 @@ public sealed class InMemorySecretStore : ISecretStore
 		cancellationToken.ThrowIfCancellationRequested();
 		ThrowIfEmpty(reference);
 
+		// The same rule as every store (ISecretStore): an empty secret is no secret, so nothing is stored for it.
+		if (secret.Length == 0)
+			throw new ArgumentException("A secret cannot be empty. Delete the secret instead.", nameof(secret));
+
 		_secrets[reference] = secret;
 		return ValueTask.CompletedTask;
 	}

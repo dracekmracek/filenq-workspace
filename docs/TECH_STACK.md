@@ -31,7 +31,7 @@ The full resolved closure (70 packages with their license declarations) is in `d
 
 ## 2. FilenQ libraries (`filenq/`)
 
-All target plain `net10.0` (`filenq/Directory.Build.props:12`), use central package management with lock files, NuGet audit in `all` mode and warnings as errors (`filenq/Directory.Build.props:16`, `:26-28`).
+All target plain `net10.0` (`filenq/Directory.Build.props:14`), use central package management with lock files, NuGet audit in `all` mode and warnings as errors (`filenq/Directory.Build.props:18`, `:28-30`).
 Built and tested on **macOS arm64 only**.
 
 | Package | Version | Role | Where |
@@ -72,7 +72,7 @@ Each row is a starting point for a spike or an ADR. None has been tried here.
 | SQL Server | `Microsoft.Data.SqlClient` | the standard driver | TLS validation without `TrustServerCertificate=true`; integrated authentication; cancellation semantics |
 | SQL editor | undecided | needs highlighting and completion | no control has been evaluated |
 | Persistence | `Microsoft.Data.Sqlite.Core` (already pinned) | no new dependency | which native provider package is used today was not audited; schema migrations and backup behavior |
-| Secret storage | Windows Credential Manager, DPAPI-protected store or `PasswordVault` | OS-provided | ADR pending (`docs/SECURITY_MODEL.md`, F2) |
+| Secret storage | **Windows Credential Manager through the Win32 API (provisional)**; a DPAPI-protected file is the fallback, `PasswordVault` was rejected | OS-provided, no new package | `docs/DECISIONS/ADR-002-windows-secret-storage.md`: nothing ran on Windows; at most 2,560 bytes per secret; every process of the same user can read it |
 | RDP | the Remote Desktop ActiveX control | the supported embeddable control | hosting inside WinUI 3 is the open question (`docs/rdp-embedding-feasibility.md`) |
 | Windows host monitoring | CIM or WinRM | agentless, built in | authorization model; which client library |
 | Linux host monitoring | commands over SSH | agentless | distribution differences; never build a command from untrusted text |

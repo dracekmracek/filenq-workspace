@@ -101,10 +101,18 @@
           "SSH.NET": "[2026.0.0, )"
         }
       },
+      "filenq.profiles": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )"
+        }
+      },
       "filenq.testsupport": {
         "type": "Project",
         "dependencies": {
-          "FilenQ.Connections": "[1.0.0, )"
+          "FilenQ.Connections": "[1.0.0, )",
+          "FilenQ.Profiles": "[1.0.0, )",
+          "MSTest.TestFramework": "[4.5.3, )"
         }
       },
       "Microsoft.Extensions.Logging.Abstractions": {

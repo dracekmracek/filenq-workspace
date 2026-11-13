@@ -11,6 +11,11 @@
 # FilenQ.Profiles.Tests needs no server and runs on both: its file tests (atomic replace, exclusive lock, readers during a write)
 # are the first evidence of how the profile store behaves on Windows, where the file system semantics differ from Unix.
 #
+# FilenQ.Secrets.Windows.Tests: the logic of the Windows secret store (against a fake credential API) and the layout of the native
+# structure run on both. The tests that use the REAL Windows Credential Manager run only on Windows, are inconclusive on Linux, and
+# the Windows job requires every one of them to run. If they fail there with Win32 error 1312, the runner's logon session has no
+# credential set: that is a limit of the environment to be reported, not something to be hidden by skipping the tests.
+#
 # STATUS: authored and linted, never run on GitHub. What a green run proves, and what it does not, is written down in
 # docs/IMPLEMENTATION_STATUS.md. In short: green linux = the managed code works against real OpenSSH/PostgreSQL on Ubuntu;
 # green windows = it builds, server-free tests pass and NativeAOT compiles cleanly on Windows. Neither proves SSH or PostgreSQL
@@ -57,6 +62,7 @@ env:
   FILENQ_CONNECTIONS_TESTS: filenq/tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj
   FILENQ_POSTGRESQL_TESTS: filenq/tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj
   FILENQ_PROFILES_TESTS: filenq/tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj
+  FILENQ_SECRETS_TESTS: filenq/tests/FilenQ.Secrets.Windows.Tests/FilenQ.Secrets.Windows.Tests.csproj
   FILENQ_UPSTREAM_TESTS: filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj
 
 jobs:
@@ -135,6 +141,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_PROFILES_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Profiles.Tests.trx --results-directory "$RESULTS_DIR/profiles"
 
+      - name: Test - FilenQ.Secrets.Windows (store logic with a fake credential API; the real Credential Manager exists only on Windows)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project "$FILENQ_SECRETS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Secrets.Windows.Tests.trx --results-directory "$RESULTS_DIR/secrets"
+
       - name: Gate - every test must have run, none may be skipped
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR" -Title 'FilenQ libraries on Linux' -FailOnNotExecuted
@@ -142,6 +152,12 @@ jobs:
       - name: Gate - the profile store tests must all have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/profiles" -Title 'FilenQ.Profiles on Linux' -FailOnNotExecuted
+
+      - name: Gate - the secret store tests that ran must pass, and what was not executed is stated
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          explanation='The tests that use the real Windows Credential Manager report themselves inconclusive on Linux. Only the store logic against a fake credential API and the layout of the native structure run here.'
+          pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/secrets" -Title 'FilenQ.Secrets.Windows on Linux' -NotExecutedExplanation "$explanation"
 
       # Own directory and own strict gate: these tests read the repository, and an inconclusive result ("tree not found")
       # must fail here instead of being tolerated like the unported-fixture cases on Windows.
@@ -215,6 +231,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_PROFILES_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Profiles.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'profiles')
 
+      - name: Test - FilenQ.Secrets.Windows (store logic, and the REAL Windows Credential Manager with synthetic secrets)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project $env:FILENQ_SECRETS_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Secrets.Windows.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'secrets')
+
       - name: Publish the NativeAOT probe (win-x64)
         id: aot
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -258,6 +278,11 @@ jobs:
         run: |
           $explanation = 'The test of Unix file modes is not applicable on Windows and reports itself as inconclusive there; the profile file inherits the permissions of the data folder. Every other test of the profile store must run.'
           ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'profiles') -Title 'FilenQ.Profiles on Windows' -NotExecutedExplanation $explanation
+
+      # Strict: here the tests of the real Credential Manager must run. A skipped one would look like a pass.
+      - name: Gate - every secret store test must have run, including those of the real Credential Manager
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'secrets') -Title 'FilenQ.Secrets.Windows on Windows' -FailOnNotExecuted
 
       - name: Lock files must be unchanged by the build
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

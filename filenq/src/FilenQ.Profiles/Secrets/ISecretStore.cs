@@ -4,10 +4,23 @@ namespace FilenQ.Profiles.Secrets;
 
 /// <summary>
 /// Holds the secrets that profiles refer to by <see cref="SecretRef"/>. The production implementation must use the operating
-/// system's secret storage (the Windows choice is an open decision, <c>docs/SECURITY_MODEL.md</c> F2); this library defines only the
-/// contract. Implementations must be safe for concurrent use, must never write a secret to a log, and must not throw an exception
-/// whose message contains one.
+/// system's secret storage; for Windows that is <c>docs/DECISIONS/ADR-002-windows-secret-storage.md</c>, which is provisional.
+/// This library defines the contract and an in-memory implementation for tests.
 /// </summary>
+/// <remarks>
+/// Every implementation follows these rules, and <c>filenq/tests/FilenQ.TestSupport/Secrets/SecretStoreContractTests.cs</c> checks them:
+/// <list type="bullet">
+/// <item>It is safe for concurrent use.</item>
+/// <item>A secret is a string of at least one and at most <see cref="SecretLimits.GuaranteedLength"/> UTF-16 code units; a store may accept more.
+/// An empty secret, or one that is too long for the store, is an <see cref="ArgumentException"/>. A secret that is stored is returned exactly,
+/// whatever characters it has.</item>
+/// <item>An empty <see cref="SecretRef"/> is an <see cref="ArgumentException"/>.</item>
+/// <item>Cancellation is an <see cref="OperationCanceledException"/> and happens before any change. An operation that has already reached the
+/// operating system is not interrupted.</item>
+/// <item>Any other failure is a <see cref="SecretStoreException"/>.</item>
+/// <item>A secret is never written to a log, and no exception message contains a secret, a key or a reference.</item>
+/// </list>
+/// </remarks>
 public interface ISecretStore
 {
 	/// <summary>Returns the secret, or <see langword="null"/> when none is stored under <paramref name="reference"/>.</summary>

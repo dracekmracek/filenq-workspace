@@ -5,7 +5,9 @@
 		FilenQ-authored modules live under filenq/ and are deliberately isolated from the upstream
 		Files build configuration (repository root Directory.Build.props). MSBuild stops at the
 		nearest Directory.Build.props, and this file intentionally does NOT import the parent one.
-		Nothing here targets Windows-only APIs: the modules must build and test on macOS, Linux and Windows.
+		The modules must build and test on macOS, Linux and Windows, so every project targets plain net10.0. The one library that calls a
+		Windows API (src/FilenQ.Secrets.Windows, the Win32 credential functions) does it behind SupportedOSPlatform and a seam that tests
+		replace with a fake; it still targets net10.0 so that it compiles, and its logic is tested, on the developer's Mac.
 	-->
 
 	<PropertyGroup>

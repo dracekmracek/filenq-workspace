@@ -40,7 +40,7 @@ GitHub > Actions > **Windows build** > Run workflow. Inputs:
 Automatic triggers: push to `main` and pull requests to `main` (documentation, spikes and `scripts/dev` are ignored).
 Three more workflows are not part of the Windows build and have never run on GitHub either:
 `Repository checks (Linux)` validates the workflow YAML, PowerShell syntax and the script tests whenever `scripts/**` or the FilenQ workflows change;
-`FilenQ libraries` builds and tests the libraries under `filenq/` on Linux (real sshd and PostgreSQL) and on Windows (server-free tests only, because the fixtures are not ported; among them the profile store tests, which are the first test of how the profile file behaves on Windows: replace-by-rename, sharing modes, the exclusive lock);
+`FilenQ libraries` builds and tests the libraries under `filenq/` on Linux (real sshd and PostgreSQL) and on Windows (server-free tests only, because the fixtures are not ported; among them the profile store tests, which are the first test of how the profile file behaves on Windows: replace-by-rename, sharing modes, the exclusive lock, and the secret store tests, of which 17 use the real Windows Credential Manager and are required to run there);
 `Documentation references` checks that the files and lines the documents cite exist. What they cover: `docs/TEST_MATRIX.md`.
 
 ## 3. What each job proves (and what it does not)
@@ -142,6 +142,7 @@ dotnet test --project filenq/tests/FilenQ.Connections.Tests/FilenQ.Connections.T
 dotnet test --project filenq/tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj --no-build --configuration Release
+dotnet test --project filenq/tests/FilenQ.Secrets.Windows.Tests/FilenQ.Secrets.Windows.Tests.csproj --no-build --configuration Release
 ```
 
 Replace `osx-arm64` with the runtime identifier of the machine. The last run of this sequence and its exact results are in `docs/TEST_MATRIX.md`, section 2.
