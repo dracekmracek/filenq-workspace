@@ -1,0 +1,259 @@
+1	error	CS0103	src/Files.App/App.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/AddBranchDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/AddBranchDialog.xaml.cs	The name 'InvalidNameWarning' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/AddItemDialog.xaml.cs	The name 'AddItemsListView' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/AddItemDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/BulkRenameDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/CloneRepoDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/CompressSkippedItemsDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+3	error	CS0103	src/Files.App/Dialogs/CreateArchiveDialog.xaml.cs	The name 'FileNameBox' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/CreateArchiveDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/CreateArchiveDialog.xaml.cs	The name 'InvalidNameWarning' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/CreateShortcutDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/Dialogs/CreateShortcutDialog.xaml.cs	The name 'InvalidPathWarning' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/CreateShortcutDialog.xaml.cs	The name 'ShortcutTarget' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/CredentialDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/Dialogs/CredentialDialog.xaml.cs	The name 'Password' does not exist in the current context
+2	error	CS0103	src/Files.App/Dialogs/CredentialDialog.xaml.cs	The name 'UserName' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/DecompressArchiveDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/DecompressArchiveDialog.xaml.cs	The name 'Password' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/DynamicDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/ElevateConfirmDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/FilesystemOperationDialog.xaml.cs	The name 'ContainerGrid' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/FilesystemOperationDialog.xaml.cs	The name 'DetailsGrid' does not exist in the current context
+2	error	CS0103	src/Files.App/Dialogs/FilesystemOperationDialog.xaml.cs	The name 'chkPermanentlyDelete' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/FilesystemOperationDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/FileTooLargeDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/FolderAliasEditorDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/Dialogs/FolderAliasEditorDialog.xaml.cs	The name 'NameErrorTextBlock' does not exist in the current context
+2	error	CS0103	src/Files.App/Dialogs/FolderAliasEditorDialog.xaml.cs	The name 'NameTextBox' does not exist in the current context
+3	error	CS0103	src/Files.App/Dialogs/FolderAliasEditorDialog.xaml.cs	The name 'PathErrorTextBlock' does not exist in the current context
+3	error	CS0103	src/Files.App/Dialogs/FolderAliasEditorDialog.xaml.cs	The name 'PathTextBox' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/GitHubLoginDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/Dialogs/KeyBindingEditorDialog.xaml.cs	The name 'ActionPickerComboBox' does not exist in the current context
+1	error	CS0103	src/Files.App/Dialogs/KeyBindingEditorDialog.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+8	error	CS0103	src/Files.App/Dialogs/KeyBindingEditorDialog.xaml.cs	The name 'KeyBindingEditorTextBox' does not exist in the current context
+3	error	CS0103	src/Files.App/Dialogs/KeyBindingEditorDialog.xaml.cs	The name 'ValidationInfoBar' does not exist in the current context
+1	error	CS0103	src/Files.App/MainWindow.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/DataGridHeader.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FileIcon.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/BasicPreview.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+4	error	CS0103	src/Files.App/UserControls/FilePreviews/CodePreview.xaml.cs	The name 'codeView' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/CodePreview.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/FolderPreview.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/HtmlPreview.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+3	error	CS0103	src/Files.App/UserControls/FilePreviews/HtmlPreview.xaml.cs	The name 'WebViewControl' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/ImagePreview.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/MarkdownPreview.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/UserControls/FilePreviews/MarkdownPreview.xaml.cs	The name 'PreviewMarkdownTextBlock' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/MediaPreview.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+9	error	CS0103	src/Files.App/UserControls/FilePreviews/MediaPreview.xaml.cs	The name 'PlayerContext' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/PDFPreview.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/RichTextPreview.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/RichTextPreview.xaml.cs	The name 'TextPreviewControl' does not exist in the current context
+4	error	CS0103	src/Files.App/UserControls/FilePreviews/ShellPreview.xaml.cs	The name 'contentPresenter' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/ShellPreview.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FilePreviews/TextPreview.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/FolderEmptyIndicator.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/LocationUnavailableIndicator.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Menus/MenuFlyoutHeaderItem.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Menus/MenuFlyoutItemWithImage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Menus/MenuFlyoutItemWithThemedIcon.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Menus/ToggleMenuFlyoutItemWithThemedIcon.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/NavigationToolbar.xaml.cs	The name 'BackHistoryFlyout' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/NavigationToolbar.xaml.cs	The name 'ForwardHistoryFlyout' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/NavigationToolbar.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/NavigationToolbar.xaml.cs	The name 'ListaryIntegration' does not exist in the current context
+7	error	CS0103	src/Files.App/UserControls/NavigationToolbar.xaml.cs	The name 'OmnibarCommandPaletteMode' does not exist in the current context
+9	error	CS0103	src/Files.App/UserControls/NavigationToolbar.xaml.cs	The name 'OmnibarPathMode' does not exist in the current context
+6	error	CS0103	src/Files.App/UserControls/NavigationToolbar.xaml.cs	The name 'OmnibarSearchMode' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/NavigationToolbar.xaml.cs	The name 'StatusCenterTeachingTip' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Pane/InfoPane.xaml.cs	The name 'Bindings' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Pane/InfoPane.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Pane/InfoPane.xaml.cs	The name 'PreviewControlPresenter' does not exist in the current context
+2	error	CS0103	src/Files.App/UserControls/Pane/InfoPane.xaml.cs	The name 'Root' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Pane/ShelfPane.xaml.cs	The name 'BatchActionsButton' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Pane/ShelfPane.xaml.cs	The name 'BatchFlyout' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Pane/ShelfPane.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+5	error	CS0103	src/Files.App/UserControls/Pane/ShelfPane.xaml.cs	The name 'ShelfItemsList' does not exist in the current context
+2	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'ActionsOverflowFlyout' does not exist in the current context
+3	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'BranchesFlyout' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'EncodingArea' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'GitNetworkActions' does not exist in the current context
+6	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'GitOverflowButton' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'GitOverflowButtonLabel' does not exist in the current context
+3	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'InfoTextPanel' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'RootGrid' does not exist in the current context
+2	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'StandardActions' does not exist in the current context
+4	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'StatusButton' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'StatusButtonLabel' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'ZipEncodingFlyout' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'ZipEncodingLabel' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'ZipEncodingList' does not exist in the current context
+4	error	CS0103	src/Files.App/UserControls/StatusBar.xaml.cs	The name 'ZipEncodingSelector' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/StatusCenter/StatusCenter.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/UserControls/TabBar/TabBar.xaml.cs	The name 'DragAreaRectangle' does not exist in the current context
+13	error	CS0103	src/Files.App/UserControls/TabBar/TabBar.xaml.cs	The name 'HorizontalTabView' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/TabBar/TabBar.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/TabBar/TabBar.xaml.cs	The name 'MenuItemMoveTabToNewWindow' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/TabBar/TabBar.xaml.cs	The name 'RightPaddingColumn' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/TabBar/TabBar.xaml.cs	The name 'TabBarAddNewTabButton' does not exist in the current context
+5	error	CS0103	src/Files.App/UserControls/Toolbar.xaml.cs	The name 'ContextCommandBar' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Toolbar.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Toolbar.xaml.cs	The name 'LayoutFlyout' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Widgets/DrivesWidget.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Widgets/FileTagsWidget.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Widgets/NetworkLocationsWidget.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Widgets/QuickAccessWidget.xaml.cs	The name 'Bindings' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Widgets/QuickAccessWidget.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Widgets/QuickAccessWidget.xaml.cs	The name 'QuickAccessItemsRepeater' does not exist in the current context
+1	error	CS0103	src/Files.App/UserControls/Widgets/RecentFilesWidget.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/HomePage.xaml.cs	The name 'HomePageContextMenu' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/HomePage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/ColumnLayoutPage.xaml.cs	The name 'Bindings' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Layouts/ColumnLayoutPage.xaml.cs	The name 'CompactItemContainerStyle' does not exist in the current context
+35	error	CS0103	src/Files.App/Views/Layouts/ColumnLayoutPage.xaml.cs	The name 'FileList' does not exist in the current context
+3	error	CS0103	src/Files.App/Views/Layouts/ColumnLayoutPage.xaml.cs	The name 'FileNameTeachingTip' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/ColumnLayoutPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Layouts/ColumnLayoutPage.xaml.cs	The name 'RegularItemContainerStyle' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/ColumnLayoutPage.xaml.cs	The name 'RootGridZoom' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/ColumnLayoutPage.xaml.cs	The name 'SelectionRectangle' does not exist in the current context
+38	error	CS0103	src/Files.App/Views/Layouts/ColumnsLayoutPage.xaml.cs	The name 'ColumnHost' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/ColumnsLayoutPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Layouts/ColumnsLayoutPage.xaml.cs	The name 'MainPageFrame' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'Bindings' does not exist in the current context
+5	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'ColumnReorderGhost' does not exist in the current context
+4	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'ColumnReorderGhostImage' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'ColumnReorderGhostTransform' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'ColumnTogglesEndSeparator' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'ColumnTogglesStartSeparator' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'CompactItemContainerStyle' does not exist in the current context
+47	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'FileList' does not exist in the current context
+3	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'FileNameTeachingTip' does not exist in the current context
+24	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'HeaderGrid' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'RegularItemContainerStyle' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'RootGrid' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'RootGridZoom' does not exist in the current context
+3	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'SelectAllCheckbox' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	The name 'SelectionRectangle' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'Bindings' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'CardsBrowserTemplate' does not exist in the current context
+45	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'FileList' does not exist in the current context
+3	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'FileNameTeachingTip' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'GridViewBrowserTemplate' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'ListViewBrowserTemplate' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'LocalCompactListItemContainerStyle' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'LocalListItemContainerStyle' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'LocalRegularItemContainerStyle' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'RootGridZoom' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Layouts/GridLayoutPage.xaml.cs	The name 'SelectionRectangle' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'ContentColumn' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'ContentRow' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'InfoPaneColumnDefinition' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'InfoPaneRowDefinition' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'InfoPaneSizer' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+3	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'InnerNavigationToolbar' does not exist in the current context
+3	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'NavToolbar' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'PageContent' does not exist in the current context
+3	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'RootGrid' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'SettingAnimatedIcon' does not exist in the current context
+6	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'SidebarControl' does not exist in the current context
+11	error	CS0103	src/Files.App/Views/MainPage.xaml.cs	The name 'TabControl' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/CompatibilityPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/CustomizationPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/DetailsPage.xaml.cs	The name 'ClearPropertiesFlyout' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/DetailsPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/GeneralPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+10	error	CS0103	src/Files.App/Views/Properties/GeneralPage.xaml.cs	The name 'ItemFileName' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/HashesPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/LibraryPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/MainPropertiesPage.xaml.cs	The name 'BackwardNavigationButton' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/MainPropertiesPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/MainPropertiesPage.xaml.cs	The name 'MainContentFrame' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/MainPropertiesPage.xaml.cs	The name 'PropertiesSidebar' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/MainPropertiesPage.xaml.cs	The name 'TitlebarArea' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/SecurityAdvancedPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/SecurityPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/ShortcutPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Properties/SignaturesPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+4	error	CS0103	src/Files.App/Views/ReleaseNotesPage.xaml.cs	The name 'BlogPostWebView' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/ReleaseNotesPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/AboutPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Settings/ActionsPage.xaml.cs	The name 'DeleteConfirmationTeachingTip' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/ActionsPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/AdvancedPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+8	error	CS0103	src/Files.App/Views/Settings/AdvancedPage.xaml.cs	The name 'ViewModel' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/AppearancePage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/DevToolsPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Settings/DevToolsPage.xaml.cs	The name 'ViewModel' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Settings/FoldersPage.xaml.cs	The name 'DeleteAliasConfirmationTeachingTip' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/FoldersPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/FoldersPage.xaml.cs	The name 'RestoreDefaultAliasesTeachingTip' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Settings/FoldersPage.xaml.cs	The name 'ViewModel' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/GeneralPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+3	error	CS0103	src/Files.App/Views/Settings/GeneralPage.xaml.cs	The name 'ViewModel' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/LayoutPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Settings/LayoutPage.xaml.cs	The name 'ViewModel' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/SettingsPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Settings/SettingsPage.xaml.cs	The name 'SettingsContentFrame' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/SettingsPage.xaml.cs	The name 'SettingsContentScrollViewer' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/SettingsPage.xaml.cs	The name 'SettingsPageContextMenu' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/SettingsPage.xaml.cs	The name 'SettingsSidebar' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/TagsPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/TagsPage.xaml.cs	The name 'TagsList' does not exist in the current context
+7	error	CS0103	src/Files.App/Views/Settings/TagsPage.xaml.cs	The name 'ViewModel' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/ToolbarCustomizationPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+3	error	CS0103	src/Files.App/Views/Settings/ToolbarCustomizationPage.xaml.cs	The name 'PreviewCommandBar' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Settings/ToolbarCustomizationPage.xaml.cs	The name 'ToolbarItemsHeaderGrid' does not exist in the current context
+4	error	CS0103	src/Files.App/Views/Settings/ToolbarCustomizationPage.xaml.cs	The name 'ToolbarItemsList' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Settings/ToolbarCustomizationPage.xaml.cs	The name 'WindowTitleBar' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/ShellPanesPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+55	error	CS0103	src/Files.App/Views/ShellPanesPage.xaml.cs	The name 'RootGrid' does not exist in the current context
+10	error	CS0103	src/Files.App/Views/ShellPanesPage.xaml.cs	The name 'TabDropOverlay' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Shells/ColumnShellPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+8	error	CS0103	src/Files.App/Views/Shells/ColumnShellPage.xaml.cs	The name 'ItemDisplayFrame' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Shells/ModernShellPage.xaml.cs	The name 'BackIcon' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Shells/ModernShellPage.xaml.cs	The name 'Bindings' does not exist in the current context
+2	error	CS0103	src/Files.App/Views/Shells/ModernShellPage.xaml.cs	The name 'FilterTextBox' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Shells/ModernShellPage.xaml.cs	The name 'ForwardIcon' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/Shells/ModernShellPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+16	error	CS0103	src/Files.App/Views/Shells/ModernShellPage.xaml.cs	The name 'ItemDisplayFrame' does not exist in the current context
+1	error	CS0103	src/Files.App/Views/SplashScreenPage.xaml.cs	The name 'InitializeComponent' does not exist in the current context
+1	error	CS0104	src/Files.App/UserControls/NavigationToolbar.xaml.cs	'BreadcrumbBar' is an ambiguous reference between 'Files.App.Controls.BreadcrumbBar' and 'Microsoft.UI.Xaml.Controls.BreadcrumbBar'
+5	error	CS0119	src/Files.App/Views/MainPage.xaml.cs	'InfoPane' is a type, which is not valid in the given context
+2	error	CS0120	src/Files.App/Dialogs/CreateArchiveDialog.xaml.cs	An object reference is required for the non-static field, method, or property 'UIElement.Focus(FocusState)'
+10	error	CS0120	src/Files.App/UserControls/NavigationToolbar.xaml.cs	An object reference is required for the non-static field, method, or property 'Omnibar.CurrentSelectedMode'
+1	error	CS0120	src/Files.App/UserControls/NavigationToolbar.xaml.cs	An object reference is required for the non-static field, method, or property 'Omnibar.FocusWithCaretAtEnd()'
+5	error	CS0120	src/Files.App/UserControls/NavigationToolbar.xaml.cs	An object reference is required for the non-static field, method, or property 'Omnibar.IsFocused'
+1	error	CS0120	src/Files.App/Views/MainPage.xaml.cs	An object reference is required for the non-static field, method, or property 'FrameworkElement.ActualHeight'
+1	error	CS0120	src/Files.App/Views/MainPage.xaml.cs	An object reference is required for the non-static field, method, or property 'FrameworkElement.ActualWidth'
+1	error	CS0120	src/Files.App/Views/MainPage.xaml.cs	An object reference is required for the non-static field, method, or property 'FrameworkElement.IsLoaded'
+2	error	CS0120	src/Files.App/Views/MainPage.xaml.cs	An object reference is required for the non-static field, method, or property 'InfoPane.Position'
+1	error	CS0120	src/Files.App/Views/Shells/ModernShellPage.xaml.cs	An object reference is required for the non-static field, method, or property 'StatusBar.SelectedItemsPropertiesViewModel'
+1	error	CS0120	src/Files.App/Views/Shells/ModernShellPage.xaml.cs	An object reference is required for the non-static field, method, or property 'StatusBar.StatusBarViewModel'
+1	error	CS0165	src/Files.App/Views/Layouts/DetailsLayoutPage.xaml.cs	Use of unassigned local variable 'scroller'
+6	error	CS1061	src/Files.App/Views/Layouts/ColumnsLayoutPage.xaml.cs	'ColumnLayoutPage' does not contain a definition for 'FileList' and no accessible extension method 'FileList' accepting a first argument of type 'ColumnLayoutPage' could be found (are you missing a using directive or an assembly reference?)
+3	error	CS1061	src/Files.App/Views/ShellPanesPage.xaml.cs	'ModernShellPage' does not contain a definition for 'RootGrid' and no accessible extension method 'RootGrid' accepting a first argument of type 'ModernShellPage' could be found (are you missing a using directive or an assembly reference?)
+1	warning	CS0612	src/Files.App/Data/Contracts/ImagingService.cs	'FileThumbnailHelper.LoadIconFromPathAsync(string, uint, ThumbnailMode, ThumbnailOptions, bool)' is obsolete
+1	warning	CS0618	src/Files.App/Helpers/Application/AppLifecycleHelper.cs	'NativeStorageLegacyService' is obsolete: 'Use the new WindowsStorable'
+1	warning	CS0618	src/Files.App/Helpers/Navigation/NavigationHelpers.cs	'NavigationToolbarViewModel.PathControlDisplayText' is obsolete: 'Superseded by Omnibar.'
+2	warning	CS0618	src/Files.App/UserControls/Menus/FileTagsContextMenu.cs	'MenuFlyoutHelper' is obsolete: 'Must not use this helper to generate menu flyout any longer.'
+1	warning	CS0618	src/Files.App/UserControls/NavigationToolbar.xaml.cs	'NavigationBarSuggestionItem' is obsolete: 'Remove once Omnibar goes out of experimental.'
+1	warning	CS0618	src/Files.App/UserControls/NavigationToolbar.xaml.cs	'NavigationToolbarViewModel.PathBoxItem_DragLeave(object, DragEventArgs)' is obsolete: 'Superseded by Omnibar.'
+1	warning	CS0618	src/Files.App/UserControls/NavigationToolbar.xaml.cs	'NavigationToolbarViewModel.PathBoxItem_DragOver(object, DragEventArgs)' is obsolete: 'Superseded by Omnibar.'
+1	warning	CS0618	src/Files.App/UserControls/NavigationToolbar.xaml.cs	'NavigationToolbarViewModel.PathBoxItem_Drop(object, DragEventArgs)' is obsolete: 'Superseded by Omnibar.'
+1	warning	CS0618	src/Files.App/ViewModels/Dialogs/AddItemDialog/AddItemDialogViewModel.cs	'IImageService.GetImageModelFromDataAsync(byte[]?)' is obsolete: 'Use GetIconAsync() instead.'
+1	warning	CS0618	src/Files.App/ViewModels/Dialogs/CompressSkippedItemsDialogViewModel.cs	'IImageService.GetImageModelFromPathAsync(string, uint)' is obsolete: 'Use GetIconAsync() instead.'
+1	warning	CS0618	src/Files.App/ViewModels/Dialogs/FileSystemDialog/FileSystemDialogViewModel.cs	'IImageService.GetImageModelFromPathAsync(string, uint)' is obsolete: 'Use GetIconAsync() instead.'
+1	warning	CS0618	src/Files.App/ViewModels/Settings/GeneralViewModel.cs	'MenuFlyoutHelper' is obsolete: 'Must not use this helper to generate menu flyout any longer.'
+7	warning	CS0618	src/Files.App/ViewModels/UserControls/NavigationToolbarViewModel.cs	'NavigationBarSuggestionItem' is obsolete: 'Remove once Omnibar goes out of experimental.'
+1	warning	CS0618	src/Files.App/ViewModels/UserControls/NavigationToolbarViewModel.cs	'NavigationToolbarViewModel.PathControlDisplayText' is obsolete: 'Superseded by Omnibar.'
+1	warning	CS0618	src/Files.App/Views/Layouts/BaseLayoutPage.cs	'NavigationToolbarViewModel.PathControlDisplayText' is obsolete: 'Superseded by Omnibar.'
+1	warning	CS0618	src/Files.App/Views/Shells/BaseShellPage.cs	'NavigationToolbarViewModel.CheckPathInputAsync(string, string?, IShellPage)' is obsolete: 'Superseded by Omnibar.'
+1	warning	CS0618	src/Files.App/Views/Shells/BaseShellPage.cs	'NavigationToolbarViewModel.PathControlDisplayText' is obsolete: 'Superseded by Omnibar.'
+2	warning	CS0618	src/Files.App/Views/Shells/ModernShellPage.xaml.cs	'NavigationToolbarViewModel.PathControlDisplayText' is obsolete: 'Superseded by Omnibar.'
+1	warning	CsWinRT1034	src/Files.App/Dialogs/CredentialDialog.xaml.cs	Casting to type 'Microsoft.UI.Xaml.Controls.Control' is not trim-safe, as it is a WinRT runtime class type. Add the '[DynamicWindowsRuntimeCast]' attribute to the containing method (or field), which will ensure the necessary metadata is kept. This will allow the cast to always work correctly when using trimming. (https://github.com/microsoft/CsWinRT/tree/master/src/Authoring/WinRT.SourceGenerator/AnalyzerReleases.Shipped.md)

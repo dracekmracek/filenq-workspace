@@ -168,6 +168,38 @@ What happened when each upstream library project was built that way (2026-11-13,
 
 What follows for the work split, from these three cases only: a library without XAML or WinRT components, even one that targets Windows, compiled off Windows; the projects with XAML or a WinRT component did not. The C++ projects were not tried.
 
+### The C# of `Files.App` without XAML: the semantic check (added 2026-11-13)
+
+The failures in the table above stop at two Windows executables, the XAML compiler and `cswinrt.exe`. The C# itself can still be compiled by the SDK's own compiler if what those two tools
+generate is left out, and what is new compared with a recorded baseline can be listed. That is what `scripts/dev/Invoke-SemanticCheck.ps1` does:
+
+```bash
+source scripts/dev/env.sh
+pwsh -NoProfile -File scripts/dev/Invoke-SemanticCheck.ps1      # about 25 seconds once the packages are restored; exit 1 = new diagnostics
+```
+
+It generates three throwaway projects under `artifacts/semcheck` (git-ignored) and builds them in order, each with the NuGet packages of the real project:
+
+1. `Files.App.Controls` as a reference assembly: the compiler compiles no method bodies, so a member generated from XAML cannot fail it. It must build with no error.
+2. `Files.App.Server` as a reference assembly, standing in for the types that the real build projects from the Server's metadata. It must build with no error.
+3. `Files.App` compiled completely, method bodies included, against 1 and 2, `Files.Shared`, `Files.Storage` and the `Files.SourceGenerators` analyzer.
+
+Three things are stand-ins written by the script, because the real source is not available here: `ContentExternalOutputLink` (cswinrt generates it), `ServerFactoryCache` (a generator output that needs the cswinrt projection) and the
+`Strings` class. The `Strings` class comes from a generator in `Files.SourceGenerators` that recognizes only Windows-style paths (`en-US\Resources`), so on macOS it generates nothing; the script rebuilds the class from `Resources.resw` with the same
+naming rules (1497 members), which means a new `Strings.Key` is checked against the real resource file.
+
+A tree of unmodified upstream is not free of errors in this setup: whatever the XAML compiler would have generated is missing. The baseline in `scripts/dev/semantic-check-baseline.tsv` (tracked) records what that looks like:
+723 errors, 27 warnings, 259 distinct. I read the non-obvious ones: they are `InitializeComponent`, the `x:Name` fields of a page's own XAML, `Bindings` (generated for `x:Bind`), a type name used where the XAML compiler would
+have declared a field of the same name, and members reached through such a field; I did not trace each one to a line of XAML. A run reports only what is not in the baseline or occurs more often than in it, and exits 1 in that case.
+Baseline mode (`-Mode Baseline`) refuses to run when `src/` differs from the upstream baseline tag, so that a change cannot hide its own errors in the baseline; it must be regenerated after an upstream merge, with the same SDK and package versions.
+
+Observed on 2026-11-13 (macOS arm64, SDK 10.0.404): on the unmodified tree a run reports 0 new diagnostics. A mutation test changed `TabBarItemParameter.cs` (a string returned as `int`, a nonexistent `Environment` member, a dereference of a
+possibly null string) and added a file using a `Strings` key that does not exist; the run reported all four as new, with file, line and column, and the files were restored to the same checksum.
+
+What it does not do: it compiles no `.xaml`, so a misspelled resource key, binding or event handler name in XAML is invisible to it; it checks no method body of `Files.App.Controls` or `Files.App.Server` and does not compile
+`Files.App.BackgroundTasks`; a new use of a member that the XAML compiler generates cannot be told apart from an old one with the same message (new code should not use `x:Name` members); it runs nothing. A pass is not a Windows
+build and changes no status in `docs/IMPLEMENTATION_STATUS.md`. FilenQ UI that is written in C# instead of XAML is checked by it; FilenQ UI written in XAML is not.
+
 These prove syntax, the cross-platform logic of the scripts and the behavior of the libraries on macOS only. WinUI, MSBuild packaging, certificate stores and
 `Add-AppxPackage` cannot run on macOS.
 

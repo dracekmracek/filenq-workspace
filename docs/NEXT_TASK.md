@@ -51,7 +51,7 @@ Fix what the runs reveal, root cause first, never with `continue-on-error`, and 
 
 Slices in order; each is real code, compile-checked as far as the platform allows, and labeled by what was and was not run. The state of each is in `docs/IMPLEMENTATION_STATUS.md`.
 
-1. A dev harness that compiles the C# of `src/Files.App` on macOS without the XAML compiler and compares the errors with the unmodified baseline, so that changes to upstream-owned files get a semantic check (`scripts/dev/`).
+1. **Done (2026-11-13):** a dev harness that compiles the C# of `src/Files.App` on macOS without the XAML compiler and compares the errors with the tracked baseline, so that changes to upstream-owned files get a semantic check (`scripts/dev/Invoke-SemanticCheck.ps1`; how it works, what it cannot see and the evidence: `docs/WINDOWS_BUILD_AND_TEST.md`, section 7, and `docs/TEST_MATRIX.md`). **Run it before every commit that touches `src/Files.App`**; it checks no `.xaml`, so FilenQ UI is written in C# where that is practical.
 2. M1: host profiles (a new library, `FilenQ.Profiles`, under `filenq/src`), a secret store for Windows, a workspace tab kind in `Files.App` with the serialization and sidebar fixes of `docs/ARCHITECTURE.md`, 2.4, and a host-profile tile.
 3. M2: the SFTP provider on `SSH.NET` (modern algorithms by default, legacy as an opt-in, `.ppk` keys, host-key policy), then its storage adapter, site manager, transfers and remote edit.
 4. Later: key generator and permission editor in the details pane, terminal, SQL editor and MSSQL, RDP host, monitoring and network tools (`docs/IMPLEMENTATION_ROADMAP.md`).
