@@ -96,7 +96,7 @@ These are properties of the code, checked by tests or review, not performance nu
 | SSH tunnel | simultaneous connections served, connections lost, time to the first echo, and thread-pool threads held, with `filenq/spikes/FilenQ.Tunnel.Capacity` |
 
 The tunnel row has a first result, on macOS arm64 only: `docs/generated/tunnel-capacity-macos-arm64.txt`, summarized in `docs/KNOWN_LIMITATIONS.md`, D5. It shows that SSH.NET's forward serves up to eight simultaneous connections in
-a few milliseconds and degrades beyond the thread pool's minimum thread count. It is a sample of five rounds per size, and it says nothing about Windows.
+a few milliseconds and degrades beyond the thread pool's minimum thread count. It is a sample of five rounds per size, and it says nothing about Windows. The same tool run on the forward of the candidate library Tmds.Ssh (`docs/generated/forward-library-comparison-macos-arm64.txt`) lost no connection in bursts of up to 240 and held 5 thread-pool threads with 200 connections open; that is a measurement of one library's forward on one Mac, not a decision (`docs/KNOWN_LIMITATIONS.md`, E8).
 
 ## 6. Where results are stored
 

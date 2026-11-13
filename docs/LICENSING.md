@@ -190,8 +190,8 @@ What follows for a FilenQ distribution (a reading, for item L2; none of it has b
 
 ## 7. FilenQ's own dependencies (OBSERVED)
 
-Generated with the same script from the restored `obj/project.assets.json` of each project under `filenq/` (restored with the NuGet cache of the developer machine). All 20 distinct packages declare an SPDX expression:
-19 MIT and 1 `PostgreSQL` (Npgsql). **The PostgreSQL license was read on 2026-11-13** as it stands in the `LICENSE` file of `npgsql/npgsql` at the commit that the package's nuspec names (`d3768398c17877b3a916c3c4d87e8e11698991fc`; 903 bytes, sha256 prefix `2e1d9cc6ed4eb7fe`; first line "Copyright (c) 2002-2025, Npgsql"). It grants permission to use, copy, modify and distribute the software and its documentation for any purpose, without fee and without a written agreement, "provided that the above copyright notice and this paragraph and the following two paragraphs appear in all copies"; the two paragraphs disclaim liability for damages and all warranties. The package itself contains no license text (it declares the SPDX expression and a copyright element, "Copyright 2025 © The Npgsql Development Team", which is worded differently from the file's line), so a notice file must carry the text from the repository.
+Generated with the same script from the restored `obj/project.assets.json` of each project under `filenq/` (restored with the NuGet cache of the developer machine). All 22 distinct packages declare an SPDX expression:
+21 MIT and 1 `PostgreSQL` (Npgsql). **The PostgreSQL license was read on 2026-11-13** as it stands in the `LICENSE` file of `npgsql/npgsql` at the commit that the package's nuspec names (`d3768398c17877b3a916c3c4d87e8e11698991fc`; 903 bytes, sha256 prefix `2e1d9cc6ed4eb7fe`; first line "Copyright (c) 2002-2025, Npgsql"). It grants permission to use, copy, modify and distribute the software and its documentation for any purpose, without fee and without a written agreement, "provided that the above copyright notice and this paragraph and the following two paragraphs appear in all copies"; the two paragraphs disclaim liability for damages and all warranties. The package itself contains no license text (it declares the SPDX expression and a copyright element, "Copyright 2025 © The Npgsql Development Team", which is worded differently from the file's line), so a notice file must carry the text from the repository.
 
 Packages in the closure of the two libraries that would ship (`filenq/src/FilenQ.Connections`, `filenq/src/FilenQ.Sql.PostgreSql`): 
 
@@ -205,8 +205,8 @@ Packages in the closure of the two libraries that would ship (`filenq/src/FilenQ
 | `System.Diagnostics.DiagnosticSource` | 11.0.0 | MIT | transitive |
 | `Microsoft.NET.ILLink.Tasks` | 10.0.15 | MIT | yes; a build-time analyzer, not shipped |
 
-Test and spike closures add 13 packages, all MIT: `MSTest.*` and `Microsoft.Testing.*` (4.5.3 and 2.5.3), `Microsoft.TestPlatform.ObjectModel`, `FluentFTP` 55.1.0 (characterization tests only, never shipped),
-and the NativeAOT compiler packages (`Microsoft.DotNet.ILCompiler`, `runtime.osx-arm64.Microsoft.DotNet.ILCompiler`). The test closure contains two telemetry packages, `Microsoft.ApplicationInsights` and
+Test and spike closures add 15 packages, all MIT: `MSTest.*` and `Microsoft.Testing.*` (4.5.3 and 2.5.3), `Microsoft.TestPlatform.ObjectModel`, `FluentFTP` 55.1.0 (characterization tests only, never shipped),
+the NativeAOT compiler packages (`Microsoft.DotNet.ILCompiler`, `runtime.osx-arm64.Microsoft.DotNet.ILCompiler`), and `Tmds.Ssh` 0.26.0 (MIT, "Copyright Tom Deseyn"), the candidate SSH library that only the capacity spike references, with its analyzer-only dependency `Microsoft.CodeAnalysis.PublicApiAnalyzers` 5.6.0. It was never shipped and no license text of it was read beyond the nuspec. The test closure contains two telemetry packages, `Microsoft.ApplicationInsights` and
 `Microsoft.Testing.Extensions.Telemetry`; they are test-only, and `scripts/dev/env.sh` sets the opt-out variables (`TESTINGPLATFORM_TELEMETRY_OPTOUT`, `DOTNET_CLI_TELEMETRY_OPTOUT`). Whether that opt-out is
 honoured by every package was not tested.
 

@@ -1,0 +1,687 @@
+FilenQ forward library comparison: the raw output of seven runs of the capacity tool
+
+Date: 2026-11-13, between 09:16 and 09:21 local time. Machine: macOS 27.3, Apple silicon, 10 processors, .NET 10.0.15 (runtime), SDK 10.0.404.
+Tool: filenq/spikes/FilenQ.Tunnel.Capacity at commit fb434e79c (the Release build had been made from the same files before they were committed).
+  sha256 prefixes: Program.cs 0e00964f02426488, ForwardUnderTest.cs ad93b1f57c9ebb32, SshNetForward.cs 9804ba3c8163ce36, TmdsForward.cs 6415006f64dabb75, FilenQ.Tunnel.Capacity.csproj 6113c124835ba0fc.
+Command of each run: dotnet filenq/spikes/FilenQ.Tunnel.Capacity/bin/Release/net10.0/FilenQ.Tunnel.Capacity.dll <arguments>
+Each run is a separate process, so each starts with a fresh thread pool; there was a pause of three seconds between runs. Within the burst runs the pool is NOT reset between rounds.
+Nothing else ran on purpose, but the machine was the developer's normal desktop session. The open-file limit of the shell tool was 1048575 when checked (in another shell of the same tool, not inside these runs), so running out of file handles is unlikely to be the cause of any failure below.
+Trailing blanks were removed from the lines and the first line of each run was replaced by the banner; nothing else was changed. The "exit=" line was added by the shell script that ran the tool.
+
+These are single samples, not statistics: one process per run, five rounds per burst size. They were taken on a Mac; Windows and Linux were not measured (the tool needs sshd).
+"What the numbers say" is in docs/KNOWN_LIMITATIONS.md (D5, E8); this file only holds the evidence.
+
+====================================================================================================
+Run 1: SSH.NET, bursts, default thread pool   (arguments: --library sshnet --live 0)
+====================================================================================================
+FilenQ tunnel capacity measurement
+  system:        macOS 27.3.0 (Arm64), .NET 10.0.15
+  library:       SSH.NET 2026.0.0.1+7b2fd3dbf2, through FilenQ.Connections.SshTunnel (ForwardedPortLocal)
+  processors:    10
+  thread pool:   minimum worker threads 10 (default)
+  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server
+
+Bursts of simultaneous connections; each sends 16384 random bytes and must get them back:
+  burst round   total ms  succeeded  failures
+      4     1          9    4/4
+      4     2          3    4/4
+      4     3          3    4/4
+      4     4          3    4/4
+      4     5          3    4/4
+      8     1          5    8/8
+      8     2          4    8/8
+      8     3          4    8/8
+      8     4          5    8/8
+      8     5          4    8/8
+     12     1         53   11/12    SocketException x1
+     12     2         13   12/12
+     12     3          5   12/12
+     12     4       1489   12/12
+     12     5        103   12/12
+     20     1       2008   20/20
+     20     2          7   20/20
+     20     3       2016   20/20
+     20     4         11   20/20
+     20     5         10   20/20
+     40     1       2313   40/40
+     40     2       1070   39/40    IOException/SocketException x1
+     40     3       1071   38/40    IOException/SocketException x2
+     40     4         40   40/40
+     40     5       1516   40/40
+     80     1       1081   73/80    IOException/SocketException x7
+     80     2       1073   43/80    IOException/SocketException x37
+     80     3       1194   76/80    SocketException x4
+     80     4       1756   69/80    SocketException x11
+     80     5       2038   63/80    SocketException x1, IOException/SocketException x16
+
+Summary per burst size:
+  burst  rounds with failures  connections failed  slowest round (ms)
+      4       0 of 5              0 of 20                 9
+      8       0 of 5              0 of 40                 5
+     12       1 of 5              1 of 60              1489
+     20       0 of 5              0 of 100             2016
+     40       2 of 5              3 of 200             2313
+     80       5 of 5             76 of 400             2038
+
+Tunnel state at the end: Running
+exit=0
+
+====================================================================================================
+Run 2: SSH.NET, 30 connections held open, default thread pool   (arguments: --library sshnet --bursts none)
+====================================================================================================
+FilenQ tunnel capacity measurement
+  system:        macOS 27.3.0 (Arm64), .NET 10.0.15
+  library:       SSH.NET 2026.0.0.1+7b2fd3dbf2, through FilenQ.Connections.SshTunnel (ForwardedPortLocal)
+  processors:    10
+  thread pool:   minimum worker threads 10 (default)
+  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server
+
+Connections held open one after another; the first 64 bytes sent on each must come back:
+   open  first echo ms  thread pool threads
+      1              5                    5
+      2              1                    5
+      3              0                    6
+      4              0                    7
+      5              1                    7
+      6              1                    9
+      7              1                    9
+      8              1                   11
+      9              1                   11
+     10              1                   11
+     11            829                   12
+     12            502                   13
+     13           1003                   14
+     14           1003                   15
+     15           1001                   16
+     16           1003                   17
+     17           1002                   18
+     18           1002                   19
+     19           1004                   20
+     20           1002                   21
+     21           1004                   22
+     22            502                   23
+     23           1002                   24
+     24           1004                   25
+     25            501                   26
+     26            502                   27
+     27            504                   28
+     28           1003                   29
+     29            503                   30
+     30           1002                   31
+  20 of 30 connections needed 100 ms or more for the first echo; the slowest needed 1004 ms; 31 thread pool threads exist now.
+
+Tunnel state at the end: Running
+exit=0
+
+====================================================================================================
+Run 3: Tmds.Ssh, bursts, default thread pool   (arguments: --library tmds --live 0)
+====================================================================================================
+FilenQ tunnel capacity measurement
+  system:        macOS 27.3.0 (Arm64), .NET 10.0.15
+  library:       Tmds.Ssh 0.26.0+fb33d6c20f1f320ad0211713825074cf85297b50, used directly (SshClient.StartForwardAsync)
+  processors:    10
+  thread pool:   minimum worker threads 10 (default)
+  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server
+
+Bursts of simultaneous connections; each sends 16384 random bytes and must get them back:
+  burst round   total ms  succeeded  failures
+      4     1         19    4/4
+      4     2          2    4/4
+      4     3          3    4/4
+      4     4          2    4/4
+      4     5          2    4/4
+      8     1          2    8/8
+      8     2          2    8/8
+      8     3          2    8/8
+      8     4          4    8/8
+      8     5          3    8/8
+     12     1          5   12/12
+     12     2          5   12/12
+     12     3         12   12/12
+     12     4          5   12/12
+     12     5          3   12/12
+     20     1          7   20/20
+     20     2         14   20/20
+     20     3          6   20/20
+     20     4          7   20/20
+     20     5          9   20/20
+     40     1         15   40/40
+     40     2         14   40/40
+     40     3         18   40/40
+     40     4         17   40/40
+     40     5         15   40/40
+     80     1         23   80/80
+     80     2         56   80/80
+     80     3         47   80/80
+     80     4         72   80/80
+     80     5         24   80/80
+
+Summary per burst size:
+  burst  rounds with failures  connections failed  slowest round (ms)
+      4       0 of 5              0 of 20                19
+      8       0 of 5              0 of 40                 4
+     12       0 of 5              0 of 60                12
+     20       0 of 5              0 of 100               14
+     40       0 of 5              0 of 200               18
+     80       0 of 5              0 of 400               72
+
+Tunnel state at the end: Running
+exit=0
+
+====================================================================================================
+Run 4: Tmds.Ssh, 30 connections held open, default thread pool   (arguments: --library tmds --bursts none)
+====================================================================================================
+FilenQ tunnel capacity measurement
+  system:        macOS 27.3.0 (Arm64), .NET 10.0.15
+  library:       Tmds.Ssh 0.26.0+fb33d6c20f1f320ad0211713825074cf85297b50, used directly (SshClient.StartForwardAsync)
+  processors:    10
+  thread pool:   minimum worker threads 10 (default)
+  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server
+
+Connections held open one after another; the first 64 bytes sent on each must come back:
+   open  first echo ms  thread pool threads
+      1             19                    5
+      2              5                    5
+      3              1                    5
+      4              1                    5
+      5              1                    5
+      6              1                    5
+      7              1                    5
+      8              1                    5
+      9              1                    5
+     10              1                    5
+     11              1                    5
+     12              1                    5
+     13              1                    5
+     14              1                    5
+     15              1                    5
+     16              4                    5
+     17              1                    5
+     18              1                    5
+     19              1                    5
+     20              1                    5
+     21              1                    5
+     22              1                    5
+     23              1                    5
+     24              1                    5
+     25              1                    5
+     26              1                    5
+     27              1                    5
+     28              1                    5
+     29              1                    5
+     30              1                    5
+  0 of 30 connections needed 100 ms or more for the first echo; the slowest needed 19 ms; 5 thread pool threads exist now.
+
+Tunnel state at the end: Running
+exit=0
+
+====================================================================================================
+Run 5: Tmds.Ssh, larger bursts, default thread pool   (arguments: --library tmds --bursts 120,160,240 --live 0)
+====================================================================================================
+FilenQ tunnel capacity measurement
+  system:        macOS 27.3.0 (Arm64), .NET 10.0.15
+  library:       Tmds.Ssh 0.26.0+fb33d6c20f1f320ad0211713825074cf85297b50, used directly (SshClient.StartForwardAsync)
+  processors:    10
+  thread pool:   minimum worker threads 10 (default)
+  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server
+
+Bursts of simultaneous connections; each sends 16384 random bytes and must get them back:
+  burst round   total ms  succeeded  failures
+    120     1         64  120/120
+    120     2        234  120/120
+    120     3         68  120/120
+    120     4         36  120/120
+    120     5         50  120/120
+    160     1         60  160/160
+    160     2        202  160/160
+    160     3         74  160/160
+    160     4        105  160/160
+    160     5         46  160/160
+    240     1         64  240/240
+    240     2         70  240/240
+    240     3         63  240/240
+    240     4        111  240/240
+    240     5         78  240/240
+
+Summary per burst size:
+  burst  rounds with failures  connections failed  slowest round (ms)
+    120       0 of 5              0 of 600              234
+    160       0 of 5              0 of 800              202
+    240       0 of 5              0 of 1200             111
+
+Tunnel state at the end: Running
+exit=0
+
+====================================================================================================
+Run 6: Tmds.Ssh, 200 connections held open, default thread pool   (arguments: --library tmds --bursts none --live 200)
+====================================================================================================
+FilenQ tunnel capacity measurement
+  system:        macOS 27.3.0 (Arm64), .NET 10.0.15
+  library:       Tmds.Ssh 0.26.0+fb33d6c20f1f320ad0211713825074cf85297b50, used directly (SshClient.StartForwardAsync)
+  processors:    10
+  thread pool:   minimum worker threads 10 (default)
+  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server
+
+Connections held open one after another; the first 64 bytes sent on each must come back:
+   open  first echo ms  thread pool threads
+      1             11                    5
+      2              3                    5
+      3              0                    5
+      4              1                    5
+      5              0                    5
+      6              0                    5
+      7              0                    5
+      8              0                    5
+      9              0                    5
+     10              0                    5
+     11              0                    5
+     12              0                    5
+     13              0                    5
+     14              0                    5
+     15              1                    5
+     16              0                    5
+     17              0                    5
+     18              0                    5
+     19              0                    5
+     20              0                    5
+     21              0                    5
+     22              0                    5
+     23              0                    5
+     24              0                    5
+     25              0                    5
+     26              0                    5
+     27              1                    5
+     28              0                    5
+     29              0                    5
+     30              1                    5
+     31              1                    5
+     32              3                    5
+     33              0                    5
+     34              0                    5
+     35              0                    5
+     36              0                    5
+     37              0                    5
+     38              0                    5
+     39              0                    5
+     40              0                    5
+     41              0                    5
+     42              0                    5
+     43              1                    5
+     44              0                    5
+     45              0                    5
+     46              1                    5
+     47              1                    5
+     48              1                    5
+     49              1                    5
+     50              1                    5
+     51              0                    5
+     52              0                    5
+     53              0                    5
+     54              0                    5
+     55              0                    5
+     56              0                    5
+     57              0                    5
+     58              0                    5
+     59              0                    5
+     60              0                    5
+     61              0                    5
+     62              1                    5
+     63              0                    5
+     64              0                    5
+     65              1                    5
+     66              0                    5
+     67              0                    5
+     68              0                    5
+     69              0                    5
+     70              0                    5
+     71              0                    5
+     72              0                    5
+     73              0                    5
+     74              0                    5
+     75              0                    5
+     76              0                    5
+     77              0                    5
+     78              0                    5
+     79              0                    5
+     80              0                    5
+     81              0                    5
+     82              0                    5
+     83              1                    5
+     84              2                    5
+     85              0                    5
+     86              0                    5
+     87              0                    5
+     88              0                    5
+     89              0                    5
+     90              0                    5
+     91              0                    5
+     92              0                    5
+     93              0                    5
+     94              0                    5
+     95              0                    5
+     96              0                    5
+     97              0                    5
+     98              0                    5
+     99              1                    5
+    100              1                    5
+    101              0                    5
+    102              0                    5
+    103              0                    5
+    104              0                    5
+    105              0                    5
+    106              0                    5
+    107              0                    5
+    108              0                    5
+    109              0                    5
+    110              0                    5
+    111              0                    5
+    112              0                    5
+    113              0                    5
+    114              0                    5
+    115              0                    5
+    116              0                    5
+    117              0                    5
+    118              0                    5
+    119              0                    5
+    120              1                    5
+    121              0                    5
+    122              1                    5
+    123              0                    5
+    124              0                    5
+    125              1                    5
+    126              0                    5
+    127              0                    5
+    128              0                    5
+    129              0                    5
+    130              0                    5
+    131              0                    5
+    132              0                    5
+    133              0                    5
+    134              0                    5
+    135              0                    5
+    136              0                    5
+    137              0                    5
+    138              1                    5
+    139              0                    5
+    140              0                    5
+    141              0                    5
+    142              0                    5
+    143              0                    5
+    144              0                    5
+    145              1                    5
+    146              0                    5
+    147              0                    5
+    148              0                    5
+    149              0                    5
+    150              0                    5
+    151              0                    5
+    152              0                    5
+    153              0                    5
+    154              0                    5
+    155              0                    5
+    156              1                    5
+    157              0                    5
+    158              0                    5
+    159              0                    5
+    160              0                    5
+    161              0                    5
+    162              1                    5
+    163              0                    5
+    164              1                    5
+    165              0                    5
+    166              0                    5
+    167              0                    5
+    168              1                    5
+    169              0                    5
+    170              0                    5
+    171              1                    5
+    172              1                    5
+    173              1                    5
+    174              0                    5
+    175              1                    5
+    176              1                    5
+    177              1                    5
+    178              0                    5
+    179              1                    5
+    180              1                    5
+    181              1                    5
+    182              1                    5
+    183              1                    5
+    184              2                    5
+    185              1                    5
+    186              1                    5
+    187              1                    5
+    188              1                    5
+    189              1                    5
+    190              1                    5
+    191              1                    5
+    192              0                    5
+    193              0                    5
+    194              0                    5
+    195              0                    5
+    196              1                    5
+    197              0                    5
+    198              0                    5
+    199              0                    5
+    200              0                    5
+  0 of 200 connections needed 100 ms or more for the first echo; the slowest needed 11 ms; 5 thread pool threads exist now.
+
+Tunnel state at the end: Running
+exit=0
+
+====================================================================================================
+Run 7: SSH.NET, 200 connections held open, default thread pool   (arguments: --library sshnet --bursts none --live 200)
+====================================================================================================
+FilenQ tunnel capacity measurement
+  system:        macOS 27.3.0 (Arm64), .NET 10.0.15
+  library:       SSH.NET 2026.0.0.1+7b2fd3dbf2, through FilenQ.Connections.SshTunnel (ForwardedPortLocal)
+  processors:    10
+  thread pool:   minimum worker threads 10 (default)
+  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server
+
+Connections held open one after another; the first 64 bytes sent on each must come back:
+   open  first echo ms  thread pool threads
+      1              9                    5
+      2              2                    5
+      3              5                    6
+      4              3                    6
+      5              1                    7
+      6              1                    9
+      7              2                    9
+      8              1                   11
+      9              0                   11
+     10              1                   11
+     11            735                   12
+     12            501                   13
+     13            502                   14
+     14            502                   15
+     15            502                   16
+     16           1002                   17
+     17           1000                   18
+     18           1003                   19
+     19           1003                   20
+     20           1001                   21
+     21           1004                   22
+     22            999                   23
+     23            502                   24
+     24            501                   25
+     25           1003                   26
+     26            503                   27
+     27            501                   28
+     28           1000                   29
+     29           1003                   30
+     30            502                   31
+     31           1003                   32
+     32            502                   33
+     33           1000                   34
+     34            502                   35
+     35            501                   36
+     36           1000                   37
+     37            502                   38
+     38            502                   39
+     39           1004                   40
+     40            502                   41
+     41           1001                   42
+     42            501                   43
+     43            501                   44
+     44            502                   45
+     45           1002                   46
+     46            502                   47
+     47            502                   48
+     48            502                   49
+     49            502                   50
+     50           1003                   51
+     51           1001                   52
+     52            502                   53
+     53            501                   54
+     54           1003                   55
+     55           1002                   56
+     56            501                   57
+     57           1002                   58
+     58            502                   59
+     59            502                   60
+     60           1004                   61
+     61           1002                   62
+     62            502                   63
+     63            501                   64
+     64            502                   65
+     65            502                   66
+     66            502                   67
+     67            502                   68
+     68            502                   69
+     69            501                   70
+     70            502                   71
+     71            502                   72
+     72            502                   73
+     73            502                   74
+     74            502                   75
+     75           1003                   76
+     76            502                   77
+     77            502                   78
+     78            502                   79
+     79           1003                   80
+     80           1003                   81
+     81           1002                   82
+     82           1003                   83
+     83            502                   84
+     84            502                   85
+     85            502                   86
+     86            502                   87
+     87           1002                   88
+     88            502                   89
+     89           1007                   90
+     90            502                   91
+     91           1002                   92
+     92            502                   93
+     93           1003                   94
+     94            501                   95
+     95            502                   96
+     96            501                   97
+     97            502                   98
+     98            502                   99
+     99           1000                  100
+    100            501                  101
+    101            502                  102
+    102            502                  103
+    103            502                  104
+    104           1003                  105
+    105            502                  106
+    106           1003                  107
+    107            501                  108
+    108            502                  109
+    109            502                  110
+    110            502                  111
+    111            502                  112
+    112            501                  113
+    113            502                  114
+    114            502                  115
+    115           1002                  116
+    116            502                  117
+    117           1004                  118
+    118           1002                  119
+    119           1002                  120
+    120            502                  121
+    121            502                  122
+    122            502                  123
+    123            502                  124
+    124            502                  125
+    125            503                  126
+    126           1003                  127
+    127            501                  128
+    128            502                  129
+    129            502                  130
+    130           1002                  131
+    131            502                  132
+    132           1002                  133
+    133            502                  134
+    134           1008                  135
+    135            997                  136
+    136            502                  137
+    137            502                  138
+    138            502                  139
+    139           1002                  140
+    140            503                  141
+    141            502                  142
+    142            501                  143
+    143           1002                  144
+    144            502                  145
+    145           1002                  146
+    146            501                  147
+    147           1004                  148
+    148            502                  149
+    149            507                  150
+    150           1003                  151
+    151            502                  152
+    152           1003                  153
+    153            502                  154
+    154           1003                  155
+    155           1002                  156
+    156           1002                  157
+    157           1002                  158
+    158           1003                  159
+    159           1003                  160
+    160           1003                  161
+    161            502                  162
+    162            502                  163
+    163            502                  164
+    164            502                  165
+    165           1002                  166
+    166           1004                  167
+    167           1003                  168
+    168           1002                  169
+    169           1002                  170
+    170           1002                  171
+    171           1003                  172
+    172            502                  173
+    173           1003                  174
+    174           1004                  175
+    175            999                  176
+    176           1004                  177
+    177           1002                  178
+    178           1003                  179
+    179           1001                  180
+    180           1002                  181
+    181           1004                  182
+    182           1003                  183
+    183            502                  184
+    184           1003                  185
+    185           1001                  186
+    186           1004                  187
+    187           1001                  188
+    188            502                  189
+    189           1005                  190
+    190           1002                  191
+    191            501                  192
+    192            502                  193
+    193            502                  194
+    194            501                  195
+    195            502                  196
+    196            502                  197
+    197           1003                  198
+    198            502                  199
+    199           1004                  200
+    200            502                  201
+  190 of 200 connections needed 100 ms or more for the first echo; the slowest needed 1008 ms; 201 thread pool threads exist now.
+
+Tunnel state at the end: Running
+exit=0
