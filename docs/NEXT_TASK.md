@@ -36,6 +36,7 @@ Fix what the runs reveal, root cause first, never with `continue-on-error`, and 
 * What "Pageant" and filenq.app's permission editing should mean for this product (`docs/PRODUCT_SPEC.md`, section 8).
 * Whether Windows 10 must be supported, how the application is distributed, and whether a windowed RDP fallback is acceptable (`docs/PRODUCT_SPEC.md`, section 8).
 * An authorized Windows device and a synthetic RDP target for the spikes (`docs/rdp-embedding-feasibility.md`, section 4).
+* Whether FilenQ must connect to old servers and network appliances that only speak legacy SSH algorithms (`ssh-rsa` with SHA-1, Diffie-Hellman groups, CBC ciphers, PuTTY `.ppk` keys), as PuTTY and WinSCP can. The answer decides the SSH library (`docs/KNOWN_LIMITATIONS.md`, E8).
 
 ## Work the agent can do without Windows, in this order
 
@@ -43,8 +44,9 @@ Each item is small, real and testable on macOS. None changes upstream-owned file
 
 1. Read the license texts that are still unread (item L4: Npgsql, SevenZipSharp, the Windows SDK build tools); the 7-Zip, Windows App SDK, WebView2 and libgit2 texts are done.
 2. Draft the third-party notice file (item L7) from the data in `docs/LICENSING.md`: the packages that would ship, the 7-Zip license text of the official installers, the Windows Community Toolkit and PreviewHost notices. Draft only: it is checked against what a real build ships once one exists.
+3. Prepare the SSH library decision (item E8) without pretending to make it: a spike that measures `Tmds.Ssh` the same way (bursts and held-open connections against its local forward, reusing the measurement code of `filenq/spikes/FilenQ.Tunnel.Capacity`) on macOS, so that the owner's answer on legacy servers can be weighed against measured behavior. If `SSH.NET` stays, specify the host-level thread-pool setting and decide whether an own accept loop in front of its forward is worth its cost.
 
-Done since the last update: the license-header statistics are a script with tests (`scripts/ci/Get-LicenseHeaderStats.ps1`, item L5), and so is the generator for the synthetic folders of the performance
+Done since the last update: the capacity of one SSH tunnel was measured and a test that depended on it was fixed (`docs/KNOWN_LIMITATIONS.md`, D5; `docs/TEST_MATRIX.md`, "A failed run"); the license-header statistics are a script with tests (`scripts/ci/Get-LicenseHeaderStats.ps1`, item L5), and so is the generator for the synthetic folders of the performance
 baseline (`scripts/perf/New-SyntheticFixture.ps1`, `docs/PERFORMANCE_BUDGET.md`, section 2.1). The three 7-Zip DLLs were identified and compared with the official releases (`docs/LICENSING.md`, section 5, item L3). The Microsoft, WebView2, libgit2 and several MIT license texts were read in full and summarized (`docs/LICENSING.md`, sections 4 and 4.1). The 18 files with a .NET Foundation header were traced to the Windows Community Toolkit 7.x (`docs/LICENSING.md`, section 3, item L8). The 59 headerless files were traced through git history and a text search, which found one more source that the upstream notice file does not list (item L9).
 
 Deliberately **not** done yet, with the reason: a patch for the tab-host spike (milestone C1), the RDP experiment harness (steps S1 to S9) and ports of the test fixtures to Windows. All three need a Windows compile

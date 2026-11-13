@@ -1,0 +1,215 @@
+FilenQ tunnel capacity measurement: the raw output of four runs
+
+Date: 2026-11-13. Machine: macOS 27.3, Apple silicon, 10 processors, .NET 10.0.15 (runtime), SDK 10.0.404.
+Tool: filenq/spikes/FilenQ.Tunnel.Capacity, Release build of the working tree on top of commit fe3340c66 (before the tool was committed).
+  Program.cs sha256 prefix 2f2f9a475e5bb855, FilenQ.Tunnel.Capacity.csproj sha256 prefix 1cde30797df2c880.
+Command of each run: dotnet filenq/spikes/FilenQ.Tunnel.Capacity/bin/Release/net10.0/FilenQ.Tunnel.Capacity.dll <arguments>
+Each run is a separate process, so each starts with a fresh thread pool. Within the burst runs the pool is NOT reset between rounds.
+Trailing blanks were removed from the lines; nothing else was changed. The "exit=" line was added by the shell script that ran the tool.
+
+These are single samples, not statistics. A series run earlier with a throwaway version of the same measurement gave the same pattern with different numbers;
+for example, a burst of 40 with the raised minimum failed in one round of five in one series and in no round in two others.
+
+====================================================================================================
+Run 1: bursts, default thread pool   (arguments: --live 0)
+====================================================================================================
+FilenQ tunnel capacity measurement
+  system:        macOS 27.3.0 (Arm64), .NET 10.0.15
+  SSH.NET:       2026.0.0.1+7b2fd3dbf2
+  processors:    10
+  thread pool:   minimum worker threads 10 (default)
+  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server
+
+Bursts of simultaneous connections; each sends 16384 random bytes and must get them back:
+  burst round   total ms  succeeded  failures
+      4     1         11    4/4
+      4     2          3    4/4
+      4     3          5    4/4
+      4     4          2    4/4
+      4     5          2    4/4
+      8     1          3    8/8
+      8     2          3    8/8
+      8     3          3    8/8
+      8     4          6    8/8
+      8     5          3    8/8
+     12     1          5   12/12
+     12     2          9   12/12
+     12     3          7   12/12
+     12     4       1249   12/12
+     12     5          8   12/12
+     20     1         10   20/20
+     20     2          7   20/20
+     20     3       2012   20/20
+     20     4       1276   20/20
+     20     5         12   20/20
+     40     1         29   40/40
+     40     2       1736   29/40    SocketException x11
+     40     3       1076   40/40
+     40     4         25   40/40
+     40     5         13   40/40
+     80     1       1089   35/80    IOException/SocketException x45
+     80     2       1085   65/80    IOException/SocketException x15
+     80     3       2045   75/80    IOException/SocketException x5
+     80     4       1079   77/80    IOException/SocketException x3
+     80     5       2025   80/80
+
+Summary per burst size:
+  burst  rounds with failures  connections failed  slowest round (ms)
+      4       0 of 5              0 of 20                11
+      8       0 of 5              0 of 40                 6
+     12       0 of 5              0 of 60              1249
+     20       0 of 5              0 of 100             2012
+     40       1 of 5             11 of 200             1736
+     80       4 of 5             68 of 400             2045
+
+Tunnel state at the end: Running
+exit=0
+
+====================================================================================================
+Run 2: live connections, default thread pool   (arguments: --bursts none)
+====================================================================================================
+FilenQ tunnel capacity measurement
+  system:        macOS 27.3.0 (Arm64), .NET 10.0.15
+  SSH.NET:       2026.0.0.1+7b2fd3dbf2
+  processors:    10
+  thread pool:   minimum worker threads 10 (default)
+  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server
+
+Connections held open one after another; the first 64 bytes sent on each must come back:
+   open  first echo ms  thread pool threads
+      1              5                    5
+      2              1                    5
+      3              1                    5
+      4              1                    7
+      5              0                    7
+      6              0                    8
+      7              0                    9
+      8              1                   11
+      9              0                   11
+     10              0                   11
+     11            882                   12
+     12            502                   13
+     13           1003                   14
+     14           1002                   15
+     15           1005                   16
+     16           1002                   17
+     17            503                   18
+     18           1003                   19
+     19           1004                   20
+     20           1002                   21
+     21           1004                   22
+     22           1003                   23
+     23           1003                   24
+     24           1002                   25
+     25            502                   26
+     26           1002                   27
+     27           1004                   28
+     28           1004                   29
+     29           1001                   30
+     30           1001                   31
+  20 of 30 connections needed 100 ms or more for the first echo; the slowest needed 1005 ms; 31 thread pool threads exist now.
+
+Tunnel state at the end: Running
+exit=0
+
+====================================================================================================
+Run 3: bursts, minimum worker threads raised to 256   (arguments: --live 0 --min-threads 256)
+====================================================================================================
+FilenQ tunnel capacity measurement
+  system:        macOS 27.3.0 (Arm64), .NET 10.0.15
+  SSH.NET:       2026.0.0.1+7b2fd3dbf2
+  processors:    10
+  thread pool:   minimum worker threads 256 (raised with --min-threads)
+  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server
+
+Bursts of simultaneous connections; each sends 16384 random bytes and must get them back:
+  burst round   total ms  succeeded  failures
+      4     1         10    4/4
+      4     2          2    4/4
+      4     3          5    4/4
+      4     4          2    4/4
+      4     5          3    4/4
+      8     1          3    8/8
+      8     2          4    8/8
+      8     3          4    8/8
+      8     4          3    8/8
+      8     5          4    8/8
+     12     1          5   12/12
+     12     2         10   12/12
+     12     3          5   12/12
+     12     4          4   12/12
+     12     5          4   12/12
+     20     1          9   20/20
+     20     2          9   20/20
+     20     3        101   20/20
+     20     4          7   20/20
+     20     5          7   20/20
+     40     1         15   40/40
+     40     2         14   40/40
+     40     3         12   40/40
+     40     4         37   40/40
+     40     5         17   40/40
+     80     1         41   80/80
+     80     2         51   80/80
+     80     3         50   78/80    IOException/SocketException x2
+     80     4         44   78/80    SocketException x2
+     80     5         29   80/80
+
+Summary per burst size:
+  burst  rounds with failures  connections failed  slowest round (ms)
+      4       0 of 5              0 of 20                10
+      8       0 of 5              0 of 40                 4
+     12       0 of 5              0 of 60                10
+     20       0 of 5              0 of 100              101
+     40       0 of 5              0 of 200               37
+     80       2 of 5              4 of 400               51
+
+Tunnel state at the end: Running
+exit=0
+
+====================================================================================================
+Run 4: live connections, minimum worker threads raised to 256   (arguments: --bursts none --min-threads 256)
+====================================================================================================
+FilenQ tunnel capacity measurement
+  system:        macOS 27.3.0 (Arm64), .NET 10.0.15
+  SSH.NET:       2026.0.0.1+7b2fd3dbf2
+  processors:    10
+  thread pool:   minimum worker threads 256 (raised with --min-threads)
+  server:        a throwaway OpenSSH sshd on loopback; the destination is a loopback echo server
+
+Connections held open one after another; the first 64 bytes sent on each must come back:
+   open  first echo ms  thread pool threads
+      1              5                    5
+      2              1                    5
+      3              0                    5
+      4              0                    6
+      5              0                    7
+      6              0                    8
+      7              0                   10
+      8              0                   11
+      9              0                   11
+     10              0                   12
+     11              0                   13
+     12              0                   14
+     13              0                   15
+     14              0                   16
+     15              0                   17
+     16              0                   18
+     17              0                   19
+     18              0                   20
+     19              0                   21
+     20              0                   22
+     21              0                   23
+     22              0                   24
+     23              0                   25
+     24              0                   26
+     25              0                   27
+     26              0                   28
+     27              0                   30
+     28              0                   30
+     29              0                   31
+     30              0                   32
+  0 of 30 connections needed 100 ms or more for the first echo; the slowest needed 5 ms; 32 thread pool threads exist now.
+
+Tunnel state at the end: Running
+exit=0

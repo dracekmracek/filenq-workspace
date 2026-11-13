@@ -198,11 +198,14 @@ that is also where bounded results reach the UI thread.
 Shown by tests that ran on macOS against a real OpenSSH `sshd` and a real PostgreSQL 17 started per test. Counts and commands are in `docs/IMPLEMENTATION_STATUS.md`.
 None of it ran on Windows or on a CI runner.
 
-* **`FilenQ.Connections`.** `SshTunnel` (`filenq/src/FilenQ.Connections/Ssh/SshTunnel.cs:40`) is a local forward with an explicit state machine (`SshTunnelState`). It listens on **loopback by default**; any
+* **`FilenQ.Connections`.** `SshTunnel` (`filenq/src/FilenQ.Connections/Ssh/SshTunnel.cs:49`) is a local forward with an explicit state machine (`SshTunnelState`). It listens on **loopback by default**; any
   other address needs `AllowNonLoopbackLocalAddress` (`filenq/src/FilenQ.Connections/Ssh/SshTunnelOptions.cs:36-42`, `:76`). Host-key identity is the exact wire blob. `HostKeyPolicy`
   (`filenq/src/FilenQ.Connections/HostKeys/HostKeyPolicy.cs:35`) yields `Trusted`, `UnknownHost`, `KeyChanged` or `PinMismatch`. An unknown host is refused before authentication
   and works after the user trusts the shown key; a pin overrides the store; a changed key cannot be approved through and needs an explicit forget; there is no "accept all" path.
   Failures are typed (`SshTunnelFailureReason`). Cancellation, disposal and server loss are covered by tests (`SshTunnelBehaviorTests`).
+  **Capacity is a limit, not a guarantee.** SSH.NET's forward is the only forwarding API it offers; it listens with a backlog of five and holds one thread-pool thread per open connection. On the development Mac, bursts of up to eight
+  simultaneous connections were served in a few milliseconds; connections beyond the pool's minimum thread count waited about half a second each, and bursts of 40 and 80 lost connections in some rounds. A full test run failed once because of it. The numbers are in
+  `docs/KNOWN_LIMITATIONS.md`, D5, the options in `docs/TECH_STACK.md`, section 4. Not measured on Windows or Linux.
 * **`FilenQ.Sql.PostgreSql`.** `PostgreSqlSession` (`filenq/src/FilenQ.Sql.PostgreSql/PostgreSqlSession.cs:21`) verifies the certificate chain **and** the name on every connection; there is no option to weaken
   this (test `No_public_option_can_weaken_certificate_or_name_verification`). The password provider is not asked when verification fails (tests in `PostgreSqlTlsTests`). Every result is bounded
   (`QueryLimits`, `filenq/src/FilenQ.Sql.PostgreSql/QueryLimits.cs:9`). Cancelling a query, closing the tunnel, or disposing the session stops the statement on the server.

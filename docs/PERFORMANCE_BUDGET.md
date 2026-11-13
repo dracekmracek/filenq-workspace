@@ -2,8 +2,8 @@
 
 Last updated: 2026-11-13 (milestone M0, in progress).
 
-**Status: no measurement exists and no numeric target is set.** Nothing has been run on Windows, so there is no baseline, and the master prompt forbids inventing benchmark numbers: "Define quantitative targets
-only after baseline." This file defines what will be measured, how, and what a target must look like. The numbers get filled in only from recorded runs.
+**Status: no baseline measurement exists and no numeric target is set.** Nothing has been run on Windows, so there is no baseline, and the master prompt forbids inventing benchmark numbers: "Define quantitative targets
+only after baseline." This file defines what will be measured, how, and what a target must look like. The numbers get filled in only from recorded runs. The one measurement that exists is the capacity of one SSH tunnel on a Mac (section 5); it sets no target.
 
 The product requirement behind it (master prompt, section 9): the explorer must stay responsive under large directories, many tabs, large remote transfers, slow networks and database results, and when the
 admin modules are unused it should stay near the baseline's startup and idle behavior. "Near" is not a number yet.
@@ -93,6 +93,10 @@ These are properties of the code, checked by tests or review, not performance nu
 | Terminal | UI-thread stall and memory under sustained high-volume output |
 | RDP | longest UI-thread stall during a session (step S8 of `docs/rdp-embedding-feasibility.md`) |
 | Workspace | memory and start time with several tiles open compared with the explorer alone |
+| SSH tunnel | simultaneous connections served, connections lost, time to the first echo, and thread-pool threads held, with `filenq/spikes/FilenQ.Tunnel.Capacity` |
+
+The tunnel row has a first result, on macOS arm64 only: `docs/generated/tunnel-capacity-macos-arm64.txt`, summarized in `docs/KNOWN_LIMITATIONS.md`, D5. It shows that SSH.NET's forward serves up to eight simultaneous connections in
+a few milliseconds and degrades beyond the thread pool's minimum thread count. It is a sample of five rounds per size, and it says nothing about Windows.
 
 ## 6. Where results are stored
 

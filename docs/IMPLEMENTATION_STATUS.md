@@ -32,9 +32,10 @@ pushed by the owner, a Windows runner, and an authorized Windows device (`docs/N
 | MSIX packaging with an ephemeral certificate | IN PROGRESS | tested on synthetic input only |
 | Tester installer (`Install-FilenQTest.ps1`) | IN PROGRESS | logic tested on macOS; the Windows cmdlets never ran |
 | Native C++ helpers job | NOT STARTED | optional job written, never run, deliberately not packaged |
-| `FilenQ.Connections`: SSH tunnel and host-key policy | IN PROGRESS | library, 58 of 58 tests on macOS against a real `sshd`; **no UI, never built on Windows or Linux** |
+| `FilenQ.Connections`: SSH tunnel and host-key policy | IN PROGRESS | library, 58 of 58 tests on macOS against a real `sshd` at the last run; **no UI, never built on Windows or Linux**. One test turned out to depend on a capacity limit of SSH.NET's forward and now opens six connections (`docs/KNOWN_LIMITATIONS.md`, D5) |
 | `FilenQ.Sql.PostgreSql`: TLS-verified session, bounded results | IN PROGRESS | library, 48 of 48 tests on macOS against a real PostgreSQL through a real tunnel; **no UI, never built on Windows or Linux** |
 | Upstream characterization tests | IN PROGRESS | 11 of 11 on macOS (fake FTP servers and source tripwires) |
+| Tunnel capacity measurement (`filenq/spikes/FilenQ.Tunnel.Capacity`) | IN PROGRESS | a measurement tool, not a test; four runs on macOS arm64 are in `docs/generated/tunnel-capacity-macos-arm64.txt`; **never run on Windows or Linux** (it needs `sshd`); the finding it produced is open (`docs/KNOWN_LIMITATIONS.md`, D5 and E8) |
 | NativeAOT probe | IN PROGRESS | publish and warning gate passed on macOS arm64 only, for the code paths the probe reaches |
 | Script tooling: package license report, license-header statistics, documentation reference gate, CI harness | IN PROGRESS | 301 harness assertions pass on macOS; in mutation checks the harness caught every deliberately introduced defect in the package license script (5 of 5), the reference checker (8 of 8, plus the dropped default scope), the header statistics script (15 of 15) and the fixture generator (24 of 24), see `docs/TEST_MATRIX.md` |
 | Synthetic performance fixtures (`scripts/perf/New-SyntheticFixture.ps1`) | IN PROGRESS | deterministic generator and verifier for four layouts; the manifest digests are recorded in `docs/PERFORMANCE_BUDGET.md`; **never run on Windows or in Windows PowerShell 5.1**; no performance measurement exists |
@@ -51,13 +52,15 @@ None. No workflow has run on GitHub: the repository has no remote other than the
 
 The complete list with commands and counts is `docs/TEST_MATRIX.md`, section 2. In short: restore (locked), build with warnings as errors, NativeAOT publish and its warning gate, three test projects
 (58 + 48 + 11, none skipped, integration and probe required), the result gate (106 of 106 and 11 of 11 executed), lock files unchanged, the CI harness (301 assertions), the PowerShell syntax gate, `actionlint` on four workflows,
-the documentation reference gate (542 references in 18 documents, all resolving at the last run), and compile attempts of six upstream projects on macOS (three libraries compiled, the three projects that need the XAML compiler or `cswinrt.exe` could not run it).
+the documentation reference gate (571 references in 18 documents, all resolving at the last run), and compile attempts of six upstream projects on macOS (three libraries compiled, the three projects that need the XAML compiler or `cswinrt.exe` could not run it).
+**The first complete run of the library sequence at the end of the session failed**: one tunnel test, with twenty simultaneous connections, was reset (`docs/TEST_MATRIX.md`, "A failed run"). The cause was measured (a capacity limit of the SSH.NET forward, `docs/KNOWN_LIMITATIONS.md`, D5), the test now opens six connections, and the sequence then passed (58 + 48 + 11).
 
 ## Not verified
 
 * Everything about WinUI, MSIX, the installer, the explorer and the packaging scripts on Windows.
 * Every `path:line` citation in the documents was read by hand against the code; the gate only proves that the lines exist. A reading error is possible and has happened (it was caught and fixed during review).
 * The web sources behind `docs/rdp-embedding-feasibility.md` were read once on 2026-11-13; their community statements are not results.
+* How one SSH tunnel behaves under many simultaneous connections on Windows and Linux, and with real PostgreSQL traffic (`docs/KNOWN_LIMITATIONS.md`, D5). Only a Mac was measured.
 * The license texts listed in `docs/KNOWN_LIMITATIONS.md`, E7, and every legal reading in `docs/LICENSING.md` (nobody with legal training has reviewed it).
 
 ## Known limitations
@@ -68,4 +71,4 @@ the documentation reference gate (542 references in 18 documents, all resolving 
 
 Nothing has been pushed anywhere. Order, oldest first: `4cf19ddb3` (starter kit), `aae9deae8` (upstream adoption), `64668cefa` (Windows build workflow), `0aa4140f7` and `b68ae999d` (SSH tunnel, PostgreSQL),
 `eef7e4f28` and `e9e2148f4` (NativeAOT probe), `d49b587a1` (CI gates), `aeef0111e` (FilenQ libraries workflow), `668e52c3e` (upstream FTP characterization), `7765efa56` (NativeAOT rationale),
-`c327fea57` (license report and documentation reference gates), `d5d465733` (documentation set), `08c255a34` (license-header statistics), `f34f7a548` (fixture generator), then the documentation commits after it (`git log`).
+`c327fea57` (license report and documentation reference gates), `d5d465733` (documentation set), `08c255a34` (license-header statistics), `f34f7a548` (fixture generator), `843d938bf` (tunnel capacity tool, six-connection test), then the documentation commits between and after them (`git log`).
