@@ -398,6 +398,100 @@ Join-String -InputObject 'x'
         Assert-True (([System.IO.File]::ReadAllText((Join-Path $tempRoot 'trx-missing.md'))) -match 'No TRX report was produced') 'missing TRX is stated plainly, not shown as a pass'
     }
 
+    Test-Case 'TRX gate: passes only when tests really ran, and fails closed otherwise' {
+        function New-Trx {
+            param([string]$Directory, [string]$Name, [int]$Total, [int]$Executed, [int]$Passed, [int]$Failed = 0, [int]$NotExecuted = 0)
+            New-Item -ItemType Directory -Force -Path $Directory | Out-Null
+            $xml = ('<?xml version="1.0" encoding="UTF-8"?><TestRun id="x" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010"><ResultSummary outcome="Completed"><Counters total="{0}" executed="{1}" passed="{2}" failed="{3}" error="0" timeout="0" aborted="0" inconclusive="0" notExecuted="{4}" /></ResultSummary></TestRun>' -f $Total, $Executed, $Passed, $Failed, $NotExecuted)
+            [System.IO.File]::WriteAllText((Join-Path $Directory $Name), $xml)
+        }
+        function Invoke-Gate {
+            param([string]$Directory, [string[]]$Extra = @())
+            $summaryFile = Join-Path $tempRoot ('gate-' + [Guid]::NewGuid().ToString('N') + '.md')
+            $env:GITHUB_STEP_SUMMARY = $summaryFile
+            try { $run = Invoke-ScriptProcess -ScriptPath (Join-Path $CiDirectory 'Assert-TrxResults.ps1') -Arguments (@('-ResultsDirectory', $Directory, '-Title', 'Gate') + $Extra) }
+            finally { Remove-Item Env:GITHUB_STEP_SUMMARY -ErrorAction SilentlyContinue }
+            $summaryText = ''
+            if (Test-Path -LiteralPath $summaryFile) { $summaryText = [System.IO.File]::ReadAllText($summaryFile) }
+            [pscustomobject]@{ ExitCode = $run.ExitCode; Output = $run.Output; Summary = $summaryText }
+        }
+
+        $clean = Join-Path $tempRoot 'gate-clean'
+        New-Trx $clean 'a.trx' 10 10 10
+        $result = Invoke-Gate $clean
+        Assert-Equal 0 $result.ExitCode 'a clean report passes'
+        Assert-True ($result.Summary -match '\| \*\*All reports\*\* \| \| \*\*10\*\* \| \*\*10\*\* \| \| \*\*0\*\* \|') 'the real totals are shown'
+        Assert-True ($result.Summary -notmatch 'were not executed') 'no not-executed note when nothing was skipped'
+
+        $skipped = Join-Path $tempRoot 'gate-skipped'
+        New-Trx $skipped 'a.trx' 10 6 6 0 4
+        $result = Invoke-Gate $skipped @('-NotExecutedExplanation', 'Fixtures are not ported.')
+        Assert-Equal 0 $result.ExitCode 'skipped tests are allowed when the job says so'
+        Assert-True ($result.Summary -match '4 test\(s\) were not executed\.\*\* Fixtures are not ported\.') 'skipped tests are named in the summary with the explanation, so green is not mistaken for full coverage'
+
+        $result = Invoke-Gate $skipped @('-FailOnNotExecuted')
+        Assert-Equal 1 $result.ExitCode 'skipped tests fail the job when every test must run'
+        Assert-True ($result.Output -match '4 test\(s\) were not executed') 'the failure names the skipped count'
+
+        $nothingRan = Join-Path $tempRoot 'gate-nothing-ran'
+        New-Trx $nothingRan 'a.trx' 4 0 0 0 4
+        $result = Invoke-Gate $nothingRan @('-NotExecutedExplanation', 'whatever')
+        Assert-Equal 1 $result.ExitCode 'a run that executed nothing fails even when skipping is allowed'
+        Assert-True ($result.Output -match 'executed no tests') 'the failure says that nothing ran'
+
+        $failedDir = Join-Path $tempRoot 'gate-failed'
+        New-Trx $failedDir 'a.trx' 10 10 9 1
+        $result = Invoke-Gate $failedDir
+        Assert-Equal 1 $result.ExitCode 'a failed test fails the gate even if the runner exit code was ignored'
+
+        $result = Invoke-Gate (Join-Path $tempRoot 'gate-does-not-exist')
+        Assert-Equal 1 $result.ExitCode 'no report means no evidence, so the gate fails'
+        Assert-True ($result.Output -match 'No TRX report was found') 'the missing report is stated plainly'
+
+        $mixed = Join-Path $tempRoot 'gate-mixed'
+        New-Trx $mixed 'a.trx' 10 10 10
+        New-Trx $mixed 'b.trx' 5 3 3 0 2
+        $result = Invoke-Gate $mixed @('-FailOnNotExecuted')
+        Assert-Equal 1 $result.ExitCode 'one report with skipped tests fails the whole gate'
+        Assert-True ($result.Output -match '2 test\(s\) were not executed') 'skipped counts are summed over all reports'
+
+        $broken = Join-Path $tempRoot 'gate-broken'
+        New-Item -ItemType Directory -Force -Path $broken | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $broken 'a.trx'), '<TestRun><oops')
+        $result = Invoke-Gate $broken
+        Assert-Equal 1 $result.ExitCode 'an unreadable report fails the gate'
+        Assert-True ($result.Output -match 'not valid XML') 'the unreadable report is named'
+    }
+
+    Test-Case 'AOT warning gate: fails on IL warnings and on a log that proves no native compilation happened' {
+        function Invoke-AotGate {
+            param([string]$LogText, [switch]$NoFile)
+            $logPath = Join-Path $tempRoot ('aot-' + [Guid]::NewGuid().ToString('N') + '.log')
+            if (-not $NoFile) { [System.IO.File]::WriteAllText($logPath, $LogText) }
+            $run = Invoke-ScriptProcess -ScriptPath (Join-Path $CiDirectory 'Assert-NoAotWarnings.ps1') -Arguments @('-LogPath', $logPath)
+            [pscustomobject]@{ ExitCode = $run.ExitCode; Output = $run.Output }
+        }
+
+        # Shapes taken from real publish logs: ILC progress, benign C++ linker notes (not AOT analysis), and real IL warnings.
+        $progress = "  Determining projects to restore...`n  Generating native code`n"
+        $benign = "EXEC : warning : /var/folders/x/clang/ModuleCache/y.pcm: No such file or directory [/repo/p.csproj]`n  note: while processing /var/folders/x/clang/ModuleCache/y.pcm`n"
+        $warnings = "ILC : Trim analysis warning IL2080: Some.Type.Method(Type): 'this' argument does not satisfy 'DynamicallyAccessedMemberTypes.PublicFields'`nILC : AOT analysis warning IL3050: Some.Type.Other(): Using member 'X' which has 'RequiresDynamicCodeAttribute'`nILC : Trim analysis warning IL2080: Some.Type.Third(Type): 'this' argument does not satisfy`n"
+
+        $result = Invoke-AotGate ($progress + $benign)
+        Assert-Equal 0 $result.ExitCode 'a log with native compilation and only benign linker notes passes'
+
+        $result = Invoke-AotGate ($progress + $benign + $warnings)
+        Assert-Equal 1 $result.ExitCode 'IL warnings fail the gate'
+        Assert-True ($result.Output -match '3 trim/AOT analysis warning\(s\): IL2080 x2, IL3050 x1') 'the failure counts warnings per code'
+
+        $result = Invoke-AotGate ($benign)
+        Assert-Equal 1 $result.ExitCode 'a log without ILC progress fails: no warnings would mean nothing'
+        Assert-True ($result.Output -match 'native compiler did not run') 'the failure says why'
+
+        $result = Invoke-AotGate '' -NoFile
+        Assert-Equal 1 $result.ExitCode 'a missing log fails'
+    }
+
     Test-Case 'Windows-only scripts refuse to run elsewhere (and say why)' {
         if ($env:OS -eq 'Windows_NT') { Write-Host '    (running on Windows; skipped)'; return }
         $result = Invoke-ScriptProcess -ScriptPath (Join-Path $CiDirectory 'New-EphemeralSigningCert.ps1') -Arguments @('-PfxPath', (Join-Path $tempRoot 'x.pfx'), '-CerPath', (Join-Path $tempRoot 'x.cer'))

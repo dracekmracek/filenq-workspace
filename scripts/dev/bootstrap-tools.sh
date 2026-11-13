@@ -9,16 +9,18 @@
 #   .tools/dotnet/dotnet     .NET SDK  - build/test the cross-platform FilenQ projects
 #   .tools/pwsh/pwsh         PowerShell 7 - parse-check and run the CI helper scripts
 #   .tools/bin/actionlint    GitHub Actions workflow linter
+#   .tools/bin/shellcheck    shell linter; actionlint runs it on `run:` scripts when it is on PATH, and silently skips it when it is not
 #
 # The WinUI app itself (Files.App), the MSIX packaging and the C++ projects can NOT be
 # built on macOS/Linux; they build only on Windows (see docs/WINDOWS_BUILD_AND_TEST.md).
 #
-# Usage:  scripts/dev/bootstrap-tools.sh [all|dotnet|pwsh|actionlint]
+# Usage:  scripts/dev/bootstrap-tools.sh [all|dotnet|pwsh|actionlint|shellcheck]
 # Then:   source scripts/dev/env.sh
 
 set -euo pipefail
 
 ACTIONLINT_VERSION="1.7.12"
+SHELLCHECK_VERSION="0.11.0"
 PWSH_VERSION="7.7.0"
 DOTNET_SDK_VERSION="10.0.404"
 
@@ -28,14 +30,16 @@ DOWNLOADS="$TOOLS/.downloads"
 
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)
-    ACTIONLINT_PLAT="darwin_arm64"; PWSH_PLAT="osx-arm64"; DOTNET_PLAT="osx-arm64"
+    ACTIONLINT_PLAT="darwin_arm64"; PWSH_PLAT="osx-arm64"; DOTNET_PLAT="osx-arm64"; SHELLCHECK_PLAT="darwin.aarch64"
     ACTIONLINT_SHA256="aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f"
+    SHELLCHECK_SHA256="56affdd8de5527894dca6dc3d7e0a99a873b0f004d7aabc30ae407d3f48b0a79"
     PWSH_SHA256="76449f078f30193fce9cdf6610b77fda14f4224cafcbdf230245ec0dab9ef10d"
     DOTNET_SHA512="1c9a13f625d0c08f08ef5a53597bababe3d2473527e98db2199210940c69dd5fc599a39a4d7c30ebf297ca2334a81b2f64b9bf05ff99585de9af4a5d85215e96"
     ;;
   Linux-x86_64)
-    ACTIONLINT_PLAT="linux_amd64"; PWSH_PLAT="linux-x64"; DOTNET_PLAT="linux-x64"
+    ACTIONLINT_PLAT="linux_amd64"; PWSH_PLAT="linux-x64"; DOTNET_PLAT="linux-x64"; SHELLCHECK_PLAT="linux.x86_64"
     ACTIONLINT_SHA256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+    SHELLCHECK_SHA256="8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198"
     PWSH_SHA256="c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb"
     DOTNET_SHA512="577d0eb17fec33d029104c5c63a1ab0accc3e28776274abef2218dbac5af18d2109b5406d26b31d76f5c245215e3ba0926a94c20246c672c41847c9e1eb1dc50"
     ;;
@@ -80,6 +84,19 @@ install_actionlint() {
   echo "actionlint-$ACTIONLINT_VERSION" > "$dir/.installed-version"
 }
 
+install_shellcheck() {
+  local dir="$TOOLS/bin" archive="$DOWNLOADS/shellcheck-v${SHELLCHECK_VERSION}.${SHELLCHECK_PLAT}.tar.xz"
+  # actionlint shares this directory and its marker file, so shellcheck keeps a marker of its own.
+  if [ -x "$dir/shellcheck" ] && [ "$(cat "$dir/.installed-shellcheck-version" 2>/dev/null || true)" = "shellcheck-$SHELLCHECK_VERSION" ]; then echo "shellcheck $SHELLCHECK_VERSION already installed"; return; fi
+  echo "Installing shellcheck $SHELLCHECK_VERSION"
+  # The digest comes from the GitHub release API (asset "digest" field), not from the downloaded file.
+  download_verified "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.${SHELLCHECK_PLAT}.tar.xz" "$archive" sha256 "$SHELLCHECK_SHA256"
+  mkdir -p "$dir"
+  tar -xJf "$archive" -C "$dir" --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+  chmod +x "$dir/shellcheck"
+  echo "shellcheck-$SHELLCHECK_VERSION" > "$dir/.installed-shellcheck-version"
+}
+
 install_pwsh() {
   local dir="$TOOLS/pwsh" archive="$DOWNLOADS/powershell-${PWSH_VERSION}-${PWSH_PLAT}.tar.gz"
   if is_installed "$dir" "pwsh-$PWSH_VERSION" && [ -x "$dir/pwsh" ]; then echo "PowerShell $PWSH_VERSION already installed"; return; fi
@@ -104,11 +121,12 @@ install_dotnet() {
 target="${1:-all}"
 mkdir -p "$TOOLS"
 case "$target" in
-  all)        install_actionlint; install_pwsh; install_dotnet ;;
+  all)        install_actionlint; install_shellcheck; install_pwsh; install_dotnet ;;
   actionlint) install_actionlint ;;
+  shellcheck) install_shellcheck ;;
   pwsh)       install_pwsh ;;
   dotnet)     install_dotnet ;;
-  *) echo "Usage: $0 [all|dotnet|pwsh|actionlint]" >&2; exit 2 ;;
+  *) echo "Usage: $0 [all|dotnet|pwsh|actionlint|shellcheck]" >&2; exit 2 ;;
 esac
 
 echo
