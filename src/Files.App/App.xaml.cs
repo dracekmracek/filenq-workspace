@@ -196,6 +196,9 @@ namespace Files.App
 
 				await telemetryInitialization;
 				await AppLifecycleHelper.InitializeAppComponentsAsync();
+
+				// FilenQ: changes to files of servers that an earlier run could not send are offered to be sent. See UPSTREAM.md.
+				_ = Workspace.Remote.RemoteEditService.RecoverAsync();
 			}
 		}
 

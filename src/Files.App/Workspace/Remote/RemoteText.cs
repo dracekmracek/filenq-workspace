@@ -142,6 +142,60 @@ namespace Files.App.Workspace.Remote
 
 		public static string EditsMayBeKeptMessage => "Some files from servers may have changes that were not sent before the application ended. Changes that were not sent are kept in {0}.";
 
+		public static string UnsentTitle => "Changes that were not sent";
+
+		/// <summary>A format: {0} is the name of the file and {1} the server.</summary>
+		public static string UnsentIntro => "{0} has changes that were not sent to {1} before the application ended. They are safe in a copy on this computer.";
+
+		public static string UnsentServerLabel => "Server";
+
+		public static string UnsentFileLabel => "File on the server";
+
+		public static string UnsentOpenedLabel => "Opened here";
+
+		public static string UnsentCopyLabel => "Copy on this computer";
+
+		/// <summary>A format: {0} is the size in bytes and {1} the time of the last change.</summary>
+		public static string UnsentCopyValue => "{0:N0} bytes, changed {1}";
+
+		public static string UnsentSendNow => "Send the changes now";
+
+		public static string UnsentDiscard => "Discard the changes";
+
+		public static string UnsentDecideLater => "Decide later";
+
+		public static string UnsentDiscardTitle => "Discard the changes?";
+
+		/// <summary>A format: {0} is the name of the file.</summary>
+		public static string UnsentDiscardMessage => "The changes to {0} exist only in the copy on this computer. If you discard them, they are gone for good. The file on the server is not touched.";
+
+		public static string UnsentDiscardConfirm => "Discard the changes";
+
+		public static string UnsentDiscardKeep => "Keep the changes";
+
+		public static string UnsentDiscardFailedTitle => "The copy could not be removed";
+
+		/// <summary>A format: {0} is the name of the file and {1} the folder of the copy.</summary>
+		public static string UnsentDiscardFailedMessage => "The copy of {0} could not be removed completely, because a program is using it. It is in {1}.";
+
+		public static string UnsentUnknownServerTitle => "Changes that cannot be sent";
+
+		/// <summary>A format: {0} is the name of the file and {1} the folder of the copy.</summary>
+		public static string UnsentUnknownServerMessage => "{0} has changes that were not sent, but the server that the file came from is not known any more: its host may have been removed from the saved hosts. The changes are kept in {1}.";
+
+		public static string UnsentNotTakenUpTitle => "The changes could not be taken up";
+
+		/// <summary>A format: {0} is the name of the file and {1} the folder of the copy.</summary>
+		public static string UnsentNotTakenUpMessage => "The changes to {0} that were not sent could not be taken up now. They stay in {1}, and you are asked again the next time the application starts.";
+
+		/// <summary>A format: {0} is the number of files and {1} the folder that holds them.</summary>
+		public static string UnsentMoreMessage => "{0} more file(s) from servers have changes that were not sent. They are kept in {1}, and you are asked about them the next time the application starts.";
+
+		public static string LeftoverUnreadableTitle => "A working folder cannot be used";
+
+		/// <summary>A format: {0} is the number of folders, {1} the folder that holds them and {2} why the first of them cannot be used.</summary>
+		public static string LeftoverUnreadableMessage => "{0} folder(s) in {1} were left by an earlier run of the application, but cannot be read or trusted. They were not changed or removed. The first: {2}";
+
 		public static string DestinationNotSupported => "A file from a server cannot be copied to this kind of folder.";
 
 		public static string CopyNotCreated => "The copy could not be created.";

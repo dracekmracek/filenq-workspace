@@ -37,6 +37,14 @@ namespace Files.App.Workspace.Remote
 		/// <summary>How long the end of the process waits for the host to remove the working copies that have no changes.</summary>
 		private static readonly TimeSpan CleanUpTimeout = TimeSpan.FromSeconds(3);
 
+		/// <summary>How long after the start the application waits before it looks at what an earlier run left behind: the window and the shell come first.</summary>
+		private static readonly TimeSpan RecoveryDelay = TimeSpan.FromSeconds(3);
+
+		/// <summary>The most files with changes that were not sent that are asked about at one start; the others are asked about at the next.</summary>
+		private const int MaxQuestions = 5;
+
+		private static int recoveryStarted;
+
 		private static readonly Lazy<RemoteEditHost> Shared = new(Create, LazyThreadSafetyMode.ExecutionAndPublication);
 
 		/// <summary>The edits that the person was told were saved: a notice for every save of a file would be one for every Ctrl+S.</summary>
@@ -143,6 +151,213 @@ namespace Files.App.Workspace.Remote
 				App.Logger.LogWarning(ex, "The changes of remote files could not be sent before the application ended.");
 			}
 		}
+
+		/// <summary>
+		/// Sees to the working copies that an earlier run of the application left behind (it crashed, or ended while a save could not be made). Changes that were not sent are
+		/// offered to be sent and are never thrown away unless the person says so twice; a copy without changes that a program may still have open is taken up again, so that
+		/// what the program saves into it is sent; a folder that holds nothing of value is removed. Called once, a moment after the start. Nothing here throws.
+		/// </summary>
+		public static async Task RecoverAsync()
+		{
+			if (Interlocked.Exchange(ref recoveryStarted, 1) is 1)
+				return;
+
+			try
+			{
+				await Task.Delay(RecoveryDelay);
+
+				var leftovers = await RemoteEditRecovery.FindAsync(WorkFolder, CancellationToken.None);
+				var unsent = new List<RemoteEditLeftover>();
+				var unreadable = new List<RemoteEditLeftover>();
+
+				foreach (var leftover in leftovers)
+				{
+					switch (leftover.Kind)
+					{
+						case RemoteEditLeftoverKind.Unchanged:
+							await TakeUpUnchangedAsync(leftover);
+
+							break;
+
+						case RemoteEditLeftoverKind.CopyMissing:
+						case RemoteEditLeftoverKind.Unfinished:
+							// Nothing of value is in them, and nobody holds them.
+							_ = await RemoteEditRecovery.DiscardAsync(leftover, WorkFolder, cancellationToken: CancellationToken.None);
+
+							break;
+
+						case RemoteEditLeftoverKind.Unsent:
+							unsent.Add(leftover);
+
+							break;
+
+						case RemoteEditLeftoverKind.Unreadable:
+							unreadable.Add(leftover);
+
+							break;
+					}
+				}
+
+				if (unreadable.Count > 0)
+				{
+					App.Logger.LogWarning("{Count} working folders of remote files cannot be read or trusted: {Problem}", unreadable.Count, unreadable[0].Problem);
+
+					await RemoteInteraction.Instance.TellAsync(
+						RemoteText.LeftoverUnreadableTitle,
+						string.Format(CultureInfo.CurrentCulture, RemoteText.LeftoverUnreadableMessage, unreadable.Count, WorkFolder, unreadable[0].Problem),
+						CancellationToken.None);
+				}
+
+				await OfferUnsentAsync(unsent);
+			}
+			catch (Exception ex)
+			{
+				App.Logger.LogWarning(ex, "The working copies that an earlier run of the application left behind could not be looked at.");
+			}
+		}
+
+		/// <summary>
+		/// A copy that is what the server has: taken up again when its login is known, so that a program that was open before the application ended can still save into it;
+		/// else removed. Removing looks at the folder again and does not remove what has changed or cannot be read since.
+		/// </summary>
+		private static async Task TakeUpUnchangedAsync(RemoteEditLeftover leftover)
+		{
+			try
+			{
+				if (await ResolveLoginAsync(leftover) is { } target)
+					_ = await Shared.Value.RecoverAsync(leftover, target, CancellationToken.None);
+				else
+					_ = await RemoteEditRecovery.DiscardAsync(leftover, WorkFolder, cancellationToken: CancellationToken.None);
+			}
+			catch (RemoteEditException ex) when (ex.Reason is RemoteEditFailure.AlreadyOpen or RemoteEditFailure.FolderInUse)
+			{
+				// The file is open in this run already, or another run has the folder: it is theirs.
+				App.Logger.LogInformation("A working copy of a file of a server that had no changes is in use already.");
+			}
+			catch (Exception ex)
+			{
+				App.Logger.LogInformation(ex, "A working copy of a file of a server that had no changes could not be taken up again.");
+
+				try
+				{
+					_ = await RemoteEditRecovery.DiscardAsync(leftover, WorkFolder, cancellationToken: CancellationToken.None);
+				}
+				catch (Exception removing)
+				{
+					App.Logger.LogInformation(removing, "A working copy of a file of a server that had no changes could not be removed.");
+				}
+			}
+		}
+
+		/// <summary>Asks about the files with changes that were not sent, one after the other; a few at a time, so that a long list is not a wall of questions.</summary>
+		private static async Task OfferUnsentAsync(List<RemoteEditLeftover> unsent)
+		{
+			for (var index = 0; index < unsent.Count; index++)
+			{
+				if (index == MaxQuestions)
+				{
+					await RemoteInteraction.Instance.TellAsync(
+						RemoteText.UnsentTitle,
+						string.Format(CultureInfo.CurrentCulture, RemoteText.UnsentMoreMessage, unsent.Count - index, WorkFolder),
+						CancellationToken.None);
+
+					return;
+				}
+
+				await OfferAsync(unsent[index]);
+			}
+		}
+
+		private static async Task OfferAsync(RemoteEditLeftover leftover)
+		{
+			var name = SftpPath.GetName(leftover.RemotePath ?? string.Empty);
+
+			try
+			{
+				if (await ResolveLoginAsync(leftover) is not { } target)
+				{
+					// Not sent to a server that is guessed: the folder stays, and the person is told where it is.
+					await RemoteInteraction.Instance.TellAsync(
+						RemoteText.UnsentUnknownServerTitle,
+						string.Format(CultureInfo.CurrentCulture, RemoteText.UnsentUnknownServerMessage, name, leftover.Folder),
+						CancellationToken.None);
+
+					return;
+				}
+
+				switch (await RemoteInteraction.Instance.AskUnsentAsync(leftover, target.DisplayName, CancellationToken.None))
+				{
+					case RemoteUnsentChoice.SendNow:
+						await SendAsync(leftover, target, name);
+
+						break;
+
+					case RemoteUnsentChoice.Discard:
+						if (await RemoteInteraction.Instance.ConfirmDiscardAsync(name, CancellationToken.None)
+							&& !await RemoteEditRecovery.DiscardAsync(leftover, WorkFolder, discardChanges: true, CancellationToken.None))
+						{
+							await RemoteInteraction.Instance.TellAsync(
+								RemoteText.UnsentDiscardFailedTitle,
+								string.Format(CultureInfo.CurrentCulture, RemoteText.UnsentDiscardFailedMessage, name, leftover.Folder),
+								CancellationToken.None);
+						}
+
+						break;
+				}
+			}
+			catch (OperationCanceledException)
+			{
+				// The window is closing: the question comes back at the next start.
+			}
+			catch (Exception ex)
+			{
+				App.Logger.LogWarning(ex, "Changes to a file of a server that were not sent could not be offered.");
+			}
+		}
+
+		/// <summary>
+		/// Takes the changes up as an edit again and sends them. That the changes are on the server, that they are not because the server is away, and that the file was
+		/// changed there meanwhile is told by the events of the host, as for any edit.
+		/// </summary>
+		private static async Task SendAsync(RemoteEditLeftover leftover, RemoteTarget target, string name)
+		{
+			RemoteEdit edit;
+
+			try
+			{
+				edit = await Shared.Value.RecoverAsync(leftover, target, CancellationToken.None);
+			}
+			catch (Exception ex) when (ex is RemoteEditException or ArgumentException)
+			{
+				App.Logger.LogWarning(ex, "Changes to a file of a server that were not sent could not be taken up.");
+
+				await RemoteInteraction.Instance.TellAsync(
+					RemoteText.UnsentNotTakenUpTitle,
+					string.Format(CultureInfo.CurrentCulture, RemoteText.UnsentNotTakenUpMessage, name, leftover.Folder),
+					CancellationToken.None);
+
+				return;
+			}
+
+			try
+			{
+				_ = await edit.SaveAsync(CancellationToken.None);
+			}
+			catch (OperationCanceledException)
+			{
+				// A question of the connection was declined: the changes stay, and they are sent again by themselves.
+			}
+			catch (Exception ex) when (ex is RemoteConnectionException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
+			{
+				App.Logger.LogWarning(ex, "Changes to a file of a server that an earlier run did not send could not be sent now either.");
+			}
+		}
+
+		/// <summary>The login that the note of a working folder names, or <see langword="null"/> when it names none (it is empty, or is no address).</summary>
+		private static async Task<RemoteTarget?> ResolveLoginAsync(RemoteEditLeftover leftover)
+			=> leftover.Context is { Length: > 0 } context && SftpUrl.TryParse(context, out var address, out _)
+				? await RemoteSessionService.ResolveAsync(address, CancellationToken.None)
+				: null;
 
 		private static RemoteEditHost Create()
 		{

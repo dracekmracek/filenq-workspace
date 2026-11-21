@@ -23,6 +23,19 @@ namespace Files.App.Workspace.Remote
 		ReplaceServers,
 	}
 
+	/// <summary>What the person decided about changes that an earlier run of the application could not send to the server.</summary>
+	internal enum RemoteUnsentChoice
+	{
+		/// <summary>Nothing was decided: the changes stay where they are, and the question comes back the next time the application starts.</summary>
+		DecideLater,
+
+		/// <summary>The changes are sent to the server now (a file that somebody else changed meanwhile is a conflict, and is asked about as usual).</summary>
+		SendNow,
+
+		/// <summary>The changes are thrown away. Only after a second question has been answered.</summary>
+		Discard,
+	}
+
 	/// <summary>
 	/// What a connection needs from the person: the dialogs that ask whether to trust a server, which account to use, and for a password or the passphrase
 	/// of a key. Every dialog says which server it is about, because several connections can ask at the same time; they are shown one after the other.
@@ -170,6 +183,30 @@ namespace Files.App.Workspace.Remote
 			};
 		}
 
+		/// <summary>
+		/// Asks what to do with changes to a file of a server that an earlier run of the application did not send. <paramref name="serverName"/> is the login that the file
+		/// belongs to. Closing the dialog decides nothing: the changes are asked about again at the next start.
+		/// </summary>
+		public async Task<RemoteUnsentChoice> AskUnsentAsync(RemoteEditLeftover leftover, string serverName, CancellationToken cancellationToken)
+		{
+			var (result, _) = await AskAsync(() => BuildUnsent(leftover, serverName), cancellationToken);
+
+			return result switch
+			{
+				ContentDialogResult.Primary => RemoteUnsentChoice.SendNow,
+				ContentDialogResult.Secondary => RemoteUnsentChoice.Discard,
+				_ => RemoteUnsentChoice.DecideLater,
+			};
+		}
+
+		/// <summary>The second question before changes that exist nowhere else are thrown away. Only an explicit answer says yes.</summary>
+		public async Task<bool> ConfirmDiscardAsync(string fileName, CancellationToken cancellationToken)
+		{
+			var (result, _) = await AskAsync(() => BuildDiscard(fileName), cancellationToken);
+
+			return result == ContentDialogResult.Primary;
+		}
+
 		private async Task<(ContentDialogResult Result, string? Answer)> AskAsync(Func<Question> build, CancellationToken cancellationToken)
 		{
 			await gate.WaitAsync(cancellationToken);
@@ -308,6 +345,45 @@ namespace Files.App.Workspace.Remote
 				DefaultButton = ContentDialogButton.Close,
 			});
 		}
+
+		private static Question BuildUnsent(RemoteEditLeftover leftover, string serverName)
+		{
+			var remotePath = leftover.RemotePath ?? string.Empty;
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, RemoteText.UnsentIntro, SftpPath.GetName(remotePath), serverName)));
+			panel.Children.Add(Field(RemoteText.UnsentServerLabel, serverName));
+			panel.Children.Add(Field(RemoteText.UnsentFileLabel, remotePath));
+
+			if (leftover.OpenedUtc is { } opened)
+				panel.Children.Add(Field(RemoteText.UnsentOpenedLabel, opened.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)));
+
+			if (leftover.Length is { } length && leftover.ModifiedUtc is { } modified)
+				panel.Children.Add(Field(RemoteText.UnsentCopyLabel, string.Format(CultureInfo.CurrentCulture, RemoteText.UnsentCopyValue, length, modified.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))));
+
+			return new Question(new ContentDialog
+			{
+				Title = RemoteText.UnsentTitle,
+				Content = panel,
+				PrimaryButtonText = RemoteText.UnsentSendNow,
+				SecondaryButtonText = RemoteText.UnsentDiscard,
+				CloseButtonText = RemoteText.UnsentDecideLater,
+
+				// Sending changes to a server and throwing them away are both decisions, so Enter must make neither.
+				DefaultButton = ContentDialogButton.Close,
+			});
+		}
+
+		private static Question BuildDiscard(string fileName)
+			=> new(new ContentDialog
+			{
+				Title = RemoteText.UnsentDiscardTitle,
+				Content = Text(string.Format(CultureInfo.CurrentCulture, RemoteText.UnsentDiscardMessage, fileName)),
+				PrimaryButtonText = RemoteText.UnsentDiscardConfirm,
+				CloseButtonText = RemoteText.UnsentDiscardKeep,
+
+				// The changes exist nowhere else, so Enter keeps them.
+				DefaultButton = ContentDialogButton.Close,
+			});
 
 		private static Question BuildUserName(UserNamePrompt prompt)
 		{
