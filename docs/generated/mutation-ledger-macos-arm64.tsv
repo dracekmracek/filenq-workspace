@@ -331,13 +331,21 @@ RemoteConnector.cs	user-name-not-passed-to-connection	killed			UserName = userNa
 RemoteConnector.cs	user-name-not-trimmed	killed			string trimmed = answer.Trim(); => string trimmed = answer;
 RemoteConnector.cs	user-name-prompt-profile-name-dropped	killed			new UserNamePrompt(plan.Address, plan.ProfileName) => new UserNamePrompt(plan.Address, null)
 RemoteConnector.cs	user-name-question-declined-is-an-error	killed			throw new OperationCanceledException("The question for the user name was canceled."); => throw Failure(RemoteFailureReason.InvalidProfile, "No usable user name was given.", plan.Address);
+RemoteCopy.cs	copy-download-raw	killed			long.MaxValue, progress is null ? null : new LegProgress(progress, secondLeg: false), cancellationToken) => long.MaxValue, progress, cancellationToken)
+RemoteCopy.cs	copy-download-unreported	killed			long.MaxValue, progress is null ? null : new LegProgress(progress, secondLeg: false), cancellationToken) => long.MaxValue, null, cancellationToken)
 RemoteCopy.cs	copy-early-refusal-removed	killed			if (collision is RemoteCollision.FailIfExists) _ = await RemoteNaming.ResolveAsync(destination, destinationFol => (removed)
 RemoteCopy.cs	copy-time-not-kept	killed			destinationFolder, desiredName, collision, preserveModifiedTime: true, => destinationFolder, desiredName, collision, preserveModifiedTime: false,
+RemoteCopy.cs	copy-upload-unreported	killed			preserveModifiedTime: true, progress is null ? null : new LegProgress(progress, secondLeg: true), cancellation => preserveModifiedTime: true, null, cancellationToken)
 RemoteCopy.cs	dl-fail-if-exists-left-to-library	killed			case RemoteCollision.FailIfExists: throw AlreadyExists(); => case RemoteCollision.FailIfExists: break;
 RemoteCopy.cs	dl-name-not-mapped	killed			string name = LocalFileName.Map(desiredName).Name; => string name = desiredName;
 RemoteCopy.cs	dl-open-if-exists-downloads	killed			case RemoteCollision.OpenIfExists when File.Exists(target): return target; => (removed)
 RemoteCopy.cs	dl-replace-not-allowed	killed			new SftpDownloadOptions { Overwrite = collision is RemoteCollision.ReplaceExisting }, => new SftpDownloadOptions { Overwrite = false },
 RemoteCopy.cs	dl-unique-name-not-made	killed			target = Path.Combine(folder, LocalFileName.MakeUnique(name, candidate => Exists(Path.Combine(folder, candidat => (removed)
+RemoteCopy.cs	leg-legs-swapped	killed			secondLeg ? Saturated(size, value.BytesTransferred) : value.BytesTransferred => !secondLeg ? Saturated(size, value.BytesTransferred) : value.BytesTransferred
+RemoteCopy.cs	leg-second-without-offset	killed			secondLeg ? Saturated(size, value.BytesTransferred) : value.BytesTransferred => secondLeg ? value.BytesTransferred : value.BytesTransferred
+RemoteCopy.cs	leg-sum-wraps	killed			first > long.MaxValue - second ? long.MaxValue : first + second; => first + second;
+RemoteCopy.cs	leg-total-not-doubled	killed			Saturated(size, size))); => size));
+RemoteCopy.cs	leg-unknown-size-dropped	killed			inner.Report(value); return; => return;
 RemoteCopy.cs	openread-copy-kept-after-async-close	withdrawn	withdrawn	The override it changed was redundant and was removed.	await base.DisposeAsync().ConfigureAwait(false); owner.Dispose(); => await base.DisposeAsync().ConfigureAwait(false);
 RemoteCopy.cs	openread-copy-kept-after-close	killed			base.Dispose(disposing); if (disposing) owner.Dispose(); => base.Dispose(disposing);
 RemoteCopy.cs	openread-stream-writable	killed			FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 4096 => FileMode.Open, FileAccess.ReadWrite, FileShare.Read, bufferSize: 4096
@@ -359,6 +367,10 @@ RemoteCredentialCache.cs	cache-remember-passphrase-null-allowed	killed			Argumen
 RemoteCredentialCache.cs	cache-remember-passphrase-swapped	killed			_keyPassphrase = passphrase; => _password = passphrase;
 RemoteCredentialCache.cs	cache-remember-password-null-allowed	killed			ArgumentNullException.ThrowIfNull(password); => _ = password;
 RemoteCredentialCache.cs	cache-remember-password-swapped	killed			_password = password; => _keyPassphrase = password;
+RemoteEdit.cs	wip-can-any-error	killed			Session.LastError is SftpOperationException { Reason: SftpFailureReason.PermissionDenied }; => Session.LastError is not null;
+RemoteEdit.cs	wip-can-any-reason	killed			SftpOperationException { Reason: SftpFailureReason.PermissionDenied }; => SftpOperationException;
+RemoteEdit.cs	wip-can-ignores-mode	killed			!Session.WritesInPlace && State is RemoteEditState.Modified => State is RemoteEditState.Modified
+RemoteEdit.cs	wip-can-ignores-state	killed			State is RemoteEditState.Modified && Session.LastError => Session.LastError
 RemoteEditHost.cs	backoff-ignored	killed			_time.GetElapsedTime(failedAt, now) < RetryDelay(edit.Failures)) => _time.GetElapsedTime(failedAt, now) < TimeSpan.Zero)
 RemoteEditHost.cs	beside-attempts-limited-to-one	killed			private const int MaxCopyNameAttempts = 100; => private const int MaxCopyNameAttempts = 1;
 RemoteEditHost.cs	beside-gate-not-released	killed			throw new SftpOperationException(SftpFailureReason.AlreadyExists, $"No free name was found for a copy after {M => throw new SftpOperationException(SftpFailureReason.AlreadyExists, $"No free name was found for a copy after {M
@@ -414,6 +426,14 @@ RemoteEditHost.cs	save-delay-ignored	killed			< _options.SaveDelay) => < TimeSpa
 RemoteEditHost.cs	saved-event-missing	killed			Raise(edit, RemoteEditChange.Saved); => (removed)
 RemoteEditHost.cs	stamp-ignored	killed			if (edit.StableSince is null || edit.LastStamp != stamp) => if (edit.StableSince is null)
 RemoteEditHost.cs	tick-lets-declined-question-out	killed			|| (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)) { // Told and remembered => ) { // Told and remembered by SaveHeldAsync; the next try is later.
+RemoteEditHost.cs	wip-allow-no-guard	killed			if (!edit.CanWriteInPlace) => if (!edit.CanWriteInPlace && false)
+RemoteEditHost.cs	wip-allow-no-log	killed			RemoteLog.EditWritesInPlace(_logger); => (removed)
+RemoteEditHost.cs	wip-allow-no-save	killed			return await SaveHeldAsync(edit, cancellationToken).ConfigureAwait(false); } catch (SftpOperationException ex) => return RemoteEditSaveOutcome.Saved; } catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.P
+RemoteEditHost.cs	wip-allow-not-switched-on	killed			edit.Session.SetWriteInPlace(true); => (removed)
+RemoteEditHost.cs	wip-refusal-any-failure	killed			catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.PermissionDenied) { // The file itself => catch (Exception ex) when (ex is not OperationCanceledException) { // The file itself
+RemoteEditHost.cs	wip-refusal-leaves-on	killed			edit.Session.SetWriteInPlace(false); => (removed)
+RemoteEditHost.cs	wip-refusal-no-log	killed			RemoteLog.EditWriteInPlaceRefused(_logger); => (removed)
+RemoteEditHost.cs	wip-refusal-swallowed	killed			throw; } } finally { _ = edit.Gate.Release(); } } internal async Task<SftpEntry> SaveCopyAsync => return RemoteEditSaveOutcome.NothingToSave; } } finally { _ = edit.Gate.Release(); } } internal async Task<Sft
 RemoteEditOptions.cs	ro-context-length-ge	killed			context.Length > EditJournalFile.MaxContextLength || context.Any(char.IsControl) => context.Length >= EditJournalFile.MaxContextLength || context.Any(char.IsControl)
 RemoteEditOptions.cs	ro-context-no-control	killed			context.Length > EditJournalFile.MaxContextLength || context.Any(char.IsControl) => context.Length > EditJournalFile.MaxContextLength
 RemoteEditOptions.cs	ro-context-no-length	killed			context.Length > EditJournalFile.MaxContextLength || context.Any(char.IsControl) => context.Any(char.IsControl)
@@ -544,6 +564,9 @@ RemoteEditSession.cs	rs-persist-writes-baseline-stamp	killed			_stampBaseline.Le
 RemoteEditSession.cs	rs-persist-writes-remote	killed			_context, _remoteBaseline, _contentBaseline, => _context, new SftpFileVersion(0, DateTimeOffset.UnixEpoch), _contentBaseline,
 RemoteEditSession.cs	rs-save-no-persist	killed			Volatile.Write(ref _lastError, null); await PersistAsync(strict: false).ConfigureAwait(false); // The program  => Volatile.Write(ref _lastError, null); // The program may
 RemoteEditSession.cs	rs-take-no-persist	killed			_conflictSeen = null; await PersistAsync(strict: false).ConfigureAwait(false); SetState(RemoteEditState.Clean) => _conflictSeen = null; SetState(RemoteEditState.Clean);
+RemoteEditSession.cs	wip-session-ignores-option	killed			_writeInPlace = options.WriteInPlace; => _writeInPlace = false;
+RemoteEditSession.cs	wip-session-ignores-switch	killed			WriteDirectly = WritesInPlace, => WriteDirectly = false,
+RemoteEditSession.cs	wip-setter-ignores-value	killed			Volatile.Write(ref _writeInPlace, inPlace); => Volatile.Write(ref _writeInPlace, true);
 RemoteFailureDescription.cs	rf-alreadyopen-generic	killed			"The file is open already" => "The file cannot be opened"
 RemoteFailureDescription.cs	rf-folderinuse-generic	killed			"The copy on this computer is in use" => "The file cannot be opened"
 RemoteFailureDescription.cs	rf-notrecoverable-generic	killed			"The copy on this computer cannot be taken up again" => "The file cannot be opened"
