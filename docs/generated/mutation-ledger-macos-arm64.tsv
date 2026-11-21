@@ -1,4 +1,64 @@
 file	mutant	verdict	class	reason	change (old => new, shortened)
+AesCounterMode.cs	AC01-counter-length-gt	killed			if (counter.Length != BlockLength) => if (counter.Length > BlockLength)
+AesCounterMode.cs	AC02-counter-length-lt	killed			if (counter.Length != BlockLength) => if (counter.Length < BlockLength)
+AesCounterMode.cs	AC03-no-partial-block	killed			int count = Math.Min(BlockLength, data.Length - offset); => int count = BlockLength;
+AesCounterMode.cs	AC04-stride-15	killed			offset += BlockLength) => offset += BlockLength - 1)
+AesCounterMode.cs	AC05-no-increment	killed			Increment(current); => (removed)
+AesCounterMode.cs	AC06-increment-inverted	killed			if (++counter[i] != 0) => if (++counter[i] == 0)
+AesCounterMode.cs	AC07-carry-stops-before-first-byte	killed			for (int i = counter.Length - 1; i >= 0; i--) => for (int i = counter.Length - 1; i > 0; i--)
+AesCounterMode.cs	AC08-no-keystream-zeroing	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(keystream); => _ = 0;
+AesCounterMode.cs	AC09-xor-assign	killed			data[offset + i] ^= keystream[i]; => data[offset + i] = keystream[i];
+BcryptPbkdf.cs	BP01-salt-limit-ge	killed			salt.Length > MaxSaltLength => salt.Length >= MaxSaltLength
+BcryptPbkdf.cs	BP02-empty-password-allowed	killed			if (password.IsEmpty) => if (false)
+BcryptPbkdf.cs	BP03-empty-salt-allowed	killed			if (salt.IsEmpty || salt.Length > MaxSaltLength) => if (salt.Length > MaxSaltLength)
+BcryptPbkdf.cs	BP04-keylength-min-0	killed			ThrowIfLessThan(keyLength, 1); => ThrowIfLessThan(keyLength, 0);
+BcryptPbkdf.cs	BP05-keylength-max-plus-1	killed			ThrowIfGreaterThan(keyLength, MaxKeyLength); => ThrowIfGreaterThan(keyLength, MaxKeyLength + 1);
+BcryptPbkdf.cs	BP06-rounds-min-0	killed			ThrowIfLessThan(rounds, 1); => ThrowIfLessThan(rounds, 0);
+BcryptPbkdf.cs	BP07-stride-floor	killed			int stride = (keyLength + HashSize - 1) / HashSize; => int stride = keyLength / HashSize;
+BcryptPbkdf.cs	BP08-amount-floor	killed			int amount = (keyLength + stride - 1) / stride; => int amount = keyLength / stride;
+BcryptPbkdf.cs	BP09-count-from-0	killed			for (uint count = 1; remaining > 0; count++) => for (uint count = 0; remaining > 0; count++)
+BcryptPbkdf.cs	BP10-rounds-le	killed			for (int round = 1; round < rounds; round++) => for (int round = 1; round <= rounds; round++)
+BcryptPbkdf.cs	BP11-xor-assign	killed			output[i] ^= block[i]; => output[i] = block[i];
+BcryptPbkdf.cs	BP12-no-min	survived	redundant	The loop stops by its own check of the destination (BP14), which stays; the clamp only avoids visiting positions that would be refused.	amount = Math.Min(amount, remaining); => (removed)
+BcryptPbkdf.cs	BP13-destination-count	killed			(int)(count - 1); => (int)count;
+BcryptPbkdf.cs	BP14-break-gt	survived	redundant	The clamp of the amount to what remains (BP12) stays, so the destination never reaches the end of the key; the check is a second guard against a write past the array.	if (destination >= keyLength) => if (destination > keyLength)
+BcryptPbkdf.cs	BP15-remaining-decrement	killed			remaining -= written; => remaining--;
+BcryptPbkdf.cs	BP16-no-output-copy	killed			block.CopyTo(output); => (removed)
+BcryptPbkdf.cs	BP17-first-hash-without-counter	killed			SHA512.HashData(countSalt, sha2Salt); => SHA512.HashData(salt, sha2Salt);
+BcryptPbkdf.cs	BP18-later-round-uses-counter	killed			SHA512.HashData(block, sha2Salt); => SHA512.HashData(countSalt, sha2Salt);
+BcryptPbkdf.cs	BP19-counter-little-endian	killed			WriteUInt32BigEndian(countSalt => WriteUInt32LittleEndian(countSalt
+BcryptPbkdf.cs	BP20-expandstate-args-swapped	killed			state.ExpandState(sha2Salt, sha2Password); => state.ExpandState(sha2Password, sha2Salt);
+BcryptPbkdf.cs	BP21-expansion-rounds-63	killed			private const int ExpansionRounds = 64; => private const int ExpansionRounds = 63;
+BcryptPbkdf.cs	BP22-expand-order-swapped	killed			state.ExpandZeroState(sha2Salt); state.ExpandZeroState(sha2Password); => state.ExpandZeroState(sha2Password); state.ExpandZeroState(sha2Salt);
+BcryptPbkdf.cs	BP23-magic-text	killed			OxychromaticBlowfishSwatDynamite => OxychromaticBlowfishSwatDynamitf
+BcryptPbkdf.cs	BP24-output-big-endian	killed			WriteUInt32LittleEndian(output.Slice => WriteUInt32BigEndian(output.Slice
+BcryptPbkdf.cs	BP25-no-state-clear	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	state.Clear(); => (removed)
+BcryptPbkdf.cs	BP26-no-words-clear	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	words.Clear(); => (removed)
+BcryptPbkdf.cs	BP27-no-zeroing-in-derive	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(sha2Password); CryptographicOperations.ZeroMemory(countSalt); Cryptographic => _ = 0;
+BcryptPbkdf.cs	BP28-magic-words-4	killed			private const int Words = HashSize / sizeof(uint); => private const int Words = 7;
+BcryptPbkdf.cs	BP29-hash-output-slice	killed			output.Slice(i * sizeof(uint)) => output.Slice(i)
+BlowfishState.cs	BF01-rounds-15	killed			private const int Rounds = 16; => private const int Rounds = 15;
+BlowfishState.cs	BF02-wrap-gt	killed			if (position >= data.Length) => if (position > data.Length)
+BlowfishState.cs	BF03-shift-7	killed			word = (word << 8) | data[position++]; => word = (word << 7) | data[position++];
+BlowfishState.cs	BF04-no-position-reset	killed			position = 0; uint left = 0; => uint left = 0;
+BlowfishState.cs	BF05-key-assign-expandstate	killed			_p[i] ^= StreamToWord(key, ref position); position = 0; => _p[i] = StreamToWord(key, ref position); position = 0;
+BlowfishState.cs	BF06-key-assign-expandzero	killed			_p[i] ^= StreamToWord(key, ref position); uint left = 0; => _p[i] = StreamToWord(key, ref position); uint left = 0;
+BlowfishState.cs	BF07-p-left-assign	killed			left ^= StreamToWord(data, ref position); right ^= StreamToWord(data, ref position); Encipher(ref left, ref ri => left = StreamToWord(data, ref position); right ^= StreamToWord(data, ref position); Encipher(ref left, ref rig
+BlowfishState.cs	BF08-s-right-assign	killed			left ^= StreamToWord(data, ref position); right ^= StreamToWord(data, ref position); Encipher(ref left, ref ri => left ^= StreamToWord(data, ref position); right = StreamToWord(data, ref position); Encipher(ref left, ref rig
+BlowfishState.cs	BF09-clear-p	killed			Array.Clear(_p); => (removed)
+BlowfishState.cs	BF10-clear-s	killed			Array.Clear(_s); => (removed)
+BlowfishState.cs	BF11-pairs-le	killed			for (int i = 0; i + 1 < words.Length; i += 2) => for (int i = 0; i < words.Length; i += 2)
+BlowfishState.cs	BF12-no-initial-xor	killed			uint xl = left ^ _p[0]; => uint xl = left;
+BlowfishState.cs	BF13-rounds-lt	survived	equivalent	The rounds are numbered 1, 3, ..., 15 either way: the loop never reaches 16 or 17, so the bound is not what ends it.	for (int i = 1; i <= Rounds; i += 2) => for (int i = 1; i < Rounds; i += 2)
+BlowfishState.cs	BF14-final-p	killed			left = xr ^ _p[Rounds + 1]; => left = xr ^ _p[Rounds];
+BlowfishState.cs	BF15-right-is-xr	killed			right = xl; => right = xr;
+BlowfishState.cs	BF16-round-xor-first	killed			((_s[x >> 24] + _s[BoxSize => ((_s[x >> 24] ^ _s[BoxSize
+BlowfishState.cs	BF17-round-plus-second	killed			^ _s[(2 * BoxSize) + ((x >> 8) & 0xFF)]) => + _s[(2 * BoxSize) + ((x >> 8) & 0xFF)])
+BlowfishState.cs	BF18-round-xor-last	killed			) + _s[(3 * BoxSize) + (x & 0xFF)]; => ) ^ _s[(3 * BoxSize) + (x & 0xFF)];
+BlowfishState.cs	BF19-no-s-table-copy	killed			BlowfishTables.S.CopyTo(_s, 0); => (removed)
+BlowfishState.cs	BF20-no-p-table-copy	killed			BlowfishTables.P.CopyTo(_p, 0); => (removed)
+BlowfishState.cs	BF21-xr-without-p	killed			xr ^= Round(xl) ^ _p[i]; => xr ^= Round(xl);
+BlowfishState.cs	BF22-xl-p-index	killed			xl ^= Round(xr) ^ _p[i + 1]; => xl ^= Round(xr) ^ _p[i];
 EditJournal.cs	ej-avoid-always	killed			=> IsOwnName(name) ? "_" + name : name; => => "_" + name;
 EditJournal.cs	ej-avoid-noop	killed			=> IsOwnName(name) ? "_" + name : name; => => name;
 EditJournal.cs	ej-check-context-len	killed			if (stored.Context.Length > MaxContextLength || stored.Context.Any(char.IsControl)) => if (stored.Context.Length > MaxContextLength + 1 || stored.Context.Any(char.IsControl))
@@ -91,6 +151,21 @@ FileHostKeyStore.cs	type-unchecked	killed			if (!string.Equals(stored.Type, key.
 FileHostKeyStore.cs	version-zero-allowed	killed			if (version < 1) throw Corrupt("the version is not valid"); => (removed)
 FileHostKeyStore.cs	write-no-host-order	killed			.OrderBy(entry => entry.Key.Host, StringComparer.Ordinal) .ThenBy(entry => entry.Key.Port) => (removed)
 FileHostKeyStore.cs	write-no-key-order	killed			.OrderBy(trusted => trusted.Key.KeyType, StringComparer.Ordinal) => (removed)
+GeneratedSshKey.cs	GK01-min-passphrase-4	rejected	rejected	MSTEST0025: the test that names the constant becomes an assertion that always fails; the same defect is made where the constant is used (GK01b).	MinimumPassphraseLength = 5; => MinimumPassphraseLength = 4;
+GeneratedSshKey.cs	GK01b-min-passphrase-4-at-use	killed			!string.IsNullOrEmpty(passphrase) && passphrase.Length < MinimumPassphraseLength => !string.IsNullOrEmpty(passphrase) && passphrase.Length < MinimumPassphraseLength - 1
+GeneratedSshKey.cs	GK02-passphrase-le	killed			passphrase.Length < MinimumPassphraseLength => passphrase.Length <= MinimumPassphraseLength
+GeneratedSshKey.cs	GK03-null-passphrase-unchecked	rejected	rejected	CS8602: the nullable analysis refuses the dereference; the same defect is made as GK03b.	!string.IsNullOrEmpty(passphrase) && passphrase.Length => passphrase.Length
+GeneratedSshKey.cs	GK03b-empty-passphrase-refused	killed			!string.IsNullOrEmpty(passphrase) && passphrase.Length < MinimumPassphraseLength => passphrase is not null && passphrase.Length < MinimumPassphraseLength
+GeneratedSshKey.cs	GK04-rounds-min-0	killed			ThrowIfLessThan(kdfRounds, 1); => ThrowIfLessThan(kdfRounds, 0);
+GeneratedSshKey.cs	GK05-rounds-max-plus-1	killed			ThrowIfGreaterThan(kdfRounds, MaxKdfRounds); => ThrowIfGreaterThan(kdfRounds, MaxKdfRounds + 1);
+GeneratedSshKey.cs	GK06-comment-always-appended	killed			comment.Length is 0 => false
+GeneratedSshKey.cs	GK07-dispose-skips-zeroing	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	if (fields is not null) => if (fields is null)
+GeneratedSshKey.cs	GK08-disposed-key-exports-empty	killed			_privateFields ?? throw new ObjectDisposedException(nameof(GeneratedSshKey)) => _privateFields ?? []
+GeneratedSshKey.cs	GK09-default-rounds-8	rejected	rejected	MSTEST0025: the test that names the constant becomes an assertion that always fails; the same defect is made where the constant is used (GK09b).	DefaultKdfRounds = 16; => DefaultKdfRounds = 8;
+GeneratedSshKey.cs	GK09b-default-rounds-8-at-use	killed			int kdfRounds = DefaultKdfRounds) => int kdfRounds = DefaultKdfRounds / 2)
+GeneratedSshKey.cs	GK10-max-rounds-100	rejected	rejected	MSTEST0025: the test that names the constant becomes an assertion that always fails; the same defect is made where the constant is used (GK10b).	MaxKdfRounds = 1000; => MaxKdfRounds = 100;
+GeneratedSshKey.cs	GK10b-max-rounds-100-at-use	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(kdfRounds, MaxKdfRounds); => ArgumentOutOfRangeException.ThrowIfGreaterThan(kdfRounds, MaxKdfRounds / 10);
+GeneratedSshKey.cs	GK11-public-line-without-comment-space	killed			$"{keyType} {Convert.ToBase64String(publicBlob)} {comment}" => $"{keyType} {Convert.ToBase64String(publicBlob)}{comment}"
 HostKeyFile.cs	escaping-default	killed			Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, => (removed)
 HostKeyFile.cs	not-indented	killed			WriteIndented = true, => WriteIndented = false,
 HostKeyFile.cs	nullable-off	killed			RespectNullableAnnotations = true, => (removed)
@@ -178,6 +253,132 @@ LocalFileName.cs	unsafe-no-quote	killed			or ':' or '"' or => or ':' or
 LocalFileName.cs	unsafe-no-slash	survived	redundant	Map refuses a name that holds a slash (IsValidName) before it looks at single characters.	or ':' or '"' or '/' or '\\' => or ':' or '"' or '\\'
 LocalFileName.cs	unsafe-no-star	killed			or '?' or '*' => or '?'
 LocalFileName.cs	unsafe-no-surrogate	killed			|| char.IsSurrogate(c) => (removed)
+OpenSshPrivateKeyWriter.cs	OW01-line-length-64	killed			private const int LineLength = 70; => private const int LineLength = 64;
+OpenSshPrivateKeyWriter.cs	OW02-salt-32	killed			private const int SaltLength = 16; => private const int SaltLength = 32;
+OpenSshPrivateKeyWriter.cs	OW03-cipher-key-16	killed			private const int CipherKeyLength = 32; => private const int CipherKeyLength = 16;
+OpenSshPrivateKeyWriter.cs	OW04-cipher-block-8	killed			private const int CipherBlockLength = 16; => private const int CipherBlockLength = 8;
+OpenSshPrivateKeyWriter.cs	OW05-plain-block-16	killed			private const int UnencryptedBlockLength = 8; => private const int UnencryptedBlockLength = 16;
+OpenSshPrivateKeyWriter.cs	OW06-plain-block-4	killed			private const int UnencryptedBlockLength = 8; => private const int UnencryptedBlockLength = 4;
+OpenSshPrivateKeyWriter.cs	OW07-cipher-name-none-first-wrong	killed			container.WriteString("none").WriteString("none") => container.WriteString("aes256-ctr").WriteString("none")
+OpenSshPrivateKeyWriter.cs	OW08-plain-key-count-2	killed			.WriteString(ReadOnlySpan<byte>.Empty).WriteUInt32(1) => .WriteString(ReadOnlySpan<byte>.Empty).WriteUInt32(2)
+OpenSshPrivateKeyWriter.cs	OW09-encrypted-key-count-2	killed			.WriteString(options.AsSpan()).WriteUInt32(1) => .WriteString(options.AsSpan()).WriteUInt32(2)
+OpenSshPrivateKeyWriter.cs	OW10-key-and-iv-swapped	killed			derived.AsSpan(0, CipherKeyLength), derived.AsSpan(CipherKeyLength, CipherBlockLength) => derived.AsSpan(CipherBlockLength, CipherKeyLength), derived.AsSpan(0, CipherBlockLength)
+OpenSshPrivateKeyWriter.cs	OW11-fixed-rounds-in-options	killed			options.WriteString(salt).WriteUInt32((uint)kdfRounds); => options.WriteString(salt).WriteUInt32(16);
+OpenSshPrivateKeyWriter.cs	OW12-check-numbers-differ	killed			section.WriteUInt32(check).WriteUInt32(check) => section.WriteUInt32(check).WriteUInt32(check + 1)
+OpenSshPrivateKeyWriter.cs	OW13-padding-from-0	killed			for (byte pad = 1; => for (byte pad = 0;
+OpenSshPrivateKeyWriter.cs	OW14-padding-step-2	killed			section.Length % blockLength != 0; pad++) => section.Length % blockLength != 0; pad += 2)
+OpenSshPrivateKeyWriter.cs	OW15-cipher-name-192	killed			"aes256-ctr" => "aes192-ctr"
+OpenSshPrivateKeyWriter.cs	OW16-kdf-name	killed			"bcrypt" => "bcrypt2"
+OpenSshPrivateKeyWriter.cs	OW17-base64-status-inverted	killed			!= OperationStatus.Done => == OperationStatus.Done
+OpenSshPrivateKeyWriter.cs	OW18-lines-floor	killed			int lines = (length + LineLength - 1) / LineLength; => int lines = length / LineLength;
+OpenSshPrivateKeyWriter.cs	OW19-carriage-return	killed			result[written++] = (byte)'\n'; => result[written++] = (byte)'\r';
+OpenSshPrivateKeyWriter.cs	OW20-no-magic	killed			container.WriteRaw(Magic); => (removed)
+OpenSshPrivateKeyWriter.cs	OW21-magic-without-nul	killed			"openssh-key-v1\0"u8 => "openssh-key-v1"u8
+OpenSshPrivateKeyWriter.cs	OW22-passphrase-latin1	killed			Encoding.UTF8.GetBytes(passphrase) => Encoding.Latin1.GetBytes(passphrase)
+OpenSshPrivateKeyWriter.cs	OW23-no-zeroing-of-secrets	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(passphraseBytes); CryptographicOperations.ZeroMemory(derived); Cryptographi => _ = 0;
+OpenSshPrivateKeyWriter.cs	OW24-no-container-clear	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	container.Clear(); => _ = 0;
+OpenSshPrivateKeyWriter.cs	OW25-no-armor-zeroing	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(base64); => _ = 0;
+OpenSshPrivateKeyWriter.cs	OW26-plain-without-clear	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	section.Clear(); } } private static void WriteEncrypted => _ = 0; } } private static void WriteEncrypted
+OpenSshPrivateKeyWriter.cs	OW27-header-text	killed			-----BEGIN OPENSSH PRIVATE KEY----- => -----BEGIN OPENSSH PRIVATE KEYS-----
+OpenSshPrivateKeyWriter.cs	OW28-no-trailing-line-break-after-footer	killed			FooterLine => "-----END OPENSSH PRIVATE KEY-----\n"u8 => FooterLine => "-----END OPENSSH PRIVATE KEY-----"u8
+OpenSshPrivateKeyWriter.cs	OW29-salt-written-as-raw	killed			options.WriteString(salt) => options.WriteRaw(salt)
+OpenSshPrivateKeyWriter.cs	OW30-wrong-key-length-for-derivation	killed			CipherKeyLength + CipherBlockLength, kdfRounds => CipherKeyLength + CipherBlockLength - 1, kdfRounds
+PermissionChange.cs	PC01-exact-clear-all-bits	killed			Clear = UnixPermissions.AllBits & ~mode }; => Clear = ~mode };
+PermissionChange.cs	PC02-exact-drops-special	killed			return new PermissionChange { Set = mode, Clear = UnixPermissions.AllBits & ~mode }; => return new PermissionChange { Set = mode & 0x1FF, Clear = UnixPermissions.AllBits & ~mode };
+PermissionChange.cs	PC03-exact-no-validation	killed			ThrowIfNotMode(mode, nameof(mode)); return new PermissionChange { Set = mode, => return new PermissionChange { Set = mode,
+PermissionChange.cs	PC04-difference-set-all	killed			Set = to & ~from, Clear = from & ~to }; => Set = to, Clear = from & ~to };
+PermissionChange.cs	PC05-difference-clear-all	killed			Set = to & ~from, Clear = from & ~to }; => Set = to & ~from, Clear = UnixPermissions.AllBits & ~to };
+PermissionChange.cs	PC06-difference-swapped	killed			Set = to & ~from, Clear = from & ~to }; => Set = from & ~to, Clear = to & ~from };
+PermissionChange.cs	PC07-difference-from-unchecked	killed			ThrowIfNotMode(from, nameof(from)); => (removed)
+PermissionChange.cs	PC08-difference-to-unchecked	killed			ThrowIfNotMode(to, nameof(to)); => (removed)
+PermissionChange.cs	PC09-of-set-unchecked	killed			ThrowIfNotMode(set, nameof(set)); => (removed)
+PermissionChange.cs	PC10-of-clear-unchecked	killed			ThrowIfNotMode(clear, nameof(clear)); => (removed)
+PermissionChange.cs	PC11-of-useful-unchecked	survived	redundant	The check that follows throws the same exception for the same argument for every value that is not a mode; only the message differs, which no test pins.	ThrowIfNotMode(setWhereUseful, nameof(setWhereUseful)); => (removed)
+PermissionChange.cs	PC12-of-useful-any-bit	killed			if ((setWhereUseful & ~ExecuteBits) != 0) throw new ArgumentOutOfRangeException(nameof(setWhereUseful), "Only => (removed)
+PermissionChange.cs	PC13-of-overlap-allowed	killed			if ((set & clear) != 0) throw new ArgumentException("A bit cannot be both set and cleared.", nameof(clear)); => (removed)
+PermissionChange.cs	PC14-execute-bits-lost-one	killed			private const int ExecuteBits = 0x049; => private const int ExecuteBits = 0x048;
+PermissionChange.cs	PC15-where-useful-keeps-set	killed			=> new() { Set = Set & ~ExecuteBits, Clear = Clear, => => new() { Set = Set, Clear = Clear,
+PermissionChange.cs	PC16-where-useful-drops-old	killed			SetWhereUseful = SetWhereUseful | (Set & ExecuteBits) }; => SetWhereUseful = Set & ExecuteBits };
+PermissionChange.cs	PC17-where-useful-drops-clear	killed			=> new() { Set = Set & ~ExecuteBits, Clear = Clear, => => new() { Set = Set & ~ExecuteBits, Clear = 0,
+PermissionChange.cs	PC18-apply-set-then-clear	survived	equivalent	A change never sets and clears the same bit (every way to make one refuses it), so clearing before or after setting gives the same bits.	int result = (mode & ~Clear) | Set; => int result = (mode | Set) & ~Clear;
+PermissionChange.cs	PC19-useful-needs-both	killed			(kind is SftpEntryKind.Directory || (mode & ExecuteBits) != 0) => (kind is SftpEntryKind.Directory && (mode & ExecuteBits) != 0)
+PermissionChange.cs	PC20-useful-when-not-executable	killed			|| (mode & ExecuteBits) != 0) => || (mode & ExecuteBits) == 0)
+PermissionChange.cs	PC21-useful-without-guard	survived	equivalent	With no bit to set where useful, OR-ing it into the result changes nothing; the guard only skips the look at the kind.	if (SetWhereUseful != 0 && (kind => if ((kind
+PermissionChange.cs	PC22-useful-replaces-result	killed			result |= SetWhereUseful; => result = SetWhereUseful;
+PermissionChange.cs	PC23-useful-judged-after-change	killed			(kind is SftpEntryKind.Directory || (mode & ExecuteBits) != 0)) result => (kind is SftpEntryKind.Directory || (result & ExecuteBits) != 0)) result
+PermissionChange.cs	PC24-apply-mode-unchecked	killed			public int ApplyTo(int mode, SftpEntryKind kind) { ThrowIfNotMode(mode, nameof(mode)); => public int ApplyTo(int mode, SftpEntryKind kind) {
+PermissionChange.cs	PC25-empty-with-or	killed			=> Set == 0 && Clear == 0 && SetWhereUseful == 0; => => Set == 0 || Clear == 0 || SetWhereUseful == 0;
+PermissionChange.cs	PC26-empty-ignores-useful	killed			=> Set == 0 && Clear == 0 && SetWhereUseful == 0; => => Set == 0 && Clear == 0;
+PermissionChange.cs	PC27-visited-without-others	killed			=> Changed + Unchanged + LinksSkipped + OthersSkipped + FailuresTotal; => => Changed + Unchanged + LinksSkipped + FailuresTotal;
+PermissionChange.cs	PC28-visited-without-links	killed			=> Changed + Unchanged + LinksSkipped + OthersSkipped + FailuresTotal; => => Changed + Unchanged + OthersSkipped + FailuresTotal;
+PermissionChange.cs	PC29-visited-without-failed	killed			=> Changed + Unchanged + LinksSkipped + OthersSkipped + FailuresTotal; => => Changed + Unchanged + LinksSkipped + OthersSkipped;
+PermissionChange.cs	PC30-succeeded-one-failure	killed			=> FailuresTotal == 0; => => FailuresTotal <= 1;
+PermissionChange.cs	PC31-targets-default-files	killed			public PermissionTargets Targets { get; init; } = PermissionTargets.All; => public PermissionTargets Targets { get; init; } = PermissionTargets.Files;
+PermissionChange.cs	PC32-all-is-files-only	rejected	rejected	MSTEST0042: two DataRow attributes of a test become the same; the same defect is made as PC32b.	All = Files | Folders, => All = Files,
+PermissionChange.cs	PC32b-all-has-another-bit	killed			All = Files | Folders, => All = Files | Folders | 4,
+PermissionChange.cs	PC33-folders-is-4	killed			Folders = 2, => Folders = 4,
+PermissionChange.cs	PC34-recursive-default-on	killed			public bool Recursive { get; init; } => public bool Recursive { get; init; } = true;
+PermissionEditor.cs	PE01-mode-unchecked	killed			if (!UnixPermissions.IsValid(mode)) throw new ArgumentOutOfRangeException(nameof(mode), "A mode has at most th => (removed)
+PermissionEditor.cs	PE02-kind-unchecked	killed			if (!Enum.IsDefined(kind)) throw new ArgumentOutOfRangeException(nameof(kind)); => (removed)
+PermissionEditor.cs	PE03-everything-recurses	rejected	rejected	CA1822: the member no longer uses the instance and the analyzer asks for static; the same defect is made as PE03b.	=> Kind is SftpEntryKind.Directory; => => true;
+PermissionEditor.cs	PE03b-everything-recurses	killed			=> Kind is SftpEntryKind.Directory; => => Kind is SftpEntryKind.Directory || Mode >= 0;
+PermissionEditor.cs	PE04-links-recurse	killed			=> Kind is SftpEntryKind.Directory; => => Kind is not SftpEntryKind.File;
+PermissionEditor.cs	PE05-edited-inverted	killed			=> Mode != OriginalMode; => => Mode == OriginalMode;
+PermissionEditor.cs	PE06-recursive-never-refused	killed			if (value && !CanRecurse) throw new InvalidOperationException("Only a folder has anything inside it to change. => (removed)
+PermissionEditor.cs	PE07-recursive-off-refused	killed			if (value && !CanRecurse) => if (!CanRecurse)
+PermissionEditor.cs	PE08-targets-unchecked	killed			if ((value & ~PermissionTargets.All) != 0) throw new ArgumentOutOfRangeException(nameof(value), "The targets a => (removed)
+PermissionEditor.cs	PE09-default-recursion-exact	killed			public PermissionRecursion Recursion { get; set; } = PermissionRecursion.ChangedOnly; => public PermissionRecursion Recursion { get; set; } = PermissionRecursion.ExactlyThese;
+PermissionEditor.cs	PE10-default-execute-everywhere	rejected	rejected	CA1805: a property is initialized to its default value explicitly; the same defect is made as PE10b.	public bool ExecuteOnlyWhereUseful { get; set; } = true; => public bool ExecuteOnlyWhereUseful { get; set; } = false;
+PermissionEditor.cs	PE10b-default-execute-everywhere	killed			public bool ExecuteOnlyWhereUseful { get; set; } = true; => public bool ExecuteOnlyWhereUseful { get; set; } = Environment.ProcessId < 0;
+PermissionEditor.cs	PE11-can-apply-and	killed			=> IsEdited || (Recursive && Recursion is PermissionRecursion.ExactlyThese); => => IsEdited && (Recursive && Recursion is PermissionRecursion.ExactlyThese);
+PermissionEditor.cs	PE12-can-apply-any-recursive	killed			=> IsEdited || (Recursive && Recursion is PermissionRecursion.ExactlyThese); => => IsEdited || Recursive;
+PermissionEditor.cs	PE13-can-apply-edited-only	killed			=> IsEdited || (Recursive && Recursion is PermissionRecursion.ExactlyThese); => => IsEdited;
+PermissionEditor.cs	PE14-writable-ignores-sticky	killed			&& !(folder && IsSet(PermissionSpecialBit.Sticky))) => )
+PermissionEditor.cs	PE15-writable-sticky-on-file	killed			&& !(folder && IsSet(PermissionSpecialBit.Sticky))) => && !IsSet(PermissionSpecialBit.Sticky))
+PermissionEditor.cs	PE16-writable-sticky-or	killed			!(folder && IsSet(PermissionSpecialBit.Sticky)) => !(folder || IsSet(PermissionSpecialBit.Sticky))
+PermissionEditor.cs	PE17-locked-out-and	killed			if (!IsAllowed(PermissionClass.Owner, PermissionAccess.Read) || (folder && !IsAllowed(PermissionClass.Owner, P => if (!IsAllowed(PermissionClass.Owner, PermissionAccess.Read) && (folder && !IsAllowed(PermissionClass.Owner, P
+PermissionEditor.cs	PE18-locked-out-for-files-too	killed			|| (folder && !IsAllowed(PermissionClass.Owner, PermissionAccess.Execute))) => || !IsAllowed(PermissionClass.Owner, PermissionAccess.Execute))
+PermissionEditor.cs	PE19-locked-out-by-write	killed			if (!IsAllowed(PermissionClass.Owner, PermissionAccess.Read) || => if (!IsAllowed(PermissionClass.Owner, PermissionAccess.Write) ||
+PermissionEditor.cs	PE20-other-rights-on-folders	killed			if (!folder && (IsSet(PermissionSpecialBit.SetUserId) || IsSet(PermissionSpecialBit.SetGroupId))) => if (IsSet(PermissionSpecialBit.SetUserId) || IsSet(PermissionSpecialBit.SetGroupId))
+PermissionEditor.cs	PE21-other-rights-needs-both	killed			IsSet(PermissionSpecialBit.SetUserId) || IsSet(PermissionSpecialBit.SetGroupId))) => IsSet(PermissionSpecialBit.SetUserId) && IsSet(PermissionSpecialBit.SetGroupId)))
+PermissionEditor.cs	PE22-other-rights-user-only	killed			(IsSet(PermissionSpecialBit.SetUserId) || IsSet(PermissionSpecialBit.SetGroupId))) => (IsSet(PermissionSpecialBit.SetUserId)))
+PermissionEditor.cs	PE23-allowed-inverted	killed			=> (Mode & BitOf(who, what)) != 0; => => (Mode & BitOf(who, what)) == 0;
+PermissionEditor.cs	PE24-set-allowed-inverted	killed			=> Mode = UnixPermissions.With(Mode, BitOf(who, what), allowed); => => Mode = UnixPermissions.With(Mode, BitOf(who, what), !allowed);
+PermissionEditor.cs	PE25-special-set-inverted	killed			=> Mode = UnixPermissions.With(Mode, BitOf(bit), on); => => Mode = UnixPermissions.With(Mode, BitOf(bit), !on);
+PermissionEditor.cs	PE26-special-test-inverted	killed			=> (Mode & BitOf(bit)) != 0; => => (Mode & BitOf(bit)) == 0;
+PermissionEditor.cs	PE27-octal-always-true	killed			if (!UnixPermissions.TryParseOctal(text, out int mode)) return false; => if (!UnixPermissions.TryParseOctal(text, out int mode)) return true;
+PermissionEditor.cs	PE28-octal-not-taken	rejected	rejected	CA1822: the member no longer uses the instance and the analyzer asks for static; the same defect is made as PE28b.	Mode = mode; return true; => return true;
+PermissionEditor.cs	PE28b-octal-not-taken	killed			Mode = mode; return true; => _ = Mode; return true;
+PermissionEditor.cs	PE29-reset-to-zero	killed			=> Mode = OriginalMode; => => Mode = 0;
+PermissionEditor.cs	PE30-request-without-check	killed			if (!CanApply) throw new InvalidOperationException("The permissions were not edited, so there is nothing to ap => (removed)
+PermissionEditor.cs	PE31-single-uses-difference	killed			return new PermissionRequest(PermissionChange.Exact(Mode), new PermissionChangeOptions()); => return new PermissionRequest(PermissionChange.Difference(OriginalMode, Mode), new PermissionChangeOptions());
+PermissionEditor.cs	PE32-single-is-recursive	killed			return new PermissionRequest(PermissionChange.Exact(Mode), new PermissionChangeOptions()); => return new PermissionRequest(PermissionChange.Exact(Mode), new PermissionChangeOptions { Recursive = true });
+PermissionEditor.cs	PE33-options-ignore-targets	killed			PermissionChangeOptions options = new() { Recursive = true, Targets = Targets }; => PermissionChangeOptions options = new() { Recursive = true };
+PermissionEditor.cs	PE34-options-not-recursive	killed			PermissionChangeOptions options = new() { Recursive = true, Targets = Targets }; => PermissionChangeOptions options = new() { Targets = Targets };
+PermissionEditor.cs	PE35-changed-only-reversed	killed			PermissionChange.Difference(OriginalMode, Mode), options); => PermissionChange.Difference(Mode, OriginalMode), options);
+PermissionEditor.cs	PE36-changed-only-exact	killed			PermissionChange.Difference(OriginalMode, Mode), options); => PermissionChange.Exact(Mode), options);
+PermissionEditor.cs	PE37-switched-on-all	killed			int switchedOn = Mode & ~OriginalMode & SpecialBits; => int switchedOn = Mode & SpecialBits;
+PermissionEditor.cs	PE38-switched-off-all	killed			int switchedOff = OriginalMode & ~Mode & SpecialBits; => int switchedOff = ~Mode & SpecialBits;
+PermissionEditor.cs	PE39-switched-on-lost	killed			set: (Mode & AccessBits) | switchedOn, => set: (Mode & AccessBits),
+PermissionEditor.cs	PE40-switched-off-lost	killed			clear: (~Mode & AccessBits) | switchedOff); => clear: (~Mode & AccessBits));
+PermissionEditor.cs	PE41-access-bits-include-special-set	killed			set: (Mode & AccessBits) | switchedOn, => set: Mode | switchedOn,
+PermissionEditor.cs	PE42-clear-not-negated	killed			clear: (~Mode & AccessBits) | switchedOff); => clear: (Mode & AccessBits) | switchedOff);
+PermissionEditor.cs	PE43-useful-inverted	killed			ExecuteOnlyWhereUseful ? exactly.WithExecuteWhereUseful() : exactly => ExecuteOnlyWhereUseful ? exactly : exactly.WithExecuteWhereUseful()
+PermissionEditor.cs	PE44-useful-never	killed			ExecuteOnlyWhereUseful ? exactly.WithExecuteWhereUseful() : exactly => exactly
+PermissionEditor.cs	PE45-group-shift	killed			PermissionClass.Group => 3, => PermissionClass.Group => 4,
+PermissionEditor.cs	PE46-owner-shift	killed			PermissionClass.Owner => 6, => PermissionClass.Owner => 7,
+PermissionEditor.cs	PE47-others-shift	killed			PermissionClass.Others => 0, => PermissionClass.Others => 1,
+PermissionEditor.cs	PE48-read-bit	killed			PermissionAccess.Read => 4, => PermissionAccess.Read => 2,
+PermissionEditor.cs	PE49-write-bit	killed			PermissionAccess.Write => 2, => PermissionAccess.Write => 4,
+PermissionEditor.cs	PE50-execute-bit	killed			PermissionAccess.Execute => 1, => PermissionAccess.Execute => 2,
+PermissionEditor.cs	PE51-setuid-bit	killed			PermissionSpecialBit.SetUserId => UnixPermissions.SetUserId, => PermissionSpecialBit.SetUserId => UnixPermissions.SetGroupId,
+PermissionEditor.cs	PE52-setgid-bit	killed			PermissionSpecialBit.SetGroupId => UnixPermissions.SetGroupId, => PermissionSpecialBit.SetGroupId => UnixPermissions.Sticky,
+PermissionEditor.cs	PE53-sticky-bit	killed			PermissionSpecialBit.Sticky => UnixPermissions.Sticky, => PermissionSpecialBit.Sticky => UnixPermissions.SetUserId,
+PermissionEditor.cs	PE54-special-bits-without-sticky	killed			private const int SpecialBits = UnixPermissions.SetUserId | UnixPermissions.SetGroupId | UnixPermissions.Stick => private const int SpecialBits = UnixPermissions.SetUserId | UnixPermissions.SetGroupId;
+PermissionEditor.cs	PE55-access-bits-nine-to-eight	killed			private const int AccessBits = 0x1FF; => private const int AccessBits = 0x0FF;
+PermissionEditor.cs	PE56-octal-is-symbolic	killed			=> UnixPermissions.ToOctal(Mode); => => UnixPermissions.ToOctal(OriginalMode);
+PermissionEditor.cs	PE57-symbolic-without-kind	killed			=> UnixPermissions.ToSymbolic(Mode, Kind); => => UnixPermissions.ToSymbolic(Mode, SftpEntryKind.File);
+PermissionEditor.cs	PE58-original-is-current	killed			OriginalMode = mode; Mode = mode; => OriginalMode = 0; Mode = mode;
 RemoteConnector.cs	absolute-folder-not-normalized	killed			return SftpPath.Normalize(folder); => return folder;
 RemoteConnector.cs	accepted-key-not-saved	killed			await _hostKeys.AddAsync(new TrustedHostKey(endpoint, key, _time.GetUtcNow()), cancellationToken).ConfigureAwa => await Task.CompletedTask;
 RemoteConnector.cs	address-not-normalized	killed			return new HostEndpoint(normalized, port); => return new HostEndpoint(host, port);
@@ -567,6 +768,16 @@ RemoteEditSession.cs	rs-take-no-persist	killed			_conflictSeen = null; await Per
 RemoteEditSession.cs	wip-session-ignores-option	killed			_writeInPlace = options.WriteInPlace; => _writeInPlace = false;
 RemoteEditSession.cs	wip-session-ignores-switch	killed			WriteDirectly = WritesInPlace, => WriteDirectly = false,
 RemoteEditSession.cs	wip-setter-ignores-value	killed			Volatile.Write(ref _writeInPlace, inPlace); => Volatile.Write(ref _writeInPlace, true);
+RemoteFailureDescription.cs	RF01-permissions-null-allowed	killed			public static RemoteFailureDescription DescribePermissions(Exception failure) { ArgumentNullException.ThrowIfN => public static RemoteFailureDescription DescribePermissions(Exception failure) {
+RemoteFailureDescription.cs	RF02-permissions-connection-generic	killed			RemoteConnectionException connection => FromConnection(connection), SftpOperationException operation => Permis => SftpOperationException operation => PermissionsFromOperation(operation),
+RemoteFailureDescription.cs	RF03-permissions-operation-generic	killed			SftpOperationException operation => PermissionsFromOperation(operation), _ => new RemoteFailureDescription("Th => _ => new RemoteFailureDescription("The permissions cannot be shown or changed"
+RemoteFailureDescription.cs	RF04-permissions-notfound-title	killed			SftpFailureReason.NotFound => "The item was not found", => SftpFailureReason.NotFound => "Not allowed",
+RemoteFailureDescription.cs	RF05-permissions-denied-title	killed			SftpFailureReason.PermissionDenied => "Not allowed", => SftpFailureReason.PermissionDenied => "The item was not found",
+RemoteFailureDescription.cs	RF06-permissions-lost-title	killed			"Not allowed", SftpFailureReason.ConnectionLost => "The connection was lost", => "Not allowed",
+RemoteFailureDescription.cs	RF07-permissions-timeout-title	killed			"Not allowed", SftpFailureReason.ConnectionLost => "The connection was lost", SftpFailureReason.OperationTimed => "Not allowed", SftpFailureReason.ConnectionLost => "The connection was lost",
+RemoteFailureDescription.cs	RF08-permissions-unsupported-title	killed			SftpFailureReason.Unsupported => "The server does not support this", _ => "The server could not do this", }; / => _ => "The server could not do this", }; // The server's refusal
+RemoteFailureDescription.cs	RF09-permissions-denied-message-generic	killed			string message = failure.Reason is SftpFailureReason.PermissionDenied ? "The server did not let you do this. A => string message = failure.Message;
+RemoteFailureDescription.cs	RF10-permissions-message-always-owner	killed			string message = failure.Reason is SftpFailureReason.PermissionDenied ? "The server did not let you do this. A => string message = "The server did not let you do this. As a rule only the owner of an item, or an administrator
 RemoteFailureDescription.cs	rf-alreadyopen-generic	killed			"The file is open already" => "The file cannot be opened"
 RemoteFailureDescription.cs	rf-folderinuse-generic	killed			"The copy on this computer is in use" => "The file cannot be opened"
 RemoteFailureDescription.cs	rf-notrecoverable-generic	killed			"The copy on this computer cannot be taken up again" => "The file cannot be opened"
@@ -1063,6 +1274,67 @@ SftpSession.Folders.cs	ul-skip-filter-no-reason	survived	unreachable	Another fai
 SftpSession.Folders.cs	unique-no-mapping	killed			LocalFileName.MakeUnique(LocalFileName.Map(remoteName).Name, taken.Contains) => LocalFileName.MakeUnique(remoteName, taken.Contains)
 SftpSession.Folders.cs	unique-no-numbering	killed			LocalFileName.MakeUnique(LocalFileName.Map(remoteName).Name, taken.Contains) => LocalFileName.Map(remoteName).Name
 SftpSession.Folders.cs	unique-not-recorded	killed			_ = taken.Add(name); => (removed)
+SftpSession.Permissions.cs	SP01-path-unchecked	killed			SftpPath.ThrowIfInvalid(path, nameof(path)); SftpPath.ThrowIfNamesNoEntry(path, nameof(path)); ArgumentNullExc => SftpPath.ThrowIfNamesNoEntry(path, nameof(path)); ArgumentNullException
+SftpSession.Permissions.cs	SP02-root-allowed	killed			SftpPath.ThrowIfNamesNoEntry(path, nameof(path)); ArgumentNullException.ThrowIfNull(change); => ArgumentNullException.ThrowIfNull(change);
+SftpSession.Permissions.cs	SP03-change-null-allowed	killed			ArgumentNullException.ThrowIfNull(change); => (removed)
+SftpSession.Permissions.cs	SP04-targets-unchecked	killed			if ((options.Targets & ~PermissionTargets.All) != 0) throw new ArgumentOutOfRangeException(nameof(options), "T => (removed)
+SftpSession.Permissions.cs	SP05-link-not-routed	rejected	rejected	CS0162: the compiler refuses the code that can no longer be reached; the same defect is made as SP05b.	if (root.IsSymbolicLink) await ChangeThroughLinkAsync => if (false) await ChangeThroughLinkAsync
+SftpSession.Permissions.cs	SP05b-link-not-routed	killed			if (root.IsSymbolicLink) await ChangeThroughLinkAsync => if (root.IsSymbolicLink && normalized.Length < 0) await ChangeThroughLinkAsync
+SftpSession.Permissions.cs	SP06-link-recursive-any	survived	equivalent	For a link to a file, walking the file by its real path changes it the same way as the direct change through the link; the result and the counts are the same.	if (options.Recursive && target.Entry.IsDirectory) => if (options.Recursive)
+SftpSession.Permissions.cs	SP07-link-to-root-allowed	survived	redundant	ResolveEntryAsync refuses the root at once with the same exception type, before any request is made; the explicit check only gives the clearer message.	if (folderPath == SftpPath.Root) throw new ArgumentException("A link that leads to the root of the server is n => (removed)
+SftpSession.Permissions.cs	SP08-link-stat-failure-escapes	killed			target = await StatResolvedAsync(linkPath, cancellationToken).ConfigureAwait(false); } catch (Exception ex) wh => target = await StatResolvedAsync(linkPath, cancellationToken).ConfigureAwait(false); } catch (Exception ex) wh
+SftpSession.Permissions.cs	SP10-link-kind-forgotten	killed			int mode = change.ApplyTo(target.Entry.Mode, target.Entry.Kind); => int mode = change.ApplyTo(target.Entry.Mode, SftpEntryKind.File);
+SftpSession.Permissions.cs	SP11-link-unchanged-written	killed			if (mode == target.Entry.Mode) { tally.Unchanged(); return; } => (removed)
+SftpSession.Permissions.cs	SP13-non-recursive-walks	killed			if (rootKind is not SftpEntryKind.Directory || !options.Recursive) => if (rootKind is not SftpEntryKind.Directory && !options.Recursive)
+SftpSession.Permissions.cs	SP14-root-not-a-root	killed			new FolderToChange(rootPath, root, isRoot: true) => new FolderToChange(rootPath, root, isRoot: false)
+SftpSession.Permissions.cs	SP15-settled-ignored-after	killed			if (!folder.Settled && ChangesFolder(folder, options)) => if (ChangesFolder(folder, options))
+SftpSession.Permissions.cs	SP16-folders-never-changed-after	killed			if (!folder.Settled && ChangesFolder(folder, options)) => if (!folder.Settled && folder.IsRoot)
+SftpSession.Permissions.cs	SP17-root-needs-folder-target	killed			=> folder.IsRoot || options.Targets.HasFlag(PermissionTargets.Folders); => => options.Targets.HasFlag(PermissionTargets.Folders);
+SftpSession.Permissions.cs	SP18-every-folder-changed	killed			=> folder.IsRoot || options.Targets.HasFlag(PermissionTargets.Folders); => => true;
+SftpSession.Permissions.cs	SP19-unreadable-first-for-any	killed			bool mayChangeFolderFirst = ChangesFolder(folder, options); => bool mayChangeFolderFirst = true;
+SftpSession.Permissions.cs	SP20-unreadable-first-never	killed			bool mayChangeFolderFirst = ChangesFolder(folder, options); => bool mayChangeFolderFirst = false;
+SftpSession.Permissions.cs	SP21-first-change-after-entries	rejected	rejected	CS0219: the variable is assigned and never read; the same defect is made as SP21b.	when (mayChangeFolderFirst && !anyEntry && ex.Reason => when (mayChangeFolderFirst && ex.Reason
+SftpSession.Permissions.cs	SP21b-first-change-after-entries	survived	unreachable	Needs a listing that fails with permission denied after it has given entries; OpenSSH checks the permission when the folder is opened, so a listing that has begun does not fail that way.	when (mayChangeFolderFirst && !anyEntry && ex.Reason => when (mayChangeFolderFirst && (anyEntry || true) && ex.Reason
+SftpSession.Permissions.cs	SP22-first-change-any-reason	survived	unreachable	Needs a listing that fails without entries for a reason other than permission denied while a change of the folder would work: OpenSSH gives neither, and the fake entry of the listing seam cannot take a change.	when (mayChangeFolderFirst && !anyEntry && ex.Reason is SftpFailureReason.PermissionDenied) => when (mayChangeFolderFirst && !anyEntry)
+SftpSession.Permissions.cs	SP23-first-change-no-retry	killed			tally.Changed(); continue; => tally.Changed(); return;
+SftpSession.Permissions.cs	SP24-first-change-counted-twice	killed			mayChangeFolderFirst = false; folder.Settled = true; => mayChangeFolderFirst = false;
+SftpSession.Permissions.cs	SP25-failed-folder-counted-twice	killed			// What is inside a folder that cannot be read is not reached; the folder counts as one failure, and the walk => (removed)
+SftpSession.Permissions.cs	SP26-first-change-failure-continues	killed			tally.Failed(folder.Path, inner); return; => tally.Failed(folder.Path, inner); continue;
+SftpSession.Permissions.cs	SP27-nothing-changed-retries	survived	equivalent	The retry reaches the general handler, which records the same failure for the same listing error; the only difference is one more listing request.	tally.Failed(folder.Path, ex); return; } catch (Exception ex) when (IsFailureOfOneEntry(ex)) => continue; } catch (Exception ex) when (IsFailureOfOneEntry(ex))
+SftpSession.Permissions.cs	SP28-subfolder-is-root	killed			work.Push((new FolderToChange(path, entry, isRoot: false), false)); => work.Push((new FolderToChange(path, entry, isRoot: true), false));
+SftpSession.Permissions.cs	SP29-files-always-changed	killed			if (options.Targets.HasFlag(PermissionTargets.Files)) await ApplyAsync => if (true) await ApplyAsync
+SftpSession.Permissions.cs	SP30-files-never-changed	rejected	rejected	CS0162: the compiler refuses the code that can no longer be reached; the same defect is made as SP30b.	if (options.Targets.HasFlag(PermissionTargets.Files)) await ApplyAsync => if (false) await ApplyAsync
+SftpSession.Permissions.cs	SP30b-files-never-changed	killed			if (options.Targets.HasFlag(PermissionTargets.Files)) await ApplyAsync => if (options.Targets.HasFlag(PermissionTargets.Files) && path.Length < 0) await ApplyAsync
+SftpSession.Permissions.cs	SP31-link-changed-in-tree	killed			case SftpEntryKind.SymbolicLink: tally.LinkSkipped(); break; => case SftpEntryKind.SymbolicLink: await ApplyAsync(tally, entry, path, SftpEntryKind.File, change, cancellation
+SftpSession.Permissions.cs	SP32-link-not-counted	killed			tally.LinkSkipped(); break; => break;
+SftpSession.Permissions.cs	SP33-other-not-counted	killed			tally.OtherSkipped(); break; => break;
+SftpSession.Permissions.cs	SP34-other-counted-as-link	killed			tally.OtherSkipped(); break; => tally.LinkSkipped(); break;
+SftpSession.Permissions.cs	SP35-changed-unchanged-swapped	killed			if (await WriteAsync(handle, path, kind, change, cancellationToken).ConfigureAwait(false)) tally.Changed(); el => if (await WriteAsync(handle, path, kind, change, cancellationToken).ConfigureAwait(false)) tally.Unchanged();
+SftpSession.Permissions.cs	SP36-apply-swallows-everything	killed			tally.Unchanged(); } catch (Exception ex) when (IsFailureOfOneEntry(ex)) { tally.Failed(path, ex); => tally.Unchanged(); } catch (Exception ex) { tally.Failed(path, ex);
+SftpSession.Permissions.cs	SP37-always-writes	killed			if (mode == current) return false; => (removed)
+SftpSession.Permissions.cs	SP38-no-status-update	killed			handle.UpdateStatus(); => (removed)
+SftpSession.Permissions.cs	SP39-write-reports-false	killed			return true; } /// <summary>A folder of the walk => return false; } /// <summary>A folder of the walk
+SftpSession.Permissions.cs	SP40-no-cancel-per-folder	killed			while (work.Count > 0) { cancellationToken.ThrowIfCancellationRequested(); => while (work.Count > 0) {
+SftpSession.Permissions.cs	SP41-no-cancel-per-entry	killed			anyEntry = true; cancellationToken.ThrowIfCancellationRequested(); => anyEntry = true;
+SftpSession.Permissions.cs	SP42-failures-limit-off-by-one	killed			if (_failures.Count < MaxRecordedEntries) => if (_failures.Count <= MaxRecordedEntries)
+SftpSession.Permissions.cs	SP43-failures-never-recorded	killed			if (_failures.Count < MaxRecordedEntries) _failures.Add(new PermissionChangeFailure(path, error)); => (removed)
+SftpSession.Permissions.cs	SP44-no-final-report	killed			Report(force: true); => Report();
+SftpSession.Permissions.cs	SP45-report-always	rejected	rejected	CS9113: the parameter is no longer read; the same defect is made as SP45b.	if (!force && _lastReport is long last && time.GetElapsedTime(last, now) < interval) return; => (removed)
+SftpSession.Permissions.cs	SP45b-report-always	killed			if (!force && _lastReport is long last && time.GetElapsedTime(last, now) < interval) return; => if (!force && _lastReport is long last && time.GetElapsedTime(last, now) < interval * 0) return;
+SftpSession.Permissions.cs	SP46-report-never-throttled-by-first	survived	equivalent	Differs from the original only when the machine started less than one progress interval ago, which the clock of a test cannot arrange.	if (!force && _lastReport is long last && time.GetElapsedTime(last, now) < interval) => if (!force && time.GetElapsedTime(_lastReport ?? 0, now) < interval)
+SftpSession.Permissions.cs	SP47-progress-without-failed	killed			private int Visited => _changed + _unchanged + _links + _others + _failed; => private int Visited => _changed + _unchanged + _links + _others;
+SftpSession.Permissions.cs	SP48-progress-changed-twice	killed			new PermissionChangeProgress(Visited, _changed, _failed) => new PermissionChangeProgress(Visited, _changed + _unchanged, _failed)
+SftpSession.Permissions.cs	SP49-log-without-links	killed			result.LinksSkipped + result.OthersSkipped, result.FailuresTotal); => result.OthersSkipped, result.FailuresTotal);
+SftpSession.Permissions.cs	SP50-log-without-others	killed			result.LinksSkipped + result.OthersSkipped, result.FailuresTotal); => result.LinksSkipped, result.FailuresTotal);
+SftpSession.Permissions.cs	SP51-log-unchanged-as-changed	killed			result.Changed, result.Unchanged, result.LinksSkipped => result.Changed, result.Changed, result.LinksSkipped
+SftpSession.Permissions.cs	SP52-link-folder-by-link-path	killed			await ChangeTreeAsync(folder, folderPath, change, options, tally, cancellationToken).ConfigureAwait(false); re => await ChangeTreeAsync(folder, linkPath, change, options, tally, cancellationToken).ConfigureAwait(false); retu
+SftpSession.Permissions.cs	SP53-link-resolve-failure-escapes	survived	unreachable	The real folder of a link would have to disappear between two requests that follow each other directly; no fixture can time that.	folder = await ResolveEntryAsync(folderPath, cancellationToken).ConfigureAwait(false); } catch (Exception ex) => folder = await ResolveEntryAsync(folderPath, cancellationToken).ConfigureAwait(false); } catch (Exception ex)
+SftpSession.Permissions.cs	SP54-link-set-failure-escapes	survived	unreachable	Needs a link target that can be read and whose mode its owner cannot change (an immutable file or another owner); the account of a test owns what it can create, and a test must not touch a file of the system.	tally.Changed(); } catch (Exception ex) when (IsFailureOfOneEntry(ex)) { tally.Failed(linkPath, ex); => tally.Changed(); } catch (Exception ex) when (ex is ArgumentException) { tally.Failed(linkPath, ex);
+SftpSession.Permissions.cs	SP55-link-root-not-normalized	survived	equivalent	The real path that the server returns for a link is already in the usual form, so normalizing it again changes nothing.	string folderPath = SftpPath.Normalize(target.ResolvedPath); => string folderPath = target.ResolvedPath;
+SftpSession.Permissions.cs	SP56-root-name-used-not-normalized	killed			string normalized = SftpPath.Normalize(path); => string normalized = path;
+SftpSession.Permissions.cs	SP57-content-before-folder-order	killed			work.Push((folder, true)); await VisitFolderAsync => await VisitFolderAsync
+SftpSession.Permissions.cs	SP58-apply-failure-escapes	killed			tally.Unchanged(); } catch (Exception ex) when (IsFailureOfOneEntry(ex)) { tally.Failed(path, ex); => tally.Unchanged(); } catch (Exception ex) when (ex is ArgumentException) { tally.Failed(path, ex);
+SftpSession.Permissions.cs	SP59-apply-failure-not-counted	killed			tally.Unchanged(); } catch (Exception ex) when (IsFailureOfOneEntry(ex)) { tally.Failed(path, ex); => tally.Unchanged(); } catch (Exception ex) when (IsFailureOfOneEntry(ex)) { _ = ex;
 SftpSession.Transfers.cs	cleanup3-temp-not-logged	killed			SftpLog.CleanupFailed(_logger, _endpoint, CleanupStep.TemporaryFile, errorType); => _ = (_logger, _endpoint, errorType);
 SftpSession.Transfers.cs	cleanup3-temp-step-wrong	killed			CleanupStep.TemporaryFile => CleanupStep.Listing
 SftpSession.Transfers.cs	part2-cut-ignored	killed			LocalFileName.CutToBytes(fileName, ShortenedPartPrefixBytes) => fileName
@@ -1160,6 +1432,80 @@ SshHostKeyProbe.cs	probe-start-not-logged	killed			SshConnectionLog.ProbingHostK
 SshHostKeyProbe.cs	probe-timeout-not-applied	killed			{ Timeout = limit }; => { };
 SshHostKeyProbe.cs	probe-trusts-the-key	killed			e.CanTrust = false; => e.CanTrust = true;
 SshHostKeyProbe.cs	probe-zero-timeout-allowed	killed			ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(limit, TimeSpan.Zero, nameof(timeout)); => ArgumentOutOfRangeException.ThrowIfLessThan(limit, TimeSpan.Zero, nameof(timeout));
+SshKeyFiles.cs	KF01-name-252	killed			MaxNameLength = 251; => MaxNameLength = 252;
+SshKeyFiles.cs	KF02-dotdot-allowed	killed			name is "." or ".." => name is "."
+SshKeyFiles.cs	KF03-backslash-allowed	rejected	rejected	CS1503: there is no such overload of the search; the same defect is made as KF03b.	IndexOfAny('/', '\\') => IndexOfAny('/')
+SshKeyFiles.cs	KF03b-backslash-allowed	killed			IndexOfAny('/', '\\') => IndexOfAny('/', '/')
+SshKeyFiles.cs	KF04-pipe-allowed	killed			":*?\"<>|" => ":*?\"<>"
+SshKeyFiles.cs	KF05-control-allowed	killed			char.IsControl(c) || CharactersWindowsRejects => CharactersWindowsRejects
+SshKeyFiles.cs	KF06-trailing-dot-allowed	killed			name[^1] is ' ' or '.' => name[^1] is ' '
+SshKeyFiles.cs	KF07-pub-case-sensitive	killed			StringComparison.OrdinalIgnoreCase)) return SshKeyFileNameProblem.LooksLikePublicKey => StringComparison.Ordinal)) return SshKeyFileNameProblem.LooksLikePublicKey
+SshKeyFiles.cs	KF08-last-dot-for-device	killed			name.IndexOf('.', StringComparison.Ordinal) => name.LastIndexOf('.')
+SshKeyFiles.cs	KF09-device-stem-not-trimmed	killed			ReservedDeviceNames.Contains(stem.TrimEnd()) => ReservedDeviceNames.Contains(stem)
+SshKeyFiles.cs	KF10-device-names-case-sensitive	killed			}.ToFrozenSet(StringComparer.OrdinalIgnoreCase); => }.ToFrozenSet(StringComparer.Ordinal);
+SshKeyFiles.cs	KF11-com9-missing	killed			"COM8", "COM9", => "COM8",
+SshKeyFiles.cs	KF12-lpt1-missing	killed			"LPT1", "LPT2", => "LPT2",
+SshKeyFiles.cs	KF13-null-key-unchecked	killed			ArgumentNullException.ThrowIfNull(key); => (removed)
+SshKeyFiles.cs	KF14-relative-directory-allowed	killed			if (!Path.IsPathFullyQualified(directory)) => if (false)
+SshKeyFiles.cs	KF15-name-unchecked	killed			if (CheckFileName(fileName) is { } problem) => if (false && CheckFileName(fileName) is { } problem)
+SshKeyFiles.cs	KF16-public-suffix	killed			PublicKeySuffix = ".pub"; => PublicKeySuffix = ".pub2";
+SshKeyFiles.cs	KF17-no-early-cancel	killed			cancellationToken.ThrowIfCancellationRequested(); ThrowIfExists(privatePath); => ThrowIfExists(privatePath);
+SshKeyFiles.cs	KF18-private-existence-unchecked	killed			ThrowIfExists(privatePath); => (removed)
+SshKeyFiles.cs	KF19-public-existence-unchecked	killed			ThrowIfExists(publicPath); => (removed)
+SshKeyFiles.cs	KF20-crlf-in-public-file	killed			key.PublicKeyLine + "\n" => key.PublicKeyLine + "\r\n"
+SshKeyFiles.cs	KF21-no-cancel-before-writing	killed			cancellationToken.ThrowIfCancellationRequested(); EnsureDirectory(directory); => EnsureDirectory(directory);
+SshKeyFiles.cs	KF22-directory-without-owner-execute	killed			UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute) => UnixFileMode.UserRead | UnixFileMode.UserWrite)
+SshKeyFiles.cs	KF23-directory-readable-by-group	killed			UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute) => UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead)
+SshKeyFiles.cs	KF24-race-not-reported	rejected	rejected	CS8360: the compiler refuses a filter that is constant false; the same defect is made as KF24b.	catch (IOException) when (IsOccupied(path)) => catch (IOException) when (false)
+SshKeyFiles.cs	KF24b-race-reported-when-nothing-is-there	killed			catch (IOException) when (IsOccupied(path)) => catch (IOException) when (!IsOccupied(path))
+SshKeyFiles.cs	KF25-made-not-recorded	killed			made.Add(path); => (removed)
+SshKeyFiles.cs	KF26-flush-without-disk	survived	not-observable	Whether the file survives a power loss after the write returned; a test cannot cut the power.	stream.Flush(flushToDisk: true); => stream.Flush(flushToDisk: false);
+SshKeyFiles.cs	KF27-no-flush-async	survived	not-observable	The stream is flushed again to the disk right after; whether the bytes were handed to the system one step earlier is not visible.	await stream.FlushAsync(cancellationToken).ConfigureAwait(false); => (removed)
+SshKeyFiles.cs	KF28-open-or-overwrite	killed			Mode = FileMode.CreateNew, => Mode = FileMode.Create,
+SshKeyFiles.cs	KF29-shared-while-written	killed			Share = FileShare.None, => Share = FileShare.Read,
+SshKeyFiles.cs	KF30-readwrite-access	killed			Access = FileAccess.Write, => Access = FileAccess.ReadWrite,
+SshKeyFiles.cs	KF31-private-file-readable-by-group	killed			options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite; => options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead;
+SshKeyFiles.cs	KF32-public-file-private-too	killed			if (secret && !OperatingSystem.IsWindows()) options.UnixCreateMode => if (!OperatingSystem.IsWindows()) options.UnixCreateMode
+SshKeyFiles.cs	KF33-dangling-link-not-seen	survived	redundant	File.Exists already answers true for a link that leads nowhere (the test of that link passes with the clause removed); the clause keeps the rule independent of that.	|| new FileInfo(path).LinkTarget is not null => (removed)
+SshKeyFiles.cs	KF34-folder-not-seen	killed			File.Exists(path) || Directory.Exists(path) || => File.Exists(path) ||
+SshKeyFiles.cs	KF35-existing-directory-recreated	survived	equivalent	Creating a folder that exists does nothing, and the mode is only applied to a folder that is made.	if (Directory.Exists(directory)) return; => (removed)
+SshKeyFiles.cs	KF36-cleanup-not-done	killed			File.Delete(path); => _ = path;
+SshKeyFiles.cs	KF37-private-bytes-not-zeroed	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(privateBytes); => _ = 0;
+SshKeyFiles.cs	KF38-async-export-uses-key-comment	killed			key.ExportPrivateKey(passphrase, kdfRounds) => key.ExportPrivateKey(passphrase, GeneratedSshKey.DefaultKdfRounds)
+SshKeyFiles.cs	KF39-original-failure-lost	killed			throw; } finally => throw new IOException("failed"); } finally
+SshKeyFiles.cs	KF40-stream-not-disposed-asynchronously	survived	not-observable	The file is closed either way; only whether closing may wait on the thread differs.	await using (stream.ConfigureAwait(false)) => using (stream)
+SshKeyGenerator.cs	KG01-max-comment-256	rejected	rejected	MSTEST0025: the test that names the constant becomes an assertion that always fails; the same defect is made where the constant is used (KG01b).	MaxCommentLength = 255; => MaxCommentLength = 256;
+SshKeyGenerator.cs	KG01b-max-comment-256-at-use	killed			comment.Length > MaxCommentLength => comment.Length > MaxCommentLength + 1
+SshKeyGenerator.cs	KG02-comment-ge	killed			comment.Length > MaxCommentLength => comment.Length >= MaxCommentLength
+SshKeyGenerator.cs	KG03-only-nul-is-control	killed			if (char.IsControl(c)) => if (c == '\u0000')
+SshKeyGenerator.cs	KG04-null-comment-unchecked	killed			ArgumentNullException.ThrowIfNull(comment); => (removed)
+SshKeyGenerator.cs	KG05-seed-31	killed			Ed25519SeedLength = 32; => Ed25519SeedLength = 31;
+SshKeyGenerator.cs	KG06-rsa3072-is-2048	killed			NewRsa(kind, 3072, comment) => NewRsa(kind, 2048, comment)
+SshKeyGenerator.cs	KG07-rsa4096-is-3072	killed			NewRsa(kind, 4096, comment) => NewRsa(kind, 3072, comment)
+SshKeyGenerator.cs	KG08-p521-bits-512	killed			"nistp521", 521, comment => "nistp521", 512, comment
+SshKeyGenerator.cs	KG09-rsa-blob-order	killed			WriteMpint(parameters.Exponent!).WriteMpint(parameters.Modulus!); => WriteMpint(parameters.Modulus!).WriteMpint(parameters.Exponent!);
+SshKeyGenerator.cs	KG10-rsa-private-d-iqmp-swapped	killed			.WriteMpint(parameters.D!) .WriteMpint(parameters.InverseQ!) => .WriteMpint(parameters.InverseQ!) .WriteMpint(parameters.D!)
+SshKeyGenerator.cs	KG11-point-tag	killed			point[0] = 0x04; => point[0] = 0x02;
+SshKeyGenerator.cs	KG12-point-y-offset	killed			parameters.Q.Y.CopyTo(point, 1 + parameters.Q.X.Length); => parameters.Q.Y.CopyTo(point, 1);
+SshKeyGenerator.cs	KG13-ecdsa-d-as-string	killed			.WriteMpint(parameters.D!); return new GeneratedSshKey(kind, keyType => .WriteString(parameters.D!); return new GeneratedSshKey(kind, keyType
+SshKeyGenerator.cs	KG14-no-seed-in-expanded	killed			seed.CopyTo(expanded, 0); => (removed)
+SshKeyGenerator.cs	KG15-no-public-in-expanded	killed			publicKey.CopyTo(expanded, Ed25519SeedLength); => (removed)
+SshKeyGenerator.cs	KG16-async-task-run-with-token	survived	unreachable	The token is checked before the work is queued; it differs only when the token is canceled between that check and the start of the work (a task canceled, not an operation that was), which no fixture can time.	Task.Run(() => Generate(kind, comment), CancellationToken.None) => Task.Run(() => Generate(kind, comment), cancellationToken)
+SshKeyGenerator.cs	KG17-no-dispose-after-cancel	survived	not-observable	The key that was made and is not handed out is not cleared at once; it is zeroing again, which nothing reads.	key.Dispose(); cancellationToken.ThrowIfCancellationRequested(); => cancellationToken.ThrowIfCancellationRequested();
+SshKeyGenerator.cs	KG18-no-precheck-of-cancel	survived	not-observable	A key is made and thrown away before the same cancellation is raised by the check that follows; the difference is time only.	cancellationToken.ThrowIfCancellationRequested(); GeneratedSshKey key => GeneratedSshKey key
+SshKeyGenerator.cs	KG19-no-postcheck-of-cancel	rejected	rejected	CS0162: the compiler refuses the code that can no longer be reached; the same defect is made as KG19b.	if (cancellationToken.IsCancellationRequested) => if (false)
+SshKeyGenerator.cs	KG19b-no-postcheck-of-cancel	killed			if (cancellationToken.IsCancellationRequested) => if (cancellationToken.IsCancellationRequested && key.Kind == (SshKeyKind)(-1))
+SshKeyGenerator.cs	KG20-async-skips-enum-check	killed			if (!Enum.IsDefined(kind)) throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind of key is not  => (removed)
+SshKeyGenerator.cs	KG21-default-name-ed25519	killed			"id_ed25519" => "id_ed25518"
+SshKeyGenerator.cs	KG22-default-name-rsa	killed			"id_rsa" => "id_rsa1"
+SshKeyGenerator.cs	KG23-default-name-ecdsa	killed			"id_ecdsa" => "id_ecdsa1"
+SshKeyGenerator.cs	KG25-seed-not-zeroed	killed			CryptographicOperations.ZeroMemory(seed); => _ = 0;
+SshKeyGenerator.cs	KG26-rsa-parameters-not-zeroed	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	ZeroAll(parameters.D, parameters.P, parameters.Q, parameters.DP, parameters.DQ, parameters.InverseQ); => _ = 0;
+SshKeyGenerator.cs	KG27-expanded-not-zeroed	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(expanded); => _ = 0;
+SshKeyGenerator.cs	KG28-ecdsa-d-not-zeroed	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	ZeroAll(parameters.D); => _ = 0;
+SshKeyGenerator.cs	KG29-fields-not-cleared-ed25519	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(seed); fields.Clear(); => CryptographicOperations.ZeroMemory(seed);
+SshKeyGenerator.cs	KG30-ecdsa-curve-p384-is-p256	killed			ECCurve.NamedCurves.nistP384, "nistp384", 384 => ECCurve.NamedCurves.nistP256, "nistp384", 384
+SshKeyGenerator.cs	KG31-key-type-prefix	killed			"ecdsa-sha2-" + curveName => "ecdsa-sha2_" + curveName
 SshLoginEditor.cs	rt-reference-always	killed			KeyPassphrase = passphrase, => KeyPassphrase = passphrase ?? new SecretRef(profile.Id, identity, SecretPurpose.KeyPassphrase),
 SshLoginEditor.cs	rt-saved-passphrase-ignored-on-connect	killed			KeyPassphrase = passphrase, => KeyPassphrase = null,
 SshLoginEditor.cs	rt-secret-in-profile-file	killed			Name = input.Name, Host = input.Host, => Name = input.Name + input.KeyPassphrase.Typed, Host = input.Host,
@@ -1279,6 +1625,22 @@ SshLogins.cs	sl-limit-null	killed			ArgumentNullException.ThrowIfNull(login); if
 SshLogins.cs	sl-of-cast	killed			[.. profile.Endpoints.OfType<SshEndpoint>()] => [.. profile.Endpoints.Cast<SshEndpoint>()]
 SshLogins.cs	sl-of-isdefault	survived	equivalent	On this runtime `OfType` over a default (never initialized) immutable array yields nothing instead of throwing, so the explicit check changes no result; it states the intent and keeps the result right on a runtime that throws.	return profile.Endpoints.IsDefault ? [] : [.. profile.Endpoints.OfType<SshEndpoint>()]; => return [.. profile.Endpoints.OfType<SshEndpoint>()];
 SshLogins.cs	sl-of-null	killed			ArgumentNullException.ThrowIfNull(profile); return profile.Endpoints.IsDefault => return profile.Endpoints.IsDefault
+SshWireWriter.cs	WW01-strip-nonzero	killed			unsignedBigEndian[start] == 0) => unsignedBigEndian[start] != 0)
+SshWireWriter.cs	WW02-empty-mpint-not-special	killed			if (significant.IsEmpty) return WriteUInt32(0); => (removed)
+SshWireWriter.cs	WW03-padding-inverted	killed			bool needsPadding = (significant[0] & 0x80) != 0; => bool needsPadding = (significant[0] & 0x80) == 0;
+SshWireWriter.cs	WW04-padding-mask	killed			(significant[0] & 0x80) != 0; => (significant[0] & 0x40) != 0;
+SshWireWriter.cs	WW05-length-without-padding	killed			WriteUInt32((uint)(significant.Length + (needsPadding ? 1 : 0))); => WriteUInt32((uint)significant.Length);
+SshWireWriter.cs	WW06-no-padding-byte	killed			if (needsPadding) WriteByte(0); => (removed)
+SshWireWriter.cs	WW07-utf8-count-by-chars	killed			int count = Encoding.UTF8.GetByteCount(value); => int count = value.Length;
+SshWireWriter.cs	WW08-reserve-lt	survived	equivalent	A buffer that is exactly full grows one write earlier; the bytes written and read back are the same.	if (_length + count <= _buffer.Length) => if (_length + count < _buffer.Length)
+SshWireWriter.cs	WW09-growth-only-doubles	killed			new byte[Math.Max(_buffer.Length * 2, _length + count)] => new byte[_buffer.Length * 2]
+SshWireWriter.cs	WW10-no-copy-on-growth	killed			_buffer.AsSpan(0, _length).CopyTo(bigger); => (removed)
+SshWireWriter.cs	WW11-no-zeroing-on-growth	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(_buffer); _buffer = bigger; => _buffer = bigger;
+SshWireWriter.cs	WW12-clear-keeps-length	killed			CryptographicOperations.ZeroMemory(_buffer); _length = 0; => CryptographicOperations.ZeroMemory(_buffer);
+SshWireWriter.cs	WW13-clear-keeps-bytes	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(_buffer); _length = 0; => _length = 0;
+SshWireWriter.cs	WW14-uint-little-endian	killed			WriteUInt32BigEndian(_buffer => WriteUInt32LittleEndian(_buffer
+SshWireWriter.cs	WW15-raw-without-advance	killed			value.CopyTo(_buffer.AsSpan(_length)); _length += value.Length; => value.CopyTo(_buffer.AsSpan(_length));
+SshWireWriter.cs	WW16-string-length-prefix-missing	killed			WriteUInt32((uint)value.Length); return WriteRaw(value); => return WriteRaw(value);
 TaskWaiting.cs	waiting-no-token	killed			return await task.WaitAsync(cancellationToken).ConfigureAwait(false); => return await task.ConfigureAwait(false);
 TaskWaiting.cs	waiting-observe-noop	killed			_ = task.ContinueWith( static finished => _ = finished.Exception, CancellationToken.None, TaskContinuationOpti => _ = task;
 TaskWaiting.cs	waiting-observe-only-faulted-sync	killed			TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously => TaskContinuationOptions.OnlyOnCanceled | TaskContinuationOptions.ExecuteSynchronously
