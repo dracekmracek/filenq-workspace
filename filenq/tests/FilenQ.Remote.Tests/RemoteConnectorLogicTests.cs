@@ -240,6 +240,7 @@ public sealed class RemoteConnectorLogicTests
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: TestContext.CancellationToken));
 
 		Assert.AreEqual(RemoteFailureReason.NotSupported, failure.Reason, what);
+		Assert.AreNotEqual(SshLoginLimit.None, SshLogins.LimitOf(endpoint), $"the list of logins must say what the connection refuses: {what}");
 		Assert.AreEqual(0, harness.Interaction.Questions);
 		Assert.IsFalse(listener.Pending(), "nothing may be sent to the server");
 		await Task.Delay(100, TestContext.CancellationToken);

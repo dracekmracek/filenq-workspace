@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Connections.HostKeys;
+using FilenQ.Profiles.Secrets;
 using Microsoft.Extensions.Logging;
 
 namespace FilenQ.Remote;
@@ -64,4 +65,7 @@ internal static partial class RemoteLog
 
 	[LoggerMessage(EventId = 318, Level = LogLevel.Information, Message = "A remote file that is opened again could not be brought up to date ({ErrorType}); the copy that was opened before is used.")]
 	public static partial void ReopenKeptCopy(ILogger logger, Type errorType);
+
+	[LoggerMessage(EventId = 319, Level = LogLevel.Warning, Message = "The {Purpose} that a failed save of a login had stored could not be put back ({ErrorType}); it stays in the secret store.")]
+	public static partial void SecretNotRestored(ILogger logger, SecretPurpose purpose, Type errorType);
 }

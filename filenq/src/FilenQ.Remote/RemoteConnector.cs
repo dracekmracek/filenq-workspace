@@ -457,32 +457,21 @@ public sealed class RemoteConnector
 
 	private async Task<RemoteSftpConnection> ResolveStartAsync(SftpSession session, Plan plan, CancellationToken cancellationToken)
 	{
-		string initial = session.InitialDirectory;
-
-		if (plan.StartFolder is not { } requested)
-			return new RemoteSftpConnection(session, initial, StartPathFellBack: false);
-
-		string folder = ResolveRequestedFolder(requested, initial);
+		RemoteStartFolder start;
 
 		try
 		{
-			SftpEntry entry = await session.StatAsync(folder, cancellationToken).ConfigureAwait(false);
-
-			if (entry.Kind is SftpEntryKind.Directory)
-				return new RemoteSftpConnection(session, folder, StartPathFellBack: false);
-		}
-		catch (Exception ex) when (IsFolderProblem(ex))
-		{
-			// The folder cannot be shown (it is not there, not allowed, or no path a server could take); the session itself is fine.
+			start = await RemoteStart.ResolveAsync(session, plan.StartFolder, cancellationToken).ConfigureAwait(false);
 		}
 		catch (SftpOperationException ex)
 		{
 			throw LoggedFailure(LostConnectionReason(ex.Reason), $"The connection to {plan.Address} was lost.", plan.Address, ex);
 		}
 
-		RemoteLog.StartFolderFellBack(_logger, plan.Address);
+		if (start.FellBack)
+			RemoteLog.StartFolderFellBack(_logger, plan.Address);
 
-		return new RemoteSftpConnection(session, initial, StartPathFellBack: true);
+		return new RemoteSftpConnection(session, start.Path, start.FellBack);
 	}
 
 	internal sealed class Plan

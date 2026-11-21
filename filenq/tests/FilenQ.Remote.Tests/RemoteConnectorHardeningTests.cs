@@ -140,6 +140,21 @@ public sealed class RemoteConnectorHardeningTests
 		Assert.Contains($"Connected to {TestProfiles.EndpointOf(sshd)}; the folder that was asked for cannot be shown", harness.Logger.All, StringComparison.Ordinal);
 	}
 
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task The_log_does_not_say_that_a_folder_was_replaced_when_it_was_shown()
+	{
+		await using SshdFixture sshd = await Integration.StartSftpServerAsync();
+		Harness harness = new();
+		await harness.TrustAsync(sshd, Token);
+		(HostProfile profile, SshEndpoint endpoint) = TestProfiles.Make(sshd, context => context.Base with { DefaultRemoteFolder = "/" });
+
+		await using SftpSession session = (await harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token)).Session;
+
+		Assert.Contains($"Connecting to {TestProfiles.EndpointOf(sshd)} over SFTP.", harness.Logger.All, StringComparison.Ordinal);
+		Assert.DoesNotContain("cannot be shown", harness.Logger.All, StringComparison.Ordinal);
+	}
+
 	// ---- A start folder that the server will not show ----
 
 	[TestMethod]
@@ -238,6 +253,37 @@ public sealed class RemoteConnectorHardeningTests
 		Assert.Contains("failed: ConnectionFailed.", harness.Logger.All, StringComparison.Ordinal);
 		Assert.IsNotNull(opened);
 		Assert.AreEqual(SftpSessionState.Closed, opened.State, "a connection that nobody was given is not left open");
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_server_that_stops_answering_while_the_start_folder_is_looked_at_is_a_timeout_and_the_session_is_closed()
+	{
+		await using SshdFixture sshd = await Integration.StartSftpServerAsync();
+		Harness harness = new();
+		await harness.TrustAsync(sshd, Token);
+		(HostProfile profile, SshEndpoint endpoint) = TestProfiles.Make(sshd, context => context.Base with { DefaultRemoteFolder = "/" });
+		SftpSession? opened = null;
+		harness.Connector.AfterSessionOpened = async session =>
+		{
+			opened = session;
+			await sshd.FreezeServerAsync();
+		};
+
+		try
+		{
+			RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(
+				() => harness.Connector.ConnectSftpAsync(profile, endpoint, new SftpOptions { OperationTimeout = TimeSpan.FromSeconds(2) }, Token));
+
+			Assert.AreEqual(RemoteFailureReason.ConnectTimeout, failure.Reason, "a server that does not answer is a timeout and not a lost connection");
+			Assert.AreEqual(TestProfiles.EndpointOf(sshd), failure.Endpoint);
+			Assert.IsNotNull(opened);
+			Assert.AreEqual(SftpSessionState.Closed, opened.State, "a connection that nobody was given is not left open");
+		}
+		finally
+		{
+			await sshd.ResumeServerAsync();
+		}
 	}
 
 	[TestMethod]
