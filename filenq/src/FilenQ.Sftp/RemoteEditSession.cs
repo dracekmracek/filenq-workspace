@@ -32,7 +32,6 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	private static readonly TimeSpan StageRetryDelay = TimeSpan.FromMilliseconds(250);
 
 	private SftpSession? _sftp;
-	private readonly RemoteEditOptions _options;
 	private readonly string _folder;
 	private readonly string _context;
 	private readonly DateTimeOffset _openedUtc;
@@ -45,6 +44,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	private ServerFile? _conflictSeen;
 	private Exception? _lastError;
 	private int _state;
+	private bool _writeInPlace;
 
 	private RemoteEditSession(
 		SftpSession? sftp,
@@ -60,7 +60,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 		EditFolderLock folderLock)
 	{
 		_sftp = sftp;
-		_options = options;
+		_writeInPlace = options.WriteInPlace;
 		_folder = folder;
 		_context = context;
 		_openedUtc = openedUtc;
@@ -84,6 +84,21 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	/// <summary>Why the last save failed, until the next one ends in anything else (a save, a conflict, nothing left to save); <see langword="null"/> otherwise.</summary>
 	public Exception? LastError
 		=> Volatile.Read(ref _lastError);
+
+	/// <summary>
+	/// Whether a save writes into the file on the server (<see langword="true"/>) or replaces it with a new file (<see cref="RemoteEditOptions.WriteInPlace"/> is what a session starts with;
+	/// <see cref="SetWriteInPlace"/> changes it).
+	/// </summary>
+	public bool WritesInPlace
+		=> Volatile.Read(ref _writeInPlace);
+
+	/// <summary>
+	/// Makes the saves that start from now on write into the file on the server, or replace it with a new file. A save that is under way is not changed. For a caller that asked the person:
+	/// writing in place is the only way to save into a folder in which the server does not let this user create a file, and a connection that fails in the middle of it leaves the file damaged
+	/// (<see cref="RemoteEditOptions.WriteInPlace"/>).
+	/// </summary>
+	public void SetWriteInPlace(bool inPlace)
+		=> Volatile.Write(ref _writeInPlace, inPlace);
 
 	private SftpSession Sftp
 		=> _sftp ?? throw new InvalidOperationException("The session has no connection yet: UseSessionAsync gives it one.");
@@ -613,7 +628,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 				new SftpUploadOptions
 				{
 					ExpectedRemoteVersion = expectRemote ? expected : null,
-					WriteDirectly = _options.WriteInPlace,
+					WriteDirectly = WritesInPlace,
 					PreserveModifiedTime = true,
 				},
 				progress,

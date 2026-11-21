@@ -197,6 +197,37 @@ public sealed class RemoteEditHost : IAsyncDisposable
 		}
 	}
 
+	internal async Task<RemoteEditSaveOutcome> AllowWriteInPlaceAsync(RemoteEdit edit, CancellationToken cancellationToken)
+	{
+		await edit.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+		try
+		{
+			if (!edit.CanWriteInPlace)
+				throw new InvalidOperationException("The changes are not held back by a refusal to create a file next to the original, so there is nothing to allow.");
+
+			edit.Session.SetWriteInPlace(true);
+			RemoteLog.EditWritesInPlace(_logger);
+
+			try
+			{
+				return await SaveHeldAsync(edit, cancellationToken).ConfigureAwait(false);
+			}
+			catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.PermissionDenied)
+			{
+				// The file itself cannot be written either: what was allowed does not help, so it is not left on.
+				edit.Session.SetWriteInPlace(false);
+				RemoteLog.EditWriteInPlaceRefused(_logger);
+
+				throw;
+			}
+		}
+		finally
+		{
+			_ = edit.Gate.Release();
+		}
+	}
+
 	internal async Task<SftpEntry> SaveCopyAsync(RemoteEdit edit, string remoteCopyPath, CancellationToken cancellationToken)
 	{
 		await edit.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);

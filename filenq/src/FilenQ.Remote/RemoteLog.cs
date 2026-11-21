@@ -68,4 +68,10 @@ internal static partial class RemoteLog
 
 	[LoggerMessage(EventId = 319, Level = LogLevel.Warning, Message = "The {Purpose} that a failed save of a login had stored could not be put back ({ErrorType}); it stays in the secret store.")]
 	public static partial void SecretNotRestored(ILogger logger, SecretPurpose purpose, Type errorType);
+
+	[LoggerMessage(EventId = 320, Level = LogLevel.Warning, Message = "The person allowed the changes of a remote file that is edited to be written into the file on the server, because a new file cannot be created next to it.")]
+	public static partial void EditWritesInPlace(ILogger logger);
+
+	[LoggerMessage(EventId = 321, Level = LogLevel.Warning, Message = "The server refused to let the file be written into either; the edit goes back to replacing the file.")]
+	public static partial void EditWriteInPlaceRefused(ILogger logger);
 }

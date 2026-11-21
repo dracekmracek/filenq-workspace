@@ -31,6 +31,16 @@ public sealed class RemoteCopyTests
 		}
 	}
 
+	/// <summary>Keeps what a transfer reports, in the order it reports it: unlike <see cref="Progress{T}"/> it does not hand the reports to another thread.</summary>
+	private sealed class CollectedProgress(List<SftpTransferProgress> reports) : IProgress<SftpTransferProgress>
+	{
+		public void Report(SftpTransferProgress value)
+		{
+			lock (reports)
+				reports.Add(value);
+		}
+	}
+
 	/// <summary>A stream of known content that counts what is asked of it, can fail after some bytes and can run an action when it is first read.</summary>
 	private sealed class ProbeStream(byte[] data, int failAfter = -1, Action? onFirstRead = null) : Stream
 	{
@@ -561,6 +571,61 @@ public sealed class RemoteCopyTests
 		Assert.IsTrue(File.Exists(fromFolder.Combine("a.bin")), "the original stays");
 		CollectionAssert.AreEqual(new[] { "b.bin" }, Names(toFolder.Path));
 		Assert.IsEmpty(Names(area.Path));
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_copy_through_the_work_area_reports_one_transfer_of_twice_the_size()
+	{
+		await using Connected first = await OpenAsync(Token);
+		await using Connected second = await OpenAsync(Token);
+		using TempDirectory fromFolder = new("from");
+		using TempDirectory toFolder = new("to");
+		using TempDirectory area = new("area");
+		const int size = 3_000_000;
+		File.WriteAllBytes(fromFolder.Combine("a.bin"), RandomNumberGenerator.GetBytes(size));
+
+		List<SftpTransferProgress> reports = [];
+		CollectedProgress collect = new(reports);
+
+		_ = await RemoteCopy.CopyAsync(first.Session, SftpPath.Combine(fromFolder.Path, "a.bin"), second.Session, new WorkArea(area.Path), toFolder.Path, "b.bin", RemoteCollision.FailIfExists, collect, Token);
+
+		Assert.IsNotEmpty(reports);
+		Assert.IsTrue(reports.All(report => report.TotalBytes == 2L * size), "every report is about the whole of both legs");
+		Assert.IsTrue(reports.Zip(reports.Skip(1)).All(pair => pair.Second.BytesTransferred >= pair.First.BytesTransferred), "the numbers only grow");
+		Assert.IsTrue(reports.Any(report => report.BytesTransferred < size), "the download is the first half");
+		Assert.IsTrue(reports.Any(report => report.BytesTransferred > size), "the upload is the second");
+		Assert.AreEqual(2L * size, reports.Max(report => report.BytesTransferred), "and the end is the whole");
+	}
+
+	[TestMethod]
+	public void The_two_legs_of_a_copy_are_put_side_by_side_and_what_is_unknown_is_passed_on()
+	{
+		List<SftpTransferProgress> reports = [];
+		CollectedProgress collect = new(reports);
+		RemoteCopy.LegProgress download = new(collect, secondLeg: false);
+		RemoteCopy.LegProgress upload = new(collect, secondLeg: true);
+
+		download.Report(new SftpTransferProgress(10, 100));
+		upload.Report(new SftpTransferProgress(10, 100));
+		download.Report(new SftpTransferProgress(10, null));
+		upload.Report(new SftpTransferProgress(10, null));
+		download.Report(new SftpTransferProgress(5, long.MaxValue));
+		upload.Report(new SftpTransferProgress(5, long.MaxValue));
+		upload.Report(new SftpTransferProgress(0, 0));
+
+		CollectionAssert.AreEqual(
+			new[]
+			{
+				new SftpTransferProgress(10, 200),
+				new SftpTransferProgress(110, 200),
+				new SftpTransferProgress(10, null),
+				new SftpTransferProgress(10, null),
+				new SftpTransferProgress(5, long.MaxValue),
+				new SftpTransferProgress(long.MaxValue, long.MaxValue),
+				new SftpTransferProgress(0, 0),
+			},
+			reports);
 	}
 
 	[TestMethod]

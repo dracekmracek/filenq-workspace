@@ -33,7 +33,7 @@ public sealed partial class RemoteEditHostTests
 		private readonly Func<RemoteEditHost> _newHost;
 		private readonly List<RemoteEditHost> _runs = [];
 
-		private Edits(SshdFixture sshd, RemoteSessions sessions, LeaseControl leases, RemoteTarget target, Func<RemoteEditHost> newHost, ManualTimeProvider time, TempDirectory work, TempDirectory remote)
+		private Edits(SshdFixture sshd, RemoteSessions sessions, LeaseControl leases, RemoteTarget target, Func<RemoteEditHost> newHost, ManualTimeProvider time, TempDirectory work, TempDirectory remote, CapturingLogger logger)
 		{
 			_sshd = sshd;
 			_sessions = sessions;
@@ -43,6 +43,7 @@ public sealed partial class RemoteEditHostTests
 			Time = time;
 			Work = work;
 			Remote = remote;
+			Logger = logger;
 			Host = NextRun();
 		}
 
@@ -87,6 +88,9 @@ public sealed partial class RemoteEditHostTests
 			=> Volatile.Write(ref _leases.Hold, release);
 
 		public ManualTimeProvider Time { get; }
+
+		/// <summary>What the host and the connections of the harness logged.</summary>
+		public CapturingLogger Logger { get; }
 
 		/// <summary>The folder for the working copies.</summary>
 		public TempDirectory Work { get; }
@@ -151,7 +155,7 @@ public sealed partial class RemoteEditHostTests
 					time,
 					harness.Logger);
 
-			return new Edits(sshd, sessions, leases, RemoteTarget.ForProfile(profile, endpoint), NewHost, time, work, remote);
+			return new Edits(sshd, sessions, leases, RemoteTarget.ForProfile(profile, endpoint), NewHost, time, work, remote, harness.Logger);
 		}
 
 		public string RemotePath(string name)

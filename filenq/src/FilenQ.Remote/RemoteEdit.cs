@@ -43,6 +43,14 @@ public sealed class RemoteEdit
 	public bool HasUnsavedChanges
 		=> State is RemoteEditState.Modified or RemoteEditState.Saving or RemoteEditState.Conflict;
 
+	/// <summary>
+	/// True when the changes are held back because the server does not let this user create a file next to the original (which is how a save replaces the file) and the edit is
+	/// not set to write into the file itself. Only the person can decide about that: <see cref="AllowWriteInPlaceAsync"/>. It stays true until the changes are saved (either way) or dropped,
+	/// or a save is refused by the server for another reason.
+	/// </summary>
+	public bool CanWriteInPlace
+		=> !Session.WritesInPlace && State is RemoteEditState.Modified && Session.LastError is SftpOperationException { Reason: SftpFailureReason.PermissionDenied };
+
 	/// <summary>When the last save finished, or <see langword="null"/> when none has since the file was opened.</summary>
 	public DateTimeOffset? LastSaved
 	{
@@ -76,6 +84,16 @@ public sealed class RemoteEdit
 	/// <returns>The same outcomes as <see cref="RemoteEditSession.SaveAsync(CancellationToken)"/>.</returns>
 	public Task<RemoteEditSaveOutcome> SaveAsync(CancellationToken cancellationToken = default)
 		=> _host.SaveAsync(this, cancellationToken);
+
+	/// <summary>
+	/// Saves the changes by writing into the file on the server and keeps doing so for this edit, after the person agreed to it (<see cref="CanWriteInPlace"/>). The file keeps its
+	/// owner, group, links and attributes, and a connection that fails in the middle of a save leaves it damaged: that is what the person agreed to, so the call is for after the question.
+	/// When the file cannot be written either (<see cref="SftpFailureReason.PermissionDenied"/>), the failure is thrown and the edit goes back to replacing the file.
+	/// </summary>
+	/// <returns>The same outcomes as <see cref="SaveAsync"/>.</returns>
+	/// <exception cref="InvalidOperationException">The changes are not held back by that refusal (<see cref="CanWriteInPlace"/> is <see langword="false"/>): there is nothing to allow.</exception>
+	public Task<RemoteEditSaveOutcome> AllowWriteInPlaceAsync(CancellationToken cancellationToken = default)
+		=> _host.AllowWriteInPlaceAsync(this, cancellationToken);
 
 	/// <summary>What the server has at the path now; <see langword="null"/> when the file is gone. For a person who has to decide a conflict.</summary>
 	public Task<SftpEntry?> InspectRemoteAsync(CancellationToken cancellationToken = default)

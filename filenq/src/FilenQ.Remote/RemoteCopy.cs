@@ -141,7 +141,8 @@ public static class RemoteCopy
 	/// <summary>
 	/// Copies <paramref name="remoteFile"/> on <paramref name="source"/> to <paramref name="destinationFolder"/> on <paramref name="destination"/> (the same server or another one) under
 	/// <paramref name="desiredName"/>, as <paramref name="collision"/> says, and returns what the destination has afterwards. The protocol has no copy between servers and
-	/// none within one, so the data goes through a file of <paramref name="workArea"/>, which is gone when the call ends. The modification time is kept.
+	/// none within one, so the data goes through a file of <paramref name="workArea"/>, which is gone when the call ends. The modification time is kept. The progress runs over both
+	/// legs as one transfer of twice the size of the file: the first half is the download and the second the upload.
 	/// </summary>
 	/// <exception cref="SftpOperationException">The same reasons as <see cref="UploadStreamAsync"/> and, for the source, a missing file or one that is not a regular file.</exception>
 	public static async ValueTask<SftpEntry> CopyAsync(
@@ -171,9 +172,9 @@ public static class RemoteCopy
 		if (collision is RemoteCollision.FailIfExists)
 			_ = await RemoteNaming.ResolveAsync(destination, destinationFolder, desiredName, collision, cancellationToken).ConfigureAwait(false);
 
-		using StagedFile staged = await StageAsync(source, remoteFile, workArea, long.MaxValue, progress, cancellationToken).ConfigureAwait(false);
+		using StagedFile staged = await StageAsync(source, remoteFile, workArea, long.MaxValue, progress is null ? null : new LegProgress(progress, secondLeg: false), cancellationToken).ConfigureAwait(false);
 
-		return await UploadStagedAsync(destination, staged.Path, destinationFolder, desiredName, collision, preserveModifiedTime: true, progress, cancellationToken).ConfigureAwait(false);
+		return await UploadStagedAsync(destination, staged.Path, destinationFolder, desiredName, collision, preserveModifiedTime: true, progress is null ? null : new LegProgress(progress, secondLeg: true), cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -242,6 +243,30 @@ public static class RemoteCopy
 			new SftpUploadOptions { Overwrite = decision.Exists, PreserveModifiedTime = preserveModifiedTime },
 			progress,
 			cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// What a copy through the work area reports: the download and the upload are one transfer of twice the size, the first half being the download and the second the upload,
+	/// so that what a person sees goes from nothing to everything once, and not twice.
+	/// </summary>
+	internal sealed class LegProgress(IProgress<SftpTransferProgress> inner, bool secondLeg) : IProgress<SftpTransferProgress>
+	{
+		public void Report(SftpTransferProgress value)
+		{
+			// Without a size there is nothing to put the legs side by side in: what is known is passed on.
+			if (value.TotalBytes is not { } size)
+			{
+				inner.Report(value);
+
+				return;
+			}
+
+			inner.Report(new SftpTransferProgress(secondLeg ? Saturated(size, value.BytesTransferred) : value.BytesTransferred, Saturated(size, size)));
+		}
+
+		/// <summary>The sum of two sizes, held at the largest size when it would not fit: a server can name any size.</summary>
+		private static long Saturated(long first, long second)
+			=> first > long.MaxValue - second ? long.MaxValue : first + second;
 	}
 
 	private static bool Exists(string path)

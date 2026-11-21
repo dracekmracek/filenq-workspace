@@ -553,6 +553,70 @@ public sealed class RemoteEditTests
 	}
 
 	[TestMethod]
+	[DataRow(false)]
+	[DataRow(true)]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_session_starts_with_the_way_of_saving_that_the_options_say_and_can_be_switched(bool startInPlace)
+	{
+		await using SftpServer server = await Integration.RequireAsync(() => SftpServer.StartAsync());
+		using TempDirectory work = new("filenq-edit");
+		string remote = Seed(server, "doc.txt", "original");
+
+		await using SftpSession sftp = await server.ConnectAsync(TestContext.CancellationToken);
+		await using RemoteEditSession edit = await RemoteEditSession.OpenAsync(sftp, remote, Options(work, inPlace: startInPlace), cancellationToken: TestContext.CancellationToken);
+
+		Assert.AreEqual(startInPlace, edit.WritesInPlace);
+
+		edit.SetWriteInPlace(!startInPlace);
+		Assert.AreEqual(!startInPlace, edit.WritesInPlace);
+
+		edit.SetWriteInPlace(startInPlace);
+		Assert.AreEqual(startInPlace, edit.WritesInPlace);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_session_that_is_switched_to_writing_in_place_saves_into_a_folder_that_takes_no_new_file_and_can_be_switched_back()
+	{
+		if (OperatingSystem.IsWindows())
+			Assert.Inconclusive("The folder is made read-only with Unix permissions.");
+
+		await using SftpServer server = await Integration.RequireAsync(() => SftpServer.StartAsync());
+		using TempDirectory work = new("filenq-edit");
+		string remote = Seed(server, "doc.txt", "original");
+
+		await using SftpSession sftp = await server.ConnectAsync(TestContext.CancellationToken);
+		await using RemoteEditSession edit = await RemoteEditSession.OpenAsync(sftp, remote, Options(work), cancellationToken: TestContext.CancellationToken);
+
+		Edit(edit, "my change");
+		File.SetUnixFileMode(server.Root, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+		try
+		{
+			SftpOperationException refused = await Assert.ThrowsAsync<SftpOperationException>(() => edit.SaveAsync(TestContext.CancellationToken));
+			Assert.AreEqual(SftpFailureReason.PermissionDenied, refused.Reason, "a replacing save needs to create a file in the folder");
+
+			edit.SetWriteInPlace(true);
+
+			Assert.AreEqual(RemoteEditSaveOutcome.Saved, await edit.SaveAsync(TestContext.CancellationToken));
+			Assert.AreEqual("my change", await File.ReadAllTextAsync(server.Path("doc.txt"), TestContext.CancellationToken));
+			Assert.IsNull(edit.LastError);
+			Assert.IsFalse(Directory.GetFiles(server.Root).Any(static file => Path.GetFileName(file).StartsWith(".filenq-", StringComparison.Ordinal)), "nothing was created next to the file");
+
+			edit.SetWriteInPlace(false);
+			Edit(edit, "another change");
+
+			SftpOperationException refusedAgain = await Assert.ThrowsAsync<SftpOperationException>(() => edit.SaveAsync(TestContext.CancellationToken));
+			Assert.AreEqual(SftpFailureReason.PermissionDenied, refusedAgain.Reason, "the switch back took effect for the next save");
+			Assert.AreEqual("my change", await File.ReadAllTextAsync(server.Path("doc.txt"), TestContext.CancellationToken), "and the server still has what was saved");
+		}
+		finally
+		{
+			File.SetUnixFileMode(server.Root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+		}
+	}
+
+	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
 	public async Task A_save_that_is_canceled_leaves_the_server_untouched_and_the_changes_in_place()
 	{
