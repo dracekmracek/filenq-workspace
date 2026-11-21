@@ -95,6 +95,8 @@ These are properties of the code, checked by tests or review, not performance nu
 | Workspace | memory and start time with several tiles open compared with the explorer alone |
 | SSH tunnel | simultaneous connections served, connections lost, time to the first echo, and thread-pool threads held, with `filenq/spikes/FilenQ.Tunnel.Capacity` |
 
+The SFTP listing row has a first result of the library alone, on macOS arm64 only and with the machine not idle: `docs/generated/sftp-throughput-macos-arm64.txt`, summarized in `docs/KNOWN_LIMITATIONS.md`, G9. Over a simulated link with a 50 ms round trip, listing 3,000 entries took 2.6 s and a single `stat` took 2.1 round trips; on loopback 10,000 entries took 1.8 s. That is a measurement of one library against one server, with no user interface, and not a target. The transfer row has the same kind of first result for the library's throughput (G9) and none for the interface.
+
 The tunnel row has a first result, on macOS arm64 only: `docs/generated/tunnel-capacity-macos-arm64.txt`, summarized in `docs/KNOWN_LIMITATIONS.md`, D5. It shows that SSH.NET's forward serves up to eight simultaneous connections in
 a few milliseconds and degrades beyond the thread pool's minimum thread count. It is a sample of five rounds per size, and it says nothing about Windows. The same tool run on the forward of the candidate library Tmds.Ssh (`docs/generated/forward-library-comparison-macos-arm64.txt`) lost no connection in bursts of up to 240 and held 5 thread-pool threads with 200 connections open; that is a measurement of one library's forward on one Mac, not a decision (`docs/KNOWN_LIMITATIONS.md`, E8).
 

@@ -1,0 +1,132 @@
+FilenQ.Sftp throughput and latency measurement: the raw output of three runs
+
+Date: 2026-11-21. Machine: macOS 27.3, Apple silicon, 10 processors, .NET 10.0.15 (runtime), SDK 10.0.404. OpenSSH 10.5p1 (the system `sshd` and `sftp`).
+Tool: filenq/spikes/FilenQ.Sftp.Throughput, Release build of the working tree on top of commit 4e3db41f6 (the tool and the library it measures, filenq/src/FilenQ.Sftp, were not committed yet).
+  sha256 prefixes: Program.cs 67a4e69b664368b9, FilenQ.Sftp.Throughput.csproj d8ee657eb4d6bc78. SSH.NET 2026.0.0 (filenq/Directory.Packages.props).
+Command of each run: dotnet filenq/spikes/FilenQ.Sftp.Throughput/bin/Release/net10.0/FilenQ.Sftp.Throughput.dll <arguments>
+Each run is a separate process. The server is a throwaway unprivileged sshd on loopback that the tool starts itself; "simulated link" means the tool's own relay on loopback
+(a fixed delay in each direction and, in run 3, a speed limit), so the round-trip counts below are the client's requests, not a property of any real network.
+The machine was not idle: an unrelated Node process of the owner used about one core when the runs began (a `ps` sample just before run 1 and another just after run 3 showed one),
+and the editor used between 5 and 30 percent of a core. Nothing else was started on purpose. An earlier run of the defaults on the same machine, while long-running jobs of the owner kept it heavily loaded (the output of that run was not kept in the repository),
+listed 10,000 entries at 1,700 to 2,000 entries per second and moved 77 to 98 MiB/s (download) and 130 to 144 MiB/s (upload): these numbers depend strongly on how busy the machine is.
+Trailing blanks were removed from the lines and the first line of each run was replaced by the banner below; nothing else was changed. The "exit=" line was added by the shell script that ran the tool.
+
+These are single samples of three runs, not statistics: round 1, 2 and 3 of a measurement are consecutive in one process (the first round includes warm-up). They were taken on a Mac; Windows and Linux were not measured.
+"What the numbers say" is in docs/KNOWN_LIMITATIONS.md (G9); this file only holds the evidence.
+
+====================================================================================================
+Run 1   (arguments: none, the defaults)
+====================================================================================================
+FilenQ.Sftp throughput on Unix 27.3.0 (Arm64), 10 processors, .NET 10.0.15
+Server: a throwaway OpenSSH sshd on loopback. Numbers are what this machine does with the server in the same room: they show the client's own cost and flaws, not any network.
+Buffer: 32 KiB. Nothing here fails because of a number.
+
+connect (key exchange, host key check, login, SFTP subsystem): median 29, smallest 26, largest 99 ms
+
+list 10,000 entries, round 1: first entry after 31 ms, all after 1853 ms (5,397 entries/s), 1152 bytes allocated per entry
+list 10,000 entries, round 2: first entry after 19 ms, all after 1825 ms (5,479 entries/s), 1147 bytes allocated per entry
+list 10,000 entries, round 3: first entry after 19 ms, all after 1807 ms (5,534 entries/s), 1147 bytes allocated per entry
+reference, OpenSSH sftp, ls -1 of 1 entry (starting the program and logging in): 70 ms
+reference, OpenSSH sftp, ls -1 of 10,000 entries: 1897 ms
+
+download 256 MiB, round 1: 338 MiB/s (0.76 s, 3.33 CPU-s in this process, 13.3 CPU-s per GiB)
+download 256 MiB, round 2: 336 MiB/s (0.76 s, 3.18 CPU-s in this process, 12.7 CPU-s per GiB)
+download 256 MiB, round 3: 300 MiB/s (0.85 s, 3.12 CPU-s in this process, 12.5 CPU-s per GiB)
+download continued from 135 MiB: the remaining 121 MiB at 322 MiB/s (0.38 s)
+upload 256 MiB, round 1: 344 MiB/s (0.74 s, 0.93 CPU-s in this process, 3.7 CPU-s per GiB)
+upload 256 MiB, round 2: 335 MiB/s (0.76 s, 0.96 CPU-s in this process, 3.8 CPU-s per GiB)
+upload 256 MiB, round 3: 359 MiB/s (0.71 s, 0.86 CPU-s in this process, 3.4 CPU-s per GiB)
+reference, OpenSSH sftp, get and put of 256 MiB each, round 1: 489 MiB/s together (1.05 s)
+reference, OpenSSH sftp, get and put of 256 MiB each, round 2: 513 MiB/s together (1.00 s)
+reference, OpenSSH sftp, get and put of 256 MiB each, round 3: 520 MiB/s together (0.98 s)
+
+500 small files of 4 KiB, downloaded one after another: 1040 files/s (0.48 s)
+500 small files of 4 KiB, uploaded one after another: 469 files/s (1.07 s)
+500 small files, downloaded 8 at a time on one session: 1998 files/s (0.25 s)
+500 small files, uploaded 8 at a time on one session: 911 files/s (0.55 s)
+
+exit=0
+
+====================================================================================================
+Run 2   (arguments: --delay-ms 25 --size-mib 64 --rounds 2 --entries 3000 --small-files 100)
+====================================================================================================
+FilenQ.Sftp throughput on Unix 27.3.0 (Arm64), 10 processors, .NET 10.0.15
+Server: a throwaway OpenSSH sshd on loopback. Numbers are what this machine does with the server in the same room: they show the client's own cost and flaws, not any network.
+Buffer: 32 KiB. Nothing here fails because of a number.
+Simulated link: 25 ms one way (50 ms round trip), no speed limit.
+
+connect (key exchange, host key check, login, SFTP subsystem): median 489, smallest 480, largest 560 ms
+
+operations over the simulated link (50 ms per round trip; a 4 KiB file where a file is meant):
+stat                                         median     106 ms =   2.1 round trips (smallest 105, largest 109)
+list 10 entries                              median     269 ms =   5.4 round trips (smallest 268, largest 274)
+create a folder                              median     106 ms =   2.1 round trips (smallest 102, largest 117)
+delete an empty folder                       median     263 ms =   5.3 round trips (smallest 257, largest 267)
+rename                                       median     315 ms =   6.3 round trips (smallest 315, largest 317)
+download a file                              median     368 ms =   7.4 round trips (smallest 364, largest 393)
+upload a new file                            median     741 ms =  14.8 round trips (smallest 726, largest 766)
+upload replacing a file                      median     734 ms =  14.7 round trips (smallest 731, largest 748)
+upload replacing a file, written directly    median     573 ms =  11.5 round trips (smallest 573, largest 577)
+open a file for editing (download)           median     584 ms =  11.7 round trips (smallest 581, largest 590)
+save an edited file                          median     838 ms =  16.8 round trips (smallest 834, largest 845)
+
+list 3,000 entries, round 1: first entry after 199 ms, all after 2633 ms (1,139 entries/s), 1447 bytes allocated per entry
+list 3,000 entries, round 2: first entry after 197 ms, all after 2644 ms (1,135 entries/s), 1433 bytes allocated per entry
+list 3,000 entries, round 3: first entry after 195 ms, all after 2653 ms (1,131 entries/s), 1433 bytes allocated per entry
+reference, OpenSSH sftp, ls -1 of 1 entry (starting the program and logging in): 86 ms
+reference, OpenSSH sftp, ls -1 of 3,000 entries: 618 ms
+
+download 64 MiB, round 1: 18 MiB/s (3.61 s, 1.99 CPU-s in this process, 31.8 CPU-s per GiB)
+download 64 MiB, round 2: 18 MiB/s (3.60 s, 1.45 CPU-s in this process, 23.3 CPU-s per GiB)
+download continued from 33 MiB: the remaining 31 MiB at 14 MiB/s (2.12 s)
+upload 64 MiB, round 1: 16 MiB/s (3.98 s, 1.34 CPU-s in this process, 21.4 CPU-s per GiB)
+upload 64 MiB, round 2: 16 MiB/s (3.97 s, 1.41 CPU-s in this process, 22.5 CPU-s per GiB)
+reference, OpenSSH sftp, get and put of 64 MiB each, round 1: 323 MiB/s together (0.40 s)
+reference, OpenSSH sftp, get and put of 64 MiB each, round 2: 431 MiB/s together (0.30 s)
+
+100 small files of 4 KiB, downloaded one after another: 3 files/s (36.43 s)
+100 small files of 4 KiB, uploaded one after another: 1 files/s (72.57 s)
+100 small files, downloaded 8 at a time on one session: 21 files/s (4.75 s)
+100 small files, uploaded 8 at a time on one session: 11 files/s (9.41 s)
+
+exit=0
+
+====================================================================================================
+Run 3   (arguments: --delay-ms 25 --limit-kib 10240 --size-mib 32 --rounds 2 --entries 2000 --small-files 50 --skip-cli)
+====================================================================================================
+FilenQ.Sftp throughput on Unix 27.3.0 (Arm64), 10 processors, .NET 10.0.15
+Server: a throwaway OpenSSH sshd on loopback. Numbers are what this machine does with the server in the same room: they show the client's own cost and flaws, not any network.
+Buffer: 32 KiB. Nothing here fails because of a number.
+Simulated link: 25 ms one way (50 ms round trip), 10240 KiB/s.
+
+connect (key exchange, host key check, login, SFTP subsystem): median 475, smallest 470, largest 539 ms
+
+operations over the simulated link (50 ms per round trip; a 4 KiB file where a file is meant):
+stat                                         median     108 ms =   2.2 round trips (smallest 106, largest 109)
+list 10 entries                              median     269 ms =   5.4 round trips (smallest 259, largest 274)
+create a folder                              median     105 ms =   2.1 round trips (smallest 104, largest 116)
+delete an empty folder                       median     259 ms =   5.2 round trips (smallest 256, largest 263)
+rename                                       median     309 ms =   6.2 round trips (smallest 302, largest 314)
+download a file                              median     362 ms =   7.2 round trips (smallest 357, largest 374)
+upload a new file                            median     723 ms =  14.5 round trips (smallest 718, largest 729)
+upload replacing a file                      median     722 ms =  14.4 round trips (smallest 720, largest 724)
+upload replacing a file, written directly    median     569 ms =  11.4 round trips (smallest 563, largest 570)
+open a file for editing (download)           median     566 ms =  11.3 round trips (smallest 562, largest 571)
+save an edited file                          median     842 ms =  16.8 round trips (smallest 821, largest 850)
+
+list 2,000 entries, round 1: first entry after 199 ms, all after 1875 ms (1,067 entries/s), 1474 bytes allocated per entry
+list 2,000 entries, round 2: first entry after 198 ms, all after 1868 ms (1,071 entries/s), 1454 bytes allocated per entry
+list 2,000 entries, round 3: first entry after 193 ms, all after 1859 ms (1,076 entries/s), 1454 bytes allocated per entry
+
+download 32 MiB, round 1: 8 MiB/s (3.83 s, 2.51 CPU-s in this process, 80.3 CPU-s per GiB)
+download 32 MiB, round 2: 8 MiB/s (3.85 s, 2.47 CPU-s in this process, 78.9 CPU-s per GiB)
+download continued from 16 MiB: the remaining 16 MiB at 7 MiB/s (2.27 s)
+upload 32 MiB, round 1: 8 MiB/s (4.23 s, 2.03 CPU-s in this process, 64.9 CPU-s per GiB)
+upload 32 MiB, round 2: 8 MiB/s (4.19 s, 1.92 CPU-s in this process, 61.5 CPU-s per GiB)
+
+50 small files of 4 KiB, downloaded one after another: 3 files/s (18.10 s)
+50 small files of 4 KiB, uploaded one after another: 1 files/s (36.52 s)
+50 small files, downloaded 8 at a time on one session: 19 files/s (2.61 s)
+50 small files, uploaded 8 at a time on one session: 10 files/s (5.17 s)
+
+exit=0

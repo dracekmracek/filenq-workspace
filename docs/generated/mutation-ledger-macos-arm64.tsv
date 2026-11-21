@@ -1,0 +1,992 @@
+file	mutant	verdict	class	reason	change (old => new, shortened)
+EndingStream.cs	ending-failure-not-final	killed			_failure = ExceptionDispatchInfo.Capture(ex); _ended = true; => _failure = ExceptionDispatchInfo.Capture(ex);
+EndingStream.cs	ending-ignores-stop	killed			if (_ended || stop.IsCancellationRequested) => if (_ended)
+EndingStream.cs	ending-no-failure-capture	killed			_failure = ExceptionDispatchInfo.Capture(ex); => _failure = ex.Message.Length < 0 ? ExceptionDispatchInfo.Capture(ex) : null;
+EndingStream.cs	ending-read-without-token	killed			return await source.ReadAsync(buffer, stop).ConfigureAwait(false); => return await source.ReadAsync(buffer, CancellationToken.None).ConfigureAwait(false);
+EndingStream.cs	ending-silent-end	killed			if (_ended) throw new OperationCanceledException(stop); => (removed)
+EndingStream.cs	ending2-ignores-stop	killed			if (_ended || stop.IsCancellationRequested) => if (_ended)
+EndingStream.cs	ending2-no-failure-capture	killed			_failure = ExceptionDispatchInfo.Capture(ex); => _failure = null; _ = ex;
+FileHostKeyStore.cs	add-conflict-ignored	killed			if (sameType is not null) throw new HostKeyConflictException(key.Host, sameType.Key, key.Key); => (removed)
+FileHostKeyStore.cs	add-dedupe-ignored	killed			if (trusted.Exists(existing => existing.Key.Equals(key.Key))) return false; => (removed)
+FileHostKeyStore.cs	backup-not-kept	killed			KeepBackup(); => (removed)
+FileHostKeyStore.cs	backup-path-renamed	killed			_backupPath = FilePath + ".bak"; => _backupPath = FilePath + ".backup";
+FileHostKeyStore.cs	corrupt-reads-as-empty	killed			FileHostKeyStoreLog.Unusable(_logger, errorType); throw; => FileHostKeyStoreLog.Unusable(_logger, errorType); return [];
+FileHostKeyStore.cs	directory-not-private	killed			_ = Directory.CreateDirectory(directory, PrivateDirectory); => _ = Directory.CreateDirectory(directory);
+FileHostKeyStore.cs	empty-host-kept	killed			if (keys.Count > 0) state[endpoint] = keys; => state[endpoint] = keys;
+FileHostKeyStore.cs	file-mode-not-private	killed			if (!OperatingSystem.IsWindows()) result.UnixCreateMode = PrivateFile; => (removed)
+FileHostKeyStore.cs	file-size-ge	killed			stream.Length > MaxFileBytes => stream.Length >= MaxFileBytes
+FileHostKeyStore.cs	fingerprint-unchecked	killed			if (!string.Equals(stored.Fingerprint, key.FingerprintSha256, StringComparison.Ordinal)) throw Corrupt("the fi => (removed)
+FileHostKeyStore.cs	flush-to-disk-off	survived	not-observable	Whether the file survives a power loss after the write returned; a test cannot cut the power.	stream.Flush(flushToDisk: true); => stream.Flush(flushToDisk: false);
+FileHostKeyStore.cs	host-twice-allowed	killed			if (!seen.Add(endpoint)) => if (!seen.Add(endpoint) && false)
+FileHostKeyStore.cs	inprocess-lock-removed	survived	redundant	The file lock (opened with FileShare.None) already excludes writers of the same process; the in-process lock only saves them from polling for it.	lock (_writers) => lock (new Lock())
+FileHostKeyStore.cs	keys-limit-ge	killed			host.Keys.Count > MaxKeysPerHost => host.Keys.Count >= MaxKeysPerHost
+FileHostKeyStore.cs	keys-limit-plus-one	killed			host.Keys.Count > MaxKeysPerHost => host.Keys.Count > MaxKeysPerHost + 1
+FileHostKeyStore.cs	list-no-port-order	killed			.ThenBy(trusted => trusted.Host.Port) => (removed)
+FileHostKeyStore.cs	list-no-type-order	killed			.ThenBy(trusted => trusted.Key.KeyType, StringComparer.Ordinal)] => ]
+FileHostKeyStore.cs	lock-file-share-readwrite	killed			Share = FileShare.None, Options = options => Share = FileShare.ReadWrite, Options = options
+FileHostKeyStore.cs	lock-gives-up-at_once	killed			Stopwatch.GetElapsedTime(start) >= LockTimeout => Stopwatch.GetElapsedTime(start) >= TimeSpan.FromMilliseconds(1)
+FileHostKeyStore.cs	lock-path-renamed	killed			_lockPath = FilePath + ".lock"; => _lockPath = FilePath + ".lck";
+FileHostKeyStore.cs	lock-wait-ignores-cancel	killed			while (true) { cancellationToken.ThrowIfCancellationRequested(); try { // Another process holding => while (true) { try { // Another process holding
+FileHostKeyStore.cs	no-change-check	killed			if (!change(state)) return; => (removed)
+FileHostKeyStore.cs	read-sharing-narrow	survived	platform	File sharing is enforced on Windows only; there the narrower mode would let a reader block the replacement of the file. Needs the Windows run.	FileShare.ReadWrite | FileShare.Delete, 4096 => FileShare.Read, 4096
+FileHostKeyStore.cs	remove-count-wrong	killed			removed = trusted.Count; => removed = 1;
+FileHostKeyStore.cs	remove-never-writes	killed			removed = trusted.Count; return true; => removed = trusted.Count; return false;
+FileHostKeyStore.cs	replace-no-overwrite	killed			File.Move(temporary, FilePath, overwrite: true); => File.Move(temporary, FilePath, overwrite: false);
+FileHostKeyStore.cs	same-type-allowed	killed			if (keys.Exists(existing => string.Equals(existing.Key.KeyType, key.KeyType, StringComparison.Ordinal))) throw => (removed)
+FileHostKeyStore.cs	temp-kept-on-failure	killed			catch { DeleteQuietly(temporary); throw; } => catch { throw; }
+FileHostKeyStore.cs	time-not-utc	killed			trusted.Add(key with { AddedAtUtc = key.AddedAtUtc.ToUniversalTime() }); => trusted.Add(key);
+FileHostKeyStore.cs	time-not-utc-on-read	killed			keys.Add(new TrustedHostKey(endpoint, key, stored.AddedUtc.ToUniversalTime())); => keys.Add(new TrustedHostKey(endpoint, key, stored.AddedUtc));
+FileHostKeyStore.cs	too-new-ignored	killed			if (version > FormatVersion) throw new HostKeyStoreTooNewException(FilePath, version, FormatVersion); => (removed)
+FileHostKeyStore.cs	type-unchecked	killed			if (!string.Equals(stored.Type, key.KeyType, StringComparison.Ordinal)) throw Corrupt("the type of a key does => (removed)
+FileHostKeyStore.cs	version-zero-allowed	killed			if (version < 1) throw Corrupt("the version is not valid"); => (removed)
+FileHostKeyStore.cs	write-no-host-order	killed			.OrderBy(entry => entry.Key.Host, StringComparer.Ordinal) .ThenBy(entry => entry.Key.Port) => (removed)
+FileHostKeyStore.cs	write-no-key-order	killed			.OrderBy(trusted => trusted.Key.KeyType, StringComparer.Ordinal) => (removed)
+HostKeyFile.cs	escaping-default	killed			Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, => (removed)
+HostKeyFile.cs	not-indented	killed			WriteIndented = true, => WriteIndented = false,
+HostKeyFile.cs	nullable-off	killed			RespectNullableAnnotations = true, => (removed)
+HostKeyFile.cs	strict-members-off	killed			UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, => (removed)
+LocalFileName.cs	cut-no-early-return	survived	equivalent	The loop that follows copies the whole text when it fits.	if (Encoding.UTF8.GetByteCount(text) <= maxBytes) return text; int length = 0; => int length = 0;
+LocalFileName.cs	cut-off-by-one	killed			if (bytes + size > maxBytes) => if (bytes + size >= maxBytes)
+LocalFileName.cs	cut-pair-split	killed			int step = char.IsHighSurrogate(text[length]) && length + 1 < text.Length ? 2 : 1; => int step = 1;
+LocalFileName.cs	cut-zero-budget	survived	equivalent	With a budget of 0 the loop adds nothing and the result is the empty text, as with the check.	if (maxBytes <= 0) return string.Empty; => if (maxBytes < 0) return string.Empty;
+LocalFileName.cs	fit-ext-eighth	killed			GetByteCount(name.AsSpan(dot)) <= maxBytes / 4) => GetByteCount(name.AsSpan(dot)) <= maxBytes / 8)
+LocalFileName.cs	fit-ext-first-dot	killed			int dot = name.LastIndexOf('.'); if (dot > 0 && Encoding => int dot = name.IndexOf('.'); if (dot > 0 && Encoding
+LocalFileName.cs	fit-ext-half	killed			GetByteCount(name.AsSpan(dot)) <= maxBytes / 4) => GetByteCount(name.AsSpan(dot)) <= maxBytes / 2)
+LocalFileName.cs	fit-ext-leading-dot	survived	equivalent	Fit is reached only for a name longer than the budget; a name that starts with a dot would be its own extension, which is longer than a quarter of the budget.	if (dot > 0 && Encoding.UTF8.GetByteCount(name.AsSpan(dot)) => if (dot >= 0 && Encoding.UTF8.GetByteCount(name.AsSpan(dot))
+LocalFileName.cs	fit-ext-never-kept	killed			maxBytes / 4) { stem = name[..dot]; extension = name[dot..]; } => maxBytes / 4) { }
+LocalFileName.cs	fit-ext-quarter-strict	killed			GetByteCount(name.AsSpan(dot)) <= maxBytes / 4) => GetByteCount(name.AsSpan(dot)) < maxBytes / 4)
+LocalFileName.cs	fit-ext-room-ignored	killed			CutToBytes(stem, maxBytes - Encoding.UTF8.GetByteCount(extension)).ToCharArray() => CutToBytes(stem, maxBytes).ToCharArray()
+LocalFileName.cs	fit-limit-off-by-one	killed			if (Encoding.UTF8.GetByteCount(name) <= maxBytes) return name; string stem => if (Encoding.UTF8.GetByteCount(name) < maxBytes) return name; string stem
+LocalFileName.cs	fit-limit-units	killed			if (Encoding.UTF8.GetByteCount(name) <= maxBytes) return name; string stem => if (name.Length <= maxBytes) return name; string stem
+LocalFileName.cs	fit-no-cut	killed			char[] cut = CutToBytes(stem, maxBytes - Encoding.UTF8.GetByteCount(extension)).ToCharArray(); _ = ReplaceTrai => return name;
+LocalFileName.cs	fit-no-retrim	killed			_ = ReplaceTrailingDotsAndSpaces(cut); => (removed)
+LocalFileName.cs	ischanged-inverted	killed			Changes is not LocalFileNameChange.None => Changes is LocalFileNameChange.None
+LocalFileName.cs	issafe-no-validity	killed			SftpPath.IsValidName(name) && !Map(name).IsChanged => !Map(name).IsChanged
+LocalFileName.cs	map-default-limit-low	killed			=> Map(remoteName, MaxBytes); => => Map(remoteName, MaxBytes - 1);
+LocalFileName.cs	map-limit-high-unchecked	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(maxBytes, MaxBytes); if (!SftpPath.IsValidName(remoteName)) => if (!SftpPath.IsValidName(remoteName))
+LocalFileName.cs	map-limit-low-off-by-one	killed			ArgumentNullException.ThrowIfNull(remoteName); ArgumentOutOfRangeException.ThrowIfLessThan(maxBytes, MinMaxByt => ArgumentNullException.ThrowIfNull(remoteName); ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxBytes, Mi
+LocalFileName.cs	map-limit-low-unchecked	killed			ArgumentNullException.ThrowIfNull(remoteName); ArgumentOutOfRangeException.ThrowIfLessThan(maxBytes, MinMaxByt => ArgumentNullException.ThrowIfNull(remoteName);
+LocalFileName.cs	map-no-invalid-flag	killed			characters[i] = '_'; changes |= LocalFileNameChange.InvalidCharacters; => characters[i] = '_';
+LocalFileName.cs	map-no-shortened-flag	killed			changes |= LocalFileNameChange.Shortened; => _ = changes;
+LocalFileName.cs	map-no-validation	killed			if (!SftpPath.IsValidName(remoteName)) throw new ArgumentException("Not a valid file name.", nameof(remoteName => (removed)
+LocalFileName.cs	map-pair-check-high-only	killed			char.IsHighSurrogate(characters[i]) && i + 1 < characters.Length && char.IsLowSurrogate(characters[i + 1]) => char.IsHighSurrogate(characters[i]) && i + 1 < characters.Length
+LocalFileName.cs	map-pair-not-skipped	killed			i++; continue; } if (IsUnsafe => continue; } if (IsUnsafe
+LocalFileName.cs	map-shortened-always	killed			if (!string.Equals(fitted, name, StringComparison.Ordinal)) => if (fitted.Length >= 0)
+LocalFileName.cs	reserved-case-sensitive	killed			stem.Equals("CON", StringComparison.OrdinalIgnoreCase) => stem.Equals("CON", StringComparison.Ordinal)
+LocalFileName.cs	reserved-com-nine	killed			(>= '0' and <= '9') => (>= '0' and <= '8')
+LocalFileName.cs	reserved-com-zero	killed			(>= '0' and <= '9') => (>= '1' and <= '9')
+LocalFileName.cs	reserved-no-aux	killed			|| stem.Equals("AUX", StringComparison.OrdinalIgnoreCase) => (removed)
+LocalFileName.cs	reserved-no-com	killed			(stem[..3].Equals("COM", StringComparison.OrdinalIgnoreCase) || stem[..3] => (stem[..3]
+LocalFileName.cs	reserved-no-con	killed			stem.Equals("CON", StringComparison.OrdinalIgnoreCase) || => (removed)
+LocalFileName.cs	reserved-no-conin	killed			stem.Equals("CONIN$", StringComparison.OrdinalIgnoreCase) || => (removed)
+LocalFileName.cs	reserved-no-conout	killed			|| stem.Equals("CONOUT$", StringComparison.OrdinalIgnoreCase) => (removed)
+LocalFileName.cs	reserved-no-lpt	killed			|| stem[..3].Equals("LPT", StringComparison.OrdinalIgnoreCase)) => )
+LocalFileName.cs	reserved-no-nul	killed			|| stem.Equals("NUL", StringComparison.OrdinalIgnoreCase); => ;
+LocalFileName.cs	reserved-no-prefix	killed			name = "_" + name; => (removed)
+LocalFileName.cs	reserved-no-prn	killed			|| stem.Equals("PRN", StringComparison.OrdinalIgnoreCase) => (removed)
+LocalFileName.cs	reserved-no-superscript-1	killed			or '\u00B9' or '\u00B2' => or '\u00B2'
+LocalFileName.cs	reserved-no-superscript-2	killed			or '\u00B2' or '\u00B3' => or '\u00B3'
+LocalFileName.cs	reserved-no-superscript-3	killed			or '\u00B2' or '\u00B3'; => or '\u00B2';
+LocalFileName.cs	reserved-no-trim	killed			.TrimEnd(' ') => (removed)
+LocalFileName.cs	reserved-not-reported	killed			changes |= LocalFileNameChange.ReservedDeviceName; => (removed)
+LocalFileName.cs	reserved-whole-name	killed			int dot = name.IndexOf('.'); ReadOnlySpan<char> stem = (dot < 0 ? name.AsSpan() : name.AsSpan(0, dot)).TrimEnd => ReadOnlySpan<char> stem = name.AsSpan().TrimEnd(' ');
+LocalFileName.cs	trailing-keeps-one	killed			for (int i = end; i < characters.Length; i++) => for (int i = end + 1; i < characters.Length; i++)
+LocalFileName.cs	trailing-not-reported	killed			changes |= LocalFileNameChange.TrailingDotOrSpace; => _ = changes;
+LocalFileName.cs	trailing-only-dots	killed			characters[end - 1] is '.' or ' ' => characters[end - 1] is '.'
+LocalFileName.cs	trailing-only-spaces	killed			characters[end - 1] is '.' or ' ' => characters[end - 1] is ' '
+LocalFileName.cs	unique-dotfile-extension	killed			if (dot > 0 && name.Length - dot <= MaxExtensionLengthKept) => if (dot >= 0 && name.Length - dot <= MaxExtensionLengthKept)
+LocalFileName.cs	unique-first-dot	killed			int dot = name.LastIndexOf('.'); string stem = name; => int dot = name.IndexOf('.'); string stem = name;
+LocalFileName.cs	unique-ignores-extension-room	killed			maxBytes - suffix.Length - Encoding.UTF8.GetByteCount(extension) => maxBytes - suffix.Length
+LocalFileName.cs	unique-ignores-suffix-room	killed			maxBytes - suffix.Length - Encoding.UTF8.GetByteCount(extension) => maxBytes - Encoding.UTF8.GetByteCount(extension)
+LocalFileName.cs	unique-limit-high-unchecked	killed			ArgumentNullException.ThrowIfNull(isTaken); ArgumentOutOfRangeException.ThrowIfLessThan(maxBytes, MinMaxBytes) => ArgumentNullException.ThrowIfNull(isTaken); ArgumentOutOfRangeException.ThrowIfLessThan(maxBytes, MinMaxBytes)
+LocalFileName.cs	unique-limit-ignored	killed			CutToBytes(stem, maxBytes - suffix.Length => CutToBytes(stem, MaxBytes - suffix.Length
+LocalFileName.cs	unique-limit-low-unchecked	killed			ArgumentNullException.ThrowIfNull(isTaken); ArgumentOutOfRangeException.ThrowIfLessThan(maxBytes, MinMaxBytes) => ArgumentNullException.ThrowIfNull(isTaken);
+LocalFileName.cs	unique-long-extension-kept	killed			name.Length - dot <= MaxExtensionLengthKept => true
+LocalFileName.cs	unique-no-extension	killed			if (dot > 0 && name.Length - dot <= MaxExtensionLengthKept) => if (dot > name.Length)
+LocalFileName.cs	unique-no-taken-check	killed			if (!isTaken(name)) return name; => (removed)
+LocalFileName.cs	unique-start-at-one	killed			for (int number = 2; => for (int number = 1;
+LocalFileName.cs	unique-start-at-three	killed			for (int number = 2; => for (int number = 3;
+LocalFileName.cs	unique-suffix-format	killed			$" ({number})" => $"({number})"
+LocalFileName.cs	unique-unbounded	killed			number <= MaxUniqueAttempts => number <= int.MaxValue
+LocalFileName.cs	unsafe-bidi-embedding-start	killed			(>= '\u202A' and <= '\u202E') => (>= '\u202B' and <= '\u202E')
+LocalFileName.cs	unsafe-bidi-isolate-end	killed			(>= '\u2066' and <= '\u2069') => (>= '\u2066' and <= '\u2068')
+LocalFileName.cs	unsafe-bidi-isolate-start	killed			(>= '\u2066' and <= '\u2069') => (>= '\u2067' and <= '\u2069')
+LocalFileName.cs	unsafe-bidi-override-end	killed			(>= '\u202A' and <= '\u202E') => (>= '\u202A' and <= '\u202D')
+LocalFileName.cs	unsafe-c1-lower	killed			c is >= '\u007F' and <= '\u009F' => c is >= '\u0080' and <= '\u009F'
+LocalFileName.cs	unsafe-c1-upper	killed			c is >= '\u007F' and <= '\u009F' => c is >= '\u007F' and <= '\u009E'
+LocalFileName.cs	unsafe-control-limit	killed			c < 0x20 => c < 0x1F
+LocalFileName.cs	unsafe-no-backslash	killed			c is '<' or '>' or ':' or '"' or '/' or '\\' or '|' or '?' or '*' => c is '<' or '>' or ':' or '"' or '/' or '|' or '?' or '*'
+LocalFileName.cs	unsafe-no-bidi-alm	killed			c is '\u061C' or '\u200E' => c is '\u200E'
+LocalFileName.cs	unsafe-no-bidi-lrm	killed			or '\u200E' or '\u200F' => or '\u200F'
+LocalFileName.cs	unsafe-no-bidi-rlm	killed			or '\u200F' or (>= '\u202A' => or (>= '\u202A'
+LocalFileName.cs	unsafe-no-colon	killed			c is '<' or '>' or ':' or '"' => c is '<' or '>' or '"'
+LocalFileName.cs	unsafe-no-del-c1	killed			|| c is >= '\u007F' and <= '\u009F' => (removed)
+LocalFileName.cs	unsafe-no-lt	killed			c is '<' or '>' or => c is '>' or
+LocalFileName.cs	unsafe-no-pipe	killed			or '|' or '?' => or '?'
+LocalFileName.cs	unsafe-no-question	killed			or '?' or '*' => or '*'
+LocalFileName.cs	unsafe-no-quote	killed			or ':' or '"' or => or ':' or
+LocalFileName.cs	unsafe-no-slash	survived	redundant	Map refuses a name that holds a slash (IsValidName) before it looks at single characters.	or ':' or '"' or '/' or '\\' => or ':' or '"' or '\\'
+LocalFileName.cs	unsafe-no-star	killed			or '?' or '*' => or '?'
+LocalFileName.cs	unsafe-no-surrogate	killed			|| char.IsSurrogate(c) => (removed)
+RemoteConnector.cs	absolute-folder-not-normalized	killed			return SftpPath.Normalize(folder); => return folder;
+RemoteConnector.cs	accepted-key-not-saved	killed			await _hostKeys.AddAsync(new TrustedHostKey(endpoint, key, _time.GetUtcNow()), cancellationToken).ConfigureAwa => await Task.CompletedTask;
+RemoteConnector.cs	address-not-normalized	killed			return new HostEndpoint(normalized, port); => return new HostEndpoint(host, port);
+RemoteConnector.cs	agent-login-attempted	killed			if (plan.Authentication is SshAuthMethod.Agent) => if (false)
+RemoteConnector.cs	any-failure-after-a-cancellation-is-a-cancellation	killed			catch (SshConnectionFailedException ex) when (credentials.Canceled is not null) { RemoteLog.CredentialCanceled => catch (SshConnectionFailedException ex) when (credentials.Canceled is not null || ex.Message.Length >= 0) { Re
+RemoteConnector.cs	any-failure-is-a-cancellation	killed			catch (SshConnectionFailedException ex) when (credentials.Canceled is not null) { RemoteLog.CredentialCanceled => catch (SshConnectionFailedException ex) when (credentials.Canceled is not null || ex.Reason.ToString().Length
+RemoteConnector.cs	bare-tilde-folder-not-resolved	killed			if (folder == "~") => if (folder == "~" && folder.Length > 5)
+RemoteConnector.cs	blank-pin-kept	killed			HostKeyPin = string.IsNullOrWhiteSpace(endpoint.HostKeyPin) ? null : endpoint.HostKeyPin, => HostKeyPin = endpoint.HostKeyPin,
+RemoteConnector.cs	blank-start-folder-kept	killed			StartFolder = withStartFolder && !string.IsNullOrWhiteSpace(endpoint.DefaultRemoteFolder) ? endpoint.DefaultRe => StartFolder = withStartFolder ? endpoint.DefaultRemoteFolder : null,
+RemoteConnector.cs	blank-user-name-kept	killed			UserName = string.IsNullOrWhiteSpace(endpoint.UserName) ? null : endpoint.UserName, => UserName = endpoint.UserName,
+RemoteConnector.cs	cancellation-not-logged	killed			RemoteLog.CredentialCanceled(_logger, endpoint, credentials.Canceled); => (removed)
+RemoteConnector.cs	changed-key-reason-swapped	killed			HostKeyTrust.KeyChanged => new RemoteConnectionException(RemoteFailureReason.HostKeyChanged, => HostKeyTrust.KeyChanged => new RemoteConnectionException(RemoteFailureReason.HostKeyPinMismatch,
+RemoteConnector.cs	conflicting-key-reason	killed			RemoteFailureReason.HostKeyChanged, ChangedMessage(endpoint), endpoint, verdict, conflict); => RemoteFailureReason.HostKeyPinMismatch, ChangedMessage(endpoint), endpoint, verdict, conflict);
+RemoteConnector.cs	conflicting-key-reported-as-unknown	killed			new(HostKeyTrust.KeyChanged, conflict.Offered, [conflict.Trusted]) => new(HostKeyTrust.UnknownHost, conflict.Offered, [conflict.Trusted])
+RemoteConnector.cs	conflicting-key-swapped	killed			new(HostKeyTrust.KeyChanged, conflict.Offered, [conflict.Trusted]) => new(HostKeyTrust.KeyChanged, conflict.Trusted, [conflict.Offered])
+RemoteConnector.cs	connecting-not-logged	killed			RemoteLog.Connecting(_logger, endpoint); => (removed)
+RemoteConnector.cs	control-characters-in-user-name-accepted	killed			if (trimmed.Length == 0 || trimmed.AsSpan().ContainsAnyInRange('\0', '\u001F')) => if (trimmed.Length == 0)
+RemoteConnector.cs	cred-accepted-passphrase-not-remembered	killed			cache.RememberPassphrase(_typedPassphrase); => _ = _typedPassphrase;
+RemoteConnector.cs	cred-accepted-saved-remembered	killed			if (_lastPasswordSource is PasswordSource.Typed && _lastPassword is not null) => if (_lastPasswordSource is (PasswordSource.Typed or PasswordSource.Saved) && _lastPassword is not null)
+RemoteConnector.cs	cred-accepted-typed-not-remembered	killed			cache.RememberPassword(_lastPassword); => _ = _lastPassword;
+RemoteConnector.cs	cred-accepted-without-cache-crashes	killed			if (cache is null) return; => if (cache is null) throw new InvalidOperationException();
+RemoteConnector.cs	cred-cache-passphrase-ignored	killed			if (cache?.KeyPassphrase is { } remembered) => if (cache?.KeyPassphrase is { } remembered && remembered.Length < 0)
+RemoteConnector.cs	cred-cache-password-ignored	killed			if (cache?.Password is { } remembered) => if (cache?.Password is { } remembered && remembered.Length < 0)
+RemoteConnector.cs	cred-passphrase-forgotten-without-refusal	killed			if (previousWasRefused && _lastPassphraseSource is PasswordSource.Remembered && _lastPassphrase is not null) => if (_lastPassphraseSource is PasswordSource.Remembered && _lastPassphrase is not null)
+RemoteConnector.cs	cred-passphrase-refused-forgets-any-source	rejected	rejected	CS0414: the field would be assigned and never read.	if (previousWasRefused && _lastPassphraseSource is PasswordSource.Remembered && _lastPassphrase is not null) => if (previousWasRefused && _lastPassphrase is not null)
+RemoteConnector.cs	cred-passphrase-refused-not-forgotten	killed			cache?.ForgetPassphrase(_lastPassphrase); => _ = _lastPassphrase;
+RemoteConnector.cs	cred-passphrase-remembered-source-saved	killed			_lastPassphraseSource = PasswordSource.Remembered; return remembered; => _lastPassphraseSource = PasswordSource.Saved; return remembered;
+RemoteConnector.cs	cred-passphrase-saved-source-missing	survived	equivalent	A saved passphrase was never put in the cache, and forgetting a text that the cache does not hold changes nothing.	_lastPassphraseSource = PasswordSource.Saved; return stored; => _lastPassphraseSource = PasswordSource.Remembered; return stored;
+RemoteConnector.cs	cred-refused-forgets-any-source	survived	equivalent	A saved password was never put in the cache, and forgetting a text that the cache does not hold changes nothing.	if (_lastPasswordSource is PasswordSource.Remembered && _lastPassword is not null) cache?.ForgetPassword => if (_lastPassword is not null) cache?.ForgetPassword
+RemoteConnector.cs	cred-refused-remembered-not-forgotten	killed			cache?.ForgetPassword(_lastPassword); => _ = _lastPassword;
+RemoteConnector.cs	cred-remembered-not-counted	killed			PasswordsTried++; _lastPassword = remembered; => _lastPassword = remembered;
+RemoteConnector.cs	cred-remembered-source-typed	killed			_lastPasswordSource = PasswordSource.Remembered; return remembered; => _lastPasswordSource = PasswordSource.Typed; return remembered;
+RemoteConnector.cs	cred-saved-not-counted	killed			PasswordsTried++; _lastPassword = stored; => _lastPassword = stored;
+RemoteConnector.cs	cred-saved-source-typed	killed			_lastPasswordSource = PasswordSource.Saved; return stored; => _lastPasswordSource = PasswordSource.Typed; return stored;
+RemoteConnector.cs	cred-typed-not-counted	killed			PasswordsTried++; _lastPassword = typed; => _lastPassword = typed;
+RemoteConnector.cs	cred-typed-passphrase-not-kept	killed			_typedPassphrase = typed; => _ = typed; if (typed.Length < 0) _typedPassphrase = typed;
+RemoteConnector.cs	cred-typed-source-saved	killed			_lastPasswordSource = PasswordSource.Typed; return typed; => _lastPasswordSource = PasswordSource.Saved; return typed;
+RemoteConnector.cs	declined-key-is-trusted-anyway	killed			if (!await _interaction.ConfirmHostKeyAsync(new HostKeyPrompt(endpoint, key, plan.ProfileName), cancellationTo => if (await _interaction.ConfirmHostKeyAsync(new HostKeyPrompt(endpoint, key, plan.ProfileName), cancellationTok
+RemoteConnector.cs	declined-key-not-logged	killed			RemoteLog.HostKeyDeclined(_logger, endpoint, key.KeyType, key.FingerprintSha256); => (removed)
+RemoteConnector.cs	declined-passphrase-is-not-a-cancellation	killed			Canceled = "key passphrase"; => Canceled = null;
+RemoteConnector.cs	declined-password-is-not-a-cancellation	killed			Canceled = "password"; => Canceled = null;
+RemoteConnector.cs	empty-secret-reference-used	killed			=> reference is { IsEmpty: false } ? reference : null; => => reference;
+RemoteConnector.cs	empty-user-name-accepted	killed			if (trimmed.Length == 0 || trimmed.AsSpan().ContainsAnyInRange('\0', '\u001F')) => if (trimmed.AsSpan().ContainsAnyInRange('\0', '\u001F'))
+RemoteConnector.cs	endpoint-argument-unchecked	killed			ArgumentNullException.ThrowIfNull(endpoint); cancellationToken.ThrowIfCancellationRequested(); if (!profile => cancellationToken.ThrowIfCancellationRequested(); if (!profile
+RemoteConnector.cs	endpoint-host-ignored	killed			endpoint.Host ?? profile.Address => profile.Address
+RemoteConnector.cs	endpoint-of-another-profile-allowed	killed			if (!profile.Endpoints.Any(candidate => candidate.Id == endpoint.Id)) => if (profile.Endpoints.Any(candidate => candidate.Id == endpoint.Id) && false)
+RemoteConnector.cs	every-failure-asks-for-a-password-again	killed			when (ex.Reason is SshConnectionFailureReason.AuthenticationFailed && credentials.CanAskForPasswordAgain) => when (credentials.CanAskForPasswordAgain && ex is not null)
+RemoteConnector.cs	every-login-may-ask-for-a-password-again	killed			plan.Authentication is SshAuthMethod.Password && PasswordsTried < MaxPasswordAttempts => PasswordsTried < MaxPasswordAttempts
+RemoteConnector.cs	failure-not-logged	killed			RemoteConnectionException mapped = Map(ex, endpoint); RemoteLog.Failed(_logger, endpoint, mapped.Reason); thro => RemoteConnectionException mapped = Map(ex, endpoint); throw mapped;
+RemoteConnector.cs	failure-not-mapped	killed			RemoteConnectionException mapped = Map(ex, endpoint); RemoteLog.Failed(_logger, endpoint, mapped.Reason); thro => RemoteConnectionException mapped = Map(ex, endpoint); RemoteLog.Failed(_logger, endpoint, mapped.Reason); thro
+RemoteConnector.cs	folder-not-trimmed	killed			string folder = requested.Trim(); => string folder = requested;
+RemoteConnector.cs	folder-problem-any-operation-failure	killed			=> failure is ArgumentException or SftpOperationException { Reason: SftpFailureReason.NotFound or SftpFailureR => => failure is ArgumentException or SftpOperationException;
+RemoteConnector.cs	folder-problem-argument-exception-removed	killed			=> failure is ArgumentException or SftpOperationException { => => failure is SftpOperationException {
+RemoteConnector.cs	folder-problem-failure-removed	killed			SftpFailureReason.NotADirectory or SftpFailureReason.Failure or SftpFailureReason.Unsupported } => SftpFailureReason.NotADirectory or SftpFailureReason.Unsupported }
+RemoteConnector.cs	folder-problem-not-found-removed	killed			Reason: SftpFailureReason.NotFound or SftpFailureReason.PermissionDenied => Reason: SftpFailureReason.PermissionDenied
+RemoteConnector.cs	folder-problem-timeout-added	killed			SftpFailureReason.Failure or SftpFailureReason.Unsupported } => SftpFailureReason.Failure or SftpFailureReason.Unsupported or SftpFailureReason.OperationTimedOut }
+RemoteConnector.cs	folder-problem-unsupported-removed	killed			SftpFailureReason.Failure or SftpFailureReason.Unsupported } => SftpFailureReason.Failure }
+RemoteConnector.cs	forget-host-key-argument-unchecked	survived	redundant	Both host key stores check the same argument and throw the same exception type (only the parameter name differs).	ArgumentNullException.ThrowIfNull(endpoint); return _hostKeys => return _hostKeys
+RemoteConnector.cs	forget-host-key-does-nothing	killed			return _hostKeys.RemoveHostAsync(endpoint, cancellationToken); => _ = _hostKeys; return ValueTask.FromResult(0);
+RemoteConnector.cs	forgotten-key-reason-swapped	killed			RemoteFailureReason.HostKeyStoreUnusable, "The trusted key was not found again => RemoteFailureReason.HostKeyChanged, "The trusted key was not found again
+RemoteConnector.cs	host-key-after-user-name	killed			await EnsureHostKeyIsDecidedAsync(plan, cancellationToken).ConfigureAwait(false); string userName = plan.UserN => string userName = plan.UserName ?? await AskUserNameAsync(plan, cancellationToken).ConfigureAwait(false); awai
+RemoteConnector.cs	host-key-prompt-profile-name-dropped	killed			new HostKeyPrompt(endpoint, key, plan.ProfileName) => new HostKeyPrompt(endpoint, key, null)
+RemoteConnector.cs	host-key-refusal-not-logged	killed			RemoteLog.HostKeyRefused(_logger, endpoint, verdict.Trust); return verdict.Trust switch => _ = _logger; return verdict.Trust switch
+RemoteConnector.cs	host-key-verification-failure-escapes	killed			catch (SshHostKeyVerificationException ex) { throw HostKeyFailure(ex); => catch (SshHostKeyVerificationException ex) { _ = HostKeyFailure(ex); throw new InvalidOperationException("muta
+RemoteConnector.cs	host-keys-argument-unchecked	killed			ArgumentNullException.ThrowIfNull(hostKeys); => (removed)
+RemoteConnector.cs	host-keys-not-passed-to-connection	killed			HostKeys = owner._hostKeys, => HostKeys = new InMemoryHostKeyStore(),
+RemoteConnector.cs	host-not-passed-to-connection	killed			Host = plan.Address.Host, => Host = "127.0.0.2",
+RemoteConnector.cs	interaction-argument-unchecked	killed			ArgumentNullException.ThrowIfNull(interaction); => (removed)
+RemoteConnector.cs	jump-host-attempted	killed			if (plan.JumpHost) => if (false)
+RemoteConnector.cs	jump-host-ignored	killed			JumpHost = endpoint.JumpHost is { IsEmpty: false }, => JumpHost = false,
+RemoteConnector.cs	key-file-required-dropped	killed			if (endpoint.Authentication is SshAuthMethod.PrivateKey && string.IsNullOrWhiteSpace(endpoint.PrivateKeyPath)) => if (false)
+RemoteConnector.cs	key-path-bare-tilde-not-expanded	killed			if (expanded == "~") => if (expanded == "~" && expanded.Length > 5)
+RemoteConnector.cs	key-path-environment-not-expanded	killed			return Environment.ExpandEnvironmentVariables(expanded); => return expanded;
+RemoteConnector.cs	key-path-not-trimmed	killed			string expanded = path.Trim(); => string expanded = path;
+RemoteConnector.cs	key-store-failure-before-probe-escapes	killed			throw LoggedFailure(RemoteFailureReason.HostKeyStoreUnusable, "The file of trusted host keys cannot be used, s => throw new InvalidOperationException("mutant", ex); } } private async Task AskAboutHostKeyAsync
+RemoteConnector.cs	key-store-failure-escapes	killed			throw LoggedFailure(RemoteFailureReason.HostKeyStoreUnusable, "The file of trusted host keys cannot be used, s => throw new InvalidOperationException("mutant", ex);
+RemoteConnector.cs	keyboard-interactive-attempted	killed			if (plan.Authentication is SshAuthMethod.KeyboardInteractive) => if (false)
+RemoteConnector.cs	known-server-is-asked-again	killed			.Count > 0) => .Count < 0)
+RemoteConnector.cs	legacy-algorithms-not-passed-to-connection	killed			LegacyAlgorithms = plan.Legacy, => LegacyAlgorithms = SshLegacyAlgorithms.None,
+RemoteConnector.cs	legacy-flag-dropped	killed			result |= to; => result |= SshLegacyAlgorithms.None;
+RemoteConnector.cs	legacy-flag-not-cleared	killed			flags &= ~from; => (removed)
+RemoteConnector.cs	legacy-unknown-flag-ignored	killed			if (flags is not LegacySshAlgorithms.None) => if (false)
+RemoteConnector.cs	lost-everything-reported-as-timeout	killed			=> reason is SftpFailureReason.OperationTimedOut ? RemoteFailureReason.ConnectTimeout : RemoteFailureReason.Co => => RemoteFailureReason.ConnectTimeout;
+RemoteConnector.cs	lost-reasons-swapped	killed			=> reason is SftpFailureReason.OperationTimedOut ? RemoteFailureReason.ConnectTimeout : RemoteFailureReason.Co => => reason is SftpFailureReason.OperationTimedOut ? RemoteFailureReason.ConnectionFailed : RemoteFailureReason.
+RemoteConnector.cs	lost-timeout-reported-as-failure	killed			=> reason is SftpFailureReason.OperationTimedOut ? RemoteFailureReason.ConnectTimeout : RemoteFailureReason.Co => => RemoteFailureReason.ConnectionFailed;
+RemoteConnector.cs	passphrase-prompt-names-the-folder	killed			string keyFileName = Path.GetFileName(plan.PrivateKeyPath!.Trim()); => string keyFileName = plan.PrivateKeyPath!.Trim();
+RemoteConnector.cs	passphrase-prompt-refusal-flag-dropped	killed			new PassphrasePrompt(plan.Address, keyFileName, plan.ProfileName, previousWasRefused) => new PassphrasePrompt(plan.Address, keyFileName, plan.ProfileName, false)
+RemoteConnector.cs	password-attempts-minus-one	killed			public const int MaxPasswordAttempts = 3; => public const int MaxPasswordAttempts = 2;
+RemoteConnector.cs	password-attempts-plus-one	killed			public const int MaxPasswordAttempts = 3; => public const int MaxPasswordAttempts = 4;
+RemoteConnector.cs	password-prompt-profile-name-dropped	killed			new PasswordPrompt(plan.Address, userName, plan.ProfileName, refusedBefore) => new PasswordPrompt(plan.Address, userName, null, refusedBefore)
+RemoteConnector.cs	password-prompt-refusal-flag-dropped	killed			new PasswordPrompt(plan.Address, userName, plan.ProfileName, refusedBefore) => new PasswordPrompt(plan.Address, userName, plan.ProfileName, false)
+RemoteConnector.cs	password-refusal-forgotten	killed			bool refusedBefore = PasswordsTried > 0; => bool refusedBefore = false;
+RemoteConnector.cs	password-refusal-not-logged	killed			RemoteLog.PasswordRefused(_logger, endpoint, credentials.PasswordsTried); => (removed)
+RemoteConnector.cs	pin-mismatch-reason-swapped	killed			RemoteFailureReason.HostKeyPinMismatch, $"The key of {endpoint} is not the one that the profile pins." => RemoteFailureReason.HostKeyChanged, $"The key of {endpoint} is not the one that the profile pins."
+RemoteConnector.cs	pin-not-passed-to-connection	killed			PinnedHostKeyFingerprints = plan.HostKeyPin is { } pin ? [pin] : null, => PinnedHostKeyFingerprints = null,
+RemoteConnector.cs	pinned-server-is-probed-and-asked	killed			if (plan.HostKeyPin is not null) return; => if (plan.HostKeyPin is not null && false) return;
+RemoteConnector.cs	plan-address-ignores-profile	killed			HostEndpoint address = CreateEndpoint(endpoint.Host ?? profile.Address, endpoint.Port); => HostEndpoint address = CreateEndpoint(endpoint.Host ?? string.Empty, endpoint.Port);
+RemoteConnector.cs	plan-address-raw	killed			HostEndpoint address = CreateEndpoint(endpoint.Host ?? profile.Address, endpoint.Port); => HostEndpoint address = new(endpoint.Host ?? profile.Address, endpoint.Port);
+RemoteConnector.cs	plan-blank-pin-kept	killed			HostKeyPin = string.IsNullOrWhiteSpace(endpoint.HostKeyPin) ? null : endpoint.HostKeyPin, => HostKeyPin = endpoint.HostKeyPin,
+RemoteConnector.cs	plan-blank-user-kept	killed			UserName = string.IsNullOrWhiteSpace(endpoint.UserName) ? null : endpoint.UserName, => UserName = endpoint.UserName,
+RemoteConnector.cs	plan-profile-blank-folder-kept	killed			StartFolder = withStartFolder && !string.IsNullOrWhiteSpace(endpoint.DefaultRemoteFolder) ? endpoint.DefaultRe => StartFolder = withStartFolder ? endpoint.DefaultRemoteFolder : null,
+RemoteConnector.cs	plan-profile-folder-always	killed			StartFolder = withStartFolder && !string.IsNullOrWhiteSpace(endpoint.DefaultRemoteFolder) ? endpoint.DefaultRe => StartFolder = !string.IsNullOrWhiteSpace(endpoint.DefaultRemoteFolder) ? endpoint.DefaultRemoteFolder : null,
+RemoteConnector.cs	plan-profile-folder-never	killed			StartFolder = withStartFolder && !string.IsNullOrWhiteSpace(endpoint.DefaultRemoteFolder) ? endpoint.DefaultRe => StartFolder = null,
+RemoteConnector.cs	plan-profile-name-dropped	killed			ProfileName = profile.Name, => ProfileName = null,
+RemoteConnector.cs	plan-url-folder-always	killed			StartFolder = withStartFolder ? url.Path : null, => StartFolder = url.Path,
+RemoteConnector.cs	plan-url-folder-ignored	killed			StartFolder = withStartFolder ? url.Path : null, => StartFolder = null,
+RemoteConnector.cs	port-lower-bound	survived	redundant	HostEndpoint refuses the port as well, and its failure is mapped to the same RemoteConnectionException (InvalidProfile).	port is < 1 or > 65535 => port is < 0 or > 65535
+RemoteConnector.cs	port-not-passed-to-connection	killed			Port = plan.Address.Port, => Port = plan.Address.Port + 1,
+RemoteConnector.cs	port-upper-bound	survived	redundant	HostEndpoint refuses the port as well, and its failure is mapped to the same RemoteConnectionException (InvalidProfile).	port is < 1 or > 65535 => port is < 1 or > 65536
+RemoteConnector.cs	probe-failure-escapes-unmapped	killed			catch (SshConnectionFailedException ex) { RemoteConnectionException mapped = Map(ex, endpoint); RemoteLog.Fail => catch (SshConnectionFailedException ex) { RemoteConnectionException mapped = Map(ex, endpoint); RemoteLog.Fail
+RemoteConnector.cs	probe-failure-not-logged	killed			catch (SshConnectionFailedException ex) { RemoteConnectionException mapped = Map(ex, endpoint); RemoteLog.Fail => catch (SshConnectionFailedException ex) { RemoteConnectionException mapped = Map(ex, endpoint); throw mapped;
+RemoteConnector.cs	probe-without-legacy-algorithms	killed			SshHostKeyProbe.FetchAsync(endpoint, plan.Legacy, logger: _logger, cancellationToken: cancellationToken) => SshHostKeyProbe.FetchAsync(endpoint, SshLegacyAlgorithms.None, logger: _logger, cancellationToken: cancellatio
+RemoteConnector.cs	profile-argument-unchecked	killed			ArgumentNullException.ThrowIfNull(profile); => (removed)
+RemoteConnector.cs	profile-cancellation-not-checked	survived	redundant	The connection attempt that follows observes the same token before it does any work.	ArgumentNullException.ThrowIfNull(endpoint); cancellationToken.ThrowIfCancellationRequested(); => ArgumentNullException.ThrowIfNull(endpoint);
+RemoteConnector.cs	retry-cancellation-not-checked	survived	redundant	The connection attempt that follows observes the same token before it does any work.	cancellationToken.ThrowIfCancellationRequested(); SftpSession? session = null; => SftpSession? session = null;
+RemoteConnector.cs	seam-not-run	killed			if (AfterSessionOpened is { } afterOpened) await afterOpened(session).ConfigureAwait(false); => _ = AfterSessionOpened;
+RemoteConnector.cs	secret-store-failure-escapes	killed			throw LoggedFailure(RemoteFailureReason.SecretStoreFailed, "A saved password or passphrase could not be read." => throw new InvalidOperationException("mutant", ex);
+RemoteConnector.cs	secret-store-failure-reason	killed			throw LoggedFailure(RemoteFailureReason.SecretStoreFailed, => throw LoggedFailure(RemoteFailureReason.ConnectionFailed,
+RemoteConnector.cs	secrets-argument-unchecked	killed			ArgumentNullException.ThrowIfNull(secrets); => (removed)
+RemoteConnector.cs	session-not-handed-over	killed			session = null; return connection; => return connection;
+RemoteConnector.cs	start-folder-fallback-not-logged	killed			RemoteLog.StartFolderFellBack(_logger, plan.Address); => (removed)
+RemoteConnector.cs	start-folder-fell-back-not-said	killed			return new RemoteSftpConnection(session, initial, StartPathFellBack: true); => return new RemoteSftpConnection(session, initial, StartPathFellBack: false);
+RemoteConnector.cs	start-folder-forbidden-is-an-error	killed			SftpFailureReason.PermissionDenied or SftpFailureReason.NotADirectory => SftpFailureReason.NotADirectory
+RemoteConnector.cs	start-folder-invalid-path-is-an-error	killed			ex is ArgumentException or SftpOperationException => ex is SftpOperationException
+RemoteConnector.cs	start-folder-kind-ignored	killed			if (entry.Kind is SftpEntryKind.Directory) => if (true)
+RemoteConnector.cs	start-folder-lost-connection-is-swallowed	killed			Reason: SftpFailureReason.NotFound or => Reason: SftpFailureReason.ConnectionLost or SftpFailureReason.NotFound or
+RemoteConnector.cs	start-folder-not-a-directory-is-an-error	killed			SftpFailureReason.NotADirectory or SftpFailureReason.Failure => SftpFailureReason.Failure
+RemoteConnector.cs	start-folder-not-found-is-an-error	killed			SftpFailureReason.NotFound or SftpFailureReason.PermissionDenied => SftpFailureReason.PermissionDenied
+RemoteConnector.cs	start-folder-not-looked-at	killed			if (plan.StartFolder is not { } requested) => if (plan.StartFolder is not { } requested || requested.Length >= 0)
+RemoteConnector.cs	stored-passphrase-not-used	killed			=> plan.KeyPassphrase is { } reference ? await owner._secrets.GetAsync(reference, cancellationToken).Configure => => null;
+RemoteConnector.cs	stored-password-not-counted	killed			PasswordsTried++; return stored; => return stored;
+RemoteConnector.cs	stored-password-not-used	killed			if (!refusedBefore && plan.Password is { } reference) => if (!refusedBefore && plan.Password is { } reference && reference.IsEmpty)
+RemoteConnector.cs	stored-password-used-again-after-refusal	killed			if (!refusedBefore && plan.Password is { } reference) => if (plan.Password is { } reference)
+RemoteConnector.cs	tilde-backslash-not-expanded	killed			expanded.StartsWith("~/", StringComparison.Ordinal) || expanded.StartsWith("~\\", StringComparison.Ordinal) => expanded.StartsWith("~/", StringComparison.Ordinal)
+RemoteConnector.cs	tilde-prefix-kept-in-folder	killed			string relative = folder.StartsWith("~/", StringComparison.Ordinal) ? folder[2..] : folder; => string relative = folder;
+RemoteConnector.cs	tilde-slash-not-expanded	killed			expanded.StartsWith("~/", StringComparison.Ordinal) || expanded.StartsWith("~\\", StringComparison.Ordinal) => expanded.StartsWith("~\\", StringComparison.Ordinal)
+RemoteConnector.cs	trust-decision-not-logged	killed			RemoteLog.HostKeyTrusted(_logger, endpoint, key.KeyType, key.FingerprintSha256); => (removed)
+RemoteConnector.cs	trust-time-from-system-clock	killed			_time.GetUtcNow() => DateTimeOffset.UtcNow
+RemoteConnector.cs	typed-password-not-counted	killed			PasswordsTried++; return typed; => return typed;
+RemoteConnector.cs	unknown-key-not-asked	killed			await AskAboutHostKeyAsync(plan, key, cancellationToken).ConfigureAwait(false); } => await Task.CompletedTask; }
+RemoteConnector.cs	unused-session-not-disposed	killed			await session.DisposeAsync().ConfigureAwait(false); => await Task.CompletedTask;
+RemoteConnector.cs	url-argument-unchecked	killed			ArgumentNullException.ThrowIfNull(url); => (removed)
+RemoteConnector.cs	url-cancellation-not-checked	survived	redundant	The connection attempt that follows observes the same token before it does any work.	ArgumentNullException.ThrowIfNull(url); cancellationToken.ThrowIfCancellationRequested(); => ArgumentNullException.ThrowIfNull(url);
+RemoteConnector.cs	url-login-by-key	killed			Authentication = SshAuthMethod.Password, StartFolder = url.Path, => Authentication = SshAuthMethod.PrivateKey, StartFolder = url.Path,
+RemoteConnector.cs	url-path-ignored	killed			StartFolder = withStartFolder ? url.Path : null, => StartFolder = withStartFolder && url.Path is null ? url.Path : null,
+RemoteConnector.cs	url-user-name-ignored	killed			UserName = url.UserName, => UserName = null,
+RemoteConnector.cs	user-name-cancellation-not-logged	killed			RemoteLog.CredentialCanceled(_logger, plan.Address, "user name"); => (removed)
+RemoteConnector.cs	user-name-not-passed-to-connection	killed			UserName = userName, => UserName = "someone-else",
+RemoteConnector.cs	user-name-not-trimmed	killed			string trimmed = answer.Trim(); => string trimmed = answer;
+RemoteConnector.cs	user-name-prompt-profile-name-dropped	killed			new UserNamePrompt(plan.Address, plan.ProfileName) => new UserNamePrompt(plan.Address, null)
+RemoteConnector.cs	user-name-question-declined-is-an-error	killed			throw new OperationCanceledException("The question for the user name was canceled."); => throw Failure(RemoteFailureReason.InvalidProfile, "No usable user name was given.", plan.Address);
+RemoteCopy.cs	copy-early-refusal-removed	killed			if (collision is RemoteCollision.FailIfExists) _ = await RemoteNaming.ResolveAsync(destination, destinationFol => (removed)
+RemoteCopy.cs	copy-time-not-kept	killed			destinationFolder, desiredName, collision, preserveModifiedTime: true, => destinationFolder, desiredName, collision, preserveModifiedTime: false,
+RemoteCopy.cs	dl-fail-if-exists-left-to-library	killed			case RemoteCollision.FailIfExists: throw AlreadyExists(); => case RemoteCollision.FailIfExists: break;
+RemoteCopy.cs	dl-name-not-mapped	killed			string name = LocalFileName.Map(desiredName).Name; => string name = desiredName;
+RemoteCopy.cs	dl-open-if-exists-downloads	killed			case RemoteCollision.OpenIfExists when File.Exists(target): return target; => (removed)
+RemoteCopy.cs	dl-replace-not-allowed	killed			new SftpDownloadOptions { Overwrite = collision is RemoteCollision.ReplaceExisting }, => new SftpDownloadOptions { Overwrite = false },
+RemoteCopy.cs	dl-unique-name-not-made	killed			target = Path.Combine(folder, LocalFileName.MakeUnique(name, candidate => Exists(Path.Combine(folder, candidat => (removed)
+RemoteCopy.cs	openread-copy-kept-after-async-close	withdrawn	withdrawn	The override it changed was redundant and was removed.	await base.DisposeAsync().ConfigureAwait(false); owner.Dispose(); => await base.DisposeAsync().ConfigureAwait(false);
+RemoteCopy.cs	openread-copy-kept-after-close	killed			base.Dispose(disposing); if (disposing) owner.Dispose(); => base.Dispose(disposing);
+RemoteCopy.cs	openread-stream-writable	killed			FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 4096 => FileMode.Open, FileAccess.ReadWrite, FileShare.Read, bufferSize: 4096
+RemoteCopy.cs	stage-limit-off-by-one	killed			if (entry.Size > maxBytes) => if (entry.Size >= maxBytes)
+RemoteCopy.cs	stage-name-not-mapped	killed			string path = work.FilePath(LocalFileName.Map(SftpPath.GetName(remote)).Name); => string path = work.FilePath(SftpPath.GetName(remote));
+RemoteCopy.cs	stage-work-folder-kept-on-failure	killed			catch { work.Dispose(); throw; } => catch { throw; }
+RemoteCopy.cs	up-early-refusal-removed	killed			if (collision is RemoteCollision.FailIfExists) _ = await RemoteNaming.ResolveAsync(session, remoteFolder, desi => (removed)
+RemoteCopy.cs	up-replace-not-allowed	killed			new SftpUploadOptions { Overwrite = decision.Exists, PreserveModifiedTime = preserveModifiedTime }, => new SftpUploadOptions { Overwrite = false, PreserveModifiedTime = preserveModifiedTime },
+RemoteCopy.cs	up-staged-copy-kept	killed			using WorkFolder work = workArea.CreateFolder(); string staged = work.FilePath("content"); => WorkFolder work = workArea.CreateFolder(); string staged = work.FilePath("content");
+RemoteCredentialCache.cs	cache-clear-keeps-passphrase	killed			_password = null; _keyPassphrase = null; } } internal void RememberPassword => _password = null; } } internal void RememberPassword
+RemoteCredentialCache.cs	cache-clear-keeps-password	killed			_password = null; _keyPassphrase = null; } } internal void RememberPassword => _keyPassphrase = null; } } internal void RememberPassword
+RemoteCredentialCache.cs	cache-forget-passphrase-ignore-case	killed			if (string.Equals(_keyPassphrase, refused, StringComparison.Ordinal)) => if (string.Equals(_keyPassphrase, refused, StringComparison.OrdinalIgnoreCase))
+RemoteCredentialCache.cs	cache-forget-passphrase-unconditional	killed			if (string.Equals(_keyPassphrase, refused, StringComparison.Ordinal)) => if (refused is not null)
+RemoteCredentialCache.cs	cache-forget-password-ignore-case	killed			if (string.Equals(_password, refused, StringComparison.Ordinal)) => if (string.Equals(_password, refused, StringComparison.OrdinalIgnoreCase))
+RemoteCredentialCache.cs	cache-forget-password-unconditional	killed			if (string.Equals(_password, refused, StringComparison.Ordinal)) => if (refused is not null)
+RemoteCredentialCache.cs	cache-isempty-only-password	killed			return _password is null && _keyPassphrase is null; => return _password is null;
+RemoteCredentialCache.cs	cache-isempty-or	killed			return _password is null && _keyPassphrase is null; => return _password is null || _keyPassphrase is null;
+RemoteCredentialCache.cs	cache-remember-passphrase-null-allowed	killed			ArgumentNullException.ThrowIfNull(passphrase); => _ = passphrase;
+RemoteCredentialCache.cs	cache-remember-passphrase-swapped	killed			_keyPassphrase = passphrase; => _password = passphrase;
+RemoteCredentialCache.cs	cache-remember-password-null-allowed	killed			ArgumentNullException.ThrowIfNull(password); => _ = password;
+RemoteCredentialCache.cs	cache-remember-password-swapped	killed			_password = password; => _keyPassphrase = password;
+RemoteEditHost.cs	backoff-ignored	killed			_time.GetElapsedTime(failedAt, now) < RetryDelay(edit.Failures)) => _time.GetElapsedTime(failedAt, now) < TimeSpan.Zero)
+RemoteEditHost.cs	beside-attempts-limited-to-one	killed			private const int MaxCopyNameAttempts = 100; => private const int MaxCopyNameAttempts = 1;
+RemoteEditHost.cs	beside-gate-not-released	killed			throw new SftpOperationException(SftpFailureReason.AlreadyExists, $"No free name was found for a copy after {M => throw new SftpOperationException(SftpFailureReason.AlreadyExists, $"No free name was found for a copy after {M
+RemoteEditHost.cs	beside-label-ignored	killed			RemoteNaming.WithLabel(name, label, attempt) => RemoteNaming.WithLabel(name, "copy", attempt)
+RemoteEditHost.cs	beside-label-not-checked-first	killed			_ = RemoteNaming.WithLabel(name, label); await edit.Gate.WaitAsync => await edit.Gate.WaitAsync
+RemoteEditHost.cs	beside-wrong-folder	killed			string folder = SftpPath.GetParent(edit.RemotePath) ?? "/"; string name = SftpPath.GetName(edit.RemotePath); / => string folder = "/"; string name = SftpPath.GetName(edit.RemotePath); // Checked here
+RemoteEditHost.cs	close-keeps-edit	killed			if (_edits.TryGetValue(edit.Key, out RemoteEdit? current) && ReferenceEquals(current, edit)) => if (_edits.TryGetValue(edit.Key, out RemoteEdit? current) && !ReferenceEquals(current, edit))
+RemoteEditHost.cs	conflict-event-missing	killed			RemoteLog.EditConflict(_logger); Raise(edit, RemoteEditChange.Conflict); => RemoteLog.EditConflict(_logger);
+RemoteEditHost.cs	declined-question-not-failure	killed			catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested) => catch (Exception ex) when (ex is not OperationCanceledException)
+RemoteEditHost.cs	delay-not-doubling	killed			Math.Clamp(failures - 1, 0, 20) => Math.Clamp(failures - 1, 0, 0)
+RemoteEditHost.cs	delay-uncapped	killed			Math.Min(ticks, _options.MaxRetryDelay.Ticks) => ticks
+RemoteEditHost.cs	dispose-keeps-sessions	killed			await edit.Session.DisposeAsync().ConfigureAwait(false); } _stop.Dispose(); => _ = edit; } _stop.Dispose();
+RemoteEditHost.cs	failed-open-remembered	killed			// Removed before the waiters are told: one that asks again at once must start another download, not get this => (removed)
+RemoteEditHost.cs	failure-told-every-time	killed			if (edit.Failures == 1) => if (edit.Failures >= 1)
+RemoteEditHost.cs	failures-kept-after-success	killed			edit.Failures = 0; edit.FailedAt = null; edit.StableSince = null; switch (outcome) => edit.FailedAt = null; edit.StableSince = null; switch (outcome)
+RemoteEditHost.cs	flush-ignores-conflict-outcome	killed			return await SaveHeldAsync(edit, cancellationToken).ConfigureAwait(false) is not RemoteEditSaveOutcome.Conflic => _ = await SaveHeldAsync(edit, cancellationToken).ConfigureAwait(false); return true;
+RemoteEditHost.cs	flush-skips-refresh	killed			: await edit.Session.RefreshAsync(cancellationToken).ConfigureAwait(false); if (state is RemoteEditState.Confl => : edit.Session.State; if (state is RemoteEditState.Conflict) return false;
+RemoteEditHost.cs	handler-failure-propagates	killed			try { handler(this, args); } catch (Exception ex) { RemoteLog.EditHandlerFailed(_logger, ex.GetType()); } => handler(this, args);
+RemoteEditHost.cs	loop-never-started	killed			_loop ??= Task.Run(() => RunAsync(_stop.Token)); => _loop ??= Task.Run(() => RunAsync(new CancellationToken(true)));
+RemoteEditHost.cs	loop-not-stopped	killed			await _stop.CancelAsync().ConfigureAwait(false); if (loop is not null) await loop.ConfigureAwait(false); => (removed)
+RemoteEditHost.cs	marksaved-missing	killed			case RemoteEditSaveOutcome.Saved: edit.MarkSaved(_time.GetUtcNow()); => case RemoteEditSaveOutcome.Saved:
+RemoteEditHost.cs	open-not-coalesced	killed			if (existing is null && !_opening.TryGetValue(key, out opening)) => if (existing is null)
+RemoteEditHost.cs	opened-event-missing	killed			Raise(edit, RemoteEditChange.Opened); => (removed)
+RemoteEditHost.cs	reopen-clean-not-refreshed	killed			_ = await WithSessionAsync(edit, async session => await session.RefreshFromServerAsync(progress: null, cancell => await Task.CompletedTask.ConfigureAwait(false);
+RemoteEditHost.cs	reopen-gone-copy-reused	killed			return edit.HasUnsavedChanges; => return true;
+RemoteEditHost.cs	save-delay-ignored	killed			< _options.SaveDelay) => < TimeSpan.Zero)
+RemoteEditHost.cs	saved-event-missing	killed			Raise(edit, RemoteEditChange.Saved); => (removed)
+RemoteEditHost.cs	stamp-ignored	killed			if (edit.StableSince is null || edit.LastStamp != stamp) => if (edit.StableSince is null)
+RemoteEditHost.cs	tick-lets-declined-question-out	killed			|| (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)) { // Told and remembered => ) { // Told and remembered by SaveHeldAsync; the next try is later.
+RemoteEditSession.cs	edit2-close-ignores-unsaved	killed			if (!discardChanges && await HasUnsavedChangesAsync(cancellationToken).ConfigureAwait(false)) => if (!discardChanges && State is RemoteEditState.Closed)
+RemoteEditSession.cs	edit2-copy-no-closed-check	killed			ThrowIfClosed(); StagedCopy staged = await StageAsync(force: true => StagedCopy staged = await StageAsync(force: true
+RemoteEditSession.cs	edit2-copy-not-private	killed			MakePrivate(destination); => (removed)
+RemoteEditSession.cs	edit2-copy-overwrite	killed			new SftpUploadOptions { Overwrite = false }, progress, cancellationToken) => new SftpUploadOptions { Overwrite = true }, progress, cancellationToken)
+RemoteEditSession.cs	edit2-copy-stage-kept	killed			finally { DeleteFile(staged.Path); } } finally { _ = _gate.Release(); } } /// <summary> /// Ends the session => finally { _ = staged; } } finally { _ = _gate.Release(); } } /// <summary> /// Ends the session
+RemoteEditSession.cs	edit2-dispose-discards	killed			_ = await CloseAsync(discardChanges: false).ConfigureAwait(false); => _ = await CloseAsync(discardChanges: true).ConfigureAwait(false);
+RemoteEditSession.cs	edit2-file-not-private	killed			MakePrivate(local); => (removed)
+RemoteEditSession.cs	edit2-folder-not-private	killed			Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); => Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | Un
+RemoteEditSession.cs	edit2-gate-size	killed			private readonly SemaphoreSlim _gate = new(1, 1); => private readonly SemaphoreSlim _gate = new(3, 3);
+RemoteEditSession.cs	edit2-hasunsaved-gone	killed			catch (FileNotFoundException) { return false; => catch (FileNotFoundException) { return true;
+RemoteEditSession.cs	edit2-inspect-no-closed-check	killed			ThrowIfClosed(); SftpEntry? current => SftpEntry? current
+RemoteEditSession.cs	edit2-inspect-not-recording	killed			if (State is RemoteEditState.Conflict) _conflictSeen = ServerFile.Of(current); => (removed)
+RemoteEditSession.cs	edit2-name-budget-off-by-one	killed			MaxLocalPathLength - folder.Length - 1 => MaxLocalPathLength - folder.Length
+RemoteEditSession.cs	edit2-no-after-check	killed			if (!SftpFileVersion.Of(entry).Matches(SftpFileVersion.Of(after))) throw new RemoteEditException(RemoteEditFai => MakePrivate(local);
+RemoteEditSession.cs	edit2-no-open-cleanup	killed			DeleteFolder(folder); throw; => _ = folder; throw;
+RemoteEditSession.cs	edit2-no-too-large	killed			if (entry.Size > options.MaxFileSize) => if (entry.Size > options.MaxFileSize + 1_000_000_000)
+RemoteEditSession.cs	edit2-path-limit	killed			private const int MaxLocalPathLength = 240; => private const int MaxLocalPathLength = 1000;
+RemoteEditSession.cs	edit2-refresh-in-conflict	killed			if (State is RemoteEditState.Clean or RemoteEditState.Modified) => if (State is not RemoteEditState.Closed)
+RemoteEditSession.cs	edit2-refresh-no-content-check	killed			if (CryptographicOperations.FixedTimeEquals(content, _contentBaseline)) { // Touched => if (content.Length < 0) { // Touched
+RemoteEditSession.cs	edit2-resolve-no-closed-check	killed			ThrowIfClosed(); if (State is not RemoteEditState.Conflict) => if (State is not RemoteEditState.Conflict)
+RemoteEditSession.cs	edit2-resolve-seen-swapped	killed			return seen.Exists => return !seen.Exists
+RemoteEditSession.cs	edit2-save-baseline-kept	killed			_remoteBaseline = SftpFileVersion.Of(saved); => (removed)
+RemoteEditSession.cs	edit2-save-cancel-state	killed			catch (OperationCanceledException) { SetState(RemoteEditState.Modified); => catch (OperationCanceledException) {
+RemoteEditSession.cs	edit2-save-conflict-filter-exists	killed			ex.Reason is SftpFailureReason.Conflict || (!expectRemote && ex.Reason is SftpFailureReason.AlreadyExists) => ex.Reason is SftpFailureReason.Conflict
+RemoteEditSession.cs	edit2-save-conflict-lasterror-kept	killed			_conflictSeen = null; Volatile.Write(ref _lastError, null); SetState(RemoteEditState.Conflict); => _conflictSeen = null; SetState(RemoteEditState.Conflict);
+RemoteEditSession.cs	edit2-save-conflict-no-state	killed			SetState(RemoteEditState.Conflict); _conflictSeen = await LookAtRemoteAsync => _conflictSeen = await LookAtRemoteAsync
+RemoteEditSession.cs	edit2-save-content-baseline-kept	killed			_contentBaseline = staged.Content; => (removed)
+RemoteEditSession.cs	edit2-save-direct-ignored	killed			WriteDirectly = _options.WriteInPlace, => WriteDirectly = false,
+RemoteEditSession.cs	edit2-save-failure-not-recorded	killed			Volatile.Write(ref _lastError, ex); => _ = ex;
+RemoteEditSession.cs	edit2-save-failure-state	killed			Volatile.Write(ref _lastError, ex); SetState(RemoteEditState.Modified); throw; => Volatile.Write(ref _lastError, ex); throw;
+RemoteEditSession.cs	edit2-save-lasterror-kept	killed			Volatile.Write(ref _lastError, null); // The program may have written again => // The program may have written again
+RemoteEditSession.cs	edit2-save-no-closed-check	killed			ThrowIfClosed(); if (State is RemoteEditState.Conflict) return RemoteEditSaveOutcome.Conflict; => if (State is RemoteEditState.Conflict) return RemoteEditSaveOutcome.Conflict;
+RemoteEditSession.cs	edit2-save-no-expected	killed			ExpectedRemoteVersion = expectRemote ? expected : null, => ExpectedRemoteVersion = null,
+RemoteEditSession.cs	edit2-save-no-preserve-time	killed			PreserveModifiedTime = true, }, progress, => PreserveModifiedTime = false, }, progress,
+RemoteEditSession.cs	edit2-save-nothing-lasterror-kept	killed			{ Volatile.Write(ref _lastError, null); SetState(RemoteEditState.Clean); return RemoteEditSaveOutcome.NothingT => { SetState(RemoteEditState.Clean); return RemoteEditSaveOutcome.NothingToSave;
+RemoteEditSession.cs	edit2-save-nothing-state-kept	killed			Volatile.Write(ref _lastError, null); SetState(RemoteEditState.Clean); return RemoteEditSaveOutcome.NothingToS => Volatile.Write(ref _lastError, null); return RemoteEditSaveOutcome.NothingToSave;
+RemoteEditSession.cs	edit2-save-state-always-clean	killed			SetState(await IsWorkingCopyModifiedAsync(CancellationToken.None).ConfigureAwait(false) ? RemoteEditState.Modi => SetState(RemoteEditState.Clean);
+RemoteEditSession.cs	edit2-stage-force-ignored-content	killed			if (!force && CryptographicOperations.FixedTimeEquals(content, _contentBaseline)) => if (CryptographicOperations.FixedTimeEquals(content, _contentBaseline))
+RemoteEditSession.cs	edit2-stage-force-ignored-quick	killed			if (!force && stamp == _stampBaseline) => if (stamp == _stampBaseline)
+RemoteEditSession.cs	edit2-stage-no-content-check	killed			if (!force && CryptographicOperations.FixedTimeEquals(content, _contentBaseline)) => if (!force && content.Length < 0)
+RemoteEditSession.cs	edit2-stage-no-recheck	killed			if (new LocalStamp(after.Length, after.LastWriteTimeUtc) != stamp) => if (new LocalStamp(after.Length, after.LastWriteTimeUtc) == default)
+RemoteEditSession.cs	edit2-stage-single-attempt	killed			private const int MaxStageAttempts = 3; => private const int MaxStageAttempts = 1;
+RemoteEditSession.cs	edit2-stage-time-lost	killed			File.SetLastWriteTimeUtc(stage, stamp.ModifiedUtc); => (removed)
+RemoteEditSession.cs	edit2-take-baseline-kept	killed			_remoteBaseline = SftpFileVersion.Of(after); _contentBaseline = content; => _contentBaseline = content;
+RemoteEditSession.cs	edit2-take-content-baseline-kept	killed			_contentBaseline = content; _stampBaseline = new LocalStamp(info.Length, info.LastWriteTimeUtc); => _stampBaseline = new LocalStamp(info.Length, info.LastWriteTimeUtc);
+RemoteEditSession.cs	edit2-take-no-after-check	killed			if (!SftpFileVersion.Of(before).Matches(SftpFileVersion.Of(after))) throw new RemoteEditException(RemoteEditFa => (removed)
+RemoteEditSession.cs	edit2-take-not-private	killed			MakePrivate(reload); => (removed)
+RemoteEditSession.cs	edit2-time-not-kept	killed			await sftp.DownloadFileAsync(remote, local, new SftpDownloadOptions { Resume = false, PreserveModifiedTime = t => await sftp.DownloadFileAsync(remote, local, new SftpDownloadOptions { Resume = false, PreserveModifiedTime = f
+RemoteEditSession.cs	edit2-too-large-boundary	killed			if (entry.Size > options.MaxFileSize) => if (entry.Size >= options.MaxFileSize)
+RemoteFailureMemory.cs	mem-clock-ignored	killed			_time = timeProvider ?? TimeProvider.System; => _time = TimeProvider.System;
+RemoteFailureMemory.cs	mem-evicts-for-a-known-login	killed			if (!_failures.ContainsKey(target.Key) && _failures.Count >= MaxLogins) => if (_failures.Count >= MaxLogins)
+RemoteFailureMemory.cs	mem-evicts-the-newest	killed			_failures.MinBy(pair => pair.Value.At) => _failures.MaxBy(pair => pair.Value.At)
+RemoteFailureMemory.cs	mem-first-failure-stays	killed			_failures[target.Key] = new Remembered(failure, now); => _ = _failures.TryAdd(target.Key, new Remembered(failure, now));
+RemoteFailureMemory.cs	mem-forget-does-nothing	killed			lock (_gate) _ = _failures.Remove(target.Key); => lock (_gate) _ = _failures.ContainsKey(target.Key);
+RemoteFailureMemory.cs	mem-forget-target-unchecked	killed			ArgumentNullException.ThrowIfNull(target); lock (_gate) _ = _failures.Remove(target.Key); => lock (_gate) _ = _failures.Remove(target.Key);
+RemoteFailureMemory.cs	mem-get-target-unchecked	killed			ArgumentNullException.ThrowIfNull(target); long now = _time.GetTimestamp(); lock (_gate) { return => long now = _time.GetTimestamp(); lock (_gate) { return
+RemoteFailureMemory.cs	mem-keys-ignore-case	killed			new(StringComparer.Ordinal) => new(StringComparer.OrdinalIgnoreCase)
+RemoteFailureMemory.cs	mem-never-evicts	killed			if (!_failures.ContainsKey(target.Key) && _failures.Count >= MaxLogins) _ = _failures.Remove(_failures.MinBy(p => (removed)
+RemoteFailureMemory.cs	mem-new-failure-keeps-the-old-time	killed			_failures[target.Key] = new Remembered(failure, now); => _failures[target.Key] = _failures.TryGetValue(target.Key, out Remembered? known) ? known with { Failure = fail
+RemoteFailureMemory.cs	mem-one-too-few	killed			_failures.Count >= MaxLogins) => _failures.Count >= MaxLogins - 1)
+RemoteFailureMemory.cs	mem-one-too-many	killed			_failures.Count >= MaxLogins) => _failures.Count > MaxLogins)
+RemoteFailureMemory.cs	mem-record-failure-unchecked	killed			ArgumentNullException.ThrowIfNull(target); ArgumentNullException.ThrowIfNull(failure); => ArgumentNullException.ThrowIfNull(target);
+RemoteFailureMemory.cs	mem-record-target-unchecked	killed			ArgumentNullException.ThrowIfNull(target); ArgumentNullException.ThrowIfNull(failure); => ArgumentNullException.ThrowIfNull(failure);
+RemoteFailureMemory.cs	mem-window-boundary-inclusive	killed			_time.GetElapsedTime(remembered.At, now) < _window => _time.GetElapsedTime(remembered.At, now) <= _window
+RemoteFailureMemory.cs	mem-window-ignored	killed			&& _time.GetElapsedTime(remembered.At, now) < _window => && (_time.GetElapsedTime(remembered.At, now) < _window || _window > TimeSpan.Zero)
+RemoteFailureMemory.cs	mem-window-max-exclusive	killed			ThrowIfGreaterThan(window, MaxWindow); => ThrowIfGreaterThanOrEqual(window, MaxWindow);
+RemoteFailureMemory.cs	mem-window-zero-allowed	killed			ThrowIfLessThanOrEqual(window, TimeSpan.Zero); => ThrowIfLessThan(window, TimeSpan.Zero);
+RemoteFileSystemErrors.cs	authentication-is-io	killed			RemoteFailureReason.AuthenticationFailed => new UnauthorizedAccessException(failure.Message, failure), => RemoteFailureReason.AuthenticationFailed => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	conflict-is-unauthorized	killed			SftpFailureReason.Conflict => new IOException(failure.Message, failure), => SftpFailureReason.Conflict => new UnauthorizedAccessException(failure.Message, failure),
+RemoteFileSystemErrors.cs	connect-timeout-is-io	killed			RemoteFailureReason.ConnectTimeout => new TimeoutException(failure.Message, failure), => RemoteFailureReason.ConnectTimeout => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	connection-failed-is-timeout	killed			RemoteFailureReason.ConnectionFailed => new IOException(failure.Message, failure), => RemoteFailureReason.ConnectionFailed => new TimeoutException(failure.Message, failure),
+RemoteFileSystemErrors.cs	connection-unknown-is-timeout	killed			_ => new IOException(failure.Message, failure), }; } => _ => new TimeoutException(failure.Message, failure), }; }
+RemoteFileSystemErrors.cs	connection-without-inner	killed			RemoteFailureReason.ConnectionFailed => new IOException(failure.Message, failure), => RemoteFailureReason.ConnectionFailed => new IOException(failure.Message),
+RemoteFileSystemErrors.cs	connections-not-translated	killed			RemoteConnectionException connection => FromConnection(connection), => RemoteConnectionException connection => failure,
+RemoteFileSystemErrors.cs	exists-code-value	killed			public const int AlreadyExistsHResult = unchecked((int)0x800700B7); => public const int AlreadyExistsHResult = unchecked((int)0x800700B6);
+RemoteFileSystemErrors.cs	exists-is-unauthorized	killed			SftpFailureReason.AlreadyExists => new IOException(failure.Message, failure) { HResult = AlreadyExistsHResult => SftpFailureReason.AlreadyExists => new UnauthorizedAccessException(failure.Message, failure),
+RemoteFileSystemErrors.cs	exists-without-code	killed			SftpFailureReason.AlreadyExists => new IOException(failure.Message, failure) { HResult = AlreadyExistsHResult => SftpFailureReason.AlreadyExists => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	exists-without-inner	killed			SftpFailureReason.AlreadyExists => new IOException(failure.Message, failure) { HResult = AlreadyExistsHResult => SftpFailureReason.AlreadyExists => new IOException(failure.Message) { HResult = AlreadyExistsHResult },
+RemoteFileSystemErrors.cs	failure-is-not-found	killed			SftpFailureReason.Failure => new IOException(failure.Message, failure), => SftpFailureReason.Failure => new FileNotFoundException(failure.Message, failure.Path, failure),
+RemoteFileSystemErrors.cs	host-key-changed-is-io	killed			RemoteFailureReason.HostKeyChanged => new UnauthorizedAccessException(failure.Message, failure), => RemoteFailureReason.HostKeyChanged => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	host-key-declined-is-io	killed			RemoteFailureReason.HostKeyDeclined => new UnauthorizedAccessException(failure.Message, failure), => RemoteFailureReason.HostKeyDeclined => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	host-key-pin-is-io	killed			RemoteFailureReason.HostKeyPinMismatch => new UnauthorizedAccessException(failure.Message, failure), => RemoteFailureReason.HostKeyPinMismatch => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	invalid-profile-is-unauthorized	killed			RemoteFailureReason.InvalidProfile => new IOException(failure.Message, failure), => RemoteFailureReason.InvalidProfile => new UnauthorizedAccessException(failure.Message, failure),
+RemoteFileSystemErrors.cs	key-load-is-io	killed			RemoteFailureReason.KeyLoadFailed => new UnauthorizedAccessException(failure.Message, failure), => RemoteFailureReason.KeyLoadFailed => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	lost-is-timeout	killed			SftpFailureReason.ConnectionLost => new IOException(failure.Message, failure), => SftpFailureReason.ConnectionLost => new TimeoutException(failure.Message, failure),
+RemoteFileSystemErrors.cs	no-algorithm-is-io	killed			RemoteFailureReason.NoCommonAlgorithm => new NotSupportedException(failure.Message, failure), => RemoteFailureReason.NoCommonAlgorithm => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	not-a-directory-is-io	killed			SftpFailureReason.NotADirectory => new FileNotFoundException(failure.Message, failure.Path, failure), => SftpFailureReason.NotADirectory => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	not-a-directory-without-path	killed			SftpFailureReason.NotADirectory => new FileNotFoundException(failure.Message, failure.Path, failure), => SftpFailureReason.NotADirectory => new FileNotFoundException(failure.Message, null, failure),
+RemoteFileSystemErrors.cs	not-a-file-gets-exists-code	killed			SftpFailureReason.NotAFile => new IOException(failure.Message, failure), => SftpFailureReason.NotAFile => new IOException(failure.Message, failure) { HResult = AlreadyExistsHResult },
+RemoteFileSystemErrors.cs	not-found-is-io	killed			SftpFailureReason.NotFound => new FileNotFoundException(failure.Message, failure.Path, failure), => SftpFailureReason.NotFound => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	not-found-without-inner	killed			SftpFailureReason.NotFound => new FileNotFoundException(failure.Message, failure.Path, failure), => SftpFailureReason.NotFound => new FileNotFoundException(failure.Message, failure.Path),
+RemoteFileSystemErrors.cs	not-found-without-path	killed			SftpFailureReason.NotFound => new FileNotFoundException(failure.Message, failure.Path, failure), => SftpFailureReason.NotFound => new FileNotFoundException(failure.Message, null, failure),
+RemoteFileSystemErrors.cs	not-supported-is-io	killed			RemoteFailureReason.NotSupported => new NotSupportedException(failure.Message, failure), => RemoteFailureReason.NotSupported => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	null-not-checked	killed			ArgumentNullException.ThrowIfNull(failure); return failure switch => return failure switch
+RemoteFileSystemErrors.cs	operation-message-replaced	killed			SftpFailureReason.Failure => new IOException(failure.Message, failure), => SftpFailureReason.Failure => new IOException("The operation failed.", failure),
+RemoteFileSystemErrors.cs	operation-unknown-is-timeout	killed			_ => new IOException(failure.Message, failure), }; private static Exception FromConnection => _ => new TimeoutException(failure.Message, failure), }; private static Exception FromConnection
+RemoteFileSystemErrors.cs	operations-not-translated	killed			SftpOperationException operation => FromOperation(operation), => SftpOperationException operation => failure,
+RemoteFileSystemErrors.cs	permission-is-io	killed			SftpFailureReason.PermissionDenied => new UnauthorizedAccessException(failure.Message, failure), => SftpFailureReason.PermissionDenied => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	permission-without-inner	killed			SftpFailureReason.PermissionDenied => new UnauthorizedAccessException(failure.Message, failure), => SftpFailureReason.PermissionDenied => new UnauthorizedAccessException(failure.Message),
+RemoteFileSystemErrors.cs	secret-store-is-unauthorized	killed			RemoteFailureReason.SecretStoreFailed => new IOException(failure.Message, failure), => RemoteFailureReason.SecretStoreFailed => new UnauthorizedAccessException(failure.Message, failure),
+RemoteFileSystemErrors.cs	store-unusable-is-timeout	killed			RemoteFailureReason.HostKeyStoreUnusable => new IOException(failure.Message, failure), => RemoteFailureReason.HostKeyStoreUnusable => new TimeoutException(failure.Message, failure),
+RemoteFileSystemErrors.cs	timeout-is-io	killed			SftpFailureReason.OperationTimedOut => new TimeoutException(failure.Message, failure), => SftpFailureReason.OperationTimedOut => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	unsupported-is-io	killed			SftpFailureReason.Unsupported => new NotSupportedException(failure.Message, failure), => SftpFailureReason.Unsupported => new IOException(failure.Message, failure),
+RemoteFolderListing.cs	begin-ended-not-reset	killed			_position = 0; _ended = false; => _position = 0;
+RemoteFolderListing.cs	begin-lease-ignores-token	killed			await _openLease(cancellationToken).ConfigureAwait(false) => await _openLease(cancellationToken.IsCancellationRequested ? default : default).ConfigureAwait(false)
+RemoteFolderListing.cs	begin-list-ignores-abort	killed			lease.Session.ListAsync(_path, cancel.Token).GetAsyncEnumerator(cancel.Token) => lease.Session.ListAsync(_path, CancellationToken.None).GetAsyncEnumerator(CancellationToken.None)
+RemoteFolderListing.cs	begin-position-not-reset	killed			_position = 0; _ended = false; => _ended = false;
+RemoteFolderListing.cs	begin-previous-not-closed	killed			await CloseCursorAsync().ConfigureAwait(false); _position = 0; => _position = 0;
+RemoteFolderListing.cs	close-cursor-kept	killed			Cursor? cursor = _cursor; _cursor = null; => Cursor? cursor = _cursor;
+RemoteFolderListing.cs	close-entries-not-disposed	killed			await cursor.Entries.DisposeAsync().ConfigureAwait(false); => await Task.CompletedTask.ConfigureAwait(false);
+RemoteFolderListing.cs	close-lease-failure-escapes	killed			await cursor.Lease.DisposeAsync().ConfigureAwait(false); } catch (Exception) { } => await cursor.Lease.DisposeAsync().ConfigureAwait(false); } catch (Exception) when (cursor.Lease.Target.Key.Len
+RemoteFolderListing.cs	close-lease-kept	killed			await cursor.Lease.DisposeAsync().ConfigureAwait(false); => await Task.CompletedTask.ConfigureAwait(false);
+RemoteFolderListing.cs	close-timer-kept	killed			cursor.IdleTimer?.Dispose(); #pragma warning disable CA1031 // See the summary => #pragma warning disable CA1031 // See the summary
+RemoteFolderListing.cs	ctor-clock-ignored	killed			_time = timeProvider ?? TimeProvider.System; => _time = TimeProvider.System;
+RemoteFolderListing.cs	ctor-empty-path-allowed	killed			ArgumentException.ThrowIfNullOrEmpty(path); => ArgumentNullException.ThrowIfNull(path);
+RemoteFolderListing.cs	ctor-filter-ignored	killed			_include = include; => _include = null;
+RemoteFolderListing.cs	ctor-idle-default-ignored	killed			TimeSpan idle = idleTimeout ?? DefaultIdleTimeout; => TimeSpan idle = idleTimeout ?? TimeSpan.FromSeconds(1);
+RemoteFolderListing.cs	ctor-idle-max-exclusive	killed			ThrowIfGreaterThan(idle, MaxIdleTimeout, nameof(idleTimeout)); => ThrowIfGreaterThanOrEqual(idle, MaxIdleTimeout, nameof(idleTimeout));
+RemoteFolderListing.cs	ctor-idle-zero-allowed	killed			ThrowIfLessThanOrEqual(idle, TimeSpan.Zero, nameof(idleTimeout)); => ThrowIfLessThan(idle, TimeSpan.Zero, nameof(idleTimeout));
+RemoteFolderListing.cs	ctor-openlease-unchecked	killed			ArgumentNullException.ThrowIfNull(openLease); => (removed)
+RemoteFolderListing.cs	dispose-does-not-cancel-reads	killed			await _disposing.CancelAsync().ConfigureAwait(false); => await Task.CompletedTask.ConfigureAwait(false);
+RemoteFolderListing.cs	dispose-does-not-close	killed			try { await CloseCursorAsync().ConfigureAwait(false); } finally => try { await Task.CompletedTask.ConfigureAwait(false); } finally
+RemoteFolderListing.cs	idle-old-timer-kept	killed			cursor.IdleTimer?.Dispose(); int armed => int armed
+RemoteFolderListing.cs	idle-timeout-doubled	killed			_idleTimeout, Timeout.InfiniteTimeSpan); => _idleTimeout * 2, Timeout.InfiniteTimeSpan);
+RemoteFolderListing.cs	idle-timer-periodic	killed			_idleTimeout, Timeout.InfiniteTimeSpan); => _idleTimeout, _idleTimeout);
+RemoteFolderListing.cs	idle-version-ignored	killed			if (version == _idleVersion) => if (version >= 0)
+RemoteFolderListing.cs	idle-version-not-advanced	killed			int armed = ++_idleVersion; => int armed = _idleVersion; if (_idleVersion < 0) _idleVersion++;
+RemoteFolderListing.cs	move-abort-missing	killed			abort the request, and give it a moment to end. await cursor.Cancel.CancelAsync().ConfigureAwait(false); => abort the request, and give it a moment to end. await Task.CompletedTask.ConfigureAwait(false);
+RemoteFolderListing.cs	move-cancel-not-observed	killed			return await waiting.WaitAsync(cancellationToken).ConfigureAwait(false); => return await waiting.ConfigureAwait(false);
+RemoteFolderListing.cs	move-no-grace	survived	not-observable	Waiting up to 5 s for an abandoned request to end before the iterator is disposed; no test can keep a request in flight at a chosen moment.	_ = await waiting.WaitAsync(AbortGrace, TimeProvider.System, CancellationToken.None).ConfigureAwait(false); => _ = AbortGrace;
+RemoteFolderListing.cs	read-closed-cursor-not-reopened	killed			else if (_cursor is null) => else if (_cursor is null && _position < 0)
+RemoteFolderListing.cs	read-disposed-not-checked	killed			ObjectDisposedException.ThrowIf(_disposing.IsCancellationRequested, this); => (removed)
+RemoteFolderListing.cs	read-earlier-by-one-continues	killed			if (startIndex == 0 || startIndex < _position) => if (startIndex == 0 || startIndex < _position - 1)
+RemoteFolderListing.cs	read-end-keeps-the-session	killed			if (_ended) await CloseCursorAsync() => if (_ended && _position < 0) await CloseCursorAsync()
+RemoteFolderListing.cs	read-end-not-latched	killed			_ended = true; break; => break;
+RemoteFolderListing.cs	read-ended-ignored	killed			else if (_ended) { => else if (_ended && _position < 0) {
+RemoteFolderListing.cs	read-failure-keeps-the-cursor	killed			catch { await CloseCursorAsync().ConfigureAwait(false); throw; => catch { throw;
+RemoteFolderListing.cs	read-filter-ignored	killed			if (_include is not null && !_include(entry)) => if (_include is not null && !_include(entry) && _position < 0)
+RemoteFolderListing.cs	read-filter-inverted	killed			if (_include is not null && !_include(entry)) => if (_include is not null && _include(entry))
+RemoteFolderListing.cs	read-filter-rejects-counted	killed			if (_include is not null && !_include(entry)) continue; => if (_include is not null && !_include(entry)) { _position++; continue; }
+RemoteFolderListing.cs	read-gate-ignores-token	killed			await _gate.WaitAsync(token).ConfigureAwait(false); => await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+RemoteFolderListing.cs	read-idle-timer-not-armed	killed			ArmIdleTimer(cursor); => _ = cursor;
+RemoteFolderListing.cs	read-linked-ignores-caller	killed			CreateLinkedTokenSource(cancellationToken, _disposing.Token); => CreateLinkedTokenSource(_disposing.Token);
+RemoteFolderListing.cs	read-linked-ignores-dispose	killed			CreateLinkedTokenSource(cancellationToken, _disposing.Token); => CreateLinkedTokenSource(cancellationToken);
+RemoteFolderListing.cs	read-page-one-over	killed			while (!_ended && page.Count < maxItems) => while (!_ended && page.Count <= maxItems)
+RemoteFolderListing.cs	read-page-one-short	killed			while (!_ended && page.Count < maxItems) => while (!_ended && page.Count < maxItems - 1)
+RemoteFolderListing.cs	read-position-not-advanced	killed			_position++; => _ = _position;
+RemoteFolderListing.cs	read-precanceled-not-checked	killed			cancellationToken.ThrowIfCancellationRequested(); => (removed)
+RemoteFolderListing.cs	read-size-over-allowed	killed			ThrowIfGreaterThan(maxItems, MaxPageSize); => ThrowIfGreaterThan(maxItems, MaxPageSize + 1);
+RemoteFolderListing.cs	read-size-zero-allowed	killed			ThrowIfLessThan(maxItems, 1); => ThrowIfLessThan(maxItems, 0);
+RemoteFolderListing.cs	read-skip-nothing	killed			if (_position >= startIndex) page.Add(entry); => page.Add(entry);
+RemoteFolderListing.cs	read-skip-off-by-one	killed			if (_position >= startIndex) => if (_position > startIndex)
+RemoteFolderListing.cs	read-start-negative-allowed	killed			ArgumentOutOfRangeException.ThrowIfNegative(startIndex); => (removed)
+RemoteFolderListing.cs	read-zero-does-not-restart	killed			if (startIndex == 0 || startIndex < _position) => if (startIndex < _position)
+RemoteMove.cs	case-fallthrough-removed	survived	unreachable	Needs a server that refuses to rename an item (a link that points nowhere) to a name that stat does not see, on a file system that ignores case; no fixture does that.	when (ex.Reason is SftpFailureReason.Failure or SftpFailureReason.AlreadyExists) => when (ex.Reason is SftpFailureReason.Unsupported)
+RemoteMove.cs	case-no-put-back	killed			await PutBackAsync(session, temporary, source, ex).ConfigureAwait(false); => _ = ex;
+RemoteMove.cs	case-second-step-replaces	killed			await session.RenameAsync(temporary, target, overwrite: false, cancellationToken).ConfigureAwait(false); => await session.RenameAsync(temporary, target, overwrite: true, cancellationToken).ConfigureAwait(false);
+RemoteMove.cs	move-always-replaces	killed			await session.RenameAsync(source, target, overwrite: decision.Exists, cancellationToken).ConfigureAwait(false) => await session.RenameAsync(source, target, overwrite: true, cancellationToken).ConfigureAwait(false);
+RemoteMove.cs	move-case-only-in-any-folder	killed			if (string.Equals(folder, sourceFolder, StringComparison.Ordinal) => if (folder.Length >= 0
+RemoteMove.cs	move-case-only-not-detected	killed			&& string.Equals(targetName, sourceName, StringComparison.OrdinalIgnoreCase) => && string.Equals(targetName, sourceName, StringComparison.Ordinal)
+RemoteMove.cs	move-never-replaces	killed			await session.RenameAsync(source, target, overwrite: decision.Exists, cancellationToken).ConfigureAwait(false) => await session.RenameAsync(source, target, overwrite: false, cancellationToken).ConfigureAwait(false);
+RemoteMove.cs	move-returns-requested-name	killed			overwrite: decision.Exists, cancellationToken).ConfigureAwait(false); return target; => overwrite: decision.Exists, cancellationToken).ConfigureAwait(false); return requested;
+RemoteMove.cs	move-same-place-not-a-noop	killed			if (string.Equals(requested, source, StringComparison.Ordinal)) return source; => (removed)
+RemoteNaming.cs	candidate-probe-ignores-token	killed			SftpPath.Combine(folder, candidate), cancellationToken) => SftpPath.Combine(folder, candidate), CancellationToken.None)
+RemoteNaming.cs	counter-behind-extension	killed			return Truncate(stem, room) + suffix + extension; => return Truncate(stem, room) + extension + suffix;
+RemoteNaming.cs	counter-in-front	killed			return Truncate(stem, room) + suffix + extension; => return suffix + Truncate(stem, room) + extension;
+RemoteNaming.cs	counter-not-checked	killed			ArgumentOutOfRangeException.ThrowIfLessThan(counter, 1); => (removed)
+RemoteNaming.cs	counter-without-brackets	killed			string suffix = $" ({counter.ToString(CultureInfo.InvariantCulture)})"; => string suffix = $" {counter.ToString(CultureInfo.InvariantCulture)}";
+RemoteNaming.cs	counter-without-space	killed			string suffix = $" ({counter.ToString(CultureInfo.InvariantCulture)})"; => string suffix = $"({counter.ToString(CultureInfo.InvariantCulture)})";
+RemoteNaming.cs	counter-zero-allowed	killed			ArgumentOutOfRangeException.ThrowIfLessThan(counter, 1); => ArgumentOutOfRangeException.ThrowIfLessThan(counter, 0);
+RemoteNaming.cs	dot-file-has-extension	killed			bool hasExtension = dot > 0 && dot < name.Length - 1; => bool hasExtension = dot >= 0 && dot < name.Length - 1;
+RemoteNaming.cs	fail-always	killed			case RemoteCollision.FailIfExists when exists: => case RemoteCollision.FailIfExists when exists || desiredName.Length > 0:
+RemoteNaming.cs	fail-path-is-folder	killed			throw new SftpOperationException(SftpFailureReason.AlreadyExists, "Something with this name exists already.", => throw new SftpOperationException(SftpFailureReason.AlreadyExists, "Something with this name exists already.",
+RemoteNaming.cs	fail-reason	killed			throw new SftpOperationException(SftpFailureReason.AlreadyExists, "Something with this name exists already.", => throw new SftpOperationException(SftpFailureReason.Failure, "Something with this name exists already.", desire
+RemoteNaming.cs	fail-when-free	killed			case RemoteCollision.FailIfExists when exists: => case RemoteCollision.FailIfExists when !exists:
+RemoteNaming.cs	fail-without-path	killed			throw new SftpOperationException(SftpFailureReason.AlreadyExists, "Something with this name exists already.", => throw new SftpOperationException(SftpFailureReason.AlreadyExists, "Something with this name exists already.");
+RemoteNaming.cs	fallback-keeps-extension	killed			stem = name; extension = string.Empty; room = SftpPath.MaxNameBytes - Encoding.UTF8.GetByteCount(suffix); => room = 1;
+RemoteNaming.cs	fallback-room-ignores-suffix	killed			room = SftpPath.MaxNameBytes - Encoding.UTF8.GetByteCount(suffix); } => room = SftpPath.MaxNameBytes; }
+RemoteNaming.cs	first-dot-is-the-extension	killed			int dot = name.LastIndexOf('.'); => int dot = name.IndexOf('.');
+RemoteNaming.cs	generate-always	killed			case RemoteCollision.GenerateUniqueName when exists: => case RemoteCollision.GenerateUniqueName when exists || desiredName.Length > 0:
+RemoteNaming.cs	generate-exhausted-reason	killed			throw new SftpOperationException(SftpFailureReason.AlreadyExists, $"No free name was found after {MaxUniqueNam => throw new SftpOperationException(SftpFailureReason.Failure, $"No free name was found after {MaxUniqueNameAttem
+RemoteNaming.cs	generate-exhausted-without-path	killed			throw new SftpOperationException(SftpFailureReason.AlreadyExists, $"No free name was found after {MaxUniqueNam => throw new SftpOperationException(SftpFailureReason.AlreadyExists, $"No free name was found after {MaxUniqueNam
+RemoteNaming.cs	generate-marks-existing	killed			return new RemoteNameDecision(candidate, Exists: false); => return new RemoteNameDecision(candidate, Exists: true);
+RemoteNaming.cs	generate-one-attempt-over	killed			for (int counter = 1; counter <= MaxUniqueNameAttempts; counter++) => for (int counter = 1; counter <= MaxUniqueNameAttempts + 1; counter++)
+RemoteNaming.cs	generate-one-attempt-short	killed			for (int counter = 1; counter <= MaxUniqueNameAttempts; counter++) => for (int counter = 1; counter < MaxUniqueNameAttempts; counter++)
+RemoteNaming.cs	generate-probes-the-wrong-folder	killed			if (!await session.ExistsAsync(SftpPath.Combine(folder, candidate), cancellationToken).ConfigureAwait(false)) => if (!await session.ExistsAsync(SftpPath.Combine(folder, desiredName), cancellationToken).ConfigureAwait(false)
+RemoteNaming.cs	generate-starts-at-two	killed			for (int counter = 1; counter <= MaxUniqueNameAttempts; counter++) => for (int counter = 2; counter <= MaxUniqueNameAttempts; counter++)
+RemoteNaming.cs	generate-starts-at-zero	killed			for (int counter = 1; counter <= MaxUniqueNameAttempts; counter++) => for (int counter = 0; counter <= MaxUniqueNameAttempts; counter++)
+RemoteNaming.cs	generate-takes-first-candidate	killed			if (!await session.ExistsAsync(SftpPath.Combine(folder, candidate), cancellationToken).ConfigureAwait(false)) => if (candidate.Length > 0) return
+RemoteNaming.cs	generate-when-free	killed			case RemoteCollision.GenerateUniqueName when exists: => case RemoteCollision.GenerateUniqueName when !exists:
+RemoteNaming.cs	label-attempt-zero-allowed	killed			ArgumentOutOfRangeException.ThrowIfLessThan(attempt, 1); => ArgumentOutOfRangeException.ThrowIfLessThan(attempt, 0);
+RemoteNaming.cs	label-blank-allowed	killed			|| label.Trim().Length == 0 => (removed)
+RemoteNaming.cs	label-first-attempt-numbered	killed			WithSuffix(name, attempt == 1 ? $" ({label})" => WithSuffix(name, attempt == 2 ? $" ({label})"
+RemoteNaming.cs	label-length-unbounded	killed			|| Encoding.UTF8.GetByteCount(label) > MaxLabelBytes) => )
+RemoteNaming.cs	label-name-unchecked	killed			public static string WithLabel(string name, string label, int attempt = 1) { if (!SftpPath.IsValidName(name)) => public static string WithLabel(string name, string label, int attempt = 1) {
+RemoteNaming.cs	label-number-without-label	killed			$" ({label} {attempt.ToString(CultureInfo.InvariantCulture)})" => $" ({attempt.ToString(CultureInfo.InvariantCulture)})"
+RemoteNaming.cs	name-not-checked	killed			if (!SftpPath.IsValidName(name)) throw new ArgumentException("The name is not a valid file name on a server.", => ArgumentOutOfRangeException
+RemoteNaming.cs	no-extension-ever	killed			bool hasExtension = dot > 0 && dot < name.Length - 1; => bool hasExtension = dot > name.Length;
+RemoteNaming.cs	open-case-removed	killed			case RemoteCollision.ReplaceExisting: case RemoteCollision.OpenIfExists: => case RemoteCollision.ReplaceExisting:
+RemoteNaming.cs	probe-ignores-token	killed			bool exists = await session.ExistsAsync(desiredPath, cancellationToken).ConfigureAwait(false); => bool exists = await session.ExistsAsync(desiredPath, CancellationToken.None).ConfigureAwait(false);
+RemoteNaming.cs	probe-wrong-name	killed			string desiredPath = SftpPath.Combine(folder, desiredName); => string desiredPath = SftpPath.Combine(folder, desiredName + "x");
+RemoteNaming.cs	replace-case-removed	killed			case RemoteCollision.ReplaceExisting: case RemoteCollision.OpenIfExists: => case RemoteCollision.OpenIfExists:
+RemoteNaming.cs	replace-reports-free	killed			case RemoteCollision.OpenIfExists: return new RemoteNameDecision(desiredName, exists); => case RemoteCollision.OpenIfExists: return new RemoteNameDecision(desiredName, Exists: false);
+RemoteNaming.cs	replace-reports-taken	killed			case RemoteCollision.OpenIfExists: return new RemoteNameDecision(desiredName, exists); => case RemoteCollision.OpenIfExists: return new RemoteNameDecision(desiredName, Exists: true);
+RemoteNaming.cs	resolve-collision-not-checked	killed			if (!Enum.IsDefined(collision)) throw new ArgumentOutOfRangeException(nameof(collision)); => (removed)
+RemoteNaming.cs	resolve-folder-not-checked	killed			ArgumentNullException.ThrowIfNull(session); ArgumentException.ThrowIfNullOrEmpty(folder); => ArgumentNullException.ThrowIfNull(session);
+RemoteNaming.cs	resolve-name-not-checked	killed			if (!SftpPath.IsValidName(desiredName)) throw new ArgumentException("The name is not a valid file name on a se => if (!Enum.IsDefined(collision))
+RemoteNaming.cs	resolve-session-not-checked	killed			ArgumentNullException.ThrowIfNull(session); ArgumentException.ThrowIfNullOrEmpty(folder); => ArgumentException.ThrowIfNullOrEmpty(folder);
+RemoteNaming.cs	room-counts-characters	killed			int room = SftpPath.MaxNameBytes - Encoding.UTF8.GetByteCount(suffix) - Encoding.UTF8.GetByteCount(extension); => int room = SftpPath.MaxNameBytes - suffix.Length - extension.Length;
+RemoteNaming.cs	room-ignores-extension	killed			int room = SftpPath.MaxNameBytes - Encoding.UTF8.GetByteCount(suffix) - Encoding.UTF8.GetByteCount(extension); => int room = SftpPath.MaxNameBytes - Encoding.UTF8.GetByteCount(suffix);
+RemoteNaming.cs	room-ignores-suffix	killed			int room = SftpPath.MaxNameBytes - Encoding.UTF8.GetByteCount(suffix) - Encoding.UTF8.GetByteCount(extension); => int room = SftpPath.MaxNameBytes - Encoding.UTF8.GetByteCount(extension);
+RemoteNaming.cs	room-limit-off-by-one-two	killed			if (room < 1) { => if (room < 2) {
+RemoteNaming.cs	room-limit-off-by-one-zero	killed			if (room < 1) { => if (room < 0) {
+RemoteNaming.cs	trailing-dot-has-extension	killed			bool hasExtension = dot > 0 && dot < name.Length - 1; => bool hasExtension = dot > 0 && dot <= name.Length - 1;
+RemoteNaming.cs	truncate-measures-chars	killed			int size = Encoding.UTF8.GetByteCount(text.AsSpan(length, units)); => int size = units;
+RemoteNaming.cs	truncate-never	killed			if (Encoding.UTF8.GetByteCount(text) <= maxBytes) return text; => if (Encoding.UTF8.GetByteCount(text) <= maxBytes + 1000) return text;
+RemoteNaming.cs	truncate-splits-surrogates	killed			int units = char.IsHighSurrogate(text[length]) && length + 1 < text.Length && char.IsLowSurrogate(text[length => int units = 1;
+RemoteNaming.cs	truncate-too-eager	killed			if (bytes + size > maxBytes) break; => if (bytes + size >= maxBytes) break;
+RemoteNaming.cs	truncate-too-lazy	killed			if (bytes + size > maxBytes) break; => if (bytes + size > maxBytes + 1) break;
+RemoteOpenPolicy.cs	policy-case-sensitive-programs	killed			".chm", ".hlp", ".rdp", ".iqy", ".slk", ".xbap", }.ToFrozenSet(StringComparer.OrdinalIgnoreCase); => ".chm", ".hlp", ".rdp", ".iqy", ".slk", ".xbap", }.ToFrozenSet(StringComparer.Ordinal);
+RemoteOpenPolicy.cs	policy-first-extension	killed			string extension = Path.GetExtension(fileName.TrimEnd(' ', '.')); => string extension = fileName.TrimEnd(' ', '.') is var trimmed && trimmed.IndexOf('.', 1 > trimmed.Length ? trim
+RemoteOpenPolicy.cs	policy-programs-are-scripts	killed			if (Programs.Contains(extension)) return RemoteOpenKind.Program; => if (Programs.Contains(extension)) return RemoteOpenKind.Script;
+RemoteOpenPolicy.cs	policy-scripts-are-documents	killed			return Scripts.Contains(extension) ? RemoteOpenKind.Script : RemoteOpenKind.Document; => return RemoteOpenKind.Document;
+RemoteOpenPolicy.cs	policy-trailing-dots-kept	killed			Path.GetExtension(fileName.TrimEnd(' ', '.')) => Path.GetExtension(fileName)
+RemoteSessionLease.cs	lease-double-release	killed			if (Interlocked.Exchange(ref _released, 1) != 0) => if (Interlocked.Exchange(ref _released, 1) != 0 && _released < 0)
+RemoteSessionLease.cs	lease-release-not-called	killed			await _release().ConfigureAwait(false); => await Task.CompletedTask.ConfigureAwait(false);
+RemoteSessionLease.cs	lease-session-after-dispose	killed			ObjectDisposedException.ThrowIf(Volatile.Read(ref _released) != 0, this); => _ = this;
+RemoteSessions.cs	abandoned-failure-missing	killed			failure = new OperationCanceledException("The login was closed while the connection was being made."); => failure = null;
+RemoteSessions.cs	abandoned-session-not-closed	killed			await session.DisposeAsync().ConfigureAwait(false); failure = => await Task.CompletedTask.ConfigureAwait(false); failure =
+RemoteSessions.cs	acquire-disposed-check-removed	killed			ObjectDisposedException.ThrowIf(_disposed, this); login = GetOrAdd(target); => login = GetOrAdd(target);
+RemoteSessions.cs	arrival-cap-counts-down	killed			if (++lostOnArrival >= MaxLostOnArrival) => if (--lostOnArrival >= MaxLostOnArrival)
+RemoteSessions.cs	arrival-cap-off-by-one	killed			if (++lostOnArrival >= MaxLostOnArrival) => if (++lostOnArrival > MaxLostOnArrival)
+RemoteSessions.cs	arrival-cap-removed	killed			if (++lostOnArrival >= MaxLostOnArrival) => if (++lostOnArrival >= int.MaxValue)
+RemoteSessions.cs	arrival-failure-reason	killed			RemoteFailureReason.ConnectionFailed, "The connection was lost again and again => RemoteFailureReason.ConnectTimeout, "The connection was lost again and again
+RemoteSessions.cs	arrival-never-counted	killed			if (++lostOnArrival >= MaxLostOnArrival) => if (lostOnArrival >= MaxLostOnArrival)
+RemoteSessions.cs	attempt-completed-seam-not-run	killed			if (AfterAttemptCompleted is { } afterAttemptCompleted) await afterAttemptCompleted().ConfigureAwait(false); => _ = AfterAttemptCompleted;
+RemoteSessions.cs	attempt-left-in-the-books	killed			if (ReferenceEquals(login.Connecting, attempt)) => if (ReferenceEquals(login.Connecting, null))
+RemoteSessions.cs	attempt-not-disposed	survived	not-observable	The linked token source of a finished attempt would be released later by the garbage collector.	attempt.Dispose(); => _ = attempt;
+RemoteSessions.cs	closing-list-not-pruned	survived	not-observable	The list would keep finished tasks, which costs memory only; counting them needs a seam that would test the implementation, not the behavior.	_closing.RemoveAll(task => task.IsCompleted); => _ = _closing;
+RemoteSessions.cs	closing-not-tracked	killed			_closing.Add(closing); => _ = closing;
+RemoteSessions.cs	connector-null-allowed	killed			ArgumentNullException.ThrowIfNull(connector); => _ = connector;
+RemoteSessions.cs	default-transfers-changed	rejected	rejected	MSTEST0025: a test asserts the value, so the test project no longer builds (the change is caught at compile time).	public const int DefaultMaxTransferSessions = 3; => public const int DefaultMaxTransferSessions = 4;
+RemoteSessions.cs	detach-does-not-close-shared	killed			toClose.Add(shared.Session); => _ = shared.Session;
+RemoteSessions.cs	detach-does-not-close-transfers	killed			toClose.AddRange(login.Transfers); => _ = login.Transfers;
+RemoteSessions.cs	detach-keeps-connecting	killed			login.Connecting = null; // A connection that was already => _ = login.Connecting; // A connection that was already
+RemoteSessions.cs	detach-keeps-credentials-object	killed			login.Credentials = new RemoteCredentialCache(); => _ = login.Credentials;
+RemoteSessions.cs	detach-keeps-shared	killed			toClose.Add(shared.Session); login.Shared = null; => toClose.Add(shared.Session);
+RemoteSessions.cs	detach-keeps-transfers	killed			login.Transfers.Clear(); => _ = login.Transfers;
+RemoteSessions.cs	detach-shared-not-retired	killed			shared.Retired = true; shared.CloseRequested = true; => shared.CloseRequested = true;
+RemoteSessions.cs	disconnect-after-dispose-works	survived	equivalent	After disposal no login is left to be found.	if (_disposed || !_logins.TryGetValue(target.Key, out Login? login)) => if (!_logins.TryGetValue(target.Key, out Login? login))
+RemoteSessions.cs	disconnect-always-true	killed			return toClose.Count > 0 || toCancel is not null; => return true;
+RemoteSessions.cs	disconnect-credentials-not-cleared	killed			forgotten.Clear(); => _ = forgotten;
+RemoteSessions.cs	disconnect-does-not-cancel-attempt	killed			CancelQuietly(toCancel); => _ = toCancel;
+RemoteSessions.cs	disconnect-does-not-close-sessions	killed			await CloseAllAsync(toClose).ConfigureAwait(false); if (toClose.Count > 0) => await Task.CompletedTask.ConfigureAwait(false); if (toClose.Count > 0)
+RemoteSessions.cs	disconnect-ignores-attempt-in-result	killed			return toClose.Count > 0 || toCancel is not null; => return toClose.Count > 0;
+RemoteSessions.cs	dispose-credentials-not-cleared	killed			foreach (RemoteCredentialCache cache in caches) cache.Clear(); => foreach (RemoteCredentialCache cache in caches) _ = cache;
+RemoteSessions.cs	dispose-does-not-cancel-attempts	killed			CancelQuietly(attempt); => _ = attempt;
+RemoteSessions.cs	dispose-does-not-close-sessions	killed			await CloseAllAsync(toClose).ConfigureAwait(false); // A connection that was being made => await Task.CompletedTask.ConfigureAwait(false); // A connection that was being made
+RemoteSessions.cs	dispose-does-not-wait-for-attempts	killed			List<Task> pending = [.. attempts.Select(attempt => attempt.Completion.Task)]; => List<Task> pending = [];
+RemoteSessions.cs	dispose-flag-not-set	killed			_disposed = true; => _disposed = false;
+RemoteSessions.cs	dispose-twice-guard-removed	survived	equivalent	The rest of DisposeAsync finds nothing to do the second time.	if (_disposed) return; => if (_disposed && !_disposed) return;
+RemoteSessions.cs	dispose-wait-ignores-closing	killed			pending.AddRange(_closing); => _ = pending;
+RemoteSessions.cs	disposed-not-checked-after-connect	survived	redundant	Disposal also raises the generation of every login, so the comparison next to the check is already true.	abandoned = _disposed || login.Generation != generation; => abandoned = login.Generation != generation;
+RemoteSessions.cs	event-flag-always-false	killed			RemoteSessionLostEventArgs arguments = new(login.Target, isTransfer, failure); => RemoteSessionLostEventArgs arguments = new(login.Target, false, failure);
+RemoteSessions.cs	event-flag-always-true	killed			RemoteSessionLostEventArgs arguments = new(login.Target, isTransfer, failure); => RemoteSessionLostEventArgs arguments = new(login.Target, true, failure);
+RemoteSessions.cs	event-never-raised	killed			if (handlers is null) return; => if (handlers is null || handlers.GetInvocationList().Length >= 0) return;
+RemoteSessions.cs	faulted-not-subscribed-shared	killed			session.Faulted += (_, e) => OnFaulted(login, shared, session, isTransfer: false, e.Exception); => _ = shared;
+RemoteSessions.cs	faulted-not-subscribed-transfer	killed			session.Faulted += (_, e) => OnFaulted(login, shared: null, session, isTransfer, e.Exception); => _ = login;
+RemoteSessions.cs	generation-not-checked-after-connect	killed			if (session is not null && !_disposed && login.Generation == generation) => if (session is not null && !_disposed)
+RemoteSessions.cs	generation-not-incremented	killed			login.Generation++; => login.Generation += 0;
+RemoteSessions.cs	handler-exception-not-caught	killed			catch (Exception ex) { Type errorType => catch (InvalidProgramException ex) { Type errorType
+RemoteSessions.cs	handler-failure-not-logged	killed			RemoteLog.SessionLostHandlerFailed(_logger, session.Endpoint, errorType); => _ = errorType;
+RemoteSessions.cs	handlers-not-isolated	killed			foreach (EventHandler<RemoteSessionLostEventArgs> handler in handlers.GetInvocationList()) => foreach (EventHandler<RemoteSessionLostEventArgs> handler in new[] { handlers })
+RemoteSessions.cs	info-connecting-flag	killed			new RemoteLoginInfo(login.Target, login.Shared is not null, login.Connecting is not null, login.Transfers.Coun => new RemoteLoginInfo(login.Target, login.Shared is not null, false, login.Transfers.Count)
+RemoteSessions.cs	info-lists-idle-logins	killed			.Where(login => login.Shared is not null || login.Connecting is not null || login.Transfers.Count > 0) => .Where(login => true)
+RemoteSessions.cs	info-only-connecting-listed	killed			login.Shared is not null || login.Connecting is not null || login.Transfers.Count > 0 => login.Connecting is not null || login.Transfers.Count > 0
+RemoteSessions.cs	info-shared-flag	killed			new RemoteLoginInfo(login.Target, login.Shared is not null, login.Connecting is not null, login.Transfers.Coun => new RemoteLoginInfo(login.Target, false, login.Connecting is not null, login.Transfers.Count)
+RemoteSessions.cs	info-transfer-count	killed			new RemoteLoginInfo(login.Target, login.Shared is not null, login.Connecting is not null, login.Transfers.Coun => new RemoteLoginInfo(login.Target, login.Shared is not null, login.Connecting is not null, 0)
+RemoteSessions.cs	lease-release-not-counted	killed			shared.Leases--; => shared.Leases -= 0;
+RemoteSessions.cs	limit-changed	rejected	rejected	MSTEST0025: a test asserts the value, so the test project no longer builds (the change is caught at compile time).	public const int MaxTransferSessionsLimit = 16; => public const int MaxTransferSessionsLimit = 17;
+RemoteSessions.cs	logins-case-insensitive	killed			new(StringComparer.Ordinal); private readonly List<Task> _closing => new(StringComparer.OrdinalIgnoreCase); private readonly List<Task> _closing
+RemoteSessions.cs	options-not-validated	killed			options.Validate(); => _ = options;
+RemoteSessions.cs	owner-cancel-not-distinguished	killed			when (!cancellationToken.IsCancellationRequested && attempt.OwnerCanceled) => when (!cancellationToken.IsCancellationRequested)
+RemoteSessions.cs	owner-cancel-retry-removed	killed			&& attempt.OwnerCanceled) => && attempt.OwnerCanceled && !attempt.OwnerCanceled)
+RemoteSessions.cs	owner-token-not-checked-first	killed			cancellationToken.ThrowIfCancellationRequested(); Login login; => Login login;
+RemoteSessions.cs	release-does-not-close	killed			await shared.Session.DisposeAsync().ConfigureAwait(false); => await Task.CompletedTask.ConfigureAwait(false);
+RemoteSessions.cs	retire-does-not-close	killed			CloseInBackground(shared.Session); => _ = shared;
+RemoteSessions.cs	retire-keeps-login-shared	killed			if (ReferenceEquals(login.Shared, shared)) => if (ReferenceEquals(login.Shared, null))
+RemoteSessions.cs	retire-not-marked	killed			shared.Retired = true; if (ReferenceEquals(login.Shared, shared)) => if (ReferenceEquals(login.Shared, shared))
+RemoteSessions.cs	retired-always-looks-again	killed			if (login.Generation != generation) throw new OperationCanceledException("The login was closed while the sessi => if (login.Generation != generation) continue;
+RemoteSessions.cs	retired-disposed-check-removed	killed			ObjectDisposedException.ThrowIf(_disposed, this); if (login.Generation != generation) => if (login.Generation != generation)
+RemoteSessions.cs	retired-generation-check-removed	killed			if (login.Generation != generation) throw new OperationCanceledException("The login was closed while the sessi => _ = generation;
+RemoteSessions.cs	seam-failure-lost	killed			failure ??= new OperationCanceledException("The login was closed while the connection was being made."); => failure = new OperationCanceledException("The login was closed while the connection was being made.");
+RemoteSessions.cs	seam-failure-opens-shared	killed			if (failure is null && session is not null && !_disposed && login.Generation == generation) => if (session is not null && !_disposed && login.Generation == generation)
+RemoteSessions.cs	seam-failure-skips-attempt-completion	killed			failure ??= new OperationCanceledException("The login was closed while the connection was being made."); => failure ??= null;
+RemoteSessions.cs	seam-not-run-for-attempt	killed			if (AfterConnected is { } afterConnected) await afterConnected(session).ConfigureAwait(false); } #pragma warni => } #pragma warning disable CA1031 // Every failure of the connection is the result that the waiters receive.
+RemoteSessions.cs	session-opened-not-logged-shared	killed			RemoteLog.SessionOpened(_logger, session!.Endpoint, "shared"); => _ = session;
+RemoteSessions.cs	shared-attempt-lease-not-counted	killed			shared.Leases++; => shared.Leases += 0;
+RemoteSessions.cs	shared-fastpath-lease-not-counted	killed			current.Leases++; => current.Leases += 0;
+RemoteSessions.cs	single-flight-removed	killed			if (login.Connecting is null) started = login.Connecting = new Attempt(cancellationToken); => started = login.Connecting = new Attempt(cancellationToken);
+RemoteSessions.cs	stale-closed-session-reused	killed			if (current.Session.State is SftpSessionState.Connected) => if (current.Session.State is SftpSessionState.Connected or SftpSessionState.Closed)
+RemoteSessions.cs	stale-faulted-session-reused	killed			if (current.Session.State is SftpSessionState.Connected) => if (current.Session.State is SftpSessionState.Connected or SftpSessionState.Faulted)
+RemoteSessions.cs	stale-not-retired	killed			Retire(login, stale); => _ = stale;
+RemoteSessions.cs	target-null-allowed-browsing	killed			ArgumentNullException.ThrowIfNull(target); (_, SharedSession shared) => (_, SharedSession shared)
+RemoteSessions.cs	target-null-allowed-disconnect	killed			ArgumentNullException.ThrowIfNull(target); List<SftpSession> toClose => List<SftpSession> toClose
+RemoteSessions.cs	transfer-abandoned-not-closed	killed			login.Transfers.Remove(session); await session.DisposeAsync().ConfigureAwait(false); => login.Transfers.Remove(session); await Task.CompletedTask.ConfigureAwait(false);
+RemoteSessions.cs	transfer-abandoned-stays-registered	survived	unreachable	Nothing between the registration and the hand-over to the caller can throw; the line is for a change that would add something there.	lock (_gate) login.Transfers.Remove(session); => lock (_gate) _ = session;
+RemoteSessions.cs	transfer-bound-one-more	killed			public SemaphoreSlim TransferGate { get; } = new(maxTransferSessions, maxTransferSessions); => public SemaphoreSlim TransferGate { get; } = new(maxTransferSessions + 1, maxTransferSessions + 1);
+RemoteSessions.cs	transfer-bound-unlimited	killed			public SemaphoreSlim TransferGate { get; } = new(maxTransferSessions, maxTransferSessions); => public SemaphoreSlim TransferGate { get; } = new(maxTransferSessions + 1000, maxTransferSessions + 1000);
+RemoteSessions.cs	transfer-gate-not-released-on-failure	killed			login.TransferGate.Release(); throw; => throw;
+RemoteSessions.cs	transfer-gate-recheck-removed	killed			throw new OperationCanceledException("The login was closed while the session was waited for."); => _ = generation;
+RemoteSessions.cs	transfer-generation-captured-late	killed			generation = login.Generation; } await login.TransferGate => generation = int.MinValue; } await login.TransferGate
+RemoteSessions.cs	transfer-not-watched	killed			Watch(login, session, isTransfer: true); => _ = session;
+RemoteSessions.cs	transfer-release-gate-kept	killed			finally { login.TransferGate.Release(); => finally { _ = login;
+RemoteSessions.cs	transfer-release-not-closing	killed			await session.DisposeAsync().ConfigureAwait(false); } finally => await Task.CompletedTask.ConfigureAwait(false); } finally
+RemoteSessions.cs	transfer-release-not-removed	killed			lock (_gate) login.Transfers.Remove(session); try => _ = _gate; try
+RemoteSessions.cs	transfer-seam-not-run	killed			if (AfterConnected is { } afterConnected) await afterConnected(session).ConfigureAwait(false); bool abandoned; => bool abandoned;
+RemoteSessions.cs	transfer-seam-removed	killed			if (AfterConnected is { } afterConnected) await afterConnected(session).ConfigureAwait(false); => _ = session;
+RemoteSessions.cs	transfer-session-not-registered	killed			login.Transfers.Add(session); => _ = session;
+RemoteSessions.cs	transfer-shared-lease-leaked	killed			await ReleaseSharedAsync(shared).ConfigureAwait(false); => await Task.CompletedTask.ConfigureAwait(false);
+RemoteSessions.cs	transfer-uses-fresh-cache	killed			credentials = login.Credentials; generation = login.Generation; => credentials = new RemoteCredentialCache(); generation = login.Generation;
+RemoteSessions.cs	unused-check-ignores-leases	killed			if (!shared.Retired || shared.Leases > 0 || shared.CloseRequested) => if (!shared.Retired || shared.CloseRequested)
+RemoteSessions.cs	unused-check-ignores-requested	killed			if (!shared.Retired || shared.Leases > 0 || shared.CloseRequested) => if (!shared.Retired || shared.Leases > 0)
+RemoteSessions.cs	unused-check-ignores-retired	killed			if (!shared.Retired || shared.Leases > 0 || shared.CloseRequested) => if (shared.Leases > 0 || shared.CloseRequested)
+RemoteSessions.cs	unused-check-lease-boundary	killed			shared.Leases > 0 => shared.Leases > 1
+RemoteSessions.cs	watch-shared-no-late-check	killed			OnFaulted(login, shared, session, isTransfer: false, new SftpOperationException(SftpFailureReason.ConnectionLo => _ = shared;
+RemoteSessions.cs	watch-transfer-no-late-check	killed			OnFaulted(login, shared: null, session, isTransfer, new SftpOperationException(SftpFailureReason.ConnectionLos => _ = login;
+RemoteSessionsOptions.cs	options-default-wrong	killed			public int MaxTransferSessions { get; init; } = RemoteSessions.DefaultMaxTransferSessions; => public int MaxTransferSessions { get; init; } = 1;
+RemoteSessionsOptions.cs	options-limit-excluded	killed			> RemoteSessions.MaxTransferSessionsLimit => >= RemoteSessions.MaxTransferSessionsLimit
+RemoteSessionsOptions.cs	options-zero-allowed	killed			MaxTransferSessions is < 1 or > RemoteSessions.MaxTransferSessionsLimit => MaxTransferSessions is < 0 or > RemoteSessions.MaxTransferSessionsLimit
+RemoteTarget.cs	endpoint-null-allowed	killed			ArgumentNullException.ThrowIfNull(endpoint); => _ = endpoint;
+RemoteTarget.cs	equality-always-true-for-non-null	killed			other is not null && string.Equals(Key, other.Key, StringComparison.Ordinal) => other is not null
+RemoteTarget.cs	equality-ignores-case	killed			string.Equals(Key, other.Key, StringComparison.Ordinal) => string.Equals(Key, other.Key, StringComparison.OrdinalIgnoreCase)
+RemoteTarget.cs	hash-constant	survived	not-observable	Only the speed of dictionary lookups changes (every target would hash alike); the dictionaries hold a handful of logins.	StringComparer.Ordinal.GetHashCode(Key) => 0
+RemoteTarget.cs	key-address-ignores-endpoint-host	killed			(endpoint.Host ?? profile.Address) => profile.Address
+RemoteTarget.cs	key-host-case-sensitive	killed			.Trim().ToLowerInvariant(); => .Trim();
+RemoteTarget.cs	key-host-not-trimmed	killed			(endpoint.Host ?? profile.Address).Trim().ToLowerInvariant() => (endpoint.Host ?? profile.Address).ToLowerInvariant()
+RemoteTarget.cs	key-without-endpoint-id	killed			:{endpoint.Id:N} => (removed)
+RemoteTarget.cs	key-without-port	killed			:{host}:{endpoint.Port}:{endpoint.UserName} => :{host}:{endpoint.UserName}
+RemoteTarget.cs	key-without-profile-id	killed			profile:{profile.Id:N}: => profile:
+RemoteTarget.cs	key-without-user	killed			:{endpoint.Port}:{endpoint.UserName} => :{endpoint.Port}
+RemoteTarget.cs	membership-check-inverted	killed			candidate.Id == endpoint.Id => candidate.Id != endpoint.Id
+RemoteTarget.cs	membership-check-removed	killed			if (!profile.Endpoints.Any(candidate => candidate.Id == endpoint.Id)) => if (profile.Endpoints.Length < 0)
+RemoteTarget.cs	name-ignores-endpoint-name	killed			string.IsNullOrWhiteSpace(endpoint.Name) ? profile.Name : $"{profile.Name} ({endpoint.Name})" => profile.Name
+RemoteTarget.cs	name-whitespace-counts	killed			string.IsNullOrWhiteSpace(endpoint.Name) => string.IsNullOrEmpty(endpoint.Name)
+RemoteTarget.cs	profile-null-allowed	killed			ArgumentNullException.ThrowIfNull(profile); => _ = profile;
+RemoteTarget.cs	url-display-keeps-path	killed			url.WithPath(null).ToString() => url.ToString()
+RemoteTarget.cs	url-key-without-endpoint	killed			$"url:{url.UserName}@{url.Endpoint}" => $"url:{url.UserName}"
+RemoteTarget.cs	url-key-without-user	killed			$"url:{url.UserName}@{url.Endpoint}" => $"url:{url.Endpoint}"
+RemoteTarget.cs	url-null-allowed	killed			ArgumentNullException.ThrowIfNull(url); => _ = url;
+RemoteTargets.cs	ambiguity-also-with-a-user	survived	equivalent	When the address names a user, every match shares that user, so the test that the line skips cannot be true.	if (url.UserName is null && matches.Select( => if (matches.Select(
+RemoteTargets.cs	ambiguity-blank-user-differs-from-none	killed			string.IsNullOrWhiteSpace(match.Endpoint.UserName) ? string.Empty : match.Endpoint.UserName => match.Endpoint.UserName ?? string.Empty
+RemoteTargets.cs	ambiguity-compared-ignoring-case	killed			.Distinct(StringComparer.Ordinal).Count() > 1) => .Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+RemoteTargets.cs	ambiguity-needs-three-users	killed			.Distinct(StringComparer.Ordinal).Count() > 1) => .Distinct(StringComparer.Ordinal).Count() > 2)
+RemoteTargets.cs	ambiguity-not-detected	killed			.Distinct(StringComparer.Ordinal).Count() > 1) => .Distinct(StringComparer.Ordinal).Count() > 100)
+RemoteTargets.cs	choice-depends-on-order	killed			(profile, endpoint) = matches .OrderBy(match => match.Profile.Name, StringComparer.OrdinalIgnoreCase) .ThenBy( => (profile, endpoint) = matches.First();
+RemoteTargets.cs	choice-endpoint-id-tiebreak-removed	killed			.ThenBy(match => match.Endpoint.Id) => (removed)
+RemoteTargets.cs	choice-last-not-first	killed			.ThenBy(match => match.Endpoint.Id) .First(); => .ThenBy(match => match.Endpoint.Id) .Last();
+RemoteTargets.cs	choice-name-case-sensitive	killed			.OrderBy(match => match.Profile.Name, StringComparer.OrdinalIgnoreCase) => .OrderBy(match => match.Profile.Name, StringComparer.Ordinal)
+RemoteTargets.cs	choice-name-tiebreak-removed	killed			.ThenBy(match => match.Profile.Name, StringComparer.Ordinal) => (removed)
+RemoteTargets.cs	choice-profile-id-tiebreak-removed	killed			.ThenBy(match => match.Profile.Id) => (removed)
+RemoteTargets.cs	describes-host-fallback-removed	killed			HostAddress.TryNormalize(endpoint.Host ?? profile.Address, out string? host, out _) => HostAddress.TryNormalize(endpoint.Host ?? string.Empty, out string? host, out _)
+RemoteTargets.cs	host-compared-ignoring-case-only	killed			string.Equals(host, url.Host, StringComparison.Ordinal) => string.Equals(endpoint.Host ?? profile.Address, url.Host, StringComparison.OrdinalIgnoreCase)
+RemoteTargets.cs	host-compared-raw	killed			string.Equals(host, url.Host, StringComparison.Ordinal) => string.Equals(endpoint.Host ?? profile.Address, url.Host, StringComparison.Ordinal)
+RemoteTargets.cs	host-not-compared	killed			|| !string.Equals(host, url.Host, StringComparison.Ordinal)) => || false)
+RemoteTargets.cs	port-not-compared	killed			if (endpoint.Port != url.Port) return false; => _ = url.Port;
+RemoteTargets.cs	resolve-always-uses-the-url	killed			? RemoteTarget.ForProfile(profile, endpoint) : RemoteTarget.ForUrl(url); => ? RemoteTarget.ForUrl(url) : RemoteTarget.ForUrl(url);
+RemoteTargets.cs	resolve-never-uses-a-profile	killed			return TryFind(url, profiles, out HostProfile? profile, out SshEndpoint? endpoint) ? RemoteTarget.ForProfile(p => return TryFind(url, profiles, out HostProfile? profile, out SshEndpoint? endpoint) && profile is null ? Remote
+RemoteTargets.cs	resolve-profiles-null-unchecked	survived	redundant	TryFind checks the same argument next.	ArgumentNullException.ThrowIfNull(url); ArgumentNullException.ThrowIfNull(profiles); return TryFind => ArgumentNullException.ThrowIfNull(url); return TryFind
+RemoteTargets.cs	tofind-url-null-unchecked	killed			public static bool TryFind(SftpUrl url, IEnumerable<HostProfile> profiles, [NotNullWhen(true)] out HostProfile => public static bool TryFind(SftpUrl url, IEnumerable<HostProfile> profiles, [NotNullWhen(true)] out HostProfile
+RemoteTargets.cs	tourl-endpoint-null-unchecked	killed			ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(endpoint); return SftpUrl.Create => ArgumentNullException.ThrowIfNull(profile); return SftpUrl.Create
+RemoteTargets.cs	url-blank-user-kept	killed			string.IsNullOrWhiteSpace(endpoint.UserName) ? null : endpoint.UserName, path) => endpoint.UserName, path)
+RemoteTargets.cs	url-host-fallback-ignored	killed			SftpUrl.Create(endpoint.Host ?? profile.Address, endpoint.Port, => SftpUrl.Create(profile.Address, endpoint.Port,
+RemoteTargets.cs	url-path-dropped	killed			string.IsNullOrWhiteSpace(endpoint.UserName) ? null : endpoint.UserName, path) => string.IsNullOrWhiteSpace(endpoint.UserName) ? null : endpoint.UserName, null)
+RemoteTargets.cs	url-port-ignored	killed			SftpUrl.Create(endpoint.Host ?? profile.Address, endpoint.Port, => SftpUrl.Create(endpoint.Host ?? profile.Address, 22,
+RemoteTargets.cs	url-user-dropped	killed			string.IsNullOrWhiteSpace(endpoint.UserName) ? null : endpoint.UserName, path) => null, path)
+RemoteTargets.cs	url-user-required-on-endpoint-side	killed			return url.UserName is null || string.Equals(url.UserName, endpoint.UserName, StringComparison.Ordinal); => return string.Equals(url.UserName, endpoint.UserName, StringComparison.Ordinal);
+RemoteTargets.cs	user-compared-ignoring-case	killed			string.Equals(url.UserName, endpoint.UserName, StringComparison.Ordinal); => string.Equals(url.UserName, endpoint.UserName, StringComparison.OrdinalIgnoreCase);
+RemoteTargets.cs	user-not-compared	killed			return url.UserName is null || string.Equals(url.UserName, endpoint.UserName, StringComparison.Ordinal); => return true;
+SftpFolderTransfer.cs	types-default-depth	killed			public int MaxDepth { get; init; } = 100; => public int MaxDepth { get; init; } = 99;
+SftpFolderTransfer.cs	types-default-policy	killed			public SftpExistingFilePolicy ExistingFiles { get; init; } = SftpExistingFilePolicy.Fail; => public SftpExistingFilePolicy ExistingFiles { get; init; } = SftpExistingFilePolicy.Skip;
+SftpFolderTransfer.cs	types-default-stop	killed			public bool StopOnError { get; init; } => public bool StopOnError { get; init; } = true;
+SftpFolderTransfer.cs	types-default-time	killed			public bool PreserveModifiedTime { get; init; } = true; => public bool PreserveModifiedTime { get; init; } = Environment.ProcessorCount < 0;
+SftpFolderTransfer.cs	types-depth-boundary	killed			ArgumentOutOfRangeException.ThrowIfLessThan(MaxDepth, 1); => ArgumentOutOfRangeException.ThrowIfLessThan(MaxDepth, 0);
+SftpFolderTransfer.cs	types-enum-unchecked	killed			if (!Enum.IsDefined(ExistingFiles)) => if (!Enum.IsDefined(ExistingFiles) && MaxDepth < 0)
+SftpFolderTransfer.cs	types-succeeded-inverted	killed			=> FailuresTotal == 0; => => FailuresTotal != 0;
+SftpPath.cs	path-allows-dotdot	killed			last is "." or ".." => last is "."
+SftpPath.cs	path-allows-empty	killed			if (last.IsEmpty || last is "." or "..") => if (last is "." or "..")
+SftpPath.cs	path-limit-off-by-one	killed			return Utf8Length(name) <= maxBytes; => return Utf8Length(name) < maxBytes;
+SftpPath.cs	path-no-trim	killed			ReadOnlySpan<char> trimmed = path.AsSpan().TrimEnd('/'); => ReadOnlySpan<char> trimmed = path.AsSpan();
+SftpSession.Browsing.cs	cleanup3-listing-step-wrong	killed			CleanupStep.Listing => CleanupStep.Connection
+SftpSession.Browsing.cs	listing-library-gets-token	killed			?? client.ListDirectoryAsync(directory, CancellationToken.None); => ?? client.ListDirectoryAsync(directory, cancellationToken);
+SftpSession.Browsing.cs	listing2-complete-after-dispose	killed			_ = writer.TryComplete(failure); if (enumerator is not null) await DisposeEnumeratorAsync(enumerator).Configur => if (enumerator is not null) await DisposeEnumeratorAsync(enumerator).ConfigureAwait(false); _ = writer.TryComp
+SftpSession.Browsing.cs	listing2-dots-kept	killed			if (file.Name is "." or "..") => if (file.Name is "..." )
+SftpSession.Browsing.cs	listing2-drop-oldest	killed			FullMode = BoundedChannelFullMode.Wait, => FullMode = BoundedChannelFullMode.DropOldest,
+SftpSession.Browsing.cs	listing2-failure-lost	killed			failure = ex; => _ = ex;
+SftpSession.Browsing.cs	listing2-invalid-names-kept	killed			if (!SftpPath.IsValidName(file.Name)) => if (skipped < 0)
+SftpSession.Browsing.cs	listing2-library-gets-token	killed			?? client.ListDirectoryAsync(directory, CancellationToken.None); => ?? client.ListDirectoryAsync(directory, ending.Token);
+SftpSession.Browsing.cs	listing2-no-enumerator-dispose	killed			if (enumerator is not null) await DisposeEnumeratorAsync(enumerator).ConfigureAwait(false); => (removed)
+SftpSession.Browsing.cs	listing2-no-fail-cleanup-log	killed			SftpLog.CleanupFailed(_logger, _endpoint, CleanupStep.Listing, errorType); => _ = (_logger, _endpoint, errorType);
+SftpSession.Browsing.cs	listing2-no-halt-check	killed			while (!halt.IsCancellationRequested && await enumerator.MoveNextAsync().ConfigureAwait(false)) => while (await enumerator.MoveNextAsync().ConfigureAwait(false))
+SftpSession.Browsing.cs	listing2-no-pool-hop	killed			_ = Task.Run(() => ProduceListingAsync(source, channel.Writer, readerLeft.Token), CancellationToken.None); => _ = ProduceListingAsync(source, channel.Writer, readerLeft.Token);
+SftpSession.Browsing.cs	listing2-no-session-ended	killed			catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && _lifetime.IsCancellatio => (removed)
+SftpSession.Browsing.cs	listing2-no-translate	killed			catch (Exception ex) when (IsFailureOfServerOrConnection(ex)) { throw Translate(ex, directory); } => (removed)
+SftpSession.Browsing.cs	listing2-reader-leaving-not-told	killed			await readerLeft.CancelAsync().ConfigureAwait(false); => await Task.CompletedTask;
+SftpSession.Browsing.cs	listing2-skipped-not-logged	killed			if (skipped > 0) SftpLog.SkippedInvalidNames(_logger, _endpoint, skipped); => (removed)
+SftpSession.Browsing.cs	listing2-unbounded	killed			private const int ListingReadAhead = 256; => private const int ListingReadAhead = int.MaxValue;
+SftpSession.Browsing.cs	listing2-wait-ignores-cancel	killed			if (!await channel.Reader.WaitToReadAsync(ending.Token).ConfigureAwait(false)) => if (!await channel.Reader.WaitToReadAsync(CancellationToken.None).ConfigureAwait(false))
+SftpSession.Folders.cs	below-comparison-ignored	killed			full.StartsWith(prefix, comparison) => full.StartsWith(prefix, StringComparison.Ordinal)
+SftpSession.Folders.cs	below-folder-itself	killed			return full.Length > prefix.Length && full.StartsWith(prefix, comparison); => return full.StartsWith(prefix, comparison);
+SftpSession.Folders.cs	below-folder-not-normalized	killed			Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) => Path.TrimEndingDirectorySeparator(folder)
+SftpSession.Folders.cs	below-no-separator	killed			+ Path.DirectorySeparatorChar; string full => ; string full
+SftpSession.Folders.cs	below-no-trim	killed			string prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar; => string prefix = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
+SftpSession.Folders.cs	below-not-normalized	killed			string full = Path.GetFullPath(path); => string full = path;
+SftpSession.Folders.cs	cmp-property-ignore-case	survived	platform	macOS compares without case already; the difference is on Linux, where the tests did not run.	=> OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringCompa => => StringComparison.OrdinalIgnoreCase;
+SftpSession.Folders.cs	cmp-property-ordinal	killed			=> OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringCompa => => StringComparison.Ordinal;
+SftpSession.Folders.cs	dl-bytes-plus-one	killed			ConfigureAwait(false)).Bytes, => ConfigureAwait(false)).Bytes + 1,
+SftpSession.Folders.cs	ensure-created-flag	killed			return true; => return false;
+SftpSession.Folders.cs	ensure-existing-counted-as-created	killed			return false; } } private async Task<bool> IsRemoteFileAsync => return true; } } private async Task<bool> IsRemoteFileAsync
+SftpSession.Folders.cs	ensure-exists-filter	killed			catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.AlreadyExists) { SftpEntry existing => catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.NotFound) { SftpEntry existing
+SftpSession.Folders.cs	ensure-file-not-detected	killed			if (existing.Kind is not SftpEntryKind.Directory) => if (existing.Kind is not SftpEntryKind.Directory && existing.Size < 0)
+SftpSession.Folders.cs	fail-everything-recorded	killed			_ => false, => _ => true,
+SftpSession.Folders.cs	fail-io-fatal	killed			IOException or UnauthorizedAccessException => true, => IOException or UnauthorizedAccessException => false,
+SftpSession.Folders.cs	fail-io-only	killed			IOException or UnauthorizedAccessException => true, => IOException => true,
+SftpSession.Folders.cs	fail-lost-recorded	killed			SftpOperationException { Reason: SftpFailureReason.ConnectionLost or SftpFailureReason.OperationTimedOut } => => SftpOperationException { Reason: SftpFailureReason.ConnectionLost or SftpFailureReason.OperationTimedOut } =>
+SftpSession.Folders.cs	fail-operation-exception-fatal	killed			SftpOperationException => true, => SftpOperationException => false,
+SftpSession.Folders.cs	fail-timeout-recorded	killed			SftpOperationException { Reason: SftpFailureReason.ConnectionLost or SftpFailureReason.OperationTimedOut } => => SftpOperationException { Reason: SftpFailureReason.ConnectionLost } => false,
+SftpSession.Folders.cs	fail-unauthorized-only	killed			IOException or UnauthorizedAccessException => true, => UnauthorizedAccessException => true,
+SftpSession.Folders.cs	isfile-other-counts	survived	gap	A special file (a FIFO, a device) at the destination of an upload under Skip would be skipped instead of reported; no fixture creates one and the case was judged too rare to build one.	.Kind is SftpEntryKind.File; => .Kind is not SftpEntryKind.Directory;
+SftpSession.Folders.cs	left-without-object-disposed	withdrawn	withdrawn	The code it changed was rewritten after the round (the method no longer has that form).	-
+SftpSession.Folders.cs	name-limit-ignored	killed			SftpPath.IsValidName(info.Name, MaxRemoteNameBytes) => SftpPath.IsValidName(info.Name)
+SftpSession.Folders.cs	opt-dl-overwrite-flipped	killed			Overwrite = options.ExistingFiles is SftpExistingFilePolicy.Overwrite, => Overwrite = options.ExistingFiles is not SftpExistingFilePolicy.Overwrite,
+SftpSession.Folders.cs	opt-dl-time-ignored	killed			PreserveModifiedTime = options.PreserveModifiedTime, => PreserveModifiedTime = true,
+SftpSession.Folders.cs	opt-ul-overwrite-flipped	killed			Overwrite = options.ExistingFiles is SftpExistingFilePolicy.Overwrite, => Overwrite = options.ExistingFiles is not SftpExistingFilePolicy.Overwrite,
+SftpSession.Folders.cs	opt-ul-time-ignored	killed			PreserveModifiedTime = options.PreserveModifiedTime, => PreserveModifiedTime = true,
+SftpSession.Folders.cs	pd-containment-inverted	killed			if (!IsBelow(localFolder, local, comparison)) => if (IsBelow(localFolder, local, comparison))
+SftpSession.Folders.cs	pd-containment-removed	survived	redundant	A name made by LocalFileName never holds a separator or "..", so nothing can leave the folder; the check is the second line of defense.	if (!IsBelow(localFolder, local, comparison)) { yield return new EntryFailed(entry.FullPath, new IOException(" => (removed)
+SftpSession.Folders.cs	pd-depth-ge	killed			if (current.Depth + 1 > options.MaxDepth) => if (current.Depth + 1 >= options.MaxDepth)
+SftpSession.Folders.cs	pd-depth-no-failure	killed			yield return new EntryFailed(entry.FullPath, new SftpOperationException(SftpFailureReason.Unsupported, "The fo => _ = entry;
+SftpSession.Folders.cs	pd-depth-not-increasing	killed			pending.Push((entry.FullPath, local, current.Depth + 1)); => pending.Push((entry.FullPath, local, current.Depth));
+SftpSession.Folders.cs	pd-depth-one-short	killed			if (current.Depth + 1 > options.MaxDepth) => if (current.Depth > options.MaxDepth)
+SftpSession.Folders.cs	pd-existing-overwrite-inverted	killed			options.ExistingFiles is not SftpExistingFilePolicy.Overwrite) => options.ExistingFiles is SftpExistingFilePolicy.Overwrite)
+SftpSession.Folders.cs	pd-existing-reason	killed			yield return new EntrySkipped(entry.FullPath, SftpSkipReason.ExistingFile); => yield return new EntrySkipped(entry.FullPath, SftpSkipReason.SymbolicLink);
+SftpSession.Folders.cs	pd-existing-skip-for-fail	killed			if (options.ExistingFiles is SftpExistingFilePolicy.Skip) yield return new EntrySkipped(entry.FullPath, SftpSk => if (options.ExistingFiles is SftpExistingFilePolicy.Fail) yield return new EntrySkipped(entry.FullPath, SftpSk
+SftpSession.Folders.cs	pd-folder-in-the-way-ignored	killed			if (Directory.Exists(local)) => if (Directory.Exists(local) && local.Length < 0)
+SftpSession.Folders.cs	pd-folder-not-announced	killed			if (created) yield return new FolderCreated(local); => (removed)
+SftpSession.Folders.cs	pd-folder-not-pushed	killed			pending.Push((entry.FullPath, local, current.Depth + 1)); => (removed)
+SftpSession.Folders.cs	pd-folder-problem-ignored	killed			if (problem is not null) { yield return new EntryFailed(entry.FullPath, problem); break; } => (removed)
+SftpSession.Folders.cs	pd-link-reason	killed			yield return new EntrySkipped(entry.FullPath, SftpSkipReason.SymbolicLink); => yield return new EntrySkipped(entry.FullPath, SftpSkipReason.SpecialFile);
+SftpSession.Folders.cs	pd-listing-failure-denied-only	killed			when (ex.Reason is SftpFailureReason.NotFound or SftpFailureReason.PermissionDenied) => when (ex.Reason is SftpFailureReason.PermissionDenied)
+SftpSession.Folders.cs	pd-listing-failure-fatal	killed			when (ex.Reason is SftpFailureReason.NotFound or SftpFailureReason.PermissionDenied) => when (ex.Reason is SftpFailureReason.NotFound && ex.Reason is SftpFailureReason.PermissionDenied)
+SftpSession.Folders.cs	pd-listing-failure-not-found-only	killed			when (ex.Reason is SftpFailureReason.NotFound or SftpFailureReason.PermissionDenied) => when (ex.Reason is SftpFailureReason.NotFound)
+SftpSession.Folders.cs	pd-names-case-sensitive	killed			comparison is StringComparison.Ordinal ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase => StringComparer.Ordinal
+SftpSession.Folders.cs	pd-no-cancel-check-entries	killed			foreach (SftpEntry entry in entries) { cancellationToken.ThrowIfCancellationRequested(); => foreach (SftpEntry entry in entries) {
+SftpSession.Folders.cs	pd-no-cancel-check-folders	survived	redundant	The next statement lists the folder with the same token and throws the same exception.	while (pending.TryPop(out (string Remote, string Local, int Depth) current)) { cancellationToken.ThrowIfCancel => while (pending.TryPop(out (string Remote, string Local, int Depth) current)) {
+SftpSession.Folders.cs	pd-no-sort	killed			entries.Sort(static (a, b) => string.CompareOrdinal(a.Name, b.Name)); => (removed)
+SftpSession.Folders.cs	pd-root-always-announced	killed			if (!rootExisted) yield return new FolderCreated(localFolder); => yield return new FolderCreated(localFolder);
+SftpSession.Folders.cs	pd-root-existed-inverted	killed			if (!rootExisted) yield return new FolderCreated(localFolder); => if (rootExisted) yield return new FolderCreated(localFolder);
+SftpSession.Folders.cs	pd-root-kind-unchecked	killed			if (root.Kind is not SftpEntryKind.Directory) => if (root.Kind is not SftpEntryKind.Directory && root.Size < 0)
+SftpSession.Folders.cs	pd-root-not-created	killed			_ = Directory.CreateDirectory(localFolder); => (removed)
+SftpSession.Folders.cs	pd-root-resolved	survived	equivalent	The stat of the root returns the path it was given.	pending.Push((remoteFolder, localFolder, 0)); => pending.Push((root.FullPath, localFolder, 0));
+SftpSession.Folders.cs	pd-special-reason	killed			yield return new EntrySkipped(entry.FullPath, SftpSkipReason.SpecialFile); => yield return new EntrySkipped(entry.FullPath, SftpSkipReason.SymbolicLink);
+SftpSession.Folders.cs	prep-catch-narrow	killed			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (false, ex); => catch (Exception ex) when (ex is IOException) { return (false, ex);
+SftpSession.Folders.cs	prep-created-flag	killed			return (true, null); => return (false, null);
+SftpSession.Folders.cs	prep-existing-counted-as-created	killed			if (Directory.Exists(path)) return (false, null); => (removed)
+SftpSession.Folders.cs	prep-file-unchecked	killed			if (File.Exists(path)) return (false, new IOException("A file is where the folder should be.")); => (removed)
+SftpSession.Folders.cs	prep-link-unchecked	killed			if (new DirectoryInfo(path).LinkTarget is not null) => if (new DirectoryInfo(path).LinkTarget is not null && path.Length < 0)
+SftpSession.Folders.cs	pu-depth-ge	killed			if (current.Depth + 1 > options.MaxDepth) => if (current.Depth + 1 >= options.MaxDepth)
+SftpSession.Folders.cs	pu-depth-not-increasing	killed			pending.Push((path, remote, current.Depth + 1)); => pending.Push((path, remote, current.Depth));
+SftpSession.Folders.cs	pu-depth-one-short	killed			if (current.Depth + 1 > options.MaxDepth) => if (current.Depth > options.MaxDepth)
+SftpSession.Folders.cs	pu-ensure-catch-all	killed			catch (Exception ex) when (IsFailureOfOneEntry(ex)) { problem = ex; => catch (Exception ex) { problem = ex;
+SftpSession.Folders.cs	pu-file-step-inverted	killed			if (info is not DirectoryInfo) => if (info is DirectoryInfo)
+SftpSession.Folders.cs	pu-folder-not-announced	killed			if (created) yield return new FolderCreated(remote); => (removed)
+SftpSession.Folders.cs	pu-folder-not-pushed	killed			pending.Push((path, remote, current.Depth + 1)); => (removed)
+SftpSession.Folders.cs	pu-folder-problem-ignored	killed			if (problem is not null) { yield return new EntryFailed(path, problem); continue; } => (removed)
+SftpSession.Folders.cs	pu-link-only-for-files	killed			if (IsLocalLink(info)) => if (IsLocalLink(info) && info is FileInfo)
+SftpSession.Folders.cs	pu-link-reason	killed			yield return new EntrySkipped(path, SftpSkipReason.SymbolicLink); => yield return new EntrySkipped(path, SftpSkipReason.SpecialFile);
+SftpSession.Folders.cs	pu-listing-error-fatal	killed			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { listFailure = ex; => catch (Exception ex) when (ex is IOException) { listFailure = ex;
+SftpSession.Folders.cs	pu-local-missing-unchecked	killed			if (!Directory.Exists(localFolder)) => if (!Directory.Exists(localFolder) && localFolder.Length < 0)
+SftpSession.Folders.cs	pu-name-unchecked	killed			if (!SftpPath.IsValidName(info.Name, MaxRemoteNameBytes)) => if (!SftpPath.IsValidName(info.Name, MaxRemoteNameBytes) && info.Name.Length < 0)
+SftpSession.Folders.cs	pu-no-cancel-check-entries	killed			foreach (FileSystemInfo info in infos) { cancellationToken.ThrowIfCancellationRequested(); => foreach (FileSystemInfo info in infos) {
+SftpSession.Folders.cs	pu-no-cancel-check-folders	killed			while (pending.TryPop(out (string Local, string Remote, int Depth) current)) { cancellationToken.ThrowIfCancel => while (pending.TryPop(out (string Local, string Remote, int Depth) current)) {
+SftpSession.Folders.cs	pu-no-sort	killed			infos.Sort(static (a, b) => string.CompareOrdinal(a.Name, b.Name)); => (removed)
+SftpSession.Folders.cs	pu-root-existed-ignored	killed			bool rootExisted = await ExistsAsync(remoteFolder, cancellationToken).ConfigureAwait(false); => bool rootExisted = false;
+SftpSession.Folders.cs	pu-root-existed-inverted	killed			if (!rootExisted) yield return new FolderCreated(remoteFolder); => if (rootExisted) yield return new FolderCreated(remoteFolder);
+SftpSession.Folders.cs	pu-root-no-parents	killed			await CreateDirectoryAsync(remoteFolder, createParents: true, cancellationToken) => await CreateDirectoryAsync(remoteFolder, createParents: false, cancellationToken)
+SftpSession.Folders.cs	run-bytes-zero	killed			tally.FileCompleted(bytes); => tally.FileCompleted(0);
+SftpSession.Folders.cs	run-catch-all	killed			catch (Exception ex) when (IsFailureOfOneEntry(ex)) { tally.Failed(file.Source, ex); => catch (Exception ex) { tally.Failed(file.Source, ex);
+SftpSession.Folders.cs	run-failed-not-counted	killed			tally.Failed(failed.Path, failed.Error); => _ = failed;
+SftpSession.Folders.cs	run-file-failure-not-stopping	killed			if (options.StopOnError) throw; => (removed)
+SftpSession.Folders.cs	run-fileprogress-dropped	killed			await transferFile(file, tally.ForFile(file.Source), cancellationToken) => await transferFile(file, new Progress<SftpTransferProgress>(), cancellationToken)
+SftpSession.Folders.cs	run-folder-not-counted	killed			tally.FolderCreated(); => _ = tally;
+SftpSession.Folders.cs	run-null-is-completed	killed			tally.Skipped(file.Source, SftpSkipReason.ExistingFile); => tally.FileCompleted(0);
+SftpSession.Folders.cs	run-planned-failure-not-stopping	killed			if (options.StopOnError) ExceptionDispatchInfo.Throw(failed.Error); => (removed)
+SftpSession.Folders.cs	run-skip-reason	killed			tally.Skipped(file.Source, SftpSkipReason.ExistingFile); => tally.Skipped(file.Source, SftpSkipReason.SpecialFile);
+SftpSession.Folders.cs	run-skipped-not-counted	killed			tally.Skipped(skipped.Path, skipped.Reason); => _ = skipped;
+SftpSession.Folders.cs	tally-bytes-assigned	killed			_bytesCompleted += bytes; => _bytesCompleted = bytes;
+SftpSession.Folders.cs	tally-complete-keeps-bytes	killed			_currentBytes = 0; => (removed)
+SftpSession.Folders.cs	tally-complete-keeps-current	killed			_current = null; => (removed)
+SftpSession.Folders.cs	tally-failure-keeps-bytes	killed			_currentBytes = 0; => (removed)
+SftpSession.Folders.cs	tally-failure-keeps-current	killed			_current = null; => (removed)
+SftpSession.Folders.cs	tally-failures-cap	killed			if (_failures.Count < MaxRecordedEntries) => if (_failures.Count <= MaxRecordedEntries)
+SftpSession.Folders.cs	tally-failures-total	killed			_failuresTotal++; => _failuresTotal += 0;
+SftpSession.Folders.cs	tally-file-bytes-added	killed			_currentBytes = bytes; => _currentBytes += bytes;
+SftpSession.Folders.cs	tally-files-not-counted	killed			_files++; => _files += 0;
+SftpSession.Folders.cs	tally-finish-silent	killed			Report(force: true); => (removed)
+SftpSession.Folders.cs	tally-finish-throttled	killed			Report(force: true); => Report();
+SftpSession.Folders.cs	tally-folder-not-reported	killed			_folders++; Report(); => _folders++;
+SftpSession.Folders.cs	tally-folders	killed			_folders++; => _folders += 0;
+SftpSession.Folders.cs	tally-log-arguments	killed			SftpLog.FolderTransferred(logger, endpoint, _files, _folders, _bytesCompleted, _skippedTotal, _failuresTotal); => SftpLog.FolderTransferred(logger, endpoint, _folders, _files, _bytesCompleted, _failuresTotal, _skippedTotal);
+SftpSession.Folders.cs	tally-no-progress-guard	killed			if (progress is null) return; => ArgumentNullException.ThrowIfNull(progress);
+SftpSession.Folders.cs	tally-result-skipped-list	killed			new SftpFolderTransferResult(_files, _folders, _bytesCompleted, _skippedTotal, [.. _skipped], _failuresTotal, => new SftpFolderTransferResult(_files, _folders, _bytesCompleted, _skippedTotal, [], _failuresTotal, [.. _failur
+SftpSession.Folders.cs	tally-skip-keeps-current	killed			_current = null; => (removed)
+SftpSession.Folders.cs	tally-skipped-cap	killed			if (_skipped.Count < MaxRecordedEntries) => if (_skipped.Count <= MaxRecordedEntries)
+SftpSession.Folders.cs	tally-skipped-not-reported	killed			_skipped.Add(new SftpSkippedEntry(path, reason)); } Report(); => _skipped.Add(new SftpSkippedEntry(path, reason)); }
+SftpSession.Folders.cs	tally-skipped-total	killed			_skippedTotal++; => _skippedTotal += 0;
+SftpSession.Folders.cs	tally-snapshot-bytes	killed			snapshot = new SftpFolderTransferProgress(_files, _skippedTotal, _failuresTotal, _folders, _bytesCompleted + _ => snapshot = new SftpFolderTransferProgress(_files, _skippedTotal, _failuresTotal, _folders, _bytesCompleted, _c
+SftpSession.Folders.cs	tally-snapshot-current	killed			snapshot = new SftpFolderTransferProgress(_files, _skippedTotal, _failuresTotal, _folders, _bytesCompleted + _ => snapshot = new SftpFolderTransferProgress(_files, _skippedTotal, _failuresTotal, _folders, _bytesCompleted + _
+SftpSession.Folders.cs	tally-snapshot-files	killed			snapshot = new SftpFolderTransferProgress(_files, _skippedTotal, _failuresTotal, _folders, _bytesCompleted + _ => snapshot = new SftpFolderTransferProgress(0, _skippedTotal, _failuresTotal, _folders, _bytesCompleted + _curre
+SftpSession.Folders.cs	tally-throttle-off	killed			Stopwatch.GetElapsedTime(last, now) < interval) => Stopwatch.GetElapsedTime(last, now) < interval && interval < TimeSpan.Zero)
+SftpSession.Folders.cs	ul-bytes-plus-one	killed			ConfigureAwait(false)).Size; => ConfigureAwait(false)).Size + 1;
+SftpSession.Folders.cs	ul-skip-anything-that-exists	killed			if (await IsRemoteFileAsync(file.Destination, token).ConfigureAwait(false)) return null; throw; => return null;
+SftpSession.Folders.cs	ul-skip-filter-no-policy	killed			when (ex.Reason is SftpFailureReason.AlreadyExists && options.ExistingFiles is SftpExistingFilePolicy.Skip) => when (ex.Reason is SftpFailureReason.AlreadyExists)
+SftpSession.Folders.cs	ul-skip-filter-no-reason	survived	unreachable	Another failure for a file that exists needs a server that answers the exclusive create with something other than "exists".	when (ex.Reason is SftpFailureReason.AlreadyExists && options.ExistingFiles is SftpExistingFilePolicy.Skip) => when (ex is not null && options.ExistingFiles is SftpExistingFilePolicy.Skip)
+SftpSession.Folders.cs	unique-no-mapping	killed			LocalFileName.MakeUnique(LocalFileName.Map(remoteName).Name, taken.Contains) => LocalFileName.MakeUnique(remoteName, taken.Contains)
+SftpSession.Folders.cs	unique-no-numbering	killed			LocalFileName.MakeUnique(LocalFileName.Map(remoteName).Name, taken.Contains) => LocalFileName.Map(remoteName).Name
+SftpSession.Folders.cs	unique-not-recorded	killed			_ = taken.Add(name); => (removed)
+SftpSession.Transfers.cs	cleanup3-temp-not-logged	killed			SftpLog.CleanupFailed(_logger, _endpoint, CleanupStep.TemporaryFile, errorType); => _ = (_logger, _endpoint, errorType);
+SftpSession.Transfers.cs	cleanup3-temp-step-wrong	killed			CleanupStep.TemporaryFile => CleanupStep.Listing
+SftpSession.Transfers.cs	part2-cut-ignored	killed			LocalFileName.CutToBytes(fileName, ShortenedPartPrefixBytes) => fileName
+SftpSession.Transfers.cs	part2-hash-empty	killed			SHA256.HashData(Encoding.UTF8.GetBytes(fileName)).AsSpan(0, 8) => SHA256.HashData(Encoding.UTF8.GetBytes(fileName)).AsSpan(0, 0)
+SftpSession.Transfers.cs	part2-limit-too-high	killed			private const int FullPartPrefixBytes = 160; => private const int FullPartPrefixBytes = 250;
+SftpSession.Transfers.cs	part2-no-shortening	killed			if (Encoding.UTF8.GetByteCount(fileName) <= FullPartPrefixBytes) => if (Encoding.UTF8.GetByteCount(fileName) <= int.MaxValue)
+SftpSession.Transfers.cs	part2-prefix-too-long	killed			private const int ShortenedPartPrefixBytes = 100; => private const int ShortenedPartPrefixBytes = 200;
+SftpSession.Transfers.cs	part2-stale-uses-raw-name	killed			string prefix = PartFilePrefix(Path.GetFileName(target)) + ".filenq-"; => string prefix = Path.GetFileName(target) + ".filenq-";
+SftpSession.Transfers.cs	upload-library-gets-stop	killed			new UploadProgressAdapter(report), forced).ConfigureAwait(false); => new UploadProgressAdapter(report), stop).ConfigureAwait(false);
+SftpSession.Transfers.cs	upload-no-throw-if-ended	killed			data.ThrowIfEnded(); => (removed)
+SftpSession.Transfers.cs	upload-raw-input	killed			await client.UploadFileAsync(data, remotePath, => await client.UploadFileAsync(input, remotePath,
+SftpSession.Transfers.cs	upload2-library-gets-stop	killed			new UploadProgressAdapter(report), forced).ConfigureAwait(false); => new UploadProgressAdapter(report), stop).ConfigureAwait(false);
+SftpSession.Transfers.cs	upload2-no-source-check-direct	killed			// The data is on the server already: all that is left to do is to say so. ThrowIfSourceChanged(); => (removed)
+SftpSession.Transfers.cs	upload2-no-source-check-temp	killed			// Before the old file is replaced: a torn copy must never take the place of a good one. verifySource(); => (removed)
+SftpSession.Transfers.cs	upload2-no-throw-if-ended	killed			data.ThrowIfEnded(); => (removed)
+SftpSession.Transfers.cs	upload2-raw-input	killed			await client.UploadFileAsync(data, remotePath, => await client.UploadFileAsync(input, remotePath,
+SftpSession.Transfers.cs	upload2-source-check-cached-length	survived	equivalent	FileStream.Length asks the operating system every time for a file that is open for reading.	if (RandomAccess.GetLength(input.SafeFileHandle) != length || => if (input.Length != length ||
+SftpSession.Transfers.cs	upload2-source-check-no-length	killed			if (RandomAccess.GetLength(input.SafeFileHandle) != length || File.GetLastWriteTimeUtc(source) != localModifie => if (File.GetLastWriteTimeUtc(source) != localModified)
+SftpSession.Transfers.cs	upload2-source-check-no-time	killed			if (RandomAccess.GetLength(input.SafeFileHandle) != length || File.GetLastWriteTimeUtc(source) != localModifie => if (RandomAccess.GetLength(input.SafeFileHandle) != length)
+SftpSession.Transfers.cs	upload2-source-check-time-before-open	killed			long length = input.Length; DateTime localModified = File.GetLastWriteTimeUtc(source); => long length = input.Length; DateTime localModified = DateTime.MinValue;
+SftpSession.cs	left-no-closed-check	killed			State is SftpSessionState.Closed && exception is NullReferenceException or InvalidOperationException; => (State is SftpSessionState.Closed || State is not SftpSessionState.Closed) && exception is NullReferenceExcept
+SftpSession.cs	left-not-considered	killed			|| IsLeftoverOfClosing(exception); => || (State is (SftpSessionState)(-1) && IsLeftoverOfClosing(exception));
+SftpSession.cs	left-open-instead-of-closed	killed			State is SftpSessionState.Closed && exception is NullReferenceException => State is not SftpSessionState.Closed && exception is NullReferenceException
+SftpSession.cs	left-without-invalid-operation	killed			exception is NullReferenceException or InvalidOperationException; => exception is NullReferenceException;
+SftpSession.cs	left-without-null-reference	killed			exception is NullReferenceException or InvalidOperationException; => exception is InvalidOperationException;
+SftpSession.cs	name-limit-default-low	killed			internal int MaxRemoteNameBytes { get; set; } = SftpPath.MaxNameBytes; => internal int MaxRemoteNameBytes { get; set; } = SftpPath.MaxNameBytes - 1;
+SftpSession.cs	session-abandon-no-fault	killed			if (Fault(new SftpOperationException(SftpFailureReason.OperationTimedOut, $"SFTP server {_endpoint} stopped an => SftpLog.Abandoned(_logger, _endpoint, reason);
+SftpSession.cs	session-abandon-no-teardown	killed			// Starts the teardown. It ends as soon as SSH.NET lets go of the connection, and from then on nothing of the => (removed)
+SftpSession.cs	session-detach-default-off	killed			Func<SftpClient, Task<T>> operation, CancellationToken cancellationToken, bool detachOnCancel = true) => Func<SftpClient, Task<T>> operation, CancellationToken cancellationToken, bool detachOnCancel = false)
+SftpSession.cs	session-dispose-unbounded	killed			await _teardown.Value.WaitAsync(DisposeTimeout).ConfigureAwait(false); => await _teardown.Value.ConfigureAwait(false);
+SftpSession.cs	session-ended-always-lost	killed			State is SftpSessionState.Closed ? new ObjectDisposedException(nameof(SftpSession)) : ConnectionLost(null) => State is SftpSessionState.Closed && State.ToString().Length < 0 ? new ObjectDisposedException(nameof(SftpSessi
+SftpSession.cs	session-fault-no-lifetime-cancel	killed			CancelLifetime(); RaiseFaulted(failure); => RaiseFaulted(failure);
+SftpSession.cs	session-fault-twice	killed			if (Interlocked.CompareExchange(ref _state, (int)SftpSessionState.Faulted, (int)SftpSessionState.Connected) is => Volatile.Write(ref _state, (int)SftpSessionState.Faulted);
+SftpSession.cs	session-lifetime-not-linked	killed			using CancellationTokenSource ending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lif => using CancellationTokenSource ending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken); try
+SftpSession.cs	session-no-pool-hop	killed			Task<T> request = Task.Run(() => operation(client), CancellationToken.None); => Task<T> request = operation(client);
+SftpSession.cs	session-raisefaulted-no-catch	killed			catch (Exception ex) { Type errorType = ex.GetType(); SftpLog.FaultHandlerFailed( => catch (ArgumentNullException ex) { Type errorType = ex.GetType(); SftpLog.FaultHandlerFailed(
+SftpSession.cs	session-stall-limit-huge	killed			=> _options.OperationTimeout + TimeSpan.FromSeconds(2); => => _options.OperationTimeout + TimeSpan.FromSeconds(200);
+SftpSession.cs	session-stall-maps-to-failure	killed			new SftpOperationException(SftpFailureReason.OperationTimedOut, $"SFTP server {_endpoint} stopped answering du => new SftpOperationException(SftpFailureReason.Failure, $"SFTP server {_endpoint} stopped answering during a tra
+SftpSession.cs	session-translate-closed-silent	killed			if (State is SftpSessionState.Closed) throw new ObjectDisposedException(nameof(SftpSession), exception); => (removed)
+SftpSession.cs	session2-ended-swapped	killed			State is SftpSessionState.Closed ? new ObjectDisposedException(nameof(SftpSession)) : ConnectionLost(null); => State is SftpSessionState.Closed ? (Exception)ConnectionLost(null) : new ObjectDisposedException(nameof(SftpSe
+SftpSession.cs	session2-translate-closed-silent	killed			if (State is SftpSessionState.Closed) throw new ObjectDisposedException(nameof(SftpSession), exception); => (removed)
+SftpUrl.cs	explorer-default-port-written	killed			if (Port != DefaultPort) text.Append(':').Append(Port.ToString(CultureInfo.InvariantCulture)); if (Path is not => if (Port >= 0) text.Append(':').Append(Port.ToString(CultureInfo.InvariantCulture)); if (Path is not null && P
+SftpUrl.cs	explorer-empty-path-is-null	killed			path = "/"; } else if (!rawPath.IsEmpty) => path = null; } else if (!rawPath.IsEmpty)
+SftpUrl.cs	explorer-host-without-brackets	killed			text.Append(Host.Contains(':', StringComparison.Ordinal) ? $"[{Host}]" : Host); if (Port != DefaultPort) text. => text.Append(Host); if (Port != DefaultPort) text.Append(':').Append(Port.ToString(CultureInfo.InvariantCulture
+SftpUrl.cs	explorer-never-trims-start	killed			literalPath ? text.AsSpan().TrimStart() : text.AsSpan().Trim() => literalPath ? text.AsSpan() : text.AsSpan().Trim()
+SftpUrl.cs	explorer-path-decoded	killed			decodedPath = rawPath.ToString(); if (!IsValidUnicode => decodedPath = Uri.UnescapeDataString(rawPath.ToString()); if (!IsValidUnicode
+SftpUrl.cs	explorer-path-encoded	killed			if (Path is not null && Path != "/") text.Append(Path); => if (Path is not null && Path != "/") text.Append(Escape(Path, keepSlash: true));
+SftpUrl.cs	explorer-path-never-written	killed			if (Path is not null && Path != "/") text.Append(Path); => if (Path is not null && Path != "/" && Path.Length > 100000) text.Append(Path);
+SftpUrl.cs	explorer-port-never-written	killed			if (Port != DefaultPort) text.Append(':').Append(Port.ToString(CultureInfo.InvariantCulture)); if (Path is not => if (Port < 0) text.Append(':').Append(Port.ToString(CultureInfo.InvariantCulture)); if (Path is not null && Pa
+SftpUrl.cs	explorer-query-in-authority-allowed	killed			if (authority.IndexOfAny('?', '#') >= 0 || (!literalPath && rawPath.IndexOfAny('?', '#') >= 0)) => if ((!literalPath && authority.IndexOfAny('?', '#') >= 0) || (!literalPath && rawPath.IndexOfAny('?', '#') >=
+SftpUrl.cs	explorer-query-in-path-refused	killed			(!literalPath && rawPath.IndexOfAny('?', '#') >= 0) => rawPath.IndexOfAny('?', '#') >= 0
+SftpUrl.cs	explorer-root-written-with-slash	killed			if (Path is not null && Path != "/") text.Append(Path); => if (Path is not null) text.Append(Path);
+SftpUrl.cs	explorer-trims-both-ends	killed			literalPath ? text.AsSpan().TrimStart() : text.AsSpan().Trim() => text.AsSpan().Trim()
+SftpUrl.cs	explorer-unicode-unchecked	killed			if (!IsValidUnicode(decodedPath, out problem)) return false; => _ = IsValidUnicode(decodedPath, out problem);
+SftpUrl.cs	explorer-user-dropped	killed			public string ToExplorerPath() { StringBuilder text = new(Scheme); if (UserName is not null) text.Append(Escap => public string ToExplorerPath() { StringBuilder text = new(Scheme); if (UserName is null && Host.Length > 10000
+SftpUrl.cs	explorer-user-not-escaped	killed			public string ToExplorerPath() { StringBuilder text = new(Scheme); if (UserName is not null) text.Append(Escap => public string ToExplorerPath() { StringBuilder text = new(Scheme); if (UserName is not null) text.Append(UserN
+SftpUrl.cs	host-whitespace-allowed	killed			if (char.IsWhiteSpace(c)) { problem = SftpUrlProblem.InvalidHost; => if (char.IsWhiteSpace(c) && hostPart.Length > 100000) { problem = SftpUrlProblem.InvalidHost;
+SftpUrl.cs	host-whitespace-checked-after-empty	killed			if (hostPart.IsEmpty) { problem = SftpUrlProblem.MissingHost; return false; } // A host does not hold white sp => // A host does not hold white space
+SftpUrl.cs	host-whitespace-only-space	killed			if (char.IsWhiteSpace(c)) { problem = SftpUrlProblem.InvalidHost; => if (c == ' ') { problem = SftpUrlProblem.InvalidHost;
+SftpUrl.cs	host-whitespace-reason	killed			if (char.IsWhiteSpace(c)) { problem = SftpUrlProblem.InvalidHost; => if (char.IsWhiteSpace(c)) { problem = SftpUrlProblem.MissingHost;
+SftpUrl.cs	strict-empty-path-is-root	killed			if (literalPath && rawPath.IsEmpty) => if (rawPath.IsEmpty)
+SftpUrl.cs	strict-path-literal	killed			else if (!TryDecode(rawPath, refuseEncodedSlash: true, out decodedPath, out problem)) { return false; } => else if (rawPath.Length == 0 && !TryDecode(rawPath, refuseEncodedSlash: true, out decodedPath, out problem)) {
+SftpUrl.cs	strict-query-in-path-allowed	killed			(!literalPath && rawPath.IndexOfAny('?', '#') >= 0) => (literalPath && rawPath.IndexOfAny('?', '#') >= 0)
+SftpUrl.cs	strict-trims-start-only	killed			literalPath ? text.AsSpan().TrimStart() : text.AsSpan().Trim() => text.AsSpan().TrimStart()
+SshAuthentication.cs	answer-dropped	killed			passphrase = answer; => passphrase = null;
+SshAuthentication.cs	any-failure-asks	killed			=> exception is SshPassPhraseNullOrEmptyException || (exception is SshException && !string.IsNullOrEmpty(passp => => true;
+SshAuthentication.cs	any-ssh-failure-asks	killed			|| (exception is SshException && !string.IsNullOrEmpty(passphrase)); => || exception is SshException;
+SshAuthentication.cs	decline-message-without-file	killed			$"No passphrase was supplied for the SSH private key '{Path.GetFileName(_privateKeyPath)}'." => $"No passphrase was supplied for the SSH private key."
+SshAuthentication.cs	empty-answer-accepted	killed			if (string.IsNullOrEmpty(answer)) => if (answer is null)
+SshAuthentication.cs	failure-message-full-path	killed			$"The SSH private key '{Path.GetFileName(_privateKeyPath)}' could not be loaded: {ex.GetType().Name}." => $"The SSH private key '{_privateKeyPath}' could not be loaded: {ex.GetType().Name}."
+SshAuthentication.cs	failure-without-inner	killed			$"The SSH private key '{Path.GetFileName(_privateKeyPath)}' could not be loaded: {ex.GetType().Name}.", ex); => $"The SSH private key '{Path.GetFileName(_privateKeyPath)}' could not be loaded: {ex.GetType().Name}.");
+SshAuthentication.cs	max-requests-minus-one	killed			requests >= MaxPassphraseRequests || => requests >= MaxPassphraseRequests - 1 ||
+SshAuthentication.cs	max-requests-plus-one	killed			requests >= MaxPassphraseRequests || => requests > MaxPassphraseRequests ||
+SshAuthentication.cs	no-requester-null-check	rejected	rejected	CS8602: the nullable analysis refuses the dereference.	_passphraseRequester is null || requests => requests
+SshAuthentication.cs	only-missing-passphrase-asks	killed			=> exception is SshPassPhraseNullOrEmptyException || (exception is SshException && !string.IsNullOrEmpty(passp => => exception is SshPassPhraseNullOrEmptyException;
+SshAuthentication.cs	provider-result-ignored	killed			string? passphrase = _passphraseProvider is null ? null : await _passphraseProvider(cancellationToken).Configu => string? passphrase = null;
+SshAuthentication.cs	refused-flag-always-false	killed			await _passphraseRequester(!string.IsNullOrEmpty(passphrase), cancellationToken) => await _passphraseRequester(false, cancellationToken)
+SshAuthentication.cs	refused-flag-always-true	killed			await _passphraseRequester(!string.IsNullOrEmpty(passphrase), cancellationToken) => await _passphraseRequester(true, cancellationToken)
+SshHostKeyProbe.cs	probe-any-cancellation-is-ours	survived	unreachable	Nothing in the probe throws a cancellation that the caller's token did not ask for.	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) => catch (OperationCanceledException)
+SshHostKeyProbe.cs	probe-canceled-token-connects	killed			// A token that is already canceled must not cause any I/O. cancellationToken.ThrowIfCancellationRequested(); => (removed)
+SshHostKeyProbe.cs	probe-cancellation-swallowed	killed			SshConnector.ObserveAbandoned(connect); throw; => SshConnector.ObserveAbandoned(connect); throw new InvalidOperationException();
+SshHostKeyProbe.cs	probe-client-not-released	survived	not-observable	The rejected key exchange already closes the connection; the release only disposes the client object.	await Task.Run(() => SshConnector.Release(client, null), CancellationToken.None).ConfigureAwait(false); => await Task.CompletedTask;
+SshHostKeyProbe.cs	probe-default-timeout-null-ignored	killed			TimeSpan limit = timeout ?? DefaultTimeout; => TimeSpan limit = timeout ?? TimeSpan.FromMinutes(5);
+SshHostKeyProbe.cs	probe-end-after-key-escapes	killed			catch (Exception) when (presented is not null) => catch (Exception) when (presented is not null && presented is null)
+SshHostKeyProbe.cs	probe-endpoint-unchecked	killed			ArgumentNullException.ThrowIfNull(endpoint); => (removed)
+SshHostKeyProbe.cs	probe-failure-after-key-is-an-error	killed			catch (Exception ex) when (presented is null) => catch (Exception ex) when (presented is null || presented is not null)
+SshHostKeyProbe.cs	probe-failure-unclassified	killed			throw SshConnector.ClassifyConnectFailure(ex, endpoint, ProbeUserName, verdict: null, log); => throw new InvalidOperationException("mutant", ex);
+SshHostKeyProbe.cs	probe-first-key-wins	survived	equivalent	A key exchange presents one key.	presented = new HostPublicKey(e.HostKey); => presented ??= new HostPublicKey(e.HostKey);
+SshHostKeyProbe.cs	probe-key-not-logged	killed			SshConnectionLog.HostKeyRead(log, endpoint, key.KeyType, key.FingerprintSha256); => (removed)
+SshHostKeyProbe.cs	probe-legacy-algorithms-ignored	killed			SshAlgorithmPolicy.Apply(info, legacyAlgorithms); => SshAlgorithmPolicy.Apply(info, SshLegacyAlgorithms.None);
+SshHostKeyProbe.cs	probe-malformed-key-escapes	survived	unreachable	Needs a server that presents a malformed key blob; a real sshd never does (the key class has its own tests).	catch (ArgumentException) { => catch (ArgumentException) when (e.CanTrust) {
+SshHostKeyProbe.cs	probe-negative-timeout-allowed	killed			ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(limit, TimeSpan.Zero, nameof(timeout)); => (removed)
+SshHostKeyProbe.cs	probe-no-key-is-success	survived	unreachable	A key exchange that completes has presented a key.	if (presented is not { } key) throw new SshConnectionFailedException(SshConnectionFailureReason.ConnectionFail => if (presented is not { } key) return default!;
+SshHostKeyProbe.cs	probe-start-not-logged	killed			SshConnectionLog.ProbingHostKey(log, endpoint); => (removed)
+SshHostKeyProbe.cs	probe-timeout-not-applied	killed			{ Timeout = limit }; => { };
+SshHostKeyProbe.cs	probe-trusts-the-key	killed			e.CanTrust = false; => e.CanTrust = true;
+SshHostKeyProbe.cs	probe-zero-timeout-allowed	killed			ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(limit, TimeSpan.Zero, nameof(timeout)); => ArgumentOutOfRangeException.ThrowIfLessThan(limit, TimeSpan.Zero, nameof(timeout));
+TaskWaiting.cs	waiting-no-token	killed			return await task.WaitAsync(cancellationToken).ConfigureAwait(false); => return await task.ConfigureAwait(false);
+TaskWaiting.cs	waiting-observe-noop	killed			_ = task.ContinueWith( static finished => _ = finished.Exception, CancellationToken.None, TaskContinuationOpti => _ = task;
+TaskWaiting.cs	waiting-observe-only-faulted-sync	killed			TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously => TaskContinuationOptions.OnlyOnCanceled | TaskContinuationOptions.ExecuteSynchronously
+TransferGuard.cs	guard-cancel-throws-stalled	killed			throw new OperationCanceledException(cancellationToken); => throw new TransferStalledException();
+TransferGuard.cs	guard-grace-boundary	killed			if (left <= TimeSpan.Zero) => if (left < TimeSpan.Zero)
+TransferGuard.cs	guard-grace-from-last-sign-only	killed			lastSign > canceledAt ? lastSign : canceledAt => lastSign
+TransferGuard.cs	guard-grace-ignores-activity	killed			lastSign > canceledAt ? lastSign : canceledAt => canceledAt
+TransferGuard.cs	guard-no-abandon-call	killed			abandon(reason); => _ = reason;
+TransferGuard.cs	guard-no-completed-shortcut	killed			// A transfer that has just ended is not stalled, whatever the clock says. Asked here, after the clock was rea => (removed)
+TransferGuard.cs	guard-no-completed-shortcut-cancel	killed			if (transfer.IsCompleted) { await transfer.ConfigureAwait(false); return; } GiveUp(TransferAbandonReason.Cance => GiveUp(TransferAbandonReason.CancelIgnored);
+TransferGuard.cs	guard-no-completed-shortcut-stalled	killed			if (transfer.IsCompleted) { await transfer.ConfigureAwait(false); return; } GiveUp(TransferAbandonReason.Stall => GiveUp(TransferAbandonReason.Stalled);
+TransferGuard.cs	guard-no-forced-cancel	killed			Cancel(forced); Cancel(linked); => Cancel(linked);
+TransferGuard.cs	guard-no-linked-cancel	killed			Cancel(forced); Cancel(linked); => Cancel(forced);
+TransferGuard.cs	guard-no-observe	killed			TaskWaiting.Observe(transfer); => (removed)
+TransferGuard.cs	guard-no-pool-hop	killed			Task transfer = Task.Run(() => work(linked.Token, forced.Token), CancellationToken.None); => Task transfer = work(linked.Token, forced.Token);
+TransferGuard.cs	guard-stall-boundary	killed			if (remaining <= TimeSpan.Zero) => if (remaining < TimeSpan.Zero)
+TransferGuard.cs	guard-stall-from-start	killed			TimeSpan remaining = stallLimit - time.GetElapsedTime(lastActivity()); => TimeSpan remaining = stallLimit - time.GetElapsedTime(0);
+TransferGuard.cs	guard-timers-not-cancelled	killed			await watching.CancelAsync().ConfigureAwait(false); => await Task.CompletedTask;
+TransferGuard.cs	guard-wrong-reason	killed			GiveUp(TransferAbandonReason.Stalled); => GiveUp(TransferAbandonReason.CancelIgnored);
+TransferGuard.cs	guard2-grace-boundary	killed			if (left <= TimeSpan.Zero) => if (left < TimeSpan.Zero)
+TransferGuard.cs	guard2-grace-wait-result-ignored	killed			if (await Task.WhenAny(transfer, Task.Delay(left, time, watching.Token)).ConfigureAwait(false) == transfer) { => _ = await Task.WhenAny(transfer, Task.Delay(left, time, watching.Token)).ConfigureAwait(false);
+TransferGuard.cs	guard2-no-completed-check-grace	killed			// As above: the transfer may have ended while the clock was read. if (transfer.IsCompleted) { await transfer. => (removed)
+TransferGuard.cs	guard2-no-completed-check-stall	killed			// A transfer that has just ended is not stalled, whatever the clock says. Asked here, after the clock was rea => (removed)
+TransferGuard.cs	guard2-stall-boundary	killed			if (remaining <= TimeSpan.Zero) => if (remaining < TimeSpan.Zero)
+WorkArea.cs	dispose-not-recursive	killed			Directory.Delete(Path, recursive: true); => Directory.Delete(Path, recursive: false);
+WorkArea.cs	file-name-not-checked	killed			if (!string.Equals(System.IO.Path.GetFileName(fileName), fileName, StringComparison.Ordinal) || fileName is ". => if (fileName.Length == 0)
+WorkArea.cs	folder-not-private	killed			_ = Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute) => _ = Directory.CreateDirectory(path);
+WorkArea.cs	sweep-any-name	killed			if (!IsWorkFolderName(Path.GetFileName(folder)) || new DirectoryInfo(folder).LinkTarget is not null) => if (new DirectoryInfo(folder).LinkTarget is not null)
+WorkArea.cs	sweep-folder-time-only	killed			if (NewestWrite(folder) >= limit) => if (Directory.GetLastWriteTimeUtc(folder) >= limit)
+WorkArea.cs	sweep-follows-links	killed			if (!IsWorkFolderName(Path.GetFileName(folder)) || new DirectoryInfo(folder).LinkTarget is not null) => if (!IsWorkFolderName(Path.GetFileName(folder)))

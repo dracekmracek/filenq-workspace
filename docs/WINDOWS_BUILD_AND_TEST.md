@@ -143,10 +143,23 @@ dotnet publish filenq/spikes/FilenQ.NativeAot.Probe/FilenQ.NativeAot.Probe.cspro
     -p:ProbeRuntimeIdentifier=osx-arm64 --output artifacts/aot-probe 2>&1 | tee artifacts/aot-publish.log
 pwsh -NoProfile -File scripts/ci/Assert-NoAotWarnings.ps1 -LogPath artifacts/aot-publish.log -Title 'NativeAOT publish (osx-arm64)'
 dotnet test --project filenq/tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj --no-build --configuration Release
+dotnet test --project filenq/tests/FilenQ.Sftp.Tests/FilenQ.Sftp.Tests.csproj --no-build --configuration Release
+dotnet test --project filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.Secrets.Windows.Tests/FilenQ.Secrets.Windows.Tests.csproj --no-build --configuration Release
+```
+
+The SFTP tests also use `lsof` (found in `/usr/sbin` or `/usr/bin`) in one test that counts the files the server's processes hold open; without `lsof` that test reports itself inconclusive. They take between three and four minutes on the development machine (187 s, 196 s and 204 s in the three complete passing runs recorded in `docs/TEST_MATRIX.md`, section 2) and start one `sshd` per test (unprivileged, on loopback, throwaway keys); a few of them freeze and resume the server's connection processes, which only works for descendants of the `sshd` they started. Four of them check that a set-group-id bit sent to the server arrives; the system drops that bit when the group of the folder is not one of the user's groups, so they need `TMPDIR` to point at a folder of the user's own (the default of a macOS login does; without `TMPDIR` .NET uses `/tmp`, whose group is `wheel`) and report themselves inconclusive otherwise, which the strict gate turns into a failure on purpose.
+
+The remote layer tests start one `sshd` per test in the same way and take about two minutes. One of them (a rename that changes the case of a name only) needs a file system that tells `a` from `A`; the default volume of a Mac does not, and the test then reports itself inconclusive, which `Assert-TrxResults.ps1 -FailOnNotExecuted` correctly turns into a failed gate. To run it on a Mac, make a case-sensitive volume, point `TMPDIR` at it for one run and detach it afterwards (the Linux job needs nothing, its file system is case-sensitive):
+
+```bash
+hdiutil create -size 200m -type SPARSE -fs 'Case-sensitive APFS' -volname fqcs /tmp/fqcs.sparseimage
+hdiutil attach -nobrowse -mountpoint /tmp/fqcs /tmp/fqcs.sparseimage
+TMPDIR=/tmp/fqcs/ dotnet test --project filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj --no-build --configuration Release
+hdiutil detach /tmp/fqcs
 ```
 
 Replace `osx-arm64` with the runtime identifier of the machine. The last run of this sequence and its exact results are in `docs/TEST_MATRIX.md`, section 2.
