@@ -211,19 +211,20 @@ public sealed partial class SftpSession
 		}
 	}
 
-	internal static SftpEntry CreateEntry(ISftpFile file, string name, string fullPath)
-	{
-		SftpEntryKind kind =
-			file.IsSymbolicLink ? SftpEntryKind.SymbolicLink :
+	/// <summary>What the handle describes: a link is a link (the handle of a listing does not follow it), and anything that is neither a link, a folder nor a regular file is <see cref="SftpEntryKind.Other"/>.</summary>
+	internal static SftpEntryKind KindOf(ISftpFile file)
+		=> file.IsSymbolicLink ? SftpEntryKind.SymbolicLink :
 			file.IsDirectory ? SftpEntryKind.Directory :
 			file.IsRegularFile ? SftpEntryKind.File :
 			SftpEntryKind.Other;
 
+	internal static SftpEntry CreateEntry(ISftpFile file, string name, string fullPath)
+	{
 		return new SftpEntry
 		{
 			Name = name,
 			FullPath = fullPath,
-			Kind = kind,
+			Kind = KindOf(file),
 			Size = file.Length,
 			Modified = new DateTimeOffset(DateTime.SpecifyKind(file.LastWriteTimeUtc, DateTimeKind.Utc)),
 			Accessed = new DateTimeOffset(DateTime.SpecifyKind(file.LastAccessTimeUtc, DateTimeKind.Utc)),

@@ -48,6 +48,21 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		};
 	}
 
+	/// <summary>
+	/// Describes why the permissions of an item could not be read or changed. The words are those of permissions; the connection failures are the same as for a folder.
+	/// </summary>
+	public static RemoteFailureDescription DescribePermissions(Exception failure)
+	{
+		ArgumentNullException.ThrowIfNull(failure);
+
+		return failure switch
+		{
+			RemoteConnectionException connection => FromConnection(connection),
+			SftpOperationException operation => PermissionsFromOperation(operation),
+			_ => new RemoteFailureDescription("The permissions cannot be shown or changed", "Something went wrong while the permissions were read or written. Try again; if it happens again, the log tells what it was."),
+		};
+	}
+
 	private static RemoteFailureDescription FromConnection(RemoteConnectionException failure)
 	{
 		string title = failure.Reason switch
@@ -115,6 +130,26 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		};
 
 		return new RemoteFailureDescription(title, failure.Message);
+	}
+
+	private static RemoteFailureDescription PermissionsFromOperation(SftpOperationException failure)
+	{
+		string title = failure.Reason switch
+		{
+			SftpFailureReason.NotFound => "The item was not found",
+			SftpFailureReason.PermissionDenied => "Not allowed",
+			SftpFailureReason.ConnectionLost => "The connection was lost",
+			SftpFailureReason.OperationTimedOut => "The server did not answer in time",
+			SftpFailureReason.Unsupported => "The server does not support this",
+			_ => "The server could not do this",
+		};
+
+		// The server's refusal is nearly always the same cause, and the generic words of the library do not say it.
+		string message = failure.Reason is SftpFailureReason.PermissionDenied
+			? "The server did not let you do this. As a rule only the owner of an item, or an administrator, can change its permissions."
+			: failure.Message;
+
+		return new RemoteFailureDescription(title, message);
 	}
 
 	private static RemoteFailureDescription FileFromEdit(RemoteEditException failure)

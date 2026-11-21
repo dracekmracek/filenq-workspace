@@ -67,6 +67,64 @@ public sealed class RemoteFailureDescriptionTests
 	}
 
 	[TestMethod]
+	public void Permissions_that_cannot_be_read_or_changed_are_told_in_the_words_of_permissions()
+	{
+		const string message = "The details of this failure.";
+
+		foreach (SftpFailureReason reason in Enum.GetValues<SftpFailureReason>())
+		{
+			RemoteFailureDescription description = RemoteFailureDescription.DescribePermissions(new SftpOperationException(reason, message, "/srv/a.txt"));
+
+			Assert.IsFalse(string.IsNullOrWhiteSpace(description.Title), $"{reason} has a title");
+			Assert.IsFalse(string.IsNullOrWhiteSpace(description.Message), $"{reason} has a message");
+			Assert.IsFalse(description.Title.Contains("folder", StringComparison.OrdinalIgnoreCase), $"{reason} does not speak of a folder");
+			Assert.IsFalse(description.Title.Contains("file", StringComparison.OrdinalIgnoreCase), $"{reason} does not speak of a file");
+			Assert.IsFalse(description.Message.Contains("/srv/a.txt", StringComparison.Ordinal), $"{reason} does not repeat the path");
+		}
+
+		Assert.AreEqual("The item was not found", RemoteFailureDescription.DescribePermissions(new SftpOperationException(SftpFailureReason.NotFound, message)).Title);
+		Assert.AreEqual("Not allowed", RemoteFailureDescription.DescribePermissions(new SftpOperationException(SftpFailureReason.PermissionDenied, message)).Title);
+		Assert.AreEqual("The connection was lost", RemoteFailureDescription.DescribePermissions(new SftpOperationException(SftpFailureReason.ConnectionLost, message)).Title);
+		Assert.AreEqual("The server did not answer in time", RemoteFailureDescription.DescribePermissions(new SftpOperationException(SftpFailureReason.OperationTimedOut, message)).Title);
+		Assert.AreEqual("The server does not support this", RemoteFailureDescription.DescribePermissions(new SftpOperationException(SftpFailureReason.Unsupported, message)).Title);
+		Assert.AreEqual("The server could not do this", RemoteFailureDescription.DescribePermissions(new SftpOperationException(SftpFailureReason.Failure, message)).Title);
+	}
+
+	[TestMethod]
+	public void A_refusal_to_change_permissions_says_who_can_and_the_other_failures_say_what_they_say()
+	{
+		const string message = "The details of this failure.";
+
+		string refused = RemoteFailureDescription.DescribePermissions(new SftpOperationException(SftpFailureReason.PermissionDenied, message)).Message;
+
+		StringAssert.Contains(refused, "owner");
+		StringAssert.Contains(refused, "administrator");
+		Assert.IsFalse(refused.Contains(message, StringComparison.Ordinal));
+
+		foreach (SftpFailureReason reason in Enum.GetValues<SftpFailureReason>().Where(static reason => reason is not SftpFailureReason.PermissionDenied))
+			Assert.AreEqual(message, RemoteFailureDescription.DescribePermissions(new SftpOperationException(reason, message)).Message, reason.ToString());
+	}
+
+	[TestMethod]
+	public void Permissions_of_an_item_that_cannot_be_reached_are_told_like_a_folder_that_cannot_be_reached()
+	{
+		RemoteConnectionException failure = new(RemoteFailureReason.HostKeyChanged, "The key of the server has changed.", Server);
+
+		Assert.AreEqual(RemoteFailureDescription.Describe(failure), RemoteFailureDescription.DescribePermissions(failure));
+	}
+
+	[TestMethod]
+	public void A_failure_that_is_not_the_remote_layers_own_is_not_explained_with_its_own_words_for_permissions_either()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.DescribePermissions(new InvalidOperationException("secret internal state /home/user/.ssh/id_ed25519"));
+
+		Assert.IsFalse(description.Message.Contains("secret", StringComparison.Ordinal));
+		Assert.IsFalse(description.Message.Contains("id_ed25519", StringComparison.Ordinal));
+		Assert.IsFalse(string.IsNullOrWhiteSpace(description.Title));
+		Assert.Throws<ArgumentNullException>(() => RemoteFailureDescription.DescribePermissions(null!));
+	}
+
+	[TestMethod]
 	public void A_file_that_cannot_be_reached_is_told_like_a_folder_that_cannot_be_reached()
 	{
 		RemoteConnectionException failure = new(RemoteFailureReason.AuthenticationFailed, "The server refused the login.", Server);
