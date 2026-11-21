@@ -131,17 +131,7 @@ public sealed partial class SftpSession
 		CancellationToken cancellationToken = default)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(localPath);
-		SftpPath.ThrowIfInvalid(remotePath, nameof(remotePath));
-		SftpPath.ThrowIfNamesNoEntry(remotePath, nameof(remotePath));
-		options ??= new SftpUploadOptions();
-
-		if (options.Permissions is int permissions && !UnixPermissions.IsValid(permissions))
-			throw new ArgumentOutOfRangeException(nameof(options), "The permissions are not a valid mode.");
-
-		string remote = SftpPath.Normalize(remotePath);
-
-		if (!SftpPath.IsValidName(SftpPath.GetName(remote)))
-			throw new ArgumentException("The remote path must name a file.", nameof(remotePath));
+		(string remote, SftpUploadOptions settings) = PrepareUpload(remotePath, options);
 
 		// The local file first: a missing or unreadable local file is the caller's problem and must not touch the server.
 		string source = Path.GetFullPath(localPath);
@@ -165,12 +155,60 @@ public sealed partial class SftpSession
 				throw new IOException("The local file changed while it was uploaded.");
 		}
 
+		return await UploadStreamAsync(input, length, localModified, ThrowIfSourceChanged, remote, settings, progress, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Uploads bytes that are in memory the way <see cref="UploadFileAsync"/> uploads a file: through a temporary file, with the same checks, and with the same
+	/// guarantees for the file that is replaced. The modification time of the new file is the time of the upload.
+	/// </summary>
+	internal async Task<SftpEntry> UploadBytesAsync(string remotePath, byte[] content, SftpUploadOptions? options = null, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(content);
+		(string remote, SftpUploadOptions settings) = PrepareUpload(remotePath, options);
+
+		await using MemoryStream input = new(content, writable: false);
+
+		return await UploadStreamAsync(input, content.Length, null, static () => { }, remote, settings, null, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>What an upload checks before it touches anything: the path names a file, and the permissions are a mode.</summary>
+	private static (string Remote, SftpUploadOptions Options) PrepareUpload(string remotePath, SftpUploadOptions? options)
+	{
+		SftpPath.ThrowIfInvalid(remotePath, nameof(remotePath));
+		SftpPath.ThrowIfNamesNoEntry(remotePath, nameof(remotePath));
+		options ??= new SftpUploadOptions();
+
+		if (options.Permissions is int permissions && !UnixPermissions.IsValid(permissions))
+			throw new ArgumentOutOfRangeException(nameof(options), "The permissions are not a valid mode.");
+
+		string remote = SftpPath.Normalize(remotePath);
+
+		if (!SftpPath.IsValidName(SftpPath.GetName(remote)))
+			throw new ArgumentException("The remote path must name a file.", nameof(remotePath));
+
+		return (remote, options);
+	}
+
+	/// <summary>The upload itself, whatever the data comes from.</summary>
+	/// <param name="sourceModified">The modification time of the local file, for <see cref="SftpUploadOptions.PreserveModifiedTime"/>; <see langword="null"/> when the data is not a file.</param>
+	/// <param name="verifySource">Throws when the source changed while it was read; runs before an existing remote file is replaced.</param>
+	private async Task<SftpEntry> UploadStreamAsync(
+		Stream input,
+		long length,
+		DateTime? sourceModified,
+		Action verifySource,
+		string remote,
+		SftpUploadOptions options,
+		IProgress<SftpTransferProgress>? progress,
+		CancellationToken cancellationToken)
+	{
 		ResolvedEntry? existing = await TryStatResolvedAsync(remote, cancellationToken).ConfigureAwait(false);
 		CheckUploadTarget(existing, options, remote);
 
 		// Write through a link: the file it points to is replaced and the link stays what it is.
 		string target = existing?.ResolvedPath ?? remote;
-		DateTime? modified = options.PreserveModifiedTime && CanBeSent(localModified) ? localModified : null;
+		DateTime? modified = options.PreserveModifiedTime && sourceModified is { } time && CanBeSent(time) ? time : null;
 
 		TransferProgress report = new(progress, 0, length, ProgressInterval);
 		report.ReportNow(0);
@@ -186,14 +224,14 @@ public sealed partial class SftpSession
 				cancellationToken).ConfigureAwait(false);
 
 			// The data is on the server already: all that is left to do is to say so.
-			ThrowIfSourceChanged();
+			verifySource();
 
 			if (options.Permissions is not null || modified is not null)
 				await ApplyAttributesAsync(target, options.Permissions, modified, cancellationToken).ConfigureAwait(false);
 		}
 		else
 		{
-			await UploadThroughTemporaryFileAsync(data, target, existing is not null, options.Permissions ?? existing?.Entry.Mode, modified, options.ExpectedRemoteVersion, ThrowIfSourceChanged, report, cancellationToken).ConfigureAwait(false);
+			await UploadThroughTemporaryFileAsync(data, target, existing is not null, options.Permissions ?? existing?.Entry.Mode, modified, options.ExpectedRemoteVersion, verifySource, report, cancellationToken).ConfigureAwait(false);
 		}
 
 		if (BeforeReadBack is { } beforeReadBack)

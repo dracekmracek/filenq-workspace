@@ -28,6 +28,18 @@ public sealed class SshdFixtureOptions
 	public bool EnableSftp { get; init; }
 
 	/// <summary>
+	/// The folder that the SFTP subsystem starts in (<c>internal-sftp -d</c>): an absolute path without blanks. <see langword="null"/> keeps the home folder of the account that runs
+	/// the server, which no test may write in; a test that works with the start folder of a session sets this to a <see cref="TempDirectory"/>.
+	/// </summary>
+	public string? SftpStartDirectory { get; init; }
+
+	/// <summary>
+	/// A second <c>authorized_keys</c> file that the server reads next to its own: an absolute path without blanks. It is where a test lets a key be installed on the server with the
+	/// library. The server reads the files at every authentication, so a key that gets into this one works from the next connection on, and a file that is not there yet is no error.
+	/// </summary>
+	public string? ExtraAuthorizedKeysFile { get; init; }
+
+	/// <summary>
 	/// Replaces the server's default algorithm lists (<c>sshd_config</c> syntax, comma separated), to make a server that speaks only old
 	/// algorithms, like an appliance or an aging switch. <see langword="null"/> keeps the server default. A server whose build or crypto
 	/// policy lacks one of the algorithms cannot start; that is reported as a missing prerequisite, not as a test failure.
@@ -106,6 +118,10 @@ public sealed class SshdFixture : IAsyncDisposable
 	public static async Task<SshdFixture> StartAsync(SshdFixtureOptions? options = null)
 	{
 		options ??= new SshdFixtureOptions();
+
+		// Both go into a line of sshd_config, where a blank ends the word and a percent sign starts a token.
+		ThrowIfNotUsableInConfig(options.SftpStartDirectory, nameof(options.SftpStartDirectory));
+		ThrowIfNotUsableInConfig(options.ExtraAuthorizedKeysFile, nameof(options.ExtraAuthorizedKeysFile));
 
 		string sshd = ToolLocator.Sshd;
 		string sshKeygen = ToolLocator.SshKeygen;
@@ -370,7 +386,7 @@ public sealed class SshdFixture : IAsyncDisposable
 		config.AppendLine("ListenAddress 127.0.0.1");
 		config.AppendLine($"HostKey {hostKeyPath}");
 		config.AppendLine($"PidFile {directory.Combine("sshd.pid")}");
-		config.AppendLine($"AuthorizedKeysFile {authorizedKeysPath}");
+		config.AppendLine($"AuthorizedKeysFile {authorizedKeysPath}{(options.ExtraAuthorizedKeysFile is { } extra ? " " + extra : string.Empty)}");
 		config.AppendLine($"AllowUsers {Environment.UserName}");
 		config.AppendLine("PubkeyAuthentication yes");
 		config.AppendLine("PasswordAuthentication no");
@@ -394,7 +410,7 @@ public sealed class SshdFixture : IAsyncDisposable
 		config.AppendLine($"PermitOpen {permitOpen}");
 
 		if (options.EnableSftp)
-			config.AppendLine("Subsystem sftp internal-sftp");
+			config.AppendLine(options.SftpStartDirectory is { } start ? $"Subsystem sftp internal-sftp -d {start}" : "Subsystem sftp internal-sftp");
 
 		AppendIfSet(config, "KexAlgorithms", options.KexAlgorithms);
 		AppendIfSet(config, "Ciphers", options.Ciphers);
@@ -403,6 +419,15 @@ public sealed class SshdFixture : IAsyncDisposable
 		AppendIfSet(config, "PubkeyAcceptedAlgorithms", options.PubkeyAcceptedAlgorithms);
 
 		return config.ToString();
+	}
+
+	private static void ThrowIfNotUsableInConfig(string? path, string name)
+	{
+		if (path is null)
+			return;
+
+		if (!Path.IsPathRooted(path) || path.Any(static c => char.IsWhiteSpace(c) || c is '%' or '"' or '\'' or '\\'))
+			throw new ArgumentException("An absolute path without blanks, quotes and percent signs is needed: it is written into the configuration of the server.", name);
 	}
 
 	private static void AppendIfSet(StringBuilder config, string keyword, string? value)

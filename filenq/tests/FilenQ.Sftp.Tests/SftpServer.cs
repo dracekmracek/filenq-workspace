@@ -46,14 +46,15 @@ internal sealed class SftpServer : IAsyncDisposable
 	public ValueTask TrustHostKeyAsync(CancellationToken cancellationToken)
 		=> HostKeys.AddAsync(new TrustedHostKey(new HostEndpoint("127.0.0.1", Sshd.Port), Sshd.HostKey, DateTimeOffset.UtcNow), cancellationToken);
 
-	public SshConnectionOptions Connection(SshLegacyAlgorithms legacy = SshLegacyAlgorithms.None, ILogger? logger = null, TimeSpan? keepAlive = null, int? port = null)
+	/// <param name="privateKeyPath">The key to log in with; <see langword="null"/> for the client key that the server accepted from the start.</param>
+	public SshConnectionOptions Connection(SshLegacyAlgorithms legacy = SshLegacyAlgorithms.None, ILogger? logger = null, TimeSpan? keepAlive = null, int? port = null, string? privateKeyPath = null)
 	{
 		return new SshConnectionOptions
 		{
 			Host = "127.0.0.1",
 			Port = port ?? Sshd.Port,
 			UserName = Sshd.UserName,
-			Authentication = new PrivateKeyAuthentication(Sshd.AuthorizedClientKeyPath),
+			Authentication = new PrivateKeyAuthentication(privateKeyPath ?? Sshd.AuthorizedClientKeyPath),
 			HostKeys = HostKeys,
 			LegacyAlgorithms = legacy,
 			ConnectTimeout = TimeSpan.FromSeconds(10),

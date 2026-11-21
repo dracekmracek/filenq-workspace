@@ -52,4 +52,7 @@ internal static partial class SftpLog
 
 	[LoggerMessage(EventId = 214, Level = LogLevel.Information, Message = "Change of permissions on {Endpoint} finished: {Changed} changed, {Unchanged} as wanted already, {Skipped} left out, {Failed} failed.")]
 	public static partial void PermissionsChanged(ILogger logger, HostEndpoint endpoint, int changed, int unchanged, int skipped, int failed);
+
+	[LoggerMessage(EventId = 215, Level = LogLevel.Information, Message = "Installing a public key on {Endpoint} finished: {Outcome}.")]
+	public static partial void PublicKeyInstalled(ILogger logger, HostEndpoint endpoint, SftpKeyInstallOutcome outcome);
 }
