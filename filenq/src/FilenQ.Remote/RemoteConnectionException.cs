@@ -1,0 +1,76 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using FilenQ.Connections.HostKeys;
+using FilenQ.Connections.Ssh;
+
+namespace FilenQ.Remote;
+
+/// <summary>Why a connection to a profile's endpoint or to an address could not be made. What a person does about it differs for every one of them.</summary>
+public enum RemoteFailureReason
+{
+	/// <summary>What was asked for cannot be connected as it is: the endpoint does not belong to the profile, or there is no host, user name or key file to use.</summary>
+	InvalidProfile,
+
+	/// <summary>The endpoint uses something this version does not do yet: an SSH agent, keyboard-interactive login or a jump host. Nothing was tried and nothing was sent.</summary>
+	NotSupported,
+
+	/// <summary>The server is not known and the person did not trust its key.</summary>
+	HostKeyDeclined,
+
+	/// <summary>
+	/// The server presented another key than the one that is trusted for it. This may be an administrator who rebuilt the server, or somebody between the
+	/// client and the server, and the client cannot tell which. Nothing was sent. <see cref="RemoteConnectionException.HostKeyVerdict"/> holds both keys.
+	/// What the person may do is <see cref="RemoteConnector.ForgetHostKeyAsync"/> after the administrator confirmed the new fingerprint, and then connect again.
+	/// </summary>
+	HostKeyChanged,
+
+	/// <summary>The endpoint pins a fingerprint and the server presented another key.</summary>
+	HostKeyPinMismatch,
+
+	/// <summary>
+	/// The file of trusted host keys cannot be used (it is damaged, newer than this version, or in use by another process). Nothing is trusted without it,
+	/// so nothing was tried. The inner exception is a <see cref="HostKeyStoreException"/>.
+	/// </summary>
+	HostKeyStoreUnusable,
+
+	/// <summary>A saved password or passphrase could not be read from the secret store. The inner exception is a <see cref="FilenQ.Profiles.Secrets.SecretStoreException"/>.</summary>
+	SecretStoreFailed,
+
+	/// <summary>The server refused the credentials, or none was supplied after the allowed number of tries.</summary>
+	AuthenticationFailed,
+
+	/// <summary>The private key file is missing, unreadable or malformed, or the passphrase did not open it.</summary>
+	KeyLoadFailed,
+
+	/// <summary>The server could not be reached or the SSH handshake failed.</summary>
+	ConnectionFailed,
+
+	/// <summary>The connection or the handshake did not complete in time.</summary>
+	ConnectTimeout,
+
+	/// <summary>The server and the client share no algorithm; the server may need an old one that is switched off (see <see cref="SshConnectionOptions.LegacyAlgorithms"/>).</summary>
+	NoCommonAlgorithm,
+}
+
+/// <summary>
+/// A connection could not be made. The message is safe to show and to log: it never holds a password, a passphrase or key material, and the inner exception
+/// is the one the layer below threw. A person who cancels a question gets an <see cref="OperationCanceledException"/> instead, not this.
+/// </summary>
+public sealed class RemoteConnectionException : Exception
+{
+	public RemoteConnectionException(RemoteFailureReason reason, string message, HostEndpoint? endpoint = null, HostKeyVerdict? hostKeyVerdict = null, Exception? innerException = null)
+		: base(message, innerException)
+	{
+		Reason = reason;
+		Endpoint = endpoint;
+		HostKeyVerdict = hostKeyVerdict;
+	}
+
+	public RemoteFailureReason Reason { get; }
+
+	/// <summary>The host and port that were being connected, when they are known.</summary>
+	public HostEndpoint? Endpoint { get; }
+
+	/// <summary>For <see cref="RemoteFailureReason.HostKeyChanged"/>, <see cref="RemoteFailureReason.HostKeyPinMismatch"/> and <see cref="RemoteFailureReason.HostKeyDeclined"/>: the key that was presented and the keys that were trusted.</summary>
+	public HostKeyVerdict? HostKeyVerdict { get; }
+}

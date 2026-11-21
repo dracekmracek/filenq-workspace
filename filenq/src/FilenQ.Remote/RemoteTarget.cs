@@ -1,0 +1,75 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using System.Globalization;
+using FilenQ.Profiles;
+using FilenQ.Profiles.Endpoints;
+
+namespace FilenQ.Remote;
+
+/// <summary>
+/// One login to one server: an SSH endpoint of a saved profile, or an address that was typed. Two targets with the same <see cref="Key"/> are the same
+/// login, so they share their connection and what the person typed for it. The folder in an address is not part of the login.
+/// </summary>
+public sealed class RemoteTarget : IEquatable<RemoteTarget>
+{
+	private RemoteTarget(string key, string displayName, HostProfile? profile, SshEndpoint? endpoint, SftpUrl? url)
+	{
+		Key = key;
+		DisplayName = displayName;
+		Profile = profile;
+		ProfileEndpoint = endpoint;
+		Url = url;
+	}
+
+	/// <summary>What identifies the login; it contains no secret.</summary>
+	public string Key { get; }
+
+	/// <summary>A name for lists and messages: the profile's name, or the address without its folder.</summary>
+	public string DisplayName { get; }
+
+	internal HostProfile? Profile { get; }
+
+	internal SshEndpoint? ProfileEndpoint { get; }
+
+	internal SftpUrl? Url { get; }
+
+	/// <summary>The login that an SSH endpoint of a saved profile describes.</summary>
+	/// <exception cref="ArgumentException"><paramref name="endpoint"/> is not an endpoint of <paramref name="profile"/>.</exception>
+	public static RemoteTarget ForProfile(HostProfile profile, SshEndpoint endpoint)
+	{
+		ArgumentNullException.ThrowIfNull(profile);
+		ArgumentNullException.ThrowIfNull(endpoint);
+
+		if (!profile.Endpoints.Any(candidate => candidate.Id == endpoint.Id))
+			throw new ArgumentException("The endpoint does not belong to the profile.", nameof(endpoint));
+
+		// The address and the user belong to the key: a profile that was edited to point somewhere else is another login.
+		string host = (endpoint.Host ?? profile.Address).Trim().ToLowerInvariant();
+		string key = string.Create(CultureInfo.InvariantCulture, $"profile:{profile.Id:N}:{endpoint.Id:N}:{host}:{endpoint.Port}:{endpoint.UserName}");
+		string name = string.IsNullOrWhiteSpace(endpoint.Name) ? profile.Name : $"{profile.Name} ({endpoint.Name})";
+
+		return new RemoteTarget(key, name, profile, endpoint, url: null);
+	}
+
+	/// <summary>The login that an address describes. There is no profile, so the person is asked for the password (and for the user name when the address has none).</summary>
+	public static RemoteTarget ForUrl(SftpUrl url)
+	{
+		ArgumentNullException.ThrowIfNull(url);
+
+		string key = string.Create(CultureInfo.InvariantCulture, $"url:{url.UserName}@{url.Endpoint}");
+
+		return new RemoteTarget(key, url.WithPath(null).ToString(), profile: null, endpoint: null, url);
+	}
+
+	public bool Equals(RemoteTarget? other)
+		=> other is not null && string.Equals(Key, other.Key, StringComparison.Ordinal);
+
+	public override bool Equals(object? obj)
+		=> Equals(obj as RemoteTarget);
+
+	public override int GetHashCode()
+		=> StringComparer.Ordinal.GetHashCode(Key);
+
+	public override string ToString()
+		=> DisplayName;
+}

@@ -1,0 +1,26 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Measurement tool, not a test: what do connecting, listing a big folder, one large file and many small files cost through FilenQ.Sftp?
+		It starts a throwaway OpenSSH server with throwaway keys on loopback (like the integration tests; sshd and ssh-keygen must be installed),
+		runs the phases and prints what happened. Loopback shows the client's own cost and flaws and none of a network's, so a number here is a
+		floor for what a real link allows and says nothing about latency. The tool never fails because of a number, so it cannot be used to turn
+		a limitation green. OpenSSH's own sftp times the same large file as a reference unless the option skip-cli is given. Nothing here touches a real host.
+
+		    dotnet build filenq/FilenQ.slnx -c Release
+		    dotnet filenq/spikes/FilenQ.Sftp.Throughput/bin/Release/net10.0/FilenQ.Sftp.Throughput.dll -h
+	-->
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<RootNamespace>FilenQ.Sftp.Throughput</RootNamespace>
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\FilenQ.Sftp\FilenQ.Sftp.csproj" />
+		<ProjectReference Include="..\..\tests\FilenQ.TestSupport\FilenQ.TestSupport.csproj" />
+	</ItemGroup>
+
+</Project>

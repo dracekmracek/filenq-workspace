@@ -28,6 +28,9 @@ public sealed class ManagedProcess : IAsyncDisposable
 
 	public string FileName { get; private init; } = string.Empty;
 
+	public int Id
+		=> _process.Id;
+
 	public bool HasExited
 		=> _process.HasExited;
 
@@ -95,7 +98,8 @@ public sealed class ManagedProcess : IAsyncDisposable
 		IEnumerable<string> arguments,
 		TimeSpan timeout,
 		string? workingDirectory = null,
-		IReadOnlyDictionary<string, string>? environment = null)
+		IReadOnlyDictionary<string, string>? environment = null,
+		IReadOnlyCollection<int>? acceptedExitCodes = null)
 	{
 		await using ManagedProcess process = Start(fileName, arguments, workingDirectory, environment);
 
@@ -112,7 +116,9 @@ public sealed class ManagedProcess : IAsyncDisposable
 		// Output events can lag behind exit; this overload waits for the redirected streams to drain.
 		process._process.WaitForExit();
 
-		if (process.ExitCode is not 0)
+		IReadOnlyCollection<int> accepted = acceptedExitCodes ?? [0];
+
+		if (!accepted.Contains(process.ExitCode))
 			throw new InvalidOperationException($"'{Path.GetFileName(fileName)}' exited with code {process.ExitCode}. Output:{Environment.NewLine}{process.Output}");
 
 		return process.Output;

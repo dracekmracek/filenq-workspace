@@ -1,0 +1,666 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using FilenQ.Connections.HostKeys;
+using FilenQ.Connections.Ssh;
+using FilenQ.Profiles;
+using FilenQ.Profiles.Endpoints;
+using FilenQ.Profiles.Secrets;
+using FilenQ.Sftp;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace FilenQ.Remote;
+
+/// <summary>An open SFTP session and the folder to show first. The caller owns the session and disposes it.</summary>
+/// <param name="Session">The open session.</param>
+/// <param name="StartPath">The folder to show: the one that was asked for when it exists and is a folder, otherwise the folder the server starts in.</param>
+/// <param name="StartPathFellBack">True when a folder was asked for (by the profile or by the address) and cannot be shown; the user interface says so.</param>
+public sealed record RemoteSftpConnection(SftpSession Session, string StartPath, bool StartPathFellBack);
+
+/// <summary>
+/// Turns a profile's SSH endpoint, or an address that was typed, into an open SFTP session, and asks the person for what is missing on the way: a user
+/// name, a password, a key's passphrase, and whether to trust a server they have not connected to before. Everything the layers below decide stays
+/// decided here: a key that has changed is never put to the person as a question, a pinned fingerprint is never overruled, and nothing is sent to a
+/// server before its key is trusted.
+/// </summary>
+/// <remarks>
+/// A stored password or passphrase is read from the secret store when the connection needs it, never earlier, and is not kept. When the server refuses
+/// a password the person is asked again (up to <see cref="MaxPasswordAttempts"/> passwords in all, the stored one included). A question the person
+/// cancels ends the connection with an <see cref="OperationCanceledException"/>, not with an error.
+/// </remarks>
+public sealed class RemoteConnector
+{
+	/// <summary>How many passwords the server may refuse (the stored one counts) before the connection is given up.</summary>
+	public const int MaxPasswordAttempts = 3;
+
+	private static readonly (LegacySshAlgorithms From, SshLegacyAlgorithms To)[] LegacyMap =
+	[
+		(LegacySshAlgorithms.DiffieHellmanSha1, SshLegacyAlgorithms.DiffieHellmanSha1),
+		(LegacySshAlgorithms.CbcCiphers, SshLegacyAlgorithms.CbcCiphers),
+		(LegacySshAlgorithms.TripleDesCbc, SshLegacyAlgorithms.TripleDesCbc),
+		(LegacySshAlgorithms.HmacSha1, SshLegacyAlgorithms.HmacSha1),
+		(LegacySshAlgorithms.RsaSha1HostKey, SshLegacyAlgorithms.RsaSha1HostKey),
+	];
+
+	private readonly IHostKeyStore _hostKeys;
+	private readonly ISecretStore _secrets;
+	private readonly IRemoteInteraction _interaction;
+	private readonly ILogger _logger;
+	private readonly TimeProvider _time;
+
+	/// <param name="hostKeys">The keys the person trusts. A key becomes trusted only through <see cref="IRemoteInteraction.ConfirmHostKeyAsync"/>.</param>
+	/// <param name="secrets">Where the secrets that profiles refer to are kept.</param>
+	/// <param name="interaction">Asks the person.</param>
+	/// <param name="logger">Receives endpoints, user names, key fingerprints and failure reasons; never a password, a passphrase, a key or the path of a key file.</param>
+	/// <param name="timeProvider">The time a key is recorded as trusted; the system time unless a test says otherwise.</param>
+	public RemoteConnector(IHostKeyStore hostKeys, ISecretStore secrets, IRemoteInteraction interaction, ILogger? logger = null, TimeProvider? timeProvider = null)
+	{
+		ArgumentNullException.ThrowIfNull(hostKeys);
+		ArgumentNullException.ThrowIfNull(secrets);
+		ArgumentNullException.ThrowIfNull(interaction);
+
+		_hostKeys = hostKeys;
+		_secrets = secrets;
+		_interaction = interaction;
+		_logger = logger ?? NullLogger.Instance;
+		_time = timeProvider ?? TimeProvider.System;
+	}
+
+	/// <summary>Opens an SFTP session to an SSH endpoint of a profile.</summary>
+	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteFailureReason"/>.</exception>
+	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled, or the person canceled a question.</exception>
+	public async Task<RemoteSftpConnection> ConnectSftpAsync(HostProfile profile, SshEndpoint endpoint, SftpOptions? options = null, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(profile);
+		ArgumentNullException.ThrowIfNull(endpoint);
+		cancellationToken.ThrowIfCancellationRequested();
+
+		Plan plan = CreatePlan(profile, endpoint, withStartFolder: true);
+
+		return await ConnectAsync(plan, options, null, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Opens an SFTP session to an address that was typed. There is no profile, so the person is asked for the password (and for the user name when the
+	/// address names none); nothing is stored.
+	/// </summary>
+	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteFailureReason"/>.</exception>
+	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled, or the person canceled a question.</exception>
+	public async Task<RemoteSftpConnection> ConnectSftpAsync(SftpUrl url, SftpOptions? options = null, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(url);
+		cancellationToken.ThrowIfCancellationRequested();
+
+		Plan plan = CreatePlan(url, withStartFolder: true);
+
+		return await ConnectAsync(plan, options, null, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Opens a session for <see cref="RemoteSessions"/>: the same questions and the same rules as <see cref="ConnectSftpAsync(HostProfile, SshEndpoint, SftpOptions?, CancellationToken)"/>,
+	/// no start folder (the caller navigates itself), and the secrets that the person typed for an earlier connection of the same login are tried before the person is asked again.
+	/// </summary>
+	internal async Task<SftpSession> ConnectSessionAsync(RemoteTarget target, SftpOptions? options, RemoteCredentialCache credentials, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(target);
+		ArgumentNullException.ThrowIfNull(credentials);
+		cancellationToken.ThrowIfCancellationRequested();
+
+		Plan plan = target.Url is { } url
+			? CreatePlan(url, withStartFolder: false)
+			: CreatePlan(target.Profile!, target.ProfileEndpoint!, withStartFolder: false);
+
+		RemoteSftpConnection connection = await ConnectAsync(plan, options, credentials, cancellationToken).ConfigureAwait(false);
+
+		return connection.Session;
+	}
+
+	internal static Plan CreatePlan(HostProfile profile, SshEndpoint endpoint, bool withStartFolder)
+	{
+		if (!profile.Endpoints.Any(candidate => candidate.Id == endpoint.Id))
+			throw new RemoteConnectionException(RemoteFailureReason.InvalidProfile, "The endpoint does not belong to the profile.");
+
+		HostEndpoint address = CreateEndpoint(endpoint.Host ?? profile.Address, endpoint.Port);
+
+		if (endpoint.Authentication is SshAuthMethod.PrivateKey && string.IsNullOrWhiteSpace(endpoint.PrivateKeyPath))
+			throw new RemoteConnectionException(RemoteFailureReason.InvalidProfile, "The endpoint logs in with a private key but names no key file.", address);
+
+		return new Plan
+		{
+			ProfileName = profile.Name,
+			Address = address,
+			UserName = string.IsNullOrWhiteSpace(endpoint.UserName) ? null : endpoint.UserName,
+			Authentication = endpoint.Authentication,
+			Password = Usable(endpoint.Password),
+			PrivateKeyPath = endpoint.PrivateKeyPath,
+			KeyPassphrase = Usable(endpoint.KeyPassphrase),
+			Legacy = MapLegacyAlgorithms(endpoint.LegacyAlgorithms, address),
+			HostKeyPin = string.IsNullOrWhiteSpace(endpoint.HostKeyPin) ? null : endpoint.HostKeyPin,
+			StartFolder = withStartFolder && !string.IsNullOrWhiteSpace(endpoint.DefaultRemoteFolder) ? endpoint.DefaultRemoteFolder : null,
+			JumpHost = endpoint.JumpHost is { IsEmpty: false },
+		};
+	}
+
+	internal static Plan CreatePlan(SftpUrl url, bool withStartFolder)
+		=> new()
+		{
+			ProfileName = null,
+			Address = url.Endpoint,
+			UserName = url.UserName,
+			Authentication = SshAuthMethod.Password,
+			StartFolder = withStartFolder ? url.Path : null,
+		};
+
+	/// <summary>
+	/// Forgets the keys that are trusted for a server, so that the next connection asks again whether to trust what the server presents. This is the one
+	/// way to accept a server whose key has changed, and it is for the person to choose, after the administrator confirmed the new fingerprint.
+	/// </summary>
+	/// <returns>The number of keys that were forgotten.</returns>
+	public ValueTask<int> ForgetHostKeyAsync(HostEndpoint endpoint, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(endpoint);
+
+		return _hostKeys.RemoveHostAsync(endpoint, cancellationToken);
+	}
+
+	/// <summary>Test seam: runs when a connection was opened and before the folder to show is looked at, to make exactly that step fail or be canceled.</summary>
+	internal Func<SftpSession, Task>? AfterSessionOpened { get; set; }
+
+	/// <summary>The old algorithms of a profile as the connection knows them. A flag that this version does not know is an error, not something to leave out.</summary>
+	internal static SshLegacyAlgorithms MapLegacyAlgorithms(LegacySshAlgorithms flags, HostEndpoint? endpoint = null)
+	{
+		SshLegacyAlgorithms result = SshLegacyAlgorithms.None;
+
+		foreach ((LegacySshAlgorithms from, SshLegacyAlgorithms to) in LegacyMap)
+		{
+			if (flags.HasFlag(from))
+			{
+				result |= to;
+				flags &= ~from;
+			}
+		}
+
+		if (flags is not LegacySshAlgorithms.None)
+			throw new RemoteConnectionException(RemoteFailureReason.InvalidProfile, "The endpoint asks for an old SSH algorithm that this version does not know.", endpoint);
+
+		return result;
+	}
+
+	/// <summary>The path of a key file as the person wrote it: <c>~</c> is the user's folder and <c>%NAME%</c> is an environment variable.</summary>
+	internal static string ExpandKeyPath(string path, string userProfile)
+	{
+		string expanded = path.Trim();
+
+		if (expanded == "~")
+			expanded = userProfile;
+		else if (expanded.StartsWith("~/", StringComparison.Ordinal) || expanded.StartsWith("~\\", StringComparison.Ordinal))
+			expanded = Path.Combine(userProfile, expanded[2..]);
+
+		return Environment.ExpandEnvironmentVariables(expanded);
+	}
+
+	/// <summary>The folder to show, given the folder that was asked for and the one the server starts in. Pure.</summary>
+	internal static string ResolveRequestedFolder(string requested, string initialDirectory)
+	{
+		string folder = requested.Trim();
+
+		if (SftpPath.IsAbsolute(folder))
+			return SftpPath.Normalize(folder);
+
+		if (folder == "~")
+			return initialDirectory;
+
+		string relative = folder.StartsWith("~/", StringComparison.Ordinal) ? folder[2..] : folder;
+		string joined = initialDirectory.EndsWith('/') ? initialDirectory + relative : $"{initialDirectory}/{relative}";
+
+		return SftpPath.Normalize(joined);
+	}
+
+	private static SecretRef? Usable(SecretRef? reference)
+		=> reference is { IsEmpty: false } ? reference : null;
+
+	internal static HostEndpoint CreateEndpoint(string host, int port)
+	{
+		if (port is < 1 or > 65535 || !HostAddress.TryNormalize(host, out string? normalized, out _))
+			throw new RemoteConnectionException(RemoteFailureReason.InvalidProfile, "The address or the port of the endpoint is not valid.");
+
+		try
+		{
+			return new HostEndpoint(normalized, port);
+		}
+		catch (ArgumentException ex)
+		{
+			throw new RemoteConnectionException(RemoteFailureReason.InvalidProfile, "The address or the port of the endpoint is not valid.", innerException: ex);
+		}
+	}
+
+	private static RemoteConnectionException Failure(RemoteFailureReason reason, string message, HostEndpoint endpoint, Exception? inner = null)
+		=> new(reason, message, endpoint, innerException: inner);
+
+	internal static RemoteConnectionException Map(SshConnectionFailedException ex, HostEndpoint endpoint)
+	{
+		(RemoteFailureReason reason, string message) = ex.Reason switch
+		{
+			SshConnectionFailureReason.AuthenticationFailed => (RemoteFailureReason.AuthenticationFailed, $"The server {endpoint} refused the credentials."),
+			SshConnectionFailureReason.KeyLoadFailed => (RemoteFailureReason.KeyLoadFailed, "The private key could not be used."),
+			SshConnectionFailureReason.ConnectTimeout => (RemoteFailureReason.ConnectTimeout, $"Connecting to {endpoint} timed out."),
+			SshConnectionFailureReason.NoCommonAlgorithm => (RemoteFailureReason.NoCommonAlgorithm, $"{endpoint} and this client share no algorithm."),
+			_ => (RemoteFailureReason.ConnectionFailed, $"Could not connect to {endpoint}."),
+		};
+
+		return new RemoteConnectionException(reason, message, endpoint, innerException: ex);
+	}
+
+	private async Task<RemoteSftpConnection> ConnectAsync(Plan plan, SftpOptions? sftpOptions, RemoteCredentialCache? credentialCache, CancellationToken cancellationToken)
+	{
+		HostEndpoint endpoint = plan.Address;
+
+		if (plan.Authentication is SshAuthMethod.Agent)
+			throw Failure(RemoteFailureReason.NotSupported, "Logging in with an SSH agent is not supported by this version.", endpoint);
+
+		if (plan.Authentication is SshAuthMethod.KeyboardInteractive)
+			throw Failure(RemoteFailureReason.NotSupported, "Keyboard-interactive login is not supported by this version.", endpoint);
+
+		if (plan.JumpHost)
+			throw Failure(RemoteFailureReason.NotSupported, "Connecting through a jump host is not supported by this version.", endpoint);
+
+		RemoteLog.Connecting(_logger, endpoint);
+
+		// The server's identity first: nobody is asked for a user name or a password for a server they have not recognised.
+		await EnsureHostKeyIsDecidedAsync(plan, cancellationToken).ConfigureAwait(false);
+
+		string userName = plan.UserName ?? await AskUserNameAsync(plan, cancellationToken).ConfigureAwait(false);
+		Credentials credentials = new(this, plan, userName, credentialCache);
+
+		while (true)
+		{
+			cancellationToken.ThrowIfCancellationRequested();
+
+			SftpSession? session = null;
+
+			try
+			{
+				session = await SftpSession.ConnectAsync(credentials.CreateOptions(), sftpOptions, cancellationToken).ConfigureAwait(false);
+
+				if (AfterSessionOpened is { } afterOpened)
+					await afterOpened(session).ConfigureAwait(false);
+
+				credentials.Accepted();
+
+				RemoteSftpConnection connection = await ResolveStartAsync(session, plan, cancellationToken).ConfigureAwait(false);
+
+				// Ownership passes to the caller.
+				session = null;
+
+				return connection;
+			}
+			catch (SshHostKeyVerificationException ex)
+			{
+				throw HostKeyFailure(ex);
+			}
+			catch (SshConnectionFailedException ex) when (credentials.Canceled is not null)
+			{
+				RemoteLog.CredentialCanceled(_logger, endpoint, credentials.Canceled);
+
+				throw new OperationCanceledException($"The question for the {credentials.Canceled} was canceled.", ex);
+			}
+			catch (SshConnectionFailedException ex) when (ex.Reason is SshConnectionFailureReason.AuthenticationFailed && credentials.CanAskForPasswordAgain)
+			{
+				RemoteLog.PasswordRefused(_logger, endpoint, credentials.PasswordsTried);
+			}
+			catch (SshConnectionFailedException ex)
+			{
+				RemoteConnectionException mapped = Map(ex, endpoint);
+				RemoteLog.Failed(_logger, endpoint, mapped.Reason);
+
+				throw mapped;
+			}
+			catch (HostKeyStoreException ex)
+			{
+				throw LoggedFailure(RemoteFailureReason.HostKeyStoreUnusable, "The file of trusted host keys cannot be used, so no server can be trusted.", endpoint, ex);
+			}
+			catch (SecretStoreException ex)
+			{
+				throw LoggedFailure(RemoteFailureReason.SecretStoreFailed, "A saved password or passphrase could not be read.", endpoint, ex);
+			}
+			finally
+			{
+				// Only a session that was opened and then not handed over is left here (the start folder could not be looked at, or the call was canceled).
+				if (session is not null)
+					await session.DisposeAsync().ConfigureAwait(false);
+			}
+		}
+	}
+
+	private RemoteConnectionException LoggedFailure(RemoteFailureReason reason, string message, HostEndpoint endpoint, Exception? inner = null)
+	{
+		RemoteLog.Failed(_logger, endpoint, reason);
+
+		return Failure(reason, message, endpoint, inner);
+	}
+
+	private async Task<string> AskUserNameAsync(Plan plan, CancellationToken cancellationToken)
+	{
+		string? answer = await _interaction.RequestUserNameAsync(new UserNamePrompt(plan.Address, plan.ProfileName), cancellationToken).ConfigureAwait(false);
+
+		if (answer is null)
+		{
+			RemoteLog.CredentialCanceled(_logger, plan.Address, "user name");
+
+			throw new OperationCanceledException("The question for the user name was canceled.");
+		}
+
+		string trimmed = answer.Trim();
+
+		if (trimmed.Length == 0 || trimmed.AsSpan().ContainsAnyInRange('\0', '\u001F'))
+			throw Failure(RemoteFailureReason.InvalidProfile, "No usable user name was given.", plan.Address);
+
+		return trimmed;
+	}
+
+	/// <summary>
+	/// Settles the server's identity before anything else is asked: a pinned fingerprint decides on its own; a server with trusted keys is checked by the
+	/// connection itself; a server that is not known is asked for its key (nothing else is sent) and the person is asked whether to trust it.
+	/// </summary>
+	private async Task EnsureHostKeyIsDecidedAsync(Plan plan, CancellationToken cancellationToken)
+	{
+		HostEndpoint endpoint = plan.Address;
+
+		if (plan.HostKeyPin is not null)
+			return;
+
+		try
+		{
+			if ((await _hostKeys.GetKeysAsync(endpoint, cancellationToken).ConfigureAwait(false)).Count > 0)
+				return;
+
+			HostPublicKey key = await SshHostKeyProbe.FetchAsync(endpoint, plan.Legacy, logger: _logger, cancellationToken: cancellationToken).ConfigureAwait(false);
+
+			await AskAboutHostKeyAsync(plan, key, cancellationToken).ConfigureAwait(false);
+		}
+		catch (SshConnectionFailedException ex)
+		{
+			RemoteConnectionException mapped = Map(ex, endpoint);
+			RemoteLog.Failed(_logger, endpoint, mapped.Reason);
+
+			throw mapped;
+		}
+		catch (HostKeyStoreException ex)
+		{
+			throw LoggedFailure(RemoteFailureReason.HostKeyStoreUnusable, "The file of trusted host keys cannot be used, so no server can be trusted.", endpoint, ex);
+		}
+	}
+
+	private async Task AskAboutHostKeyAsync(Plan plan, HostPublicKey key, CancellationToken cancellationToken)
+	{
+		HostEndpoint endpoint = plan.Address;
+
+		if (!await _interaction.ConfirmHostKeyAsync(new HostKeyPrompt(endpoint, key, plan.ProfileName), cancellationToken).ConfigureAwait(false))
+		{
+			RemoteLog.HostKeyDeclined(_logger, endpoint, key.KeyType, key.FingerprintSha256);
+
+			throw new RemoteConnectionException(RemoteFailureReason.HostKeyDeclined, $"The key of {endpoint} was not trusted.", endpoint, new HostKeyVerdict(HostKeyTrust.UnknownHost, key, []));
+		}
+
+		try
+		{
+			await _hostKeys.AddAsync(new TrustedHostKey(endpoint, key, _time.GetUtcNow()), cancellationToken).ConfigureAwait(false);
+		}
+		catch (HostKeyConflictException conflict)
+		{
+			// Somebody trusted another key for this server since it was looked at: it is a changed key now.
+			HostKeyVerdict verdict = new(HostKeyTrust.KeyChanged, conflict.Offered, [conflict.Trusted]);
+			RemoteLog.HostKeyRefused(_logger, endpoint, verdict.Trust);
+
+			throw new RemoteConnectionException(RemoteFailureReason.HostKeyChanged, ChangedMessage(endpoint), endpoint, verdict, conflict);
+		}
+
+		RemoteLog.HostKeyTrusted(_logger, endpoint, key.KeyType, key.FingerprintSha256);
+	}
+
+	private RemoteConnectionException HostKeyFailure(SshHostKeyVerificationException failure)
+	{
+		HostEndpoint endpoint = failure.Endpoint;
+		HostKeyVerdict verdict = failure.Verdict;
+		RemoteLog.HostKeyRefused(_logger, endpoint, verdict.Trust);
+
+		return verdict.Trust switch
+		{
+			HostKeyTrust.KeyChanged => new RemoteConnectionException(RemoteFailureReason.HostKeyChanged, ChangedMessage(endpoint), endpoint, verdict, failure),
+			HostKeyTrust.PinMismatch => new RemoteConnectionException(
+				RemoteFailureReason.HostKeyPinMismatch,
+				$"The key of {endpoint} is not the one that the profile pins.",
+				endpoint,
+				verdict,
+				failure),
+
+			// Unknown again after the person trusted the key a moment ago: the store did not keep it.
+			_ => new RemoteConnectionException(
+				RemoteFailureReason.HostKeyStoreUnusable,
+				"The trusted key was not found again after it was saved, so the server cannot be trusted.",
+				endpoint,
+				verdict,
+				failure),
+		};
+	}
+
+	private static string ChangedMessage(HostEndpoint endpoint)
+		=> $"The key of {endpoint} has changed. The connection was refused and nothing was sent.";
+
+	/// <summary>Whether a failure of looking at the start folder only means that the folder cannot be shown (it is not there, not allowed, not a folder, or no path a server could take), so that the session is fine.</summary>
+	internal static bool IsFolderProblem(Exception failure)
+		=> failure is ArgumentException or SftpOperationException { Reason: SftpFailureReason.NotFound or SftpFailureReason.PermissionDenied or SftpFailureReason.NotADirectory or SftpFailureReason.Failure or SftpFailureReason.Unsupported };
+
+	/// <summary>The reason to report when the connection was lost, or the server stopped answering, while the start folder was looked at.</summary>
+	internal static RemoteFailureReason LostConnectionReason(SftpFailureReason reason)
+		=> reason is SftpFailureReason.OperationTimedOut ? RemoteFailureReason.ConnectTimeout : RemoteFailureReason.ConnectionFailed;
+
+	private async Task<RemoteSftpConnection> ResolveStartAsync(SftpSession session, Plan plan, CancellationToken cancellationToken)
+	{
+		string initial = session.InitialDirectory;
+
+		if (plan.StartFolder is not { } requested)
+			return new RemoteSftpConnection(session, initial, StartPathFellBack: false);
+
+		string folder = ResolveRequestedFolder(requested, initial);
+
+		try
+		{
+			SftpEntry entry = await session.StatAsync(folder, cancellationToken).ConfigureAwait(false);
+
+			if (entry.Kind is SftpEntryKind.Directory)
+				return new RemoteSftpConnection(session, folder, StartPathFellBack: false);
+		}
+		catch (Exception ex) when (IsFolderProblem(ex))
+		{
+			// The folder cannot be shown (it is not there, not allowed, or no path a server could take); the session itself is fine.
+		}
+		catch (SftpOperationException ex)
+		{
+			throw LoggedFailure(LostConnectionReason(ex.Reason), $"The connection to {plan.Address} was lost.", plan.Address, ex);
+		}
+
+		RemoteLog.StartFolderFellBack(_logger, plan.Address);
+
+		return new RemoteSftpConnection(session, initial, StartPathFellBack: true);
+	}
+
+	internal sealed class Plan
+	{
+		public string? ProfileName { get; init; }
+
+		public required HostEndpoint Address { get; init; }
+
+		public string? UserName { get; init; }
+
+		public required SshAuthMethod Authentication { get; init; }
+
+		public SecretRef? Password { get; init; }
+
+		public string? PrivateKeyPath { get; init; }
+
+		public SecretRef? KeyPassphrase { get; init; }
+
+		public SshLegacyAlgorithms Legacy { get; init; }
+
+		public string? HostKeyPin { get; init; }
+
+		public string? StartFolder { get; init; }
+
+		public bool JumpHost { get; init; }
+	}
+
+	/// <summary>The answers one connection has collected so far, and the state of the questions: what was tried, and what the person canceled.</summary>
+	internal sealed class Credentials(RemoteConnector owner, Plan plan, string userName, RemoteCredentialCache? cache)
+	{
+		private string? _lastPassword;
+		private PasswordSource _lastPasswordSource;
+		private string? _typedPassphrase;
+		private string? _lastPassphrase;
+		private PasswordSource _lastPassphraseSource;
+
+		public int PasswordsTried { get; private set; }
+
+		/// <summary>What the person declined to give ("password" or "key passphrase"), or <see langword="null"/>.</summary>
+		public string? Canceled { get; private set; }
+
+		public bool CanAskForPasswordAgain
+			=> plan.Authentication is SshAuthMethod.Password && PasswordsTried < MaxPasswordAttempts;
+
+		public SshConnectionOptions CreateOptions()
+		{
+			SshAuthentication authentication = plan.Authentication is SshAuthMethod.PrivateKey
+				? new PrivateKeyAuthentication(
+					ExpandKeyPath(plan.PrivateKeyPath!, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+					GetStoredPassphraseAsync,
+					RequestPassphraseAsync)
+				: new PasswordAuthentication(GetPasswordAsync);
+
+			return new SshConnectionOptions
+			{
+				Host = plan.Address.Host,
+				Port = plan.Address.Port,
+				UserName = userName,
+				Authentication = authentication,
+				HostKeys = owner._hostKeys,
+				PinnedHostKeyFingerprints = plan.HostKeyPin is { } pin ? [pin] : null,
+				LegacyAlgorithms = plan.Legacy,
+				Logger = owner._logger,
+			};
+		}
+
+		internal async ValueTask<string?> GetPasswordAsync(CancellationToken cancellationToken)
+		{
+			bool refusedBefore = PasswordsTried > 0;
+
+			if (refusedBefore)
+			{
+				// What the server just refused is not remembered any longer, wherever it came from.
+				if (_lastPasswordSource is PasswordSource.Remembered && _lastPassword is not null)
+					cache?.ForgetPassword(_lastPassword);
+			}
+			else
+			{
+				// What the person typed for an earlier connection of this login first, then the saved password.
+				if (cache?.Password is { } remembered)
+				{
+					PasswordsTried++;
+					_lastPassword = remembered;
+					_lastPasswordSource = PasswordSource.Remembered;
+
+					return remembered;
+				}
+
+				if (plan.Password is { } reference)
+				{
+					string? stored = await owner._secrets.GetAsync(reference, cancellationToken).ConfigureAwait(false);
+
+					if (stored is not null)
+					{
+						PasswordsTried++;
+						_lastPassword = stored;
+						_lastPasswordSource = PasswordSource.Saved;
+
+						return stored;
+					}
+				}
+			}
+
+			string? typed = await owner._interaction.RequestPasswordAsync(new PasswordPrompt(plan.Address, userName, plan.ProfileName, refusedBefore), cancellationToken).ConfigureAwait(false);
+
+			if (typed is null)
+			{
+				Canceled = "password";
+
+				return null;
+			}
+
+			PasswordsTried++;
+			_lastPassword = typed;
+			_lastPasswordSource = PasswordSource.Typed;
+
+			return typed;
+		}
+
+		internal async ValueTask<string?> GetStoredPassphraseAsync(CancellationToken cancellationToken)
+		{
+			if (cache?.KeyPassphrase is { } remembered)
+			{
+				_lastPassphrase = remembered;
+				_lastPassphraseSource = PasswordSource.Remembered;
+
+				return remembered;
+			}
+
+			if (plan.KeyPassphrase is not { } reference)
+				return null;
+
+			string? stored = await owner._secrets.GetAsync(reference, cancellationToken).ConfigureAwait(false);
+			_lastPassphrase = stored;
+			_lastPassphraseSource = PasswordSource.Saved;
+
+			return stored;
+		}
+
+		internal async ValueTask<string?> RequestPassphraseAsync(bool previousWasRefused, CancellationToken cancellationToken)
+		{
+			if (previousWasRefused && _lastPassphraseSource is PasswordSource.Remembered && _lastPassphrase is not null)
+				cache?.ForgetPassphrase(_lastPassphrase);
+
+			string keyFileName = Path.GetFileName(plan.PrivateKeyPath!.Trim());
+			string? typed = await owner._interaction.RequestKeyPassphraseAsync(new PassphrasePrompt(plan.Address, keyFileName, plan.ProfileName, previousWasRefused), cancellationToken).ConfigureAwait(false);
+
+			if (typed is null)
+			{
+				Canceled = "key passphrase";
+
+				return null;
+			}
+
+			_typedPassphrase = typed;
+
+			return typed;
+		}
+
+		/// <summary>The server accepted the credentials of this connection: what the person typed is kept for the next connection of the login.</summary>
+		internal void Accepted()
+		{
+			if (cache is null)
+				return;
+
+			if (_lastPasswordSource is PasswordSource.Typed && _lastPassword is not null)
+				cache.RememberPassword(_lastPassword);
+
+			if (_typedPassphrase is not null)
+				cache.RememberPassphrase(_typedPassphrase);
+		}
+
+		private enum PasswordSource
+		{
+			None = 0,
+			Remembered,
+			Saved,
+			Typed,
+		}
+	}
+}

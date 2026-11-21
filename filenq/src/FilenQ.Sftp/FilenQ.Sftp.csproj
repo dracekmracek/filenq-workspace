@@ -1,0 +1,22 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.Sftp</RootNamespace>
+		<IsAotCompatible>true</IsAotCompatible>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\FilenQ.Connections\FilenQ.Connections.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="SSH.NET" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="FilenQ.Sftp.Tests" />
+	</ItemGroup>
+
+</Project>

@@ -1,0 +1,206 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using FilenQ.Profiles;
+using FilenQ.Profiles.Endpoints;
+
+namespace FilenQ.Remote.Tests;
+
+/// <summary>Which targets are the same login: the ones that share a connection and what the person typed for it, and no others.</summary>
+[TestClass]
+public sealed class RemoteTargetTests
+{
+	private static SshEndpoint Endpoint(string host = "server.example", int port = 22, string? user = "root", string? name = "main")
+		=> new()
+		{
+			Id = Guid.NewGuid(),
+			Name = name,
+			Host = host,
+			Port = port,
+			UserName = user,
+			Authentication = SshAuthMethod.Password,
+		};
+
+	private static HostProfile Profile(Guid? id = null, string name = "Production", params SshEndpoint[] endpoints)
+		=> new()
+		{
+			Id = id ?? Guid.NewGuid(),
+			Name = name,
+			Address = "server.example",
+			Endpoints = [.. endpoints],
+		};
+
+	// ---- Profiles ----
+
+	[TestMethod]
+	public void The_same_endpoint_of_the_same_profile_is_the_same_login()
+	{
+		SshEndpoint endpoint = Endpoint();
+		HostProfile profile = Profile(endpoints: endpoint);
+
+		RemoteTarget first = RemoteTarget.ForProfile(profile, endpoint);
+		RemoteTarget second = RemoteTarget.ForProfile(profile, endpoint);
+
+		Assert.AreEqual(first, second);
+		Assert.AreEqual(first.Key, second.Key);
+		Assert.AreEqual(first.GetHashCode(), second.GetHashCode());
+		Assert.IsTrue(first.Equals((object)second));
+		Assert.IsFalse(first.Equals(null));
+		Assert.IsFalse(first.Equals("text"));
+	}
+
+	[TestMethod]
+	public void Another_endpoint_of_the_profile_is_another_login()
+	{
+		SshEndpoint first = Endpoint();
+		SshEndpoint second = Endpoint();
+		HostProfile profile = Profile(endpoints: [first, second]);
+
+		Assert.AreNotEqual(RemoteTarget.ForProfile(profile, first), RemoteTarget.ForProfile(profile, second));
+	}
+
+	[TestMethod]
+	public void The_same_endpoint_of_another_profile_is_another_login()
+	{
+		SshEndpoint endpoint = Endpoint();
+
+		Assert.AreNotEqual(
+			RemoteTarget.ForProfile(Profile(endpoints: endpoint), endpoint),
+			RemoteTarget.ForProfile(Profile(endpoints: endpoint), endpoint));
+	}
+
+	[TestMethod]
+	public void An_endpoint_that_was_edited_to_point_elsewhere_is_another_login()
+	{
+		SshEndpoint before = Endpoint();
+		HostProfile profile = Profile(endpoints: before);
+		RemoteTarget original = RemoteTarget.ForProfile(profile, before);
+
+		foreach (SshEndpoint edited in new[] { before with { Host = "other.example" }, before with { Port = 2222 }, before with { UserName = "admin" } })
+		{
+			HostProfile editedProfile = profile with { Endpoints = [edited] };
+
+			Assert.AreNotEqual(original, RemoteTarget.ForProfile(editedProfile, edited), $"{edited.Host}:{edited.Port} {edited.UserName}");
+		}
+	}
+
+	[TestMethod]
+	public void The_name_of_the_host_is_compared_without_regard_to_case_and_spaces()
+	{
+		SshEndpoint endpoint = Endpoint(host: "Server.Example");
+		HostProfile profile = Profile(endpoints: endpoint);
+		SshEndpoint shouted = endpoint with { Host = "  SERVER.EXAMPLE " };
+
+		Assert.AreEqual(RemoteTarget.ForProfile(profile, endpoint), RemoteTarget.ForProfile(profile with { Endpoints = [shouted] }, shouted));
+	}
+
+	[TestMethod]
+	public void An_endpoint_without_a_host_uses_the_address_of_the_profile()
+	{
+		SshEndpoint withHost = Endpoint(host: "server.example");
+		SshEndpoint withoutHost = withHost with { Host = null };
+		HostProfile profile = Profile(endpoints: withHost);
+
+		Assert.AreEqual(RemoteTarget.ForProfile(profile, withHost), RemoteTarget.ForProfile(profile with { Endpoints = [withoutHost] }, withoutHost));
+	}
+
+	[TestMethod]
+	public void The_name_is_the_name_of_the_profile_and_of_the_endpoint_when_it_has_one()
+	{
+		SshEndpoint named = Endpoint(name: "backup");
+		SshEndpoint unnamed = Endpoint(name: null);
+		SshEndpoint blank = Endpoint(name: "  ");
+		HostProfile profile = Profile(name: "Production", endpoints: [named, unnamed, blank]);
+
+		Assert.AreEqual("Production (backup)", RemoteTarget.ForProfile(profile, named).DisplayName);
+		Assert.AreEqual("Production", RemoteTarget.ForProfile(profile, unnamed).DisplayName);
+		Assert.AreEqual("Production", RemoteTarget.ForProfile(profile, blank).DisplayName);
+		Assert.AreEqual("Production (backup)", RemoteTarget.ForProfile(profile, named).ToString());
+	}
+
+	[TestMethod]
+	public void An_endpoint_that_is_not_the_profiles_is_refused()
+	{
+		HostProfile profile = Profile(endpoints: Endpoint());
+
+		ArgumentException failure = Assert.Throws<ArgumentException>(() => RemoteTarget.ForProfile(profile, Endpoint()));
+
+		Assert.AreEqual("endpoint", failure.ParamName);
+	}
+
+	[TestMethod]
+	public void Arguments_are_checked()
+	{
+		SshEndpoint endpoint = Endpoint();
+
+		Assert.Throws<ArgumentNullException>(() => RemoteTarget.ForProfile(null!, endpoint));
+		Assert.Throws<ArgumentNullException>(() => RemoteTarget.ForProfile(Profile(endpoints: endpoint), null!));
+		Assert.Throws<ArgumentNullException>(() => RemoteTarget.ForUrl(null!));
+	}
+
+	// ---- Addresses ----
+
+	[TestMethod]
+	public void The_folder_in_an_address_is_not_part_of_the_login()
+	{
+		RemoteTarget home = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "root"));
+		RemoteTarget deep = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "root", "/var/www/site"));
+
+		Assert.AreEqual(home, deep);
+	}
+
+	[TestMethod]
+	public void Another_user_port_or_host_in_an_address_is_another_login()
+	{
+		RemoteTarget baseline = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "root"));
+
+		Assert.AreNotEqual(baseline, RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "admin")));
+		Assert.AreNotEqual(baseline, RemoteTarget.ForUrl(SftpUrl.Create("server.example", 2222, "root")));
+		Assert.AreNotEqual(baseline, RemoteTarget.ForUrl(SftpUrl.Create("other.example", 22, "root")));
+	}
+
+	[TestMethod]
+	public void User_names_are_compared_as_written_because_a_server_tells_Root_from_root()
+	{
+		RemoteTarget lower = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "root"));
+		RemoteTarget upper = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "Root"));
+
+		Assert.AreNotEqual(lower, upper);
+		Assert.AreNotEqual(lower.Key, upper.Key);
+		Assert.IsFalse(lower.Equals((object)upper));
+	}
+
+	[TestMethod]
+	public void An_address_without_a_user_is_not_the_login_of_the_same_address_with_one()
+	{
+		Assert.AreNotEqual(
+			RemoteTarget.ForUrl(SftpUrl.Create("server.example")),
+			RemoteTarget.ForUrl(SftpUrl.Create("server.example", userName: "root")));
+	}
+
+	[TestMethod]
+	public void Addresses_that_name_the_same_server_in_another_spelling_are_the_same_login()
+	{
+		Assert.AreEqual(
+			RemoteTarget.ForUrl(SftpUrl.Parse("sftp://root@Server.Example/")),
+			RemoteTarget.ForUrl(SftpUrl.Parse("sftp://root@server.example:22/srv")));
+	}
+
+	[TestMethod]
+	public void The_name_of_an_address_is_the_address_without_its_folder()
+	{
+		RemoteTarget target = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 2222, "root", "/var/www"));
+
+		Assert.AreEqual(SftpUrl.Create("server.example", 2222, "root").ToString(), target.DisplayName);
+		Assert.DoesNotContain("www", target.DisplayName, StringComparison.Ordinal);
+		Assert.AreEqual(target.DisplayName, target.ToString());
+	}
+
+	[TestMethod]
+	public void A_profile_and_an_address_are_never_the_same_login()
+	{
+		SshEndpoint endpoint = Endpoint();
+		HostProfile profile = Profile(endpoints: endpoint);
+
+		Assert.AreNotEqual(RemoteTarget.ForProfile(profile, endpoint), RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "root")));
+	}
+}

@@ -1,0 +1,14 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.Sftp.Tests</RootNamespace>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\FilenQ.Sftp\FilenQ.Sftp.csproj" />
+		<ProjectReference Include="..\..\src\FilenQ.Connections\FilenQ.Connections.csproj" />
+		<ProjectReference Include="..\FilenQ.TestSupport\FilenQ.TestSupport.csproj" />
+	</ItemGroup>
+
+</Project>

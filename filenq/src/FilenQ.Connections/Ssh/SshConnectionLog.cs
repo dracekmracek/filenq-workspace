@@ -33,4 +33,10 @@ internal static partial class SshConnectionLog
 
 	[LoggerMessage(EventId = 105, Level = LogLevel.Warning, Message = "The connection to SSH server {Endpoint} uses algorithms that were enabled as legacy for this host: {Algorithms}.")]
 	public static partial void LegacyAlgorithmsInUse(ILogger logger, HostEndpoint endpoint, string algorithms);
+
+	[LoggerMessage(EventId = 106, Level = LogLevel.Information, Message = "Reading the host key of SSH server {Endpoint}.")]
+	public static partial void ProbingHostKey(ILogger logger, HostEndpoint endpoint);
+
+	[LoggerMessage(EventId = 107, Level = LogLevel.Information, Message = "SSH server {Endpoint} presented the host key {KeyType} {Fingerprint}.")]
+	public static partial void HostKeyRead(ILogger logger, HostEndpoint endpoint, string keyType, string fingerprint);
 }

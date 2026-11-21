@@ -199,7 +199,7 @@ internal static class SshConnector
 			SshConnectionLog.LegacyAlgorithmsInUse(logger, endpoint, string.Join(", ", legacy));
 	}
 
-	private static SshConnectionFailedException ClassifyConnectFailure(Exception exception, HostEndpoint endpoint, string userName, HostKeyVerdict? verdict, ILogger logger)
+	internal static SshConnectionFailedException ClassifyConnectFailure(Exception exception, HostEndpoint endpoint, string userName, HostKeyVerdict? verdict, ILogger logger)
 	{
 		SshConnectionFailedException result = exception switch
 		{
@@ -218,7 +218,7 @@ internal static class SshConnector
 		return result;
 	}
 
-	private static void ObserveAbandoned(Task task)
+	internal static void ObserveAbandoned(Task task)
 	{
 		// The handshake is abandoned when the caller cancels; make sure its eventual failure is observed.
 		_ = task.ContinueWith(

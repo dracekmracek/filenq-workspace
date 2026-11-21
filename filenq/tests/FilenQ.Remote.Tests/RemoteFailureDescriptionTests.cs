@@ -1,0 +1,183 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using FilenQ.Connections.HostKeys;
+using FilenQ.Sftp;
+
+namespace FilenQ.Remote.Tests;
+
+/// <summary>What a person is told when a remote folder cannot be shown. Pure logic: no server, no clock.</summary>
+[TestClass]
+public sealed class RemoteFailureDescriptionTests
+{
+	private static readonly HostEndpoint Server = new("files.example.test", 2222);
+
+	[TestMethod]
+	public void Every_reason_of_a_connection_failure_is_told_with_its_own_words_and_the_message_of_the_failure()
+	{
+		const string message = "The details of this failure.";
+		Dictionary<string, RemoteFailureReason> titles = [];
+
+		foreach (RemoteFailureReason reason in Enum.GetValues<RemoteFailureReason>())
+		{
+			RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(reason, message, Server));
+
+			Assert.IsFalse(string.IsNullOrWhiteSpace(description.Title), $"{reason} has a title");
+			StringAssert.StartsWith(description.Message, message, $"{reason} tells what the failure says");
+			Assert.IsTrue(titles.TryAdd(description.Title, reason), $"{reason} has the title of {(titles.TryGetValue(description.Title, out RemoteFailureReason other) ? other : reason)}");
+		}
+	}
+
+	[TestMethod]
+	public void A_file_that_cannot_be_fetched_or_saved_is_told_in_the_words_of_a_file_with_the_message_of_the_failure()
+	{
+		const string message = "The details of this failure.";
+
+		foreach (SftpFailureReason reason in Enum.GetValues<SftpFailureReason>())
+		{
+			RemoteFailureDescription description = RemoteFailureDescription.DescribeFile(new SftpOperationException(reason, message, "/srv/a.txt"));
+
+			Assert.IsFalse(string.IsNullOrWhiteSpace(description.Title), $"{reason} has a title");
+			Assert.AreEqual(message, description.Message, $"{reason} tells what the failure says");
+			Assert.IsFalse(description.Title.Contains("folder", StringComparison.OrdinalIgnoreCase), $"{reason} speaks of a file, not of a folder");
+		}
+
+		Assert.AreEqual("The file was not found", RemoteFailureDescription.DescribeFile(new SftpOperationException(SftpFailureReason.NotFound, message)).Title);
+		Assert.AreEqual("Access denied", RemoteFailureDescription.DescribeFile(new SftpOperationException(SftpFailureReason.PermissionDenied, message)).Title);
+		Assert.AreEqual("The file changed on the server", RemoteFailureDescription.DescribeFile(new SftpOperationException(SftpFailureReason.Conflict, message)).Title);
+		Assert.AreEqual("The connection was lost", RemoteFailureDescription.DescribeFile(new SftpOperationException(SftpFailureReason.ConnectionLost, message)).Title);
+	}
+
+	[TestMethod]
+	public void The_reasons_why_a_file_was_not_opened_for_editing_are_told_apart()
+	{
+		const string message = "The details of this failure.";
+		HashSet<string> titles = [];
+
+		foreach (RemoteEditFailure reason in Enum.GetValues<RemoteEditFailure>())
+		{
+			RemoteFailureDescription description = RemoteFailureDescription.DescribeFile(new RemoteEditException(reason, message));
+
+			Assert.AreEqual(message, description.Message, $"{reason} tells what the failure says");
+			Assert.IsTrue(titles.Add(description.Title), $"{reason} has a title of its own");
+		}
+	}
+
+	[TestMethod]
+	public void A_file_that_cannot_be_reached_is_told_like_a_folder_that_cannot_be_reached()
+	{
+		RemoteConnectionException failure = new(RemoteFailureReason.AuthenticationFailed, "The server refused the login.", Server);
+
+		Assert.AreEqual(RemoteFailureDescription.Describe(failure), RemoteFailureDescription.DescribeFile(failure));
+	}
+
+	[TestMethod]
+	public void A_failure_that_is_not_the_remote_layers_own_is_not_explained_with_its_own_words_for_a_file_either()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.DescribeFile(new InvalidOperationException("secret internal state /home/user/.ssh/id_ed25519"));
+
+		Assert.IsFalse(description.Message.Contains("secret", StringComparison.Ordinal));
+		Assert.IsFalse(description.Message.Contains("id_ed25519", StringComparison.Ordinal));
+		Assert.IsFalse(string.IsNullOrWhiteSpace(description.Title));
+		Assert.Throws<ArgumentNullException>(() => RemoteFailureDescription.DescribeFile(null!));
+	}
+
+	[TestMethod]
+	public void A_server_that_changed_its_key_can_have_its_old_key_forgotten_and_the_person_is_warned_first()
+	{
+		HostKeyVerdict verdict = new(HostKeyTrust.KeyChanged, TestKeys.Key(1), [TestKeys.Key(2)]);
+		RemoteConnectionException failure = new(RemoteFailureReason.HostKeyChanged, "The key of the server has changed.", Server, verdict);
+
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(failure);
+
+		Assert.IsTrue(description.CanForgetHostKey);
+		Assert.AreEqual(Server, description.Endpoint);
+		Assert.AreSame(verdict, description.KeyVerdict);
+		StringAssert.Contains(description.Message, "fingerprint", "it says what to do before the new key is trusted");
+	}
+
+	[TestMethod]
+	public void A_key_that_is_not_the_pinned_one_is_shown_but_forgetting_the_stored_key_does_not_help()
+	{
+		HostKeyVerdict verdict = new(HostKeyTrust.PinMismatch, TestKeys.Key(1), []);
+
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteFailureReason.HostKeyPinMismatch, "Not the pinned key.", Server, verdict));
+
+		Assert.IsFalse(description.CanForgetHostKey, "the pin is in the profile, not in the list of trusted keys");
+		Assert.AreEqual(Server, description.Endpoint);
+		Assert.AreSame(verdict, description.KeyVerdict);
+	}
+
+	[TestMethod]
+	public void A_server_that_was_not_trusted_can_be_asked_about_again_by_opening_the_folder_again()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteFailureReason.HostKeyDeclined, "The key was not trusted.", Server));
+
+		Assert.IsFalse(description.CanForgetHostKey, "nothing is trusted, so there is nothing to forget");
+		StringAssert.Contains(description.Message, "again");
+	}
+
+	[TestMethod]
+	public void A_changed_key_without_a_known_server_cannot_be_forgotten()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteFailureReason.HostKeyChanged, "The key has changed."));
+
+		Assert.IsFalse(description.CanForgetHostKey, "there is no host to forget");
+		Assert.IsNull(description.Endpoint);
+	}
+
+	[TestMethod]
+	public void Failures_that_are_not_about_a_key_carry_no_key()
+	{
+		foreach (RemoteFailureReason reason in Enum.GetValues<RemoteFailureReason>().Where(reason => reason is not (RemoteFailureReason.HostKeyChanged or RemoteFailureReason.HostKeyPinMismatch or RemoteFailureReason.HostKeyDeclined)))
+		{
+			HostKeyVerdict verdict = new(HostKeyTrust.UnknownHost, TestKeys.Key(1), []);
+
+			RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(reason, "A failure.", Server, verdict));
+
+			Assert.IsNull(description.Endpoint, reason.ToString());
+			Assert.IsNull(description.KeyVerdict, reason.ToString());
+			Assert.IsFalse(description.CanForgetHostKey, reason.ToString());
+		}
+	}
+
+	[TestMethod]
+	public void Every_reason_of_an_operation_failure_is_told_with_the_message_of_the_failure()
+	{
+		foreach (SftpFailureReason reason in Enum.GetValues<SftpFailureReason>())
+		{
+			RemoteFailureDescription description = RemoteFailureDescription.Describe(new SftpOperationException(reason, "'/srv/x' is not there.", "/srv/x"));
+
+			Assert.IsFalse(string.IsNullOrWhiteSpace(description.Title), $"{reason} has a title");
+			Assert.AreEqual("'/srv/x' is not there.", description.Message, reason.ToString());
+			Assert.IsFalse(description.CanForgetHostKey, reason.ToString());
+		}
+	}
+
+	[TestMethod]
+	public void A_folder_that_is_missing_and_a_folder_that_is_refused_are_told_apart()
+	{
+		string missing = RemoteFailureDescription.Describe(new SftpOperationException(SftpFailureReason.NotFound, "Not there.")).Title;
+		string notADirectory = RemoteFailureDescription.Describe(new SftpOperationException(SftpFailureReason.NotADirectory, "A file.")).Title;
+		string refused = RemoteFailureDescription.Describe(new SftpOperationException(SftpFailureReason.PermissionDenied, "No.")).Title;
+		string lost = RemoteFailureDescription.Describe(new SftpOperationException(SftpFailureReason.ConnectionLost, "Gone.")).Title;
+
+		Assert.AreEqual(missing, notADirectory, "a path that leads to a file is not a folder that can be shown");
+		Assert.AreNotEqual(missing, refused);
+		Assert.AreNotEqual(refused, lost);
+		Assert.AreNotEqual(missing, lost);
+	}
+
+	[TestMethod]
+	public void A_failure_that_is_not_known_is_not_explained_with_its_own_words()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(new InvalidOperationException("internal state of /home/secret-user is odd"));
+
+		Assert.IsFalse(description.Message.Contains("secret-user", StringComparison.Ordinal), "the text of an unknown failure is not shown");
+		Assert.IsFalse(string.IsNullOrWhiteSpace(description.Title));
+		Assert.IsFalse(description.CanForgetHostKey);
+	}
+
+	[TestMethod]
+	public void Nothing_is_described_without_a_failure()
+		=> Assert.Throws<ArgumentNullException>(() => RemoteFailureDescription.Describe(null!));
+}

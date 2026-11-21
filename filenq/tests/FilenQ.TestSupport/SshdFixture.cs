@@ -238,6 +238,10 @@ public sealed class SshdFixture : IAsyncDisposable
 		}
 	}
 
+	private static readonly string[] LsofPaths = ["/usr/sbin/lsof", "/usr/bin/lsof"];
+
+	private bool _frozen;
+
 	/// <summary>Stops the server abruptly, as if the machine or network disappeared.</summary>
 	public Task KillServerAsync()
 	{
@@ -245,10 +249,108 @@ public sealed class SshdFixture : IAsyncDisposable
 		return _process.WaitForExitAsync(TimeSpan.FromSeconds(10));
 	}
 
+	/// <summary>
+	/// Freezes the processes that serve the open connections (SIGSTOP): the sockets stay open and nothing is ever answered, as on a network that
+	/// silently drops packets. <see cref="ResumeServerAsync"/> lets them go on. Linux and macOS only, like the fixture itself.
+	/// </summary>
+	/// <remarks>
+	/// The listening process itself is deliberately left running. It is a direct child of the test host, and the first version of this method stopped it as
+	/// well: the test host then stayed at 100 % CPU in the .NET runtime's child-process bookkeeping on macOS (sampled: a loop of waitid and wait4), and because
+	/// that bookkeeping holds the lock every new process start needs, the test could not even start the process that resumes the server. Stopping only the
+	/// grandchildren, which the test host does not wait for, avoids it.
+	/// </remarks>
+	public Task FreezeServerAsync()
+	{
+		_frozen = true;
+
+		return SignalConnectionProcessesAsync("-STOP", mustFindOne: true);
+	}
+
+	/// <summary>Lets the connections that <see cref="FreezeServerAsync"/> froze go on (SIGCONT). Nothing to resume is fine: a test calls this from a <c>finally</c>.</summary>
+	public Task ResumeServerAsync()
+		=> SignalConnectionProcessesAsync("-CONT", mustFindOne: false);
+
 	public async ValueTask DisposeAsync()
 	{
+		if (_frozen)
+		{
+			// A frozen process would not die of the polite signal.
+			try
+			{
+				await ResumeServerAsync().ConfigureAwait(false);
+			}
+			catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+			{
+				// The server may be gone already.
+			}
+		}
+
 		await _process.DisposeAsync().ConfigureAwait(false);
 		_directory.Dispose();
+	}
+
+	private async Task SignalConnectionProcessesAsync(string signal, bool mustFindOne)
+	{
+		List<string> descendants = await GetConnectionProcessIdsAsync().ConfigureAwait(false);
+
+		if (descendants.Count == 0)
+		{
+			if (mustFindOne)
+				throw new InvalidOperationException("The server has no connection to freeze.");
+
+			return;
+		}
+
+		// A process that ended in the meantime makes kill fail, which a resume does not mind.
+		await ManagedProcess.RunAsync("/bin/kill", [signal, .. descendants], TimeSpan.FromSeconds(10), acceptedExitCodes: mustFindOne ? null : [0, 1]).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// How many processes serve connections at the moment: zero when no client is connected. One connection takes several (OpenSSH splits it into a
+	/// privileged and an unprivileged part), so the number is for telling "none" from "some".
+	/// </summary>
+	public async Task<int> CountConnectionsAsync()
+		=> (await GetConnectionProcessIdsAsync().ConfigureAwait(false)).Count;
+
+	/// <summary>Every descendant of the listening process, but not the listening process itself: the processes that serve the open connections.</summary>
+	private async Task<List<string>> GetConnectionProcessIdsAsync()
+	{
+		List<string> parents = [_process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+		List<string> descendants = [];
+
+		for (int next = 0; next < parents.Count; next++)
+		{
+			// pgrep exits with 1 when nothing matches, which is not an error here.
+			string output = await ManagedProcess.RunAsync("/usr/bin/pgrep", ["-P", parents[next]], TimeSpan.FromSeconds(10), acceptedExitCodes: [0, 1]).ConfigureAwait(false);
+			string[] children = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+			parents.AddRange(children);
+			descendants.AddRange(children);
+		}
+
+		return descendants;
+	}
+
+	/// <summary>
+	/// The names of the files that the processes serving the open connections have open (what the SFTP server has open on behalf of a client), as
+	/// <c>lsof</c> reports them. <see langword="null"/> when <c>lsof</c> is not installed.
+	/// </summary>
+	public async Task<IReadOnlyList<string>?> GetOpenFilesOfConnectionsAsync()
+	{
+		string? lsof = LsofPaths.FirstOrDefault(File.Exists);
+
+		if (lsof is null)
+			return null;
+
+		List<string> processes = await GetConnectionProcessIdsAsync().ConfigureAwait(false);
+
+		if (processes.Count == 0)
+			return [];
+
+		// Exit code 1: some of the processes are gone or have nothing open.
+		string output = await ManagedProcess.RunAsync(lsof, ["-w", "-Fn", "-p", string.Join(',', processes)], TimeSpan.FromSeconds(30), acceptedExitCodes: [0, 1]).ConfigureAwait(false);
+
+		return [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(static line => line.StartsWith('n')).Select(static line => line[1..])];
 	}
 
 	private static Task<string> GenerateKeyAsync(string sshKeygen, string path, string passphrase, string comment, SshKeyType type)

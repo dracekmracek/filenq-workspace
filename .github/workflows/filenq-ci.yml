@@ -1,6 +1,6 @@
 # Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 #
-# Build and test of the FilenQ libraries under filenq/ (SSH tunnel, PostgreSQL session). They are not part of Files.slnx;
+# Build and test of the FilenQ libraries under filenq/ (SSH connector and tunnel, SFTP, PostgreSQL session). They are not part of Files.slnx;
 # the Windows application build is windows-build.yml.
 #
 #   linux    real OpenSSH sshd + real PostgreSQL, both unprivileged on loopback with throwaway keys. Every integration test
@@ -63,6 +63,8 @@ env:
   FILENQ_POSTGRESQL_TESTS: filenq/tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj
   FILENQ_PROFILES_TESTS: filenq/tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj
   FILENQ_SECRETS_TESTS: filenq/tests/FilenQ.Secrets.Windows.Tests/FilenQ.Secrets.Windows.Tests.csproj
+  FILENQ_SFTP_TESTS: filenq/tests/FilenQ.Sftp.Tests/FilenQ.Sftp.Tests.csproj
+  FILENQ_REMOTE_TESTS: filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj
   FILENQ_UPSTREAM_TESTS: filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj
 
 jobs:
@@ -92,13 +94,14 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends openssh-server postgresql-16 postgresql-client-16 clang zlib1g-dev
+          sudo apt-get install --yes --no-install-recommends openssh-server lsof postgresql-16 postgresql-client-16 clang zlib1g-dev
           # Debian's sshd looks for this directory when privilege separation is on. Creating it is harmless if it exists
           # and avoids "Missing privilege separation directory" where the packaging did not create it.
           sudo mkdir -p /run/sshd
           # The tests start their own unprivileged servers; record exactly which versions they run against.
-          dpkg-query --show --showformat='${Package} ${Version}\n' openssh-server postgresql-16 clang zlib1g-dev
+          dpkg-query --show --showformat='${Package} ${Version}\n' openssh-server lsof postgresql-16 clang zlib1g-dev
           ls /usr/lib/postgresql/*/bin/initdb /usr/sbin/sshd /usr/bin/ssh-keygen
+          command -v lsof
 
       - name: Setup .NET (version from global.json)
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
@@ -145,9 +148,27 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_SECRETS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Secrets.Windows.Tests.trx --results-directory "$RESULTS_DIR/secrets"
 
+      - name: Test - FilenQ.Sftp (real sshd - browsing, transfers, atomic upload, resume, symbolic links, permissions, connection loss, legacy algorithms)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project "$FILENQ_SFTP_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Sftp.Tests.trx --results-directory "$RESULTS_DIR/sftp"
+
+      - name: Test - FilenQ.Remote (real sshd - host-key questions, secrets, session registry, listing, naming)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project "$FILENQ_REMOTE_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Remote.Tests.trx --results-directory "$RESULTS_DIR/remote"
+
       - name: Gate - every test must have run, none may be skipped
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR" -Title 'FilenQ libraries on Linux' -FailOnNotExecuted
+
+      # Own directory and own strict gate: a skipped SFTP test would hide that the real sshd did not run.
+      - name: Gate - every SFTP test must have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/sftp" -Title 'FilenQ.Sftp on Linux' -FailOnNotExecuted
+
+      # Own directory and own strict gate, for the same reason: a skipped test would hide that the real sshd did not run.
+      - name: Gate - every remote layer test must have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/remote" -Title 'FilenQ.Remote on Linux' -FailOnNotExecuted
 
       - name: Gate - the profile store tests must all have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -223,6 +244,14 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_CONNECTIONS_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Connections.Tests.trx --results-directory $env:RESULTS_DIR
 
+      - name: Test - FilenQ.Sftp (server-free tests; tests that need sshd are not executed on Windows yet)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project $env:FILENQ_SFTP_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Sftp.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'sftp')
+
+      - name: Test - FilenQ.Remote (server-free tests; tests that need sshd are not executed on Windows yet)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project $env:FILENQ_REMOTE_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Remote.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'remote')
+
       - name: Test - FilenQ.UpstreamCharacterization (fake FTP servers; shows what the FTP library does with SChannel)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_UPSTREAM_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.UpstreamCharacterization.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'upstream')
@@ -268,6 +297,18 @@ jobs:
         run: |
           $explanation = 'The sshd and PostgreSQL integration fixtures have not been ported to Windows, so every test that needs a server is not executed here. This job shows that the code builds, that the server-free tests pass and that the NativeAOT publish has no analysis warnings on Windows. It does not show SSH or PostgreSQL behavior on Windows.'
           ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory $env:RESULTS_DIR -Title 'FilenQ.Connections on Windows' -NotExecutedExplanation $explanation
+
+      - name: Gate - the SFTP tests that ran must pass, and what was not executed is stated
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          $explanation = 'Every SFTP test that needs a server (listing, transfers, links, permissions, connection loss) is not executed here: the sshd fixture has not been ported to Windows. What runs is the logic that needs no server (paths, permission bits, versions, progress throttling, status mapping). It does not show SFTP behavior against any server on Windows.'
+          ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'sftp') -Title 'FilenQ.Sftp on Windows' -NotExecutedExplanation $explanation
+
+      - name: Gate - the remote layer tests that ran must pass, and what was not executed is stated
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          $explanation = 'Every remote layer test that needs a server (host-key questions, secrets, the session registry, listing, naming, connection loss) is not executed here: the sshd fixture has not been ported to Windows. What runs is the logic that needs no server (addresses, the choice of a saved host, error translation, failure memory, credential rules). It does not show the behavior of the layer against any server on Windows.'
+          ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'remote') -Title 'FilenQ.Remote on Windows' -NotExecutedExplanation $explanation
 
       - name: Gate - the upstream tripwires must all have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
