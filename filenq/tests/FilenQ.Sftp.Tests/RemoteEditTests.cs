@@ -35,10 +35,10 @@ public sealed class RemoteEditTests
 		Assert.IsNotEmpty(reports);
 		Assert.AreEqual(6, reports[^1].BytesTransferred);
 
-		// The working copy is inside the folder that was given, in a folder of its own, and nothing else is there (no part file, no copy).
+		// The working copy is inside the folder that was given, in a folder of its own, and nothing else is there but what the folder remembers it by (no part file, no copy).
 		string sessionFolder = Path.GetDirectoryName(edit.LocalPath)!;
 		Assert.AreEqual(work.Path, Path.GetDirectoryName(sessionFolder));
-		CollectionAssert.AreEqual(new[] { "notes.txt" }, LocalNames(sessionFolder));
+		CollectionAssert.AreEqual(new[] { ".filenq-edit.json", ".filenq-edit.lock", "notes.txt" }, LocalNames(sessionFolder));
 
 		if (!OperatingSystem.IsWindows())
 		{
@@ -98,7 +98,7 @@ public sealed class RemoteEditTests
 		Assert.IsNull(edit.LastError);
 		Assert.AreEqual(RemoteEditSaveOutcome.NothingToSave, await edit.SaveAsync(TestContext.CancellationToken), "and what was saved is not saved again");
 		CollectionAssert.AreEqual(new[] { "run.sh" }, LocalNames(server.Root), "no temporary file is left on the server");
-		CollectionAssert.AreEqual(new[] { "run.sh" }, LocalNames(Path.GetDirectoryName(edit.LocalPath)!), "and none in the working folder");
+		CollectionAssert.AreEqual(new[] { "run.sh" }, WorkingNames(Path.GetDirectoryName(edit.LocalPath)!), "and none in the working folder");
 	}
 
 	[TestMethod]
@@ -255,7 +255,7 @@ public sealed class RemoteEditTests
 		Assert.AreEqual("somebody else's change", await File.ReadAllTextAsync(edit.LocalPath, TestContext.CancellationToken));
 		Assert.AreEqual(RemoteEditState.Clean, edit.State);
 		Assert.AreEqual("somebody else's change", await File.ReadAllTextAsync(server.Path("doc.txt"), TestContext.CancellationToken), "the server was not touched");
-		CollectionAssert.AreEqual(new[] { "doc.txt" }, LocalNames(Path.GetDirectoryName(edit.LocalPath)!), "and the working folder has the one file");
+		CollectionAssert.AreEqual(new[] { "doc.txt" }, WorkingNames(Path.GetDirectoryName(edit.LocalPath)!), "and the working folder has the one file");
 
 		if (!OperatingSystem.IsWindows())
 			Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(edit.LocalPath), "the new working copy is as private as the first one");
@@ -289,7 +289,7 @@ public sealed class RemoteEditTests
 		Assert.AreEqual("my change", await File.ReadAllTextAsync(server.Path("doc (mine).txt"), TestContext.CancellationToken));
 		Assert.AreEqual("somebody else's change", await File.ReadAllTextAsync(server.Path("doc.txt"), TestContext.CancellationToken));
 		Assert.AreEqual(RemoteEditState.Conflict, edit.State, "the session is where it was");
-		CollectionAssert.AreEqual(new[] { "doc.txt" }, LocalNames(Path.GetDirectoryName(edit.LocalPath)!), "and the copy that was sent is gone from the working folder");
+		CollectionAssert.AreEqual(new[] { "doc.txt" }, WorkingNames(Path.GetDirectoryName(edit.LocalPath)!), "and the copy that was sent is gone from the working folder");
 
 		SftpOperationException refused = await Assert.ThrowsAsync<SftpOperationException>(() => edit.SaveCopyAsync(server.Remote("doc (mine).txt"), TestContext.CancellationToken));
 		Assert.AreEqual(SftpFailureReason.AlreadyExists, refused.Reason);
@@ -426,7 +426,7 @@ public sealed class RemoteEditTests
 		Assert.AreEqual(SftpFailureReason.NotFound, failure.Reason);
 		Assert.AreEqual(RemoteEditState.Conflict, edit.State);
 		Assert.AreEqual("my change", await File.ReadAllTextAsync(edit.LocalPath, TestContext.CancellationToken), "the changes were not dropped for nothing");
-		CollectionAssert.AreEqual(new[] { "doc.txt" }, LocalNames(Path.GetDirectoryName(edit.LocalPath)!), "and no download is left behind");
+		CollectionAssert.AreEqual(new[] { "doc.txt" }, WorkingNames(Path.GetDirectoryName(edit.LocalPath)!), "and no download is left behind");
 	}
 
 	[TestMethod]
@@ -549,7 +549,7 @@ public sealed class RemoteEditTests
 		Assert.AreEqual(RemoteEditSaveOutcome.Saved, await edit.SaveAsync(TestContext.CancellationToken));
 		Assert.IsNull(edit.LastError, "a save that works clears the error");
 		Assert.AreEqual("my change", await File.ReadAllTextAsync(server.Path("doc.txt"), TestContext.CancellationToken));
-		CollectionAssert.AreEqual(new[] { "doc.txt" }, LocalNames(Path.GetDirectoryName(edit.LocalPath)!), "no copy of the working file is left in the working folder");
+		CollectionAssert.AreEqual(new[] { "doc.txt" }, WorkingNames(Path.GetDirectoryName(edit.LocalPath)!), "no copy of the working file is left in the working folder");
 	}
 
 	[TestMethod]
@@ -576,7 +576,7 @@ public sealed class RemoteEditTests
 		Assert.AreEqual(RemoteEditState.Modified, edit.State);
 		Assert.AreEqual("original", await File.ReadAllTextAsync(server.Path("big.bin"), TestContext.CancellationToken), "the old file is as it was");
 		CollectionAssert.AreEqual(new[] { "big.bin" }, LocalNames(server.Root), "no temporary file is left on the server");
-		CollectionAssert.AreEqual(new[] { "big.bin" }, LocalNames(Path.GetDirectoryName(edit.LocalPath)!), "and the copy that was being sent is gone");
+		CollectionAssert.AreEqual(new[] { "big.bin" }, WorkingNames(Path.GetDirectoryName(edit.LocalPath)!), "and the copy that was being sent is gone");
 
 		// The next save works.
 		Assert.AreEqual(RemoteEditSaveOutcome.Saved, await edit.SaveAsync(TestContext.CancellationToken));
@@ -641,7 +641,7 @@ public sealed class RemoteEditTests
 			Assert.AreEqual(RemoteEditFailure.WorkingCopyKeepsChanging, failure.Reason);
 			Assert.AreEqual(RemoteEditState.Modified, edit.State, "it is known to differ from what the server has");
 			Assert.AreEqual("start", await File.ReadAllTextAsync(server.Path("growing.log"), TestContext.CancellationToken), "nothing was sent");
-			CollectionAssert.AreEqual(new[] { "growing.log" }, LocalNames(Path.GetDirectoryName(edit.LocalPath)!), "and no partial copy is left");
+			CollectionAssert.AreEqual(new[] { "growing.log" }, WorkingNames(Path.GetDirectoryName(edit.LocalPath)!), "and no partial copy is left");
 		}
 		finally
 		{
@@ -1078,7 +1078,7 @@ public sealed class RemoteEditTests
 		Assert.AreEqual(RemoteEditFailure.ChangedWhileDownloading, refused.Reason);
 		Assert.AreEqual(RemoteEditState.Conflict, edit.State);
 		Assert.AreEqual("mine", await File.ReadAllTextAsync(edit.LocalPath, TestContext.CancellationToken), "the working copy is as it was");
-		CollectionAssert.AreEqual(new[] { "big.bin" }, LocalNames(Path.GetDirectoryName(edit.LocalPath)!), "and nothing of the download is left");
+		CollectionAssert.AreEqual(new[] { "big.bin" }, WorkingNames(Path.GetDirectoryName(edit.LocalPath)!), "and nothing of the download is left");
 	}
 
 	[TestMethod]
@@ -1143,7 +1143,7 @@ public sealed class RemoteEditTests
 		Assert.AreEqual("somebody else's change", await File.ReadAllTextAsync(edit.LocalPath, TestContext.CancellationToken));
 		Assert.AreEqual(RemoteEditState.Clean, edit.State);
 		Assert.IsFalse(await edit.RefreshFromServerAsync(cancellationToken: TestContext.CancellationToken), "it is the baseline now");
-		CollectionAssert.AreEqual(new[] { "doc.txt" }, LocalNames(Path.GetDirectoryName(edit.LocalPath)!), "nothing is left in the working folder");
+		CollectionAssert.AreEqual(new[] { "doc.txt" }, WorkingNames(Path.GetDirectoryName(edit.LocalPath)!), "nothing is left in the working folder");
 
 		Edit(edit, "built on theirs");
 		Assert.AreEqual(RemoteEditSaveOutcome.Saved, await edit.SaveAsync(TestContext.CancellationToken), "a save after a refresh is no conflict");

@@ -72,6 +72,9 @@ public sealed class RemoteEditHost : IAsyncDisposable
 	/// </summary>
 	public event EventHandler<RemoteEditChangedEventArgs>? Changed;
 
+	/// <summary>For tests: runs after a folder was taken up and before its edit is registered, which is where a file can be opened or the host can end.</summary>
+	internal Func<Task>? AfterRecoveredAttach { get; set; }
+
 	/// <summary>The edits that are open now.</summary>
 	public IReadOnlyList<RemoteEdit> Edits
 	{
@@ -408,7 +411,7 @@ public sealed class RemoteEditHost : IAsyncDisposable
 			session = await RemoteEditSession.OpenAsync(
 				lease.Session,
 				path,
-				new RemoteEditOptions { WorkFolder = _options.WorkFolder, MaxFileSize = _options.MaxFileSize, WriteInPlace = _options.WriteInPlace },
+				new RemoteEditOptions { WorkFolder = _options.WorkFolder, MaxFileSize = _options.MaxFileSize, WriteInPlace = _options.WriteInPlace, Context = ContextOf(target) },
 				progress,
 				token).ConfigureAwait(false);
 		}
@@ -438,6 +441,131 @@ public sealed class RemoteEditHost : IAsyncDisposable
 		Raise(edit, RemoteEditChange.Opened);
 
 		return edit;
+	}
+
+	/// <summary>
+	/// The working folders that an earlier run left behind (it crashed, was killed, or ended while a save could not be made). Looking changes nothing and asks no server.
+	/// A folder that an edit of this host (or of another process) holds is among them as <see cref="RemoteEditLeftoverKind.InUse"/>.
+	/// </summary>
+	public Task<IReadOnlyList<RemoteEditLeftover>> FindLeftoversAsync(CancellationToken cancellationToken = default)
+		=> RemoteEditRecovery.FindAsync(_options.WorkFolder, cancellationToken);
+
+	/// <summary>
+	/// Takes up a working folder that an earlier run left behind as an edit again: <paramref name="leftover"/> is <see cref="RemoteEditLeftoverKind.Unsent"/> (its changes are sent
+	/// like those of any edit, and a file that somebody else changed meanwhile is a conflict) or <see cref="RemoteEditLeftoverKind.Unchanged"/> (a program that was started before
+	/// the application ended may still save into it). No connection is made: a save leases one, as for every edit, and the person is asked for what the login needs then.
+	/// </summary>
+	/// <param name="target">
+	/// The login that the file belongs to: <see cref="RemoteTargets.Resolve"/> of <see cref="RemoteEditLeftover.Context"/> says which. Changes are never sent to another
+	/// server than the one they came from, so a target that does not name the server (and the user, when the note has one) of the note is refused.
+	/// </param>
+	/// <exception cref="RemoteEditException"><see cref="RemoteEditFailure.AlreadyOpen"/> when the file is open in another edit; <see cref="RemoteEditFailure.FolderInUse"/> and <see cref="RemoteEditFailure.NotRecoverable"/> as for <see cref="RemoteEditSession.AttachAsync"/>. A folder with changes stays as it is; one without may go with the edit that did not take it up.</exception>
+	/// <exception cref="ArgumentException"><paramref name="leftover"/> is not one that can be taken up, or not one of this host's work folder; <paramref name="target"/> is another login than the working copy's.</exception>
+	public async ValueTask<RemoteEdit> RecoverAsync(RemoteEditLeftover leftover, RemoteTarget target, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(leftover);
+		ArgumentNullException.ThrowIfNull(target);
+
+		if (leftover.Kind is not (RemoteEditLeftoverKind.Unsent or RemoteEditLeftoverKind.Unchanged) || leftover.RemotePath is not { } remotePath)
+			throw new ArgumentException("Only a working copy that is Unsent or Unchanged can be taken up.", nameof(leftover));
+
+		if (leftover.Context is { Length: > 0 } context && !Describes(context, target))
+			throw new ArgumentException("The working copy belongs to another login.", nameof(target));
+
+		string key = string.Concat(target.Key, "\n", remotePath);
+
+		lock (_gate)
+		{
+			ObjectDisposedException.ThrowIf(_disposed, this);
+
+			if (IsTaken(key))
+				throw new RemoteEditException(RemoteEditFailure.AlreadyOpen, "The file is open in another edit.");
+		}
+
+		RemoteEditSession session = await RemoteEditSession.AttachAsync(
+			new RemoteEditOptions { WorkFolder = _options.WorkFolder, MaxFileSize = _options.MaxFileSize, WriteInPlace = _options.WriteInPlace },
+			leftover,
+			cancellationToken).ConfigureAwait(false);
+
+		if (AfterRecoveredAttach is { } hook)
+			await hook().ConfigureAwait(false);
+
+		RemoteEdit edit = new(this, target, key, session);
+		bool disposed;
+		bool taken;
+
+		lock (_gate)
+		{
+			disposed = _disposed;
+			taken = IsTaken(key);
+
+			if (!disposed && !taken)
+			{
+				_edits[key] = edit;
+				_loop ??= Task.Run(() => RunAsync(_stop.Token), CancellationToken.None);
+			}
+		}
+
+		if (disposed || taken)
+		{
+			// Somebody opened the file while the folder was taken up, or the host ended: the folder stays as it was (a working copy with changes is kept by its disposal).
+			await session.DisposeAsync().ConfigureAwait(false);
+
+			ObjectDisposedException.ThrowIf(disposed, this);
+
+			throw new RemoteEditException(RemoteEditFailure.AlreadyOpen, "The file is open in another edit.");
+		}
+
+		Raise(edit, RemoteEditChange.Opened);
+
+		return edit;
+	}
+
+	/// <summary>Removes a working folder that nobody uses; see <see cref="RemoteEditRecovery.DiscardAsync"/> for what goes without <paramref name="discardChanges"/>.</summary>
+	/// <returns><see langword="true"/> when the folder is gone.</returns>
+	public Task<bool> DiscardLeftoverAsync(RemoteEditLeftover leftover, bool discardChanges = false, CancellationToken cancellationToken = default)
+		=> RemoteEditRecovery.DiscardAsync(leftover, _options.WorkFolder, discardChanges, cancellationToken);
+
+	/// <summary>Whether an edit of the file is open or being opened. The caller holds <see cref="_gate"/>.</summary>
+	private bool IsTaken(string key)
+		=> _opening.ContainsKey(key) || (_edits.TryGetValue(key, out RemoteEdit? existing) && existing.State is not RemoteEditState.Closed);
+
+	/// <summary>
+	/// Whether <paramref name="target"/> is the server that <paramref name="context"/> (the note of <see cref="ContextOf"/>) names: the same rule as for an address that is
+	/// matched to a saved login (<see cref="RemoteTargets.TryFind"/>), so what the person's saved hosts resolve the note to is accepted.
+	/// </summary>
+	private static bool Describes(string context, RemoteTarget target)
+	{
+		if (!SftpUrl.TryParse(context, out SftpUrl? named, out _))
+			return false;
+
+		SftpUrl server;
+
+		try
+		{
+			server = target.ToServerUrl();
+		}
+		catch (ArgumentException)
+		{
+			return false;
+		}
+
+		return string.Equals(named.Host, server.Host, StringComparison.Ordinal)
+			&& named.Port == server.Port
+			&& (named.UserName is null || string.Equals(named.UserName, server.UserName, StringComparison.Ordinal));
+	}
+
+	/// <summary>What a folder that is found after a crash needs to be connected to its login again; <see langword="null"/> for a login whose address cannot be written.</summary>
+	private static string? ContextOf(RemoteTarget target)
+	{
+		try
+		{
+			return target.ToServerUrl().ToString();
+		}
+		catch (ArgumentException)
+		{
+			return null;
+		}
 	}
 
 	/// <summary>

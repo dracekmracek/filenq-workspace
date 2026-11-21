@@ -124,6 +124,9 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteEditFailure.TooLarge => "The file is too large to open from a server",
 			RemoteEditFailure.ChangedWhileDownloading => "The file changed while it was fetched",
 			RemoteEditFailure.WorkingCopyKeepsChanging => "The copy on this computer keeps changing",
+			RemoteEditFailure.FolderInUse => "The copy on this computer is in use",
+			RemoteEditFailure.NotRecoverable => "The copy on this computer cannot be taken up again",
+			RemoteEditFailure.AlreadyOpen => "The file is open already",
 			_ => "The file cannot be opened",
 		};
 

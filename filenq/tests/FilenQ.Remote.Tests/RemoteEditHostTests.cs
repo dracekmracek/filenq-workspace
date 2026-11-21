@@ -12,7 +12,7 @@ namespace FilenQ.Remote.Tests;
 /// told once and tried again later. The clock is the test's own and the working copies are looked at when a test says so, so nothing here waits for a timer.
 /// </summary>
 [TestClass]
-public sealed class RemoteEditHostTests
+public sealed partial class RemoteEditHostTests
 {
 	private static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(2);
 
@@ -30,27 +30,46 @@ public sealed class RemoteEditHostTests
 		private readonly RemoteSessions _sessions;
 		private readonly List<RemoteEditChangedEventArgs> _events = [];
 		private readonly LeaseControl _leases;
+		private readonly Func<RemoteEditHost> _newHost;
+		private readonly List<RemoteEditHost> _runs = [];
 
-		private Edits(SshdFixture sshd, RemoteSessions sessions, LeaseControl leases, RemoteTarget target, RemoteEditHost host, ManualTimeProvider time, TempDirectory work, TempDirectory remote)
+		private Edits(SshdFixture sshd, RemoteSessions sessions, LeaseControl leases, RemoteTarget target, Func<RemoteEditHost> newHost, ManualTimeProvider time, TempDirectory work, TempDirectory remote)
 		{
 			_sshd = sshd;
 			_sessions = sessions;
 			_leases = leases;
+			_newHost = newHost;
 			Target = target;
-			Host = host;
 			Time = time;
 			Work = work;
 			Remote = remote;
+			Host = NextRun();
+		}
+
+		public RemoteTarget Target { get; }
+
+		/// <summary>The host of the first run: the one that the other tests use.</summary>
+		public RemoteEditHost Host { get; }
+
+		/// <summary>
+		/// Another host on the same work folder, with the same logins and the same clock, as the next start of the application is after the run of the others ended or
+		/// crashed. What it tells is listed with the rest, and it ends with the harness.
+		/// </summary>
+		public RemoteEditHost NextRun()
+		{
+			RemoteEditHost host = _newHost();
+
 			host.Changed += (_, args) =>
 			{
 				lock (_events)
 					_events.Add(args);
 			};
+
+			lock (_runs)
+				_runs.Add(host);
+
+			return host;
 		}
-
-		public RemoteTarget Target { get; }
-
-		public RemoteEditHost Host { get; }
 
 		/// <summary>When set, every lease that the host asks for fails with it (the server is away; a question was declined).</summary>
 		public Exception? LeaseFailure
@@ -62,6 +81,10 @@ public sealed class RemoteEditHostTests
 		/// <summary>How many connections the host has asked for since the start, whether it got them or not.</summary>
 		public int LeaseAttempts
 			=> Volatile.Read(ref _leases.Attempts);
+
+		/// <summary>Makes every lease that is asked for from now on wait until <paramref name="release"/> ends, so that a download stays under way as long as a test wants.</summary>
+		public void HoldLeases(Task release)
+			=> Volatile.Write(ref _leases.Hold, release);
 
 		public ManualTimeProvider Time { get; }
 
@@ -89,7 +112,7 @@ public sealed class RemoteEditHostTests
 			}
 		}
 
-		public static async Task<Edits> StartAsync(CancellationToken cancellationToken, long maxFileSize = 64L * 1024 * 1024, TimeSpan? pollInterval = null)
+		public static async Task<Edits> StartAsync(CancellationToken cancellationToken, long maxFileSize = 64L * 1024 * 1024, TimeSpan? pollInterval = null, bool writeInPlace = false)
 		{
 			SshdFixture sshd = await Integration.StartSftpServerAsync();
 			Harness harness = new();
@@ -103,26 +126,32 @@ public sealed class RemoteEditHostTests
 
 			// The timer of the host is a day long and the clock only moves by seconds: the host looks at the working copies when a test calls TickAsync.
 			LeaseControl leases = new();
-			RemoteEditHost host = new(
-				(target, token) =>
-				{
-					_ = Interlocked.Increment(ref leases.Attempts);
 
-					return leases.Failure is { } failure ? throw failure : sessions.LeaseTransferAsync(target, token);
-				},
-				new RemoteEditHostOptions
-				{
-					WorkFolder = work.Path,
-					MaxFileSize = maxFileSize,
-					PollInterval = pollInterval ?? TimeSpan.FromDays(1),
-					SaveDelay = SaveDelay,
-					FirstRetryDelay = FirstRetry,
-					MaxRetryDelay = TimeSpan.FromMinutes(1),
-				},
-				time,
-				harness.Logger);
+			RemoteEditHost NewHost()
+				=> new(
+					async (target, token) =>
+					{
+						_ = Interlocked.Increment(ref leases.Attempts);
 
-			return new Edits(sshd, sessions, leases, RemoteTarget.ForProfile(profile, endpoint), host, time, work, remote);
+						if (Volatile.Read(ref leases.Hold) is { } hold)
+							await hold.WaitAsync(token);
+
+						return leases.Failure is { } failure ? throw failure : await sessions.LeaseTransferAsync(target, token);
+					},
+					new RemoteEditHostOptions
+					{
+						WorkFolder = work.Path,
+						MaxFileSize = maxFileSize,
+						WriteInPlace = writeInPlace,
+						PollInterval = pollInterval ?? TimeSpan.FromDays(1),
+						SaveDelay = SaveDelay,
+						FirstRetryDelay = FirstRetry,
+						MaxRetryDelay = TimeSpan.FromMinutes(1),
+					},
+					time,
+					harness.Logger);
+
+			return new Edits(sshd, sessions, leases, RemoteTarget.ForProfile(profile, endpoint), NewHost, time, work, remote);
 		}
 
 		public string RemotePath(string name)
@@ -140,15 +169,25 @@ public sealed class RemoteEditHostTests
 
 		/// <summary>The looks that a working copy needs to be saved: one that sees it, and one after it has rested for the delay.</summary>
 		public async Task RestAndTickAsync(CancellationToken cancellationToken)
+			=> await RestAndTickAsync(Host, cancellationToken);
+
+		public async Task RestAndTickAsync(RemoteEditHost host, CancellationToken cancellationToken)
 		{
-			await Host.TickAsync(cancellationToken);
+			await host.TickAsync(cancellationToken);
 			Time.Advance(SaveDelay + TimeSpan.FromSeconds(1));
-			await Host.TickAsync(cancellationToken);
+			await host.TickAsync(cancellationToken);
 		}
 
 		public async ValueTask DisposeAsync()
 		{
-			await Host.DisposeAsync();
+			RemoteEditHost[] runs;
+
+			lock (_runs)
+				runs = [.. _runs];
+
+			foreach (RemoteEditHost run in runs)
+				await run.DisposeAsync();
+
 			await _sessions.DisposeAsync();
 			await _sshd.DisposeAsync();
 			Remote.Dispose();
@@ -161,6 +200,9 @@ public sealed class RemoteEditHostTests
 		public Exception? Failure;
 
 		public int Attempts;
+
+		/// <summary>When set, a lease is not given until this task ends: a download that is under way stays under way.</summary>
+		public Task? Hold;
 	}
 
 	/// <summary>What a program does when it saves: new content and a later modification time (so that two saves in a row cannot get the same).</summary>

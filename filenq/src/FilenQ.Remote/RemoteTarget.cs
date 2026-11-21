@@ -61,6 +61,13 @@ public sealed class RemoteTarget : IEquatable<RemoteTarget>
 		return new RemoteTarget(key, url.WithPath(null).ToString(), profile: null, endpoint: null, url);
 	}
 
+	/// <summary>The address of the server of this login, with its user (when it has one) and port, and no folder: what <see cref="RemoteTargets.Resolve"/> turns back into this login.</summary>
+	/// <exception cref="ArgumentException">The address or the port of a saved endpoint is not valid (a profile that passed validation has none).</exception>
+	internal SftpUrl ToServerUrl()
+		=> Url is { } url
+			? url.WithPath(null)
+			: RemoteTargets.ToUrl(Profile ?? throw new InvalidOperationException("A target has an address or a profile."), ProfileEndpoint ?? throw new InvalidOperationException("A target of a profile has an endpoint."));
+
 	public bool Equals(RemoteTarget? other)
 		=> other is not null && string.Equals(Key, other.Key, StringComparison.Ordinal);
 

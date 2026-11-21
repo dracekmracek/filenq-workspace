@@ -53,12 +53,16 @@ public sealed class RemoteFailureDescriptionTests
 		const string message = "The details of this failure.";
 		HashSet<string> titles = [];
 
+		// What a reason that nobody described yet is told as: none of the reasons that exist may be left to it.
+		string fallback = RemoteFailureDescription.DescribeFile(new RemoteEditException((RemoteEditFailure)int.MaxValue, message)).Title;
+
 		foreach (RemoteEditFailure reason in Enum.GetValues<RemoteEditFailure>())
 		{
 			RemoteFailureDescription description = RemoteFailureDescription.DescribeFile(new RemoteEditException(reason, message));
 
 			Assert.AreEqual(message, description.Message, $"{reason} tells what the failure says");
 			Assert.IsTrue(titles.Add(description.Title), $"{reason} has a title of its own");
+			Assert.AreNotEqual(fallback, description.Title, $"{reason} is told with the words of a reason that is not known");
 		}
 	}
 

@@ -58,6 +58,15 @@ public enum RemoteEditFailure
 
 	/// <summary>The working copy kept changing while it was copied for a save (a program is writing it): the save was not made and can be repeated.</summary>
 	WorkingCopyKeepsChanging,
+
+	/// <summary>The working folder that was to be taken up again is in use: an edit that is open (here or in another process) holds it.</summary>
+	FolderInUse,
+
+	/// <summary>The working folder that was to be taken up again is not one that can be: its journal or its working copy is gone or cannot be trusted.</summary>
+	NotRecoverable,
+
+	/// <summary>The file is open in another edit already, so a working copy that was left behind for it cannot be taken up beside that one.</summary>
+	AlreadyOpen,
 }
 
 public sealed class RemoteEditException(RemoteEditFailure reason, string message) : Exception(message)
@@ -80,9 +89,19 @@ public sealed class RemoteEditOptions
 	/// </summary>
 	public bool WriteInPlace { get; init; }
 
+	/// <summary>
+	/// A note that the folder of the working copy keeps (up to 2048 characters, without control characters) and that is given back
+	/// by <see cref="RemoteEditLeftover.Context"/> when the folder is found after a crash: what the caller needs to connect it to the right login again. It is not a place for
+	/// secrets: it is written to disk as it is.
+	/// </summary>
+	public string? Context { get; init; }
+
 	internal void Validate()
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(WorkFolder);
 		ArgumentOutOfRangeException.ThrowIfLessThan(MaxFileSize, 1);
+
+		if (Context is { } context && (context.Length > EditJournalFile.MaxContextLength || context.Any(char.IsControl)))
+			throw new ArgumentException("The context is too long or has control characters.", nameof(Context));
 	}
 }

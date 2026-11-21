@@ -203,4 +203,56 @@ public sealed class RemoteTargetTests
 
 		Assert.AreNotEqual(RemoteTarget.ForProfile(profile, endpoint), RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "root")));
 	}
+
+	// ---- The address of the server of a login ----
+
+	[TestMethod]
+	[DataRow("Server.Example", 22, "root", "sftp://root@server.example", DisplayName = "the host in its canonical form, and no port that is the default")]
+	[DataRow("  server.example ", 2222, "admin", "sftp://admin@server.example:2222", DisplayName = "another port")]
+	[DataRow("server.example", 22, null, "sftp://server.example", DisplayName = "no user")]
+	[DataRow("server.example", 22, "  ", "sftp://server.example", DisplayName = "a blank user is no user")]
+	[DataRow("::1", 2200, "root", "sftp://root@[::1]:2200", DisplayName = "an IPv6 address")]
+	public void The_server_address_of_a_saved_login_names_its_host_port_and_user_and_leads_back_to_the_login(string host, int port, string? user, string expected)
+	{
+		SshEndpoint endpoint = Endpoint(host: host, port: port, user: user);
+		HostProfile profile = Profile(endpoints: endpoint);
+		RemoteTarget target = RemoteTarget.ForProfile(profile, endpoint);
+
+		SftpUrl url = target.ToServerUrl();
+
+		Assert.AreEqual(expected, url.ToString());
+		Assert.IsNull(url.Path, "the folder of an address is not part of the login");
+		Assert.AreEqual(target, RemoteTargets.Resolve(SftpUrl.Parse(url.ToString()), [profile]), "the address of a login is read back as that login");
+	}
+
+	[TestMethod]
+	public void The_server_address_of_an_endpoint_without_a_host_is_that_of_the_address_of_the_profile()
+	{
+		SshEndpoint endpoint = Endpoint(host: "server.example") with { Host = null };
+		HostProfile profile = Profile(endpoints: endpoint);
+
+		Assert.AreEqual("sftp://root@server.example", RemoteTarget.ForProfile(profile, endpoint).ToServerUrl().ToString());
+	}
+
+	[TestMethod]
+	public void The_server_address_of_a_typed_address_is_the_address_without_its_folder_and_leads_back_to_the_login()
+	{
+		RemoteTarget target = RemoteTarget.ForUrl(SftpUrl.Parse("sftp://root@Server.Example:2200/var/www/site"));
+
+		SftpUrl url = target.ToServerUrl();
+
+		Assert.AreEqual("sftp://root@server.example:2200", url.ToString());
+		Assert.AreEqual(target, RemoteTargets.Resolve(url, []));
+	}
+
+	[TestMethod]
+	public void A_saved_login_whose_address_cannot_be_written_has_no_server_address()
+	{
+		SshEndpoint endpoint = Endpoint(host: "not a host name");
+		HostProfile profile = Profile(endpoints: endpoint);
+
+		_ = RemoteTarget.ForProfile(profile, endpoint);
+
+		Assert.Throws<ArgumentException>(() => RemoteTarget.ForProfile(profile, endpoint).ToServerUrl());
+	}
 }

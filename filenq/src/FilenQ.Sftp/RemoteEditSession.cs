@@ -14,8 +14,13 @@ namespace FilenQ.Sftp;
 /// file is replaced only when it still is the version that was downloaded (<see cref="SftpUploadOptions.ExpectedRemoteVersion"/>); otherwise the session is in
 /// conflict and waits for the caller. A session that is disposed with unsaved changes keeps its folder, and so do they.
 /// </para>
+/// <para>
+/// A crash does not lose an edit either. The folder keeps a journal of what the working copy is compared with (the version of the server's file and the content that were
+/// downloaded or saved last), changed with every download and every save, and a lock that the system lets go of when the process ends however it ends. What a crash leaves is
+/// found by <see cref="RemoteEditRecovery.FindAsync"/> and taken up again by <see cref="AttachAsync"/>, which asks nothing of the server until the changes are sent.
+/// </para>
 /// A session is not tied to a connection: every call uses the <see cref="SftpSession"/> it was opened with, or the one that <see cref="UseSessionAsync"/> gave it last,
-/// which must be usable for the call.
+/// which must be usable for the call. A session that was taken up again has none until it is given one.
 /// </summary>
 public sealed class RemoteEditSession : IAsyncDisposable
 {
@@ -26,10 +31,14 @@ public sealed class RemoteEditSession : IAsyncDisposable
 
 	private static readonly TimeSpan StageRetryDelay = TimeSpan.FromMilliseconds(250);
 
-	private SftpSession _sftp;
+	private SftpSession? _sftp;
 	private readonly RemoteEditOptions _options;
 	private readonly string _folder;
+	private readonly string _context;
+	private readonly DateTimeOffset _openedUtc;
 	private readonly SemaphoreSlim _gate = new(1, 1);
+	private EditFolderLock? _lock;
+	private bool _journalStale;
 	private SftpFileVersion _remoteBaseline;
 	private byte[] _contentBaseline;
 	private LocalStamp _stampBaseline;
@@ -37,11 +46,25 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	private Exception? _lastError;
 	private int _state;
 
-	private RemoteEditSession(SftpSession sftp, RemoteEditOptions options, string remotePath, string folder, string localPath, SftpFileVersion remote, byte[] content, LocalStamp stamp)
+	private RemoteEditSession(
+		SftpSession? sftp,
+		RemoteEditOptions options,
+		string remotePath,
+		string folder,
+		string localPath,
+		SftpFileVersion remote,
+		byte[] content,
+		LocalStamp stamp,
+		string context,
+		DateTimeOffset openedUtc,
+		EditFolderLock folderLock)
 	{
 		_sftp = sftp;
 		_options = options;
 		_folder = folder;
+		_context = context;
+		_openedUtc = openedUtc;
+		_lock = folderLock;
 		RemotePath = remotePath;
 		LocalPath = localPath;
 		_remoteBaseline = remote;
@@ -61,6 +84,9 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	/// <summary>Why the last save failed, until the next one ends in anything else (a save, a conflict, nothing left to save); <see langword="null"/> otherwise.</summary>
 	public Exception? LastError
 		=> Volatile.Read(ref _lastError);
+
+	private SftpSession Sftp
+		=> _sftp ?? throw new InvalidOperationException("The session has no connection yet: UseSessionAsync gives it one.");
 
 	/// <summary>
 	/// Downloads <paramref name="remotePath"/> into a new working copy. Nothing is left behind when it fails.
@@ -90,11 +116,15 @@ public sealed class RemoteEditSession : IAsyncDisposable
 			throw new RemoteEditException(RemoteEditFailure.TooLarge, "The file is larger than the limit for editing.");
 
 		string folder = CreateWorkFolder(options.WorkFolder);
+		EditFolderLock? folderLock = null;
 
 		try
 		{
+			// The lock comes first: a folder that has it and no journal is one whose download was cut short (see RemoteEditRecovery).
+			folderLock = EditFolderLock.Create(folder);
+
 			int nameBudget = Math.Clamp(MaxLocalPathLength - folder.Length - 1, LocalFileName.MinMaxBytes, LocalFileName.MaxBytes);
-			string local = Path.Combine(folder, LocalFileName.Map(SftpPath.GetName(remote), nameBudget).Name);
+			string local = Path.Combine(folder, LocalFileName.Map(EditJournalFile.AvoidOwnNames(SftpPath.GetName(remote)), nameBudget).Name);
 
 			// The working copy has the time of the file on the server, which is what the user sees in the program that opens it; any save by a program has another.
 			_ = await sftp.DownloadFileAsync(remote, local, new SftpDownloadOptions { Resume = false, PreserveModifiedTime = true }, progress, cancellationToken).ConfigureAwait(false);
@@ -110,13 +140,105 @@ public sealed class RemoteEditSession : IAsyncDisposable
 			FileInfo info = new(local);
 			byte[] content = await HashAsync(local, cancellationToken).ConfigureAwait(false);
 
-			return new RemoteEditSession(sftp, options, remote, folder, local, SftpFileVersion.Of(after), content, new LocalStamp(info.Length, info.LastWriteTimeUtc));
+			RemoteEditSession session = new(
+				sftp,
+				options,
+				remote,
+				folder,
+				local,
+				SftpFileVersion.Of(after),
+				content,
+				new LocalStamp(info.Length, info.LastWriteTimeUtc),
+				options.Context ?? string.Empty,
+				DateTimeOffset.UtcNow,
+				folderLock);
+
+			// Before anybody can open the copy: an edit that has no journal could not be found again.
+			await session.PersistAsync(strict: true).ConfigureAwait(false);
+
+			return session;
 		}
 		catch
 		{
+			folderLock?.Dispose();
 			DeleteFolder(folder);
 
 			throw;
+		}
+	}
+
+	/// <summary>
+	/// Takes up the working folder that an earlier run left behind (<see cref="RemoteEditRecovery.FindAsync"/>) as a session again: the working copy is compared with
+	/// what the journal says it was taken from, so the changes that were made before the application ended are saved by the usual rules, and a file that somebody else
+	/// changed on the server meanwhile is a conflict, as it would have been. The server is not asked anything: the session has no connection until
+	/// <see cref="UseSessionAsync"/> gives it one.
+	/// </summary>
+	/// <param name="options">The same folder that the edit was opened in: <see cref="RemoteEditOptions.WorkFolder"/> must contain the folder of <paramref name="leftover"/>.</param>
+	/// <param name="leftover">
+	/// What <see cref="RemoteEditRecovery.FindAsync"/> found. The folder is looked at again, and what the working copy is now counts, not what it was when the folder was found;
+	/// but the journal must still name the file and the login that it did then, because those are what a person was shown and agreed to.
+	/// </param>
+	/// <returns>A session that is <see cref="RemoteEditState.Modified"/> when the working copy has changes that are not on the server, and <see cref="RemoteEditState.Clean"/> otherwise.</returns>
+	/// <exception cref="RemoteEditException">
+	/// <see cref="RemoteEditFailure.FolderInUse"/> when an edit has the folder open; <see cref="RemoteEditFailure.NotRecoverable"/> when it is not a folder with a working copy
+	/// and a journal that can be trusted, or the working copy cannot be read now (a program holds it): the folder is left as it is, and a later try may work.
+	/// </exception>
+	/// <exception cref="ArgumentException">The folder is not one of the work folder's own.</exception>
+	public static async Task<RemoteEditSession> AttachAsync(RemoteEditOptions options, RemoteEditLeftover leftover, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(options);
+		ArgumentNullException.ThrowIfNull(leftover);
+		options.Validate();
+
+		string folder = RemoteEditRecovery.FolderIn(options.WorkFolder, leftover.Folder);
+
+		RemoteEditRecovery.Examination examination;
+
+		try
+		{
+			examination = await RemoteEditRecovery.ExamineAsync(folder, cancellationToken).ConfigureAwait(false);
+		}
+		catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException)
+		{
+			throw new RemoteEditException(RemoteEditFailure.NotRecoverable, "The folder is gone.");
+		}
+
+		EditFolderLock? held = examination.Lock;
+
+		try
+		{
+			RemoteEditLeftover now = examination.Leftover;
+
+			if (now.Kind is RemoteEditLeftoverKind.InUse)
+				throw new RemoteEditException(RemoteEditFailure.FolderInUse, "An edit that is open has the folder.");
+
+			if (now.Kind is not (RemoteEditLeftoverKind.Unsent or RemoteEditLeftoverKind.Unchanged) || now.Journal is not { } journal || held is null || now.LocalPath is not { } local)
+				throw new RemoteEditException(RemoteEditFailure.NotRecoverable, "The folder does not hold a working copy that can be taken up.");
+
+			if (!string.Equals(journal.RemotePath, leftover.RemotePath, StringComparison.Ordinal) || !string.Equals(journal.Context, leftover.Context, StringComparison.Ordinal))
+				throw new RemoteEditException(RemoteEditFailure.NotRecoverable, "The journal of the folder names another file or login than when the folder was found.");
+
+			RemoteEditSession session = new(
+				sftp: null,
+				options,
+				journal.RemotePath,
+				folder,
+				local,
+				journal.Remote,
+				journal.ContentSha256,
+				new LocalStamp(journal.LocalLength, journal.LocalModifiedUtc),
+				journal.Context,
+				journal.OpenedUtc,
+				held);
+
+			session.SetState(now.Kind is RemoteEditLeftoverKind.Unsent ? RemoteEditState.Modified : RemoteEditState.Clean);
+			held = null;
+
+			return session;
+		}
+		finally
+		{
+			held?.Dispose();
 		}
 	}
 
@@ -348,7 +470,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 
 			try
 			{
-				return await _sftp.UploadFileAsync(staged.Path, remoteCopyPath, new SftpUploadOptions { Overwrite = false }, progress, cancellationToken).ConfigureAwait(false);
+				return await Sftp.UploadFileAsync(staged.Path, remoteCopyPath, new SftpUploadOptions { Overwrite = false }, progress, cancellationToken).ConfigureAwait(false);
 			}
 			finally
 			{
@@ -376,8 +498,16 @@ public sealed class RemoteEditSession : IAsyncDisposable
 				return true;
 
 			if (!discardChanges && await HasUnsavedChangesAsync(cancellationToken).ConfigureAwait(false))
-				return false;
+			{
+				// The folder stays, and the next run finds it by its journal: that must say what is true now.
+				if (_journalStale)
+					await PersistAsync(strict: false).ConfigureAwait(false);
 
+				return false;
+			}
+
+			// Windows does not remove a folder with a file open in it.
+			ReleaseLock();
 			DeleteFolder(_folder);
 			SetState(RemoteEditState.Closed);
 
@@ -412,6 +542,39 @@ public sealed class RemoteEditSession : IAsyncDisposable
 		finally
 		{
 			Volatile.Write(ref _state, (int)RemoteEditState.Closed);
+			ReleaseLock();
+		}
+	}
+
+	/// <summary>Ends the session the way a crash would: nothing is removed or written, and the folder is let go of. For tests of what is found afterwards.</summary>
+	internal void Abandon()
+	{
+		Volatile.Write(ref _state, (int)RemoteEditState.Closed);
+		ReleaseLock();
+	}
+
+	private void ReleaseLock()
+		=> Interlocked.Exchange(ref _lock, null)?.Dispose();
+
+	/// <summary>
+	/// Writes what the folder is to remember: the baseline that the working copy is compared with. The caller holds the gate, or the session is not shared yet.
+	/// </summary>
+	/// <param name="strict">An edit that cannot be remembered must not start, so a failure is thrown; after a save the change is made already, and a journal that is a step behind
+	/// costs no data (a run that finds it sees a conflict that is none, and asks), so a failure is noted and the write is tried again with the next change and when the session ends.</param>
+	private async Task PersistAsync(bool strict)
+	{
+		try
+		{
+			await EditJournalFile.WriteAsync(
+				_folder,
+				new EditJournal(RemotePath, Path.GetFileName(LocalPath), _context, _remoteBaseline, _contentBaseline, _stampBaseline.Length, _stampBaseline.ModifiedUtc, _openedUtc),
+				CancellationToken.None).ConfigureAwait(false);
+
+			_journalStale = false;
+		}
+		catch (Exception ex) when (!strict && ex is IOException or UnauthorizedAccessException)
+		{
+			_journalStale = true;
 		}
 	}
 
@@ -444,7 +607,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 
 		try
 		{
-			SftpEntry saved = await _sftp.UploadFileAsync(
+			SftpEntry saved = await Sftp.UploadFileAsync(
 				staged.Path,
 				RemotePath,
 				new SftpUploadOptions
@@ -461,6 +624,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 			_stampBaseline = staged.Source;
 			_conflictSeen = null;
 			Volatile.Write(ref _lastError, null);
+			await PersistAsync(strict: false).ConfigureAwait(false);
 
 			// The program may have written again while the copy was on its way.
 			SetState(await IsWorkingCopyModifiedAsync(CancellationToken.None).ConfigureAwait(false) ? RemoteEditState.Modified : RemoteEditState.Clean);
@@ -500,7 +664,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	{
 		try
 		{
-			return await _sftp.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
+			return await Sftp.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
 		}
 		catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.NotFound)
 		{
@@ -523,14 +687,15 @@ public sealed class RemoteEditSession : IAsyncDisposable
 
 	private async Task TakeRemoteAsync(IProgress<SftpTransferProgress>? progress, CancellationToken cancellationToken)
 	{
-		SftpEntry before = await _sftp.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
+		SftpSession sftp = Sftp;
+		SftpEntry before = await sftp.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
 		string reload = Path.Combine(_folder, $".reload-{Guid.NewGuid():N}");
 
 		try
 		{
-			_ = await _sftp.DownloadFileAsync(RemotePath, reload, new SftpDownloadOptions { Resume = false, PreserveModifiedTime = true }, progress, cancellationToken).ConfigureAwait(false);
+			_ = await sftp.DownloadFileAsync(RemotePath, reload, new SftpDownloadOptions { Resume = false, PreserveModifiedTime = true }, progress, cancellationToken).ConfigureAwait(false);
 
-			SftpEntry after = await _sftp.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
+			SftpEntry after = await sftp.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
 
 			if (!SftpFileVersion.Of(before).Matches(SftpFileVersion.Of(after)))
 				throw new RemoteEditException(RemoteEditFailure.ChangedWhileDownloading, "The file changed on the server while it was downloaded.");
@@ -546,6 +711,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 			_contentBaseline = content;
 			_stampBaseline = new LocalStamp(info.Length, info.LastWriteTimeUtc);
 			_conflictSeen = null;
+			await PersistAsync(strict: false).ConfigureAwait(false);
 			SetState(RemoteEditState.Clean);
 		}
 		finally
@@ -679,7 +845,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 		return hash.GetHashAndReset();
 	}
 
-	private static async Task<byte[]> HashAsync(string path, CancellationToken cancellationToken)
+	internal static async Task<byte[]> HashAsync(string path, CancellationToken cancellationToken)
 	{
 		await using FileStream input = OpenForReading(path);
 

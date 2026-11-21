@@ -27,6 +27,10 @@ internal static class SftpTestHelpers
 	public static string[] LocalNames(string directory)
 		=> [.. Directory.EnumerateFileSystemEntries(directory).Select(static p => Path.GetFileName(p)).Order(StringComparer.Ordinal)];
 
+	/// <summary>The names in the folder of a working copy without the journal and the lock that every working folder has: what a program or a save could have left there.</summary>
+	public static string[] WorkingNames(string directory)
+		=> [.. LocalNames(directory).Where(static name => name is not (".filenq-edit.json" or ".filenq-edit.lock"))];
+
 	/// <summary>
 	/// Ends the test as inconclusive when <paramref name="mode"/> asks for the set-group-id bit and <paramref name="folder"/> cannot hold it. The system drops that bit, without a word,
 	/// from an item whose group is not one of the user's groups, and a new item takes the group of its folder: on macOS that is the case in <c>/tmp</c> (group <c>wheel</c>), which
