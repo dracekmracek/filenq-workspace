@@ -245,7 +245,7 @@ Packages in the closure of the two libraries that would ship (`filenq/src/FilenQ
 | Package | Version | Declared | Direct |
 | :--- | :--- | :--- | :-: |
 | `SSH.NET` | 2026.0.0 | MIT | yes |
-| `BouncyCastle.Cryptography` | 2.7.0 | MIT | transitive |
+| `BouncyCastle.Cryptography` | 2.7.0 | MIT | yes (since S4, Ed25519 key generation; it was transitive through `SSH.NET` before) |
 | `Npgsql` | 10.0.3 | PostgreSQL | yes |
 | `Microsoft.Extensions.Logging.Abstractions` | 11.0.0 | MIT | yes |
 | `Microsoft.Extensions.DependencyInjection.Abstractions` | 11.0.0 | MIT | transitive |

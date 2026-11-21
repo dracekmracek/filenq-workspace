@@ -219,6 +219,13 @@ public sealed class SshdFixture : IAsyncDisposable
 	}
 
 	/// <summary>
+	/// Makes the server accept one more public key, given as a line of an <c>authorized_keys</c> file. The server reads the file at every authentication, so the key
+	/// works from the next connection on. For keys that the test makes itself, such as the ones that the key generator under test writes.
+	/// </summary>
+	public Task AuthorizeAsync(string publicKeyLine)
+		=> File.AppendAllTextAsync(_directory.Combine("authorized_keys"), publicKeyLine.TrimEnd('\r', '\n') + "\n");
+
+	/// <summary>
 	/// Waits until the server log contains <paramref name="text"/>. Server output is captured asynchronously, so tests
 	/// wait for positive evidence that a connection ended before asserting that something never happened.
 	/// </summary>
