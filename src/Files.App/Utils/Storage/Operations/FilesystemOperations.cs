@@ -932,6 +932,9 @@ namespace Files.App.Utils.Storage
 			StatusCenterItemProgressModel fsProgress = new(progress, true, FileSystemStatusCode.InProgress, source.Count);
 			fsProgress.Report();
 
+			// FilenQ: the bytes of a transfer to or from a server fill the card of the status center, and its cancel button stops the transfer; see RemoteTransferProgress.
+			using var remoteTransfers = Workspace.Remote.RemoteTransferProgress.Begin(progress, token, source.Count);
+
 			var rawStorageHistory = new List<IStorageHistory?>();
 
 			for (int i = 0; i < source.Count; i++)
@@ -977,6 +980,9 @@ namespace Files.App.Utils.Storage
 		{
 			StatusCenterItemProgressModel fsProgress = new(progress, true, FileSystemStatusCode.InProgress, source.Count);
 			fsProgress.Report();
+
+			// FilenQ: the bytes of a transfer to or from a server fill the card of the status center, and its cancel button stops the transfer; see RemoteTransferProgress.
+			using var remoteTransfers = Workspace.Remote.RemoteTransferProgress.Begin(progress, token, source.Count);
 
 			var rawStorageHistory = new List<IStorageHistory?>();
 

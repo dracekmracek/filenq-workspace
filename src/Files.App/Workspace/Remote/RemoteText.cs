@@ -105,6 +105,22 @@ namespace Files.App.Workspace.Remote
 		/// <summary>A format: {0} is the name of the file and {1} what went wrong.</summary>
 		public static string EditSaveFailedMessage => "{0}: {1} The changes stay on this computer and are sent again by themselves. Do not close the application before that.";
 
+		public static string WriteInPlaceTitle => "Write into the file on the server?";
+
+		/// <summary>A format: {0} is the name of the file and {1} the server.</summary>
+		public static string WriteInPlaceIntro => "{0} could not be saved the usual way: {1} does not let you create a file in its folder. FilenQ saves a file by sending the new content to a temporary file beside it and then replacing the original, so that a save that fails never leaves a half-written file.";
+
+		public static string WriteInPlaceRisk => "FilenQ can write your changes straight into the file instead. The server allows that here, and the file keeps its owner, group, links and attributes. But if the connection breaks while the file is being written, the file on the server can be left incomplete. Your changes stay on this computer too. You are asked once for each file you open.";
+
+		public static string WriteInPlaceAllow => "Write into the file";
+
+		public static string WriteInPlaceKeep => "Not now";
+
+		public static string WriteInPlaceFailedTitle => "The file could not be written either";
+
+		/// <summary>A format: {0} is the name of the file.</summary>
+		public static string WriteInPlaceRefusedMessage => "{0} cannot be changed on the server either: it does not let you write to the file itself. Your changes are not on the server. They stay on this computer and are sent when the server allows it. Ask the administrator for permission to write to the file or to its folder, or save the file somewhere else.";
+
 		public static string OpenFailedTitle => "The file could not be opened";
 
 		public static string ConflictTitle => "The file changed on the server";

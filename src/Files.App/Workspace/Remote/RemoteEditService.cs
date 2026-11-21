@@ -52,6 +52,9 @@ namespace Files.App.Workspace.Remote
 
 		private static readonly object Marker = new();
 
+		/// <summary>The edits that the person was asked about writing into the file: they are asked once, whatever the answer was.</summary>
+		private static readonly ConditionalWeakTable<RemoteEdit, object> InPlaceAsked = new();
+
 		/// <summary>The edits that a question about a conflict is open for: the same question is not asked twice.</summary>
 		private static readonly HashSet<RemoteEdit> Deciding = [];
 
@@ -405,20 +408,75 @@ namespace Files.App.Workspace.Remote
 					break;
 
 				case RemoteEditChange.SaveFailed:
-					{
-						var reason = args.Error is null ? string.Empty : RemoteFailureDescription.DescribeFile(args.Error).Title + ".";
+					// A server that does not let the user create a file in the folder cannot take the usual save, which replaces the file. Writing into the file is possible and has a cost, so the person decides.
+					if (edit.CanWriteInPlace && InPlaceAsked.TryAdd(edit, Marker))
+						_ = OfferWriteInPlaceAsync(edit, args.Error);
+					else
+						ShowSaveFailedToast(edit, args.Error);
 
-						ShowToast(
-							RemoteText.EditSaveFailedTitle,
-							string.Format(CultureInfo.CurrentCulture, RemoteText.EditSaveFailedMessage, SftpPath.GetName(edit.RemotePath), reason));
-
-						break;
-					}
+					break;
 
 				case RemoteEditChange.Conflict:
 					_ = DecideConflictAsync(edit);
 
 					break;
+			}
+		}
+
+		private static void ShowSaveFailedToast(RemoteEdit edit, Exception? error)
+		{
+			var reason = error is null ? string.Empty : RemoteFailureDescription.DescribeFile(error).Title + ".";
+
+			ShowToast(
+				RemoteText.EditSaveFailedTitle,
+				string.Format(CultureInfo.CurrentCulture, RemoteText.EditSaveFailedMessage, SftpPath.GetName(edit.RemotePath), reason));
+		}
+
+		/// <summary>
+		/// Explains why the changes could not be saved and what writing into the file means, and does it when the person agrees. When the person does not, the usual toast says that the
+		/// changes are not on the server yet. What a save that the person agreed to ends in (saved, conflict, failed again) is told by the events of the host, as for any save; what
+		/// is not (the file refuses to be written too) is told here. Nothing here throws.
+		/// </summary>
+		private static async Task OfferWriteInPlaceAsync(RemoteEdit edit, Exception? error)
+		{
+			try
+			{
+				if (!await RemoteInteraction.Instance.AskWriteInPlaceAsync(SftpPath.GetName(edit.RemotePath), edit.Target.DisplayName, CancellationToken.None))
+				{
+					ShowSaveFailedToast(edit, error);
+
+					return;
+				}
+
+				_ = await edit.AllowWriteInPlaceAsync(CancellationToken.None);
+			}
+			catch (InvalidOperationException)
+			{
+				// Nothing is held back any more: the usual save worked again while the question was open, or the file was closed.
+				App.Logger.LogInformation("Writing into a file of a server was not needed any more when the person agreed to it.");
+			}
+			catch (OperationCanceledException)
+			{
+				// The window is closing, or a question of the connection was declined: the changes stay, and they are sent again by themselves.
+			}
+			catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.PermissionDenied)
+			{
+				App.Logger.LogWarning("The server does not let the changes to a file be written into the file either.");
+
+				await RemoteInteraction.Instance.TellAsync(
+					RemoteText.WriteInPlaceFailedTitle,
+					string.Format(CultureInfo.CurrentCulture, RemoteText.WriteInPlaceRefusedMessage, SftpPath.GetName(edit.RemotePath)),
+					CancellationToken.None);
+			}
+			catch (Exception ex) when (ex is RemoteConnectionException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
+			{
+				App.Logger.LogWarning(ex, "The changes to a file of a server could not be written into the file.");
+
+				await TellFailureAsync(RemoteText.WriteInPlaceFailedTitle, ex);
+			}
+			catch (Exception ex)
+			{
+				App.Logger.LogError(ex, "Writing the changes into a file of a server failed unexpectedly.");
 			}
 		}
 

@@ -231,10 +231,11 @@ namespace Files.App.Workspace.Remote
 		private async Task<IO.Stream> StageForReadingAsync(long maxBytes, CancellationToken cancellationToken)
 		{
 			var current = state;
+			using var transfer = RemoteTransferProgress.Enter(current.Name, cancellationToken);
 
 			return await SftpAccess.RunTransferAsync(current.Location, async (session, token) =>
 			{
-				var staged = await RemoteCopy.StageAsync(session, current.RemotePath, RemoteSessionService.WorkArea, maxBytes, progress: null, token);
+				var staged = await RemoteCopy.StageAsync(session, current.RemotePath, RemoteSessionService.WorkArea, maxBytes, transfer.Progress, token);
 
 				try
 				{
@@ -246,7 +247,7 @@ namespace Files.App.Workspace.Remote
 
 					throw;
 				}
-			}, cancellationToken);
+			}, transfer.CancellationToken);
 		}
 
 		private async Task<StreamWithContentType> OpenStagedAsync(CancellationToken cancellationToken)
@@ -270,12 +271,13 @@ namespace Files.App.Workspace.Remote
 			if (destination is SftpStorageFolder server)
 			{
 				var folder = server.Location.Path ?? SftpPath.Root;
+				using var transfer = RemoteTransferProgress.Enter(current.Name, cancellationToken);
 
 				var entry = await SftpAccess.RunTransferAsync(
 					current.Location,
 					server.Location,
-					(sourceSession, targetSession, token) => RemoteCopy.CopyAsync(sourceSession, current.RemotePath, targetSession, RemoteSessionService.WorkArea, folder, desiredName, collision, progress: null, token).AsTask(),
-					cancellationToken);
+					(sourceSession, targetSession, token) => RemoteCopy.CopyAsync(sourceSession, current.RemotePath, targetSession, RemoteSessionService.WorkArea, folder, desiredName, collision, transfer.Progress, token).AsTask(),
+					transfer.CancellationToken);
 
 				return new SftpStorageFile(server.Location.WithPath(SftpPath.Combine(folder, entry.Name)), entry);
 			}
@@ -292,10 +294,12 @@ namespace Files.App.Workspace.Remote
 
 			if (IO.Path.IsPathRooted(localFolder))
 			{
+				using var transfer = RemoteTransferProgress.Enter(current.Name, cancellationToken);
+
 				var path = await SftpAccess.RunTransferAsync(
 					current.Location,
-					async (session, token) => await RemoteCopy.DownloadToFolderAsync(session, current.RemotePath, localFolder, desiredName, collision, progress: null, token),
-					cancellationToken);
+					async (session, token) => await RemoteCopy.DownloadToFolderAsync(session, current.RemotePath, localFolder, desiredName, collision, transfer.Progress, token),
+					transfer.CancellationToken);
 
 				return await GetFileFromPathAsync(path)
 					?? throw new IO.IOException(RemoteText.CopyNotCreated);

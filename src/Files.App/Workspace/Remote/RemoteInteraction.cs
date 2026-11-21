@@ -199,6 +199,18 @@ namespace Files.App.Workspace.Remote
 			};
 		}
 
+		/// <summary>
+		/// Asks whether the changes to a file are to be written into the file on the server, because the server does not let the user create a file next to it (which is how a
+		/// save replaces the file). <paramref name="serverName"/> is the login that the file belongs to. Only an explicit answer says yes; closing the dialog leaves the changes where
+		/// they are, to be sent the usual way when that works again.
+		/// </summary>
+		public async Task<bool> AskWriteInPlaceAsync(string fileName, string serverName, CancellationToken cancellationToken)
+		{
+			var (result, _) = await AskAsync(() => BuildWriteInPlace(fileName, serverName), cancellationToken);
+
+			return result == ContentDialogResult.Primary;
+		}
+
 		/// <summary>The second question before changes that exist nowhere else are thrown away. Only an explicit answer says yes.</summary>
 		public async Task<bool> ConfirmDiscardAsync(string fileName, CancellationToken cancellationToken)
 		{
@@ -369,6 +381,24 @@ namespace Files.App.Workspace.Remote
 				CloseButtonText = RemoteText.UnsentDecideLater,
 
 				// Sending changes to a server and throwing them away are both decisions, so Enter must make neither.
+				DefaultButton = ContentDialogButton.Close,
+			});
+		}
+
+		private static Question BuildWriteInPlace(string fileName, string serverName)
+		{
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, RemoteText.WriteInPlaceIntro, fileName, serverName)));
+			panel.Children.Add(Text(RemoteText.WriteInPlaceRisk));
+
+			return new Question(new ContentDialog
+			{
+				Title = RemoteText.WriteInPlaceTitle,
+				Content = panel,
+				PrimaryButtonText = RemoteText.WriteInPlaceAllow,
+				CloseButtonText = RemoteText.WriteInPlaceKeep,
+
+				// A file that is written to can be left incomplete, so Enter must not agree to it.
 				DefaultButton = ContentDialogButton.Close,
 			});
 		}

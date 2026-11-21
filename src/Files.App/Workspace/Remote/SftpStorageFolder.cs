@@ -207,11 +207,12 @@ namespace Files.App.Workspace.Remote
 
 				var current = state;
 				var collision = SftpAccess.ToRemote(options);
+				using var transfer = RemoteTransferProgress.Enter(desiredName, cancellationToken);
 
 				var entry = await SftpAccess.RunTransferAsync(
 					current.Location,
-					async (session, token) => await RemoteCopy.UploadStreamAsync(session, contents, RemoteSessionService.WorkArea, current.RemotePath, desiredName, collision, progress: null, token),
-					cancellationToken);
+					async (session, token) => await RemoteCopy.UploadStreamAsync(session, contents, RemoteSessionService.WorkArea, current.RemotePath, desiredName, collision, transfer.Progress, token),
+					transfer.CancellationToken);
 
 				return new SftpStorageFile(current.ChildLocation(entry.Name), entry);
 			});
