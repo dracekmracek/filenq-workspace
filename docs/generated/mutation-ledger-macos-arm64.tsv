@@ -8,6 +8,57 @@ AesCounterMode.cs	AC06-increment-inverted	killed			if (++counter[i] != 0) => if 
 AesCounterMode.cs	AC07-carry-stops-before-first-byte	killed			for (int i = counter.Length - 1; i >= 0; i--) => for (int i = counter.Length - 1; i > 0; i--)
 AesCounterMode.cs	AC08-no-keystream-zeroing	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(keystream); => _ = 0;
 AesCounterMode.cs	AC09-xor-assign	killed			data[offset + i] ^= keystream[i]; => data[offset + i] = keystream[i];
+AuthorizedKeys.cs	AK01-find-null-allowed	killed			ArgumentNullException.ThrowIfNull(key); byte[] algorithm => byte[] algorithm
+AuthorizedKeys.cs	AK02-last-line-without-break-ignored	killed			ReadOnlySpan<byte> line = end < 0 ? content : content[..end]; => ReadOnlySpan<byte> line = end < 0 ? default : content[..end];
+AuthorizedKeys.cs	AK03-next-line-loses-a-byte	killed			content = end < 0 ? default : content[(end + 1)..]; => content = end < 0 ? default : content[(end + 2)..];
+AuthorizedKeys.cs	AK04-plain-line-does-not-end-the-search	killed			case AuthorizedKeyState.Present: return AuthorizedKeyState.Present; => case AuthorizedKeyState.Present: found = AuthorizedKeyState.Present; break;
+AuthorizedKeys.cs	AK05-options-line-ends-the-search	killed			case AuthorizedKeyState.PresentWithOptions: found = AuthorizedKeyState.PresentWithOptions; break; => case AuthorizedKeyState.PresentWithOptions: return AuthorizedKeyState.PresentWithOptions;
+AuthorizedKeys.cs	AK06-nothing-found-is-options	killed			AuthorizedKeyState found = AuthorizedKeyState.NotPresent; => AuthorizedKeyState found = AuthorizedKeyState.PresentWithOptions;
+AuthorizedKeys.cs	AK07-options-line-not-remembered	killed			case AuthorizedKeyState.PresentWithOptions: found = AuthorizedKeyState.PresentWithOptions; break; => (removed)
+AuthorizedKeys.cs	AK10-append-null-allowed	killed			ArgumentNullException.ThrowIfNull(key); int separator => int separator
+AuthorizedKeys.cs	AK11-separator-always	killed			int separator = content.Length > 0 && content[^1] != (byte)'\n' ? 1 : 0; => int separator = content.Length > 0 ? 1 : 0;
+AuthorizedKeys.cs	AK12-separator-never	killed			int separator = content.Length > 0 && content[^1] != (byte)'\n' ? 1 : 0; => int separator = 0;
+AuthorizedKeys.cs	AK13-separator-for-empty-file	killed			int separator = content.Length > 0 && content[^1] != (byte)'\n' ? 1 : 0; => int separator = content.Length == 0 || content[^1] != (byte)'\n' ? 1 : 0;
+AuthorizedKeys.cs	AK14-separator-after-line-break	killed			content[^1] != (byte)'\n' ? 1 : 0; => content[^1] == (byte)'\n' ? 1 : 0;
+AuthorizedKeys.cs	AK15-no-final-line-break	killed			result[^1] = (byte)'\n'; => result[^1] = (byte)' ';
+AuthorizedKeys.cs	AK16-content-not-copied	killed			content.CopyTo(result); => (removed)
+AuthorizedKeys.cs	AK17-line-over-the-separator	killed			result.AsSpan(content.Length + separator) => result.AsSpan(content.Length)
+AuthorizedKeys.cs	AK18-length-in-characters	killed			int lineLength = Encoding.UTF8.GetByteCount(key.PublicKeyLine); => int lineLength = key.PublicKeyLine.Length;
+AuthorizedKeys.cs	AK19-line-written-as-ASCII	killed			_ = Encoding.UTF8.GetBytes(key.PublicKeyLine, result.AsSpan(content.Length + separator)); => _ = Encoding.ASCII.GetBytes(key.PublicKeyLine, result.AsSpan(content.Length + separator));
+AuthorizedKeys.cs	AK20-leading-blanks-not-skipped	killed			int position = SkipBlank(line, 0); => int position = 0;
+AuthorizedKeys.cs	AK21-comment-mark-changed	killed			line[position] == (byte)'#') => line[position] == (byte)'!')
+AuthorizedKeys.cs	AK22-empty-line-not-looked-for	killed			if (position == line.Length || line[position] == (byte)'#') => if (line[position] == (byte)'#')
+AuthorizedKeys.cs	AK23-key-or-type-is-enough	killed			return type.SequenceEqual(algorithm) && text.SequenceEqual(data) ? AuthorizedKeyState.Present : AuthorizedKeyS => return type.SequenceEqual(algorithm) || text.SequenceEqual(data) ? AuthorizedKeyState.Present : AuthorizedKeyS
+AuthorizedKeys.cs	AK24-type-is-enough	killed			return type.SequenceEqual(algorithm) && text.SequenceEqual(data) ? AuthorizedKeyState.Present : AuthorizedKeyS => return type.SequenceEqual(algorithm) ? AuthorizedKeyState.Present : AuthorizedKeyState.NotPresent;
+AuthorizedKeys.cs	AK25-data-is-enough	killed			return type.SequenceEqual(algorithm) && text.SequenceEqual(data) ? AuthorizedKeyState.Present : AuthorizedKeyS => return text.SequenceEqual(data) ? AuthorizedKeyState.Present : AuthorizedKeyState.NotPresent;
+AuthorizedKeys.cs	AK26-options-type-not-compared	killed			|| !type.SequenceEqual(algorithm) || !text.SequenceEqual(data)) return AuthorizedKeyState.NotPresent; => || !text.SequenceEqual(data)) return AuthorizedKeyState.NotPresent;
+AuthorizedKeys.cs	AK27-options-data-not-compared	killed			|| !type.SequenceEqual(algorithm) || !text.SequenceEqual(data)) return AuthorizedKeyState.NotPresent; => || !type.SequenceEqual(algorithm)) return AuthorizedKeyState.NotPresent;
+AuthorizedKeys.cs	AK28-options-state-inverted	killed			return HasOption(line[position..optionsEnd], "cert-authority"u8) ? AuthorizedKeyState.NotPresent : AuthorizedK => return HasOption(line[position..optionsEnd], "cert-authority"u8) ? AuthorizedKeyState.PresentWithOptions : Aut
+AuthorizedKeys.cs	AK29-options-looked-for-in-whole-line	killed			HasOption(line[position..optionsEnd], "cert-authority"u8) => HasOption(line, "cert-authority"u8)
+AuthorizedKeys.cs	AK30-options-no-skip-after	killed			!TryReadKey(line, SkipBlank(line, optionsEnd), out type, out text) => !TryReadKey(line, optionsEnd, out type, out text)
+AuthorizedKeys.cs	AK31-key-type-not-looked-for	killed			if (!SshPublicKey.IsKeyTypeName(line[position..typeEnd])) return false; => (removed)
+AuthorizedKeys.cs	AK32-data-not-after-blanks	killed			int dataStart = SkipBlank(line, typeEnd); => int dataStart = typeEnd;
+AuthorizedKeys.cs	AK33-data-to-end-of-line	killed			data = line[dataStart..EndOfWord(line, dataStart)]; => data = line[dataStart..];
+AuthorizedKeys.cs	AK34-type-to-end-of-line	killed			type = line[position..typeEnd]; data => type = line[position..]; data
+AuthorizedKeys.cs	AK40-escaped-quote-toggles	killed			if (c == (byte)'\\' && position + 1 < line.Length && line[position + 1] == (byte)'"') { position++; continue; => if (c == (byte)'"') quoted = !quoted; else if (!quoted
+AuthorizedKeys.cs	AK41-escape-at-end-unguarded	killed			if (c == (byte)'\\' && position + 1 < line.Length && line[position + 1] == (byte)'"') { position++; => if (c == (byte)'\\' && line[position + 1] == (byte)'"') { position++;
+AuthorizedKeys.cs	AK42-quote-opens-only	killed			if (c == (byte)'"') quoted = !quoted; else if (!quoted && c is (byte)' ' or (byte)'\t') break; => if (c == (byte)'"') quoted = true; else if (!quoted && c is (byte)' ' or (byte)'\t') break;
+AuthorizedKeys.cs	AK43-options-end-at-blank-only	killed			else if (!quoted && c is (byte)' ' or (byte)'\t') break; => else if (!quoted && c is (byte)' ') break;
+AuthorizedKeys.cs	AK44-options-end-inside-quotes	killed			else if (!quoted && c is (byte)' ' or (byte)'\t') break; => else if (c is (byte)' ' or (byte)'\t') break;
+AuthorizedKeys.cs	AK45-options-end-never	killed			else if (!quoted && c is (byte)' ' or (byte)'\t') break; => (removed)
+AuthorizedKeys.cs	AK50-option-name-case-sensitive	killed			Ascii.EqualsIgnoreCase(equals < 0 ? option : option[..equals], wanted) => (equals < 0 ? option : option[..equals]).SequenceEqual(wanted)
+AuthorizedKeys.cs	AK51-option-with-value-is-not-the-name	killed			Ascii.EqualsIgnoreCase(equals < 0 ? option : option[..equals], wanted) => Ascii.EqualsIgnoreCase(option, wanted)
+AuthorizedKeys.cs	AK52-comma-in-quotes-separates	killed			if (quoted || c != (byte)',') continue; => if (c != (byte)',') continue;
+AuthorizedKeys.cs	AK53-escaped-quote-toggles-in-options	killed			if (c == (byte)'\\' && i + 1 < options.Length && options[i + 1] == (byte)'"') { i++; continue; } => (removed)
+AuthorizedKeys.cs	AK54-last-option-not-looked-at	killed			for (int i = 0; i <= options.Length; i++) => for (int i = 0; i < options.Length; i++)
+AuthorizedKeys.cs	AK55-option-starts-at-comma	killed			start = i + 1; => start = i;
+AuthorizedKeys.cs	AK56-escape-at-end-unguarded-in-options	killed			if (c == (byte)'\\' && i + 1 < options.Length && options[i + 1] == (byte)'"') => if (c == (byte)'\\' && options[i + 1] == (byte)'"')
+AuthorizedKeys.cs	AK57-quote-never-closes-in-options	killed			if (c == (byte)'"') quoted = !quoted; if (quoted || => if (c == (byte)'"') quoted = true; if (quoted ||
+AuthorizedKeys.cs	AK58-option-names-only-first	killed			start = i + 1; } return false; => return false; } return false;
+AuthorizedKeys.cs	AK60-blank-is-space-only	killed			while (position < line.Length && line[position] is (byte)' ' or (byte)'\t') => while (position < line.Length && line[position] is (byte)' ')
+AuthorizedKeys.cs	AK61-word-ends-at-space-only	killed			while (position < line.Length && line[position] is not (byte)' ' and not (byte)'\t') => while (position < line.Length && line[position] is not (byte)' ')
+AuthorizedKeys.cs	AK62-blank-includes-carriage-return	killed			while (position < line.Length && line[position] is (byte)' ' or (byte)'\t') => while (position < line.Length && line[position] is (byte)' ' or (byte)'\t' or (byte)'\r')
+AuthorizedKeys.cs	AK63-word-ends-at-carriage-return	killed			while (position < line.Length && line[position] is not (byte)' ' and not (byte)'\t') => while (position < line.Length && line[position] is not (byte)' ' and not (byte)'\t' and not (byte)'\r')
 BcryptPbkdf.cs	BP01-salt-limit-ge	killed			salt.Length > MaxSaltLength => salt.Length >= MaxSaltLength
 BcryptPbkdf.cs	BP02-empty-password-allowed	killed			if (password.IsEmpty) => if (false)
 BcryptPbkdf.cs	BP03-empty-salt-allowed	killed			if (salt.IsEmpty || salt.Length > MaxSaltLength) => if (salt.Length > MaxSaltLength)
@@ -170,6 +221,22 @@ HostKeyFile.cs	escaping-default	killed			Encoder = JavaScriptEncoder.UnsafeRelax
 HostKeyFile.cs	not-indented	killed			WriteIndented = true, => WriteIndented = false,
 HostKeyFile.cs	nullable-off	killed			RespectNullableAnnotations = true, => (removed)
 HostKeyFile.cs	strict-members-off	killed			UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, => (removed)
+KeyInstallReport.cs	KR01-installed-is-information	killed			SftpKeyInstallOutcome.Installed => (KeyInstallSeverity.Success, => SftpKeyInstallOutcome.Installed => (KeyInstallSeverity.Informational,
+KeyInstallReport.cs	KR02-already-is-success	killed			SftpKeyInstallOutcome.AlreadyInstalled => (KeyInstallSeverity.Informational, => SftpKeyInstallOutcome.AlreadyInstalled => (KeyInstallSeverity.Success,
+KeyInstallReport.cs	KR03-options-is-information	killed			SftpKeyInstallOutcome.AlreadyInstalledWithOptions => (KeyInstallSeverity.Warning, => SftpKeyInstallOutcome.AlreadyInstalledWithOptions => (KeyInstallSeverity.Informational,
+KeyInstallReport.cs	KR04-open-modes-inverted	killed			if (!result.ModesTooOpen) => if (result.ModesTooOpen)
+KeyInstallReport.cs	KR05-open-modes-keep-severity	killed			return new KeyInstallReport(KeyInstallSeverity.Warning, title, message + " " + OpenModesWarning); => return new KeyInstallReport(severity, title, message + " " + OpenModesWarning);
+KeyInstallReport.cs	KR06-open-modes-no-text	killed			return new KeyInstallReport(KeyInstallSeverity.Warning, title, message + " " + OpenModesWarning); => return new KeyInstallReport(KeyInstallSeverity.Warning, title, message);
+KeyInstallReport.cs	KR07-open-modes-never-warned	killed			if (!result.ModesTooOpen) return new KeyInstallReport(severity, title, message); => if (!result.ModesTooOpen || true) return new KeyInstallReport(severity, title, message);
+KeyInstallReport.cs	KR08-made-folder-inverted	killed			if (result.CreatedSshFolder) => if (!result.CreatedSshFolder)
+KeyInstallReport.cs	KR09-made-file-inverted	killed			if (result.CreatedFile) => if (!result.CreatedFile)
+KeyInstallReport.cs	KR10-made-file-by-folder-flag	killed			if (result.CreatedFile) => if (result.CreatedSshFolder)
+KeyInstallReport.cs	KR11-null-result-allowed	killed			ArgumentNullException.ThrowIfNull(result); => (removed)
+KeyInstallReport.cs	KR12-unknown-outcome-is-success	killed			_ => throw new ArgumentOutOfRangeException(nameof(result), result.Outcome, "This outcome is not known."), => _ => (KeyInstallSeverity.Success, "The key was installed", Installed(result)),
+KeyInstallReport.cs	KR13-already-without-path	killed			$"{result.AuthorizedKeysPath} has this key on a line of its own already, so nothing was changed." => "The server has this key on a line of its own already, so nothing was changed."
+KeyInstallReport.cs	KR14-installed-without-path	killed			$"The key was added as the last line of {result.AuthorizedKeysPath}." => "The key was added as the last line of the file."
+KeyInstallReport.cs	KR15-options-without-path	killed			=> $"{result.AuthorizedKeysPath} has this key, but only on a line => => $"The file has this key, but only on a line
+KeyInstallReport.cs	KR16-installed-without-advice	killed			return text + " A login with the private key that belongs to it should work now."; => return text;
 LocalFileName.cs	cut-no-early-return	survived	equivalent	The loop that follows copies the whole text when it fits.	if (Encoding.UTF8.GetByteCount(text) <= maxBytes) return text; int length = 0; => int length = 0;
 LocalFileName.cs	cut-off-by-one	killed			if (bytes + size > maxBytes) => if (bytes + size >= maxBytes)
 LocalFileName.cs	cut-pair-split	killed			int step = char.IsHighSurrogate(text[length]) && length + 1 < text.Length ? 2 : 1; => int step = 1;
@@ -768,6 +835,23 @@ RemoteEditSession.cs	rs-take-no-persist	killed			_conflictSeen = null; await Per
 RemoteEditSession.cs	wip-session-ignores-option	killed			_writeInPlace = options.WriteInPlace; => _writeInPlace = false;
 RemoteEditSession.cs	wip-session-ignores-switch	killed			WriteDirectly = WritesInPlace, => WriteDirectly = false,
 RemoteEditSession.cs	wip-setter-ignores-value	killed			Volatile.Write(ref _writeInPlace, inPlace); => Volatile.Write(ref _writeInPlace, true);
+RemoteFailureDescription.cs	KD01-key-install-null-allowed	killed			public static RemoteFailureDescription DescribeKeyInstall(Exception failure) { ArgumentNullException.ThrowIfNu => public static RemoteFailureDescription DescribeKeyInstall(Exception failure) {
+RemoteFailureDescription.cs	KD02-key-install-operation-as-file	killed			SftpOperationException operation => KeyInstallFromOperation(operation), => SftpOperationException operation => FileFromOperation(operation),
+RemoteFailureDescription.cs	KD03-key-install-connection-generic	killed			RemoteConnectionException connection => FromConnection(connection), SftpOperationException operation => KeyIns => SftpOperationException operation => KeyInstallFromOperation(operation),
+RemoteFailureDescription.cs	KD04-key-install-generic-without-warning	killed			The file of keys on the server is either as it was or complete with the key; look at it before you try again. => If it happens again
+RemoteFailureDescription.cs	KD05-home-not-found-title-generic	killed			SftpFailureReason.NotFound => "The home folder was not found", => (removed)
+RemoteFailureDescription.cs	KD06-not-a-folder-title-generic	killed			SftpFailureReason.NotADirectory => "The home folder or .ssh is not a folder", => (removed)
+RemoteFailureDescription.cs	KD07-not-a-file-title-generic	killed			SftpFailureReason.NotAFile => "authorized_keys is not a file", => (removed)
+RemoteFailureDescription.cs	KD08-denied-title-generic	killed			SftpFailureReason.PermissionDenied => "Not allowed", SftpFailureReason.AlreadyExists or SftpFailureReason.Conf => SftpFailureReason.AlreadyExists or SftpFailureReason.Conflict => "The file of keys keeps changing",
+RemoteFailureDescription.cs	KD09-exists-title-generic	killed			SftpFailureReason.AlreadyExists or SftpFailureReason.Conflict => "The file of keys keeps changing", => SftpFailureReason.Conflict => "The file of keys keeps changing",
+RemoteFailureDescription.cs	KD10-conflict-title-generic	killed			SftpFailureReason.AlreadyExists or SftpFailureReason.Conflict => "The file of keys keeps changing", => SftpFailureReason.AlreadyExists => "The file of keys keeps changing",
+RemoteFailureDescription.cs	KD11-lost-title-generic	killed			"The file of keys keeps changing", SftpFailureReason.ConnectionLost => "The connection was lost", => "The file of keys keeps changing",
+RemoteFailureDescription.cs	KD12-timeout-title-generic	killed			SftpFailureReason.ConnectionLost => "The connection was lost", SftpFailureReason.OperationTimedOut => "The ser => SftpFailureReason.ConnectionLost => "The connection was lost", SftpFailureReason.Unsupported => "The server do
+RemoteFailureDescription.cs	KD13-unsupported-title-generic	killed			SftpFailureReason.OperationTimedOut => "The server did not answer in time", SftpFailureReason.Unsupported => " => SftpFailureReason.OperationTimedOut => "The server did not answer in time", _ => "The server could not do this
+RemoteFailureDescription.cs	KD14-denied-message-generic	killed			SftpFailureReason.PermissionDenied => "The server did not let this account write the file of keys. The account => (removed)
+RemoteFailureDescription.cs	KD15-conflict-message-generic	killed			SftpFailureReason.AlreadyExists or SftpFailureReason.Conflict => "Somebody else changed the file of keys on th => (removed)
+RemoteFailureDescription.cs	KD16-exists-message-generic	killed			SftpFailureReason.AlreadyExists or SftpFailureReason.Conflict => "Somebody else changed => SftpFailureReason.Conflict => "Somebody else changed
+RemoteFailureDescription.cs	KD17-conflict-message-only-exists	killed			SftpFailureReason.AlreadyExists or SftpFailureReason.Conflict => "Somebody else changed => SftpFailureReason.AlreadyExists => "Somebody else changed
 RemoteFailureDescription.cs	RF01-permissions-null-allowed	killed			public static RemoteFailureDescription DescribePermissions(Exception failure) { ArgumentNullException.ThrowIfN => public static RemoteFailureDescription DescribePermissions(Exception failure) {
 RemoteFailureDescription.cs	RF02-permissions-connection-generic	killed			RemoteConnectionException connection => FromConnection(connection), SftpOperationException operation => Permis => SftpOperationException operation => PermissionsFromOperation(operation),
 RemoteFailureDescription.cs	RF03-permissions-operation-generic	killed			SftpOperationException operation => PermissionsFromOperation(operation), _ => new RemoteFailureDescription("Th => _ => new RemoteFailureDescription("The permissions cannot be shown or changed"
@@ -1137,6 +1221,72 @@ SftpPath.cs	path-allows-dotdot	killed			last is "." or ".." => last is "."
 SftpPath.cs	path-allows-empty	killed			if (last.IsEmpty || last is "." or "..") => if (last is "." or "..")
 SftpPath.cs	path-limit-off-by-one	killed			return Utf8Length(name) <= maxBytes; => return Utf8Length(name) < maxBytes;
 SftpPath.cs	path-no-trim	killed			ReadOnlySpan<char> trimmed = path.AsSpan().TrimEnd('/'); => ReadOnlySpan<char> trimmed = path.AsSpan();
+SftpSession.AuthorizedKeys.cs	SA01-key-null-allowed	killed			ArgumentNullException.ThrowIfNull(key); string home = ResolveHome(homeDirectory); => string home = ResolveHome(homeDirectory);
+SftpSession.AuthorizedKeys.cs	SA02-path-without-ssh-folder	killed			=> SftpPath.Combine(SftpPath.Combine(ResolveHome(homeDirectory), SshFolderName), AuthorizedKeysFileName); => => SftpPath.Combine(ResolveHome(homeDirectory), AuthorizedKeysFileName);
+SftpSession.AuthorizedKeys.cs	SA03-path-in-folder-of-start	killed			string home = homeDirectory ?? InitialDirectory; => string home = InitialDirectory;
+SftpSession.AuthorizedKeys.cs	SA04-relative-home-allowed	killed			if (!SftpPath.IsAbsolute(home)) throw new ArgumentException("The home folder must be an absolute path.", nameo => (removed)
+SftpSession.AuthorizedKeys.cs	SA05-home-not-normalized	killed			return SftpPath.Normalize(home); => return home;
+SftpSession.AuthorizedKeys.cs	SA06-home-not-validated	killed			SftpPath.ThrowIfInvalid(home, nameof(homeDirectory)); => (removed)
+SftpSession.AuthorizedKeys.cs	SA07-home-kind-not-checked	killed			if (homeEntry.Kind is not SftpEntryKind.Directory) throw new SftpOperationException(SftpFailureReason.NotADire => if (homeEntry.Kind is not SftpEntryKind.Directory && home.Length == 0) throw new SftpOperationException(SftpFa
+SftpSession.AuthorizedKeys.cs	SA08-ssh-folder-kind-not-checked	killed			if (existing.Entry.Kind is not SftpEntryKind.Directory) throw new SftpOperationException(SftpFailureReason.Not => if (existing.Entry.Kind is not SftpEntryKind.Directory && folder.Length == 0) throw new SftpOperationException
+SftpSession.AuthorizedKeys.cs	SA09-ssh-folder-made-with-parents	survived	equivalent	The home folder was found to be a folder a moment before, so the parent of .ssh exists, and making a folder with its parents does the same as making it without them.	await CreateDirectoryAsync(folder, createParents: false, cancellationToken) => await CreateDirectoryAsync(folder, createParents: true, cancellationToken)
+SftpSession.AuthorizedKeys.cs	SA10-ssh-folder-keeps-default-mode	killed			await SetPermissionsAsync(folder, SshFolderMode, cancellationToken).ConfigureAwait(false); => (removed)
+SftpSession.AuthorizedKeys.cs	SA11-ssh-folder-mode-0777	killed			private const int SshFolderMode = 0b111_000_000; => private const int SshFolderMode = 0b111_111_111;
+SftpSession.AuthorizedKeys.cs	SA12-ssh-folder-mode-0755	killed			private const int SshFolderMode = 0b111_000_000; => private const int SshFolderMode = 0b111_101_101;
+SftpSession.AuthorizedKeys.cs	SA13-file-mode-0666	killed			private const int AuthorizedKeysMode = 0b110_000_000; => private const int AuthorizedKeysMode = 0b110_110_110;
+SftpSession.AuthorizedKeys.cs	SA14-file-mode-0644	killed			private const int AuthorizedKeysMode = 0b110_000_000; => private const int AuthorizedKeysMode = 0b110_100_100;
+SftpSession.AuthorizedKeys.cs	SA15-too-open-group-write-missed	killed			private const int GroupAndOthersWrite = 0b000_010_010; => private const int GroupAndOthersWrite = 0b000_000_010;
+SftpSession.AuthorizedKeys.cs	SA16-too-open-others-write-missed	killed			private const int GroupAndOthersWrite = 0b000_010_010; => private const int GroupAndOthersWrite = 0b000_010_000;
+SftpSession.AuthorizedKeys.cs	SA17-too-open-read-counts	killed			private const int GroupAndOthersWrite = 0b000_010_010; => private const int GroupAndOthersWrite = 0b000_110_110;
+SftpSession.AuthorizedKeys.cs	SA18-too-open-home-ignored	killed			((homeEntry.Mode | sshFolderMode | fileMode) & GroupAndOthersWrite) != 0 => ((sshFolderMode | fileMode) & GroupAndOthersWrite) != 0
+SftpSession.AuthorizedKeys.cs	SA19-too-open-ssh-folder-ignored	killed			((homeEntry.Mode | sshFolderMode | fileMode) & GroupAndOthersWrite) != 0 => ((homeEntry.Mode | fileMode) & GroupAndOthersWrite) != 0
+SftpSession.AuthorizedKeys.cs	SA20-too-open-file-ignored	killed			((homeEntry.Mode | sshFolderMode | fileMode) & GroupAndOthersWrite) != 0 => ((homeEntry.Mode | sshFolderMode) & GroupAndOthersWrite) != 0
+SftpSession.AuthorizedKeys.cs	SA21-too-open-never	killed			((homeEntry.Mode | sshFolderMode | fileMode) & GroupAndOthersWrite) != 0 => false
+SftpSession.AuthorizedKeys.cs	SA22-too-open-needs-all	killed			((homeEntry.Mode | sshFolderMode | fileMode) & GroupAndOthersWrite) != 0 => ((homeEntry.Mode & sshFolderMode & fileMode) & GroupAndOthersWrite) != 0
+SftpSession.AuthorizedKeys.cs	SA23-created-ssh-folder-never-reported	killed			return new SftpKeyInstallResult(outcome, path, createdSshFolder, => return new SftpKeyInstallResult(outcome, path, false,
+SftpSession.AuthorizedKeys.cs	SA24-created-file-always-reported	killed			return Finish(SftpKeyInstallOutcome.Installed, stored.Mode, createdFile: current is null); => return Finish(SftpKeyInstallOutcome.Installed, stored.Mode, createdFile: true);
+SftpSession.AuthorizedKeys.cs	SA25-created-file-never-reported	killed			return Finish(SftpKeyInstallOutcome.Installed, stored.Mode, createdFile: current is null); => return Finish(SftpKeyInstallOutcome.Installed, stored.Mode, createdFile: false);
+SftpSession.AuthorizedKeys.cs	SA26-mode-of-the-file-before-the-write	killed			return Finish(SftpKeyInstallOutcome.Installed, stored.Mode, createdFile: current is null); => return Finish(SftpKeyInstallOutcome.Installed, current?.Mode ?? AuthorizedKeysMode, createdFile: current is nu
+SftpSession.AuthorizedKeys.cs	SA27-already-writes-anyway	killed			if (current is { } present && state is not AuthorizedKeyState.NotPresent) => if (current is { } present && state is not AuthorizedKeyState.NotPresent && path.Length == 0)
+SftpSession.AuthorizedKeys.cs	SA28-options-count-as-installed-plain	killed			SftpKeyInstallOutcome outcome = state is AuthorizedKeyState.Present ? SftpKeyInstallOutcome.AlreadyInstalled : => SftpKeyInstallOutcome outcome = SftpKeyInstallOutcome.AlreadyInstalled;
+SftpSession.AuthorizedKeys.cs	SA29-plain-counts-as-with-options	killed			SftpKeyInstallOutcome outcome = state is AuthorizedKeyState.Present ? SftpKeyInstallOutcome.AlreadyInstalled : => SftpKeyInstallOutcome outcome = SftpKeyInstallOutcome.AlreadyInstalledWithOptions;
+SftpSession.AuthorizedKeys.cs	SA30-already-reports-created-file	killed			return Finish(outcome, present.Mode, createdFile: false); => return Finish(outcome, present.Mode, createdFile: true);
+SftpSession.AuthorizedKeys.cs	SA31-already-reports-mode-of-home	killed			return Finish(outcome, present.Mode, createdFile: false); => return Finish(outcome, homeEntry.Mode, createdFile: false);
+SftpSession.AuthorizedKeys.cs	SA32-old-version-not-expected	killed			? new SftpUploadOptions { ExpectedRemoteVersion = file.Version, PreserveModifiedTime = false } => ? new SftpUploadOptions { PreserveModifiedTime = false }
+SftpSession.AuthorizedKeys.cs	SA33-new-file-without-mode	killed			: new SftpUploadOptions { Permissions = AuthorizedKeysMode, PreserveModifiedTime = false }; => : new SftpUploadOptions { PreserveModifiedTime = false };
+SftpSession.AuthorizedKeys.cs	SA34-replace-with-mode-of-new-file	killed			? new SftpUploadOptions { ExpectedRemoteVersion = file.Version, PreserveModifiedTime = false } => ? new SftpUploadOptions { ExpectedRemoteVersion = file.Version, Permissions = AuthorizedKeysMode, PreserveModi
+SftpSession.AuthorizedKeys.cs	SA35-modification-time-preserved-old	survived	redundant	PreserveModifiedTime has no effect on an upload of bytes (it is about the time of a local file); the option is written to say that the time is the time of the change.	? new SftpUploadOptions { ExpectedRemoteVersion = file.Version, PreserveModifiedTime = false } => ? new SftpUploadOptions { ExpectedRemoteVersion = file.Version }
+SftpSession.AuthorizedKeys.cs	SA36-no-retry	killed			catch (SftpOperationException ex) when (attempt < InstallAttempts && ex.Reason is SftpFailureReason.Conflict o => catch (SftpOperationException ex) when (path.Length == 0 && ex.Reason is SftpFailureReason.Conflict or SftpFai
+SftpSession.AuthorizedKeys.cs	SA37-retry-without-end	killed			catch (SftpOperationException ex) when (attempt < InstallAttempts && ex.Reason is SftpFailureReason.Conflict o => catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.Conflict or SftpFailureReason.AlreadyEx
+SftpSession.AuthorizedKeys.cs	SA38-retry-one-more	killed			attempt < InstallAttempts && => attempt <= InstallAttempts &&
+SftpSession.AuthorizedKeys.cs	SA39-conflict-not-retried	killed			ex.Reason is SftpFailureReason.Conflict or SftpFailureReason.AlreadyExists) => ex.Reason is SftpFailureReason.AlreadyExists)
+SftpSession.AuthorizedKeys.cs	SA40-exists-not-retried	killed			ex.Reason is SftpFailureReason.Conflict or SftpFailureReason.AlreadyExists) => ex.Reason is SftpFailureReason.Conflict)
+SftpSession.AuthorizedKeys.cs	SA41-any-failure-retried	rejected	rejected	CS0168: the exception variable is no longer used; the same defect is made as SA41b.	ex.Reason is SftpFailureReason.Conflict or SftpFailureReason.AlreadyExists) => true)
+SftpSession.AuthorizedKeys.cs	SA41b-any-failure-retried	killed			ex.Reason is SftpFailureReason.Conflict or SftpFailureReason.AlreadyExists) => ex.Reason is not SftpFailureReason.ConnectionLost)
+SftpSession.AuthorizedKeys.cs	SA42-attempts-two	killed			private const int InstallAttempts = 4; => private const int InstallAttempts = 2;
+SftpSession.AuthorizedKeys.cs	SA43-attempts-five	killed			private const int InstallAttempts = 4; => private const int InstallAttempts = 5;
+SftpSession.AuthorizedKeys.cs	SA44-attempt-number-not-passed-to-read	killed			await ReadAuthorizedKeysAsync(path, attempt, cancellationToken) => await ReadAuthorizedKeysAsync(path, 1, cancellationToken)
+SftpSession.AuthorizedKeys.cs	SA45-seam-after-reading-not-called	killed			if (AfterReadingAuthorizedKeys is { } afterReading) await afterReading(attempt).ConfigureAwait(false); => (removed)
+SftpSession.AuthorizedKeys.cs	SA46-seam-after-stat-not-called	killed			if (AfterStatOfAuthorizedKeys is { } afterStat) await afterStat(attempt).ConfigureAwait(false); => (removed)
+SftpSession.AuthorizedKeys.cs	SA47-not-a-file-not-refused	killed			if (entry.Kind is not SftpEntryKind.File) throw new SftpOperationException(SftpFailureReason.NotAFile, => if (entry.Kind is not SftpEntryKind.File && path.Length == 0) throw new SftpOperationException(SftpFailureReas
+SftpSession.AuthorizedKeys.cs	SA48-size-limit-refuses-the-limit	killed			if (entry.Size > MaxAuthorizedKeysBytes) => if (entry.Size >= MaxAuthorizedKeysBytes)
+SftpSession.AuthorizedKeys.cs	SA49-size-limit-one-more	killed			if (entry.Size > MaxAuthorizedKeysBytes) => if (entry.Size > MaxAuthorizedKeysBytes + 1)
+SftpSession.AuthorizedKeys.cs	SA50-size-limit-not-checked	killed			if (entry.Size > MaxAuthorizedKeysBytes) throw new SftpOperationException(SftpFailureReason.Failure, "The auth => (removed)
+SftpSession.AuthorizedKeys.cs	SA51-read-limit-refuses-the-limit	killed			if (result.Length + read > maxBytes) => if (result.Length + read >= maxBytes)
+SftpSession.AuthorizedKeys.cs	SA52-read-limit-one-more	killed			if (result.Length + read > maxBytes) => if (result.Length + read > maxBytes + 1)
+SftpSession.AuthorizedKeys.cs	SA53-read-limit-not-checked	killed			if (result.Length + read > maxBytes) throw new SftpOperationException(SftpFailureReason.Failure, "The file is => (removed)
+SftpSession.AuthorizedKeys.cs	SA54-read-stops-after-first-block	killed			result.Write(buffer, 0, read); report.Report(result.Length); => result.Write(buffer, 0, read); report.Report(result.Length); break;
+SftpSession.AuthorizedKeys.cs	SA55-read-drops-the-last-byte	killed			result.Write(buffer, 0, read); => result.Write(buffer, 0, read - 1);
+SftpSession.AuthorizedKeys.cs	SA56-progress-not-reported	survived	gap	The report is only a sign of life for the watch over the transfer. Both ends are tested (a report counts as one: SftpModelTests; the guard gives up on silence: TransferGuardTests), the call in this read is not: it would take a server that is slower than the stall limit of the session, whose clock cannot be replaced.	report.Report(result.Length); => (removed)
+SftpSession.AuthorizedKeys.cs	SA57-version-of-later-entry	killed			return new AuthorizedKeysFile(content, SftpFileVersion.Of(entry), entry.Mode); => return new AuthorizedKeysFile(content, default, entry.Mode);
+SftpSession.AuthorizedKeys.cs	SA58-mode-of-nothing	killed			return new AuthorizedKeysFile(content, SftpFileVersion.Of(entry), entry.Mode); => return new AuthorizedKeysFile(content, SftpFileVersion.Of(entry), 0);
+SftpSession.AuthorizedKeys.cs	SA59-missing-file-is-an-empty-one	killed			if (await TryStatResolvedAsync(path, cancellationToken).ConfigureAwait(false) is not { } found) return null; => if (await TryStatResolvedAsync(path, cancellationToken).ConfigureAwait(false) is not { } found) return new Aut
+SftpSession.AuthorizedKeys.cs	SA60-existing-ssh-folder-reported-created	killed			return (existing.Entry.Mode, false); => return (existing.Entry.Mode, true);
+SftpSession.AuthorizedKeys.cs	SA61-existing-ssh-folder-mode-assumed	killed			return (existing.Entry.Mode, false); => return (SshFolderMode, false);
+SftpSession.AuthorizedKeys.cs	SA62-made-ssh-folder-mode-assumed-open	killed			return (SshFolderMode, true); => return (0b111_111_111, true);
+SftpSession.AuthorizedKeys.cs	SA63-made-ssh-folder-reported-not-created	killed			return (SshFolderMode, true); => return (SshFolderMode, false);
+SftpSession.AuthorizedKeys.cs	SA64-link-not-followed	survived	equivalent	StatAsync is the same call: it follows links and returns the entry that StatResolvedAsync returns, and the home folder is already valid and normalized when it is asked.	SftpEntry homeEntry = (await StatResolvedAsync(home, cancellationToken).ConfigureAwait(false)).Entry; => SftpEntry homeEntry = (await StatAsync(home, cancellationToken).ConfigureAwait(false));
+SftpSession.AuthorizedKeys.cs	SA65-log-not-written	killed			SftpLog.PublicKeyInstalled(_logger, _endpoint, outcome); => (removed)
 SftpSession.Browsing.cs	cleanup3-listing-step-wrong	killed			CleanupStep.Listing => CleanupStep.Connection
 SftpSession.Browsing.cs	listing-library-gets-token	killed			?? client.ListDirectoryAsync(directory, CancellationToken.None); => ?? client.ListDirectoryAsync(directory, cancellationToken);
 SftpSession.Browsing.cs	listing2-complete-after-dispose	killed			_ = writer.TryComplete(failure); if (enumerator is not null) await DisposeEnumeratorAsync(enumerator).Configur => if (enumerator is not null) await DisposeEnumeratorAsync(enumerator).ConfigureAwait(false); _ = writer.TryComp
@@ -1413,6 +1563,18 @@ SshAuthentication.cs	only-missing-passphrase-asks	killed			=> exception is SshPa
 SshAuthentication.cs	provider-result-ignored	killed			string? passphrase = _passphraseProvider is null ? null : await _passphraseProvider(cancellationToken).Configu => string? passphrase = null;
 SshAuthentication.cs	refused-flag-always-false	killed			await _passphraseRequester(!string.IsNullOrEmpty(passphrase), cancellationToken) => await _passphraseRequester(false, cancellationToken)
 SshAuthentication.cs	refused-flag-always-true	killed			await _passphraseRequester(!string.IsNullOrEmpty(passphrase), cancellationToken) => await _passphraseRequester(true, cancellationToken)
+SshBlobReader.cs	BR01-atend-never	rejected	rejected	CA1822: the member no longer uses the instance and the analyzer asks for static; the same defect is made as BR01b.	=> _remaining.IsEmpty; => => false;
+SshBlobReader.cs	BR01b-atend-never	killed			=> _remaining.IsEmpty; => => _remaining.Length < 0;
+SshBlobReader.cs	BR02-atend-inverted	killed			=> _remaining.IsEmpty; => => !_remaining.IsEmpty;
+SshBlobReader.cs	BR03-short-header-allowed	killed			if (_remaining.Length < sizeof(uint)) return false; => if (_remaining.Length < sizeof(uint) - 1) return false;
+SshBlobReader.cs	BR04-header-check-removed	killed			if (_remaining.Length < sizeof(uint)) return false; => (removed)
+SshBlobReader.cs	BR05-length-beyond-data-allowed	killed			if (length > _remaining.Length - sizeof(uint)) => if (length > _remaining.Length)
+SshBlobReader.cs	BR06-length-exact-refused	killed			if (length > _remaining.Length - sizeof(uint)) => if (length >= _remaining.Length - sizeof(uint))
+SshBlobReader.cs	BR07-length-check-removed	killed			if (length > _remaining.Length - sizeof(uint)) return false; => (removed)
+SshBlobReader.cs	BR08-little-endian	killed			BinaryPrimitives.ReadUInt32BigEndian(_remaining) => BinaryPrimitives.ReadUInt32LittleEndian(_remaining)
+SshBlobReader.cs	BR09-value-from-start	killed			value = _remaining.Slice(sizeof(uint), (int)length); => value = _remaining.Slice(0, (int)length);
+SshBlobReader.cs	BR10-advance-without-header	killed			_remaining = _remaining[(sizeof(uint) + (int)length)..]; => _remaining = _remaining[(int)length..];
+SshBlobReader.cs	BR11-advance-nothing	killed			_remaining = _remaining[(sizeof(uint) + (int)length)..]; => (removed)
 SshHostKeyProbe.cs	probe-any-cancellation-is-ours	survived	unreachable	Nothing in the probe throws a cancellation that the caller's token did not ask for.	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) => catch (OperationCanceledException)
 SshHostKeyProbe.cs	probe-canceled-token-connects	killed			// A token that is already canceled must not cause any I/O. cancellationToken.ThrowIfCancellationRequested(); => (removed)
 SshHostKeyProbe.cs	probe-cancellation-swallowed	killed			SshConnector.ObserveAbandoned(connect); throw; => SshConnector.ObserveAbandoned(connect); throw new InvalidOperationException();
@@ -1474,6 +1636,44 @@ SshKeyFiles.cs	KF37-private-bytes-not-zeroed	survived	not-observable	Zeroing of 
 SshKeyFiles.cs	KF38-async-export-uses-key-comment	killed			key.ExportPrivateKey(passphrase, kdfRounds) => key.ExportPrivateKey(passphrase, GeneratedSshKey.DefaultKdfRounds)
 SshKeyFiles.cs	KF39-original-failure-lost	killed			throw; } finally => throw new IOException("failed"); } finally
 SshKeyFiles.cs	KF40-stream-not-disposed-asynchronously	survived	not-observable	The file is closed either way; only whether closing may wait on the thread differs.	await using (stream.ConfigureAwait(false)) => using (stream)
+SshKeyForm.cs	KF01-unknown-kind-accepted	killed			if (!Enum.IsDefined(value)) => if (!Enum.IsDefined(value) && value == SshKeyKind.Ed25519)
+SshKeyForm.cs	KF02-kind-never-set	killed			_kind = value; => _kind = SshKeyKind.Ed25519;
+SshKeyForm.cs	KF03-name-of-ed25519-always	killed			get => _typedFileName ?? SshKeyGenerator.DefaultFileName(_kind); => get => _typedFileName ?? SshKeyGenerator.DefaultFileName(SshKeyKind.Ed25519);
+SshKeyForm.cs	KF04-typed-name-ignored	killed			get => _typedFileName ?? SshKeyGenerator.DefaultFileName(_kind); => get => SshKeyGenerator.DefaultFileName(_kind);
+SshKeyForm.cs	KF05-null-name-is-default	killed			set => _typedFileName = value ?? string.Empty; => set => _typedFileName = value;
+SshKeyForm.cs	KF06-passphrase-of-one-char-is-none	killed			=> Passphrase.Length > 0 ? Passphrase : null; => => Passphrase.Length > 1 ? Passphrase : null;
+SshKeyForm.cs	KF07-passphrase-always-chosen	killed			=> Passphrase.Length > 0 ? Passphrase : null; => => Passphrase;
+SshKeyForm.cs	KF08-folder-not-checked-for-full-path	killed			if (string.IsNullOrWhiteSpace(Folder) || !Path.IsPathFullyQualified(Folder)) => if (string.IsNullOrWhiteSpace(Folder))
+SshKeyForm.cs	KF09-folder-name-only-checked-for-full-path	survived	equivalent	A folder that is blank is not a full path either, so the second test of the condition already refuses it: IsNullOrWhiteSpace and a plain null test give the same answer.	if (string.IsNullOrWhiteSpace(Folder) || !Path.IsPathFullyQualified(Folder)) => if (Folder is null || !Path.IsPathFullyQualified(Folder))
+SshKeyForm.cs	KF10-file-name-not-checked	killed			if (FileNameProblem is not null) return SshKeyFormProblem.FileName; => (removed)
+SshKeyForm.cs	KF11-comment-of-the-longest-length-refused	killed			if (Comment.Length > SshKeyGenerator.MaxCommentLength) => if (Comment.Length >= SshKeyGenerator.MaxCommentLength)
+SshKeyForm.cs	KF12-comment-length-not-checked	killed			if (Comment.Length > SshKeyGenerator.MaxCommentLength) return SshKeyFormProblem.CommentTooLong; => (removed)
+SshKeyForm.cs	KF13-comment-one-more-allowed	killed			if (Comment.Length > SshKeyGenerator.MaxCommentLength) => if (Comment.Length > SshKeyGenerator.MaxCommentLength + 1)
+SshKeyForm.cs	KF14-control-characters-not-checked	killed			if (Comment.Any(char.IsControl)) return SshKeyFormProblem.CommentHasControlCharacter; => (removed)
+SshKeyForm.cs	KF15-white-space-refused-in-comment	killed			if (Comment.Any(char.IsControl)) => if (Comment.Any(char.IsWhiteSpace))
+SshKeyForm.cs	KF16-passphrase-of-the-shortest-length-refused	killed			Passphrase.Length < GeneratedSshKey.MinimumPassphraseLength) => Passphrase.Length <= GeneratedSshKey.MinimumPassphraseLength)
+SshKeyForm.cs	KF17-empty-passphrase-too-short	killed			if (Passphrase.Length > 0 && Passphrase.Length < GeneratedSshKey.MinimumPassphraseLength) => if (Passphrase.Length < GeneratedSshKey.MinimumPassphraseLength)
+SshKeyForm.cs	KF18-short-passphrase-allowed	killed			if (Passphrase.Length > 0 && Passphrase.Length < GeneratedSshKey.MinimumPassphraseLength) return SshKeyFormPro => (removed)
+SshKeyForm.cs	KF19-passphrases-compared-ignoring-case	killed			string.Equals(Passphrase, PassphraseRepeat, StringComparison.Ordinal) => string.Equals(Passphrase, PassphraseRepeat, StringComparison.OrdinalIgnoreCase)
+SshKeyForm.cs	KF20-passphrase-difference-inverted	killed			? SshKeyFormProblem.None : SshKeyFormProblem.PassphraseDiffers; => ? SshKeyFormProblem.PassphraseDiffers : SshKeyFormProblem.None;
+SshKeyForm.cs	KF21-repeat-not-compared	killed			return string.Equals(Passphrase, PassphraseRepeat, StringComparison.Ordinal) ? SshKeyFormProblem.None : SshKey => return SshKeyFormProblem.None;
+SshKeyForm.cs	KF22-free-name-not-asked	killed			if (IsFree(name, exists)) return name; => if (IsFree(name, exists) && name.Length < 0) return name;
+SshKeyForm.cs	KF23-numbers-start-at-one	killed			for (int number = 2; number <= MaxFreeNameNumber; number++) => for (int number = 1; number <= MaxFreeNameNumber; number++)
+SshKeyForm.cs	KF24-last-number-not-asked	killed			for (int number = 2; number <= MaxFreeNameNumber; number++) => for (int number = 2; number < MaxFreeNameNumber; number++)
+SshKeyForm.cs	KF25-number-without-underscore	killed			string candidate = name + "_" + number.ToString(CultureInfo.InvariantCulture); => string candidate = name + number.ToString(CultureInfo.InvariantCulture);
+SshKeyForm.cs	KF26-nothing-free-gives-a-number	killed			return name; } /// <summary>The comment that => return name + "_1"; } /// <summary>The comment that
+SshKeyForm.cs	KF27-public-file-not-asked	killed			=> !exists(name) && !exists(name + ".pub"); => => !exists(name);
+SshKeyForm.cs	KF28-private-file-not-asked	killed			=> !exists(name) && !exists(name + ".pub"); => => !exists(name + ".pub");
+SshKeyForm.cs	KF29-free-if-either-is-free	killed			=> !exists(name) && !exists(name + ".pub"); => => !exists(name) || !exists(name + ".pub");
+SshKeyForm.cs	KF30-exists-null-allowed	killed			ArgumentNullException.ThrowIfNull(exists); => (removed)
+SshKeyForm.cs	KF31-comment-with-either-name	killed			user.Length > 0 && machine.Length > 0 ? $"{user}@{machine}" => user.Length > 0 || machine.Length > 0 ? $"{user}@{machine}"
+SshKeyForm.cs	KF32-comment-only-machine	killed			: user.Length > 0 ? user : machine; => : machine;
+SshKeyForm.cs	KF33-comment-only-user	killed			: user.Length > 0 ? user : machine; => : user;
+SshKeyForm.cs	KF34-comment-not-cut	killed			return comment.Length > SshKeyGenerator.MaxCommentLength ? comment[..SshKeyGenerator.MaxCommentLength] : comme => return comment;
+SshKeyForm.cs	KF35-comment-cut-one-short	killed			comment[..SshKeyGenerator.MaxCommentLength] : comment; => comment[..(SshKeyGenerator.MaxCommentLength - 1)] : comment;
+SshKeyForm.cs	KF36-control-characters-kept	killed			(text ?? string.Empty).Where(static c => !char.IsControl(c)) => (text ?? string.Empty).Where(static c => c != '\0')
+SshKeyForm.cs	KF37-blanks-kept	killed			!char.IsControl(c))).Trim(); => !char.IsControl(c)));
+SshKeyForm.cs	KF38-default-uses-machine-twice	killed			=> DefaultComment(Environment.UserName, Environment.MachineName); => => DefaultComment(Environment.MachineName, Environment.MachineName);
 SshKeyGenerator.cs	KG01-max-comment-256	rejected	rejected	MSTEST0025: the test that names the constant becomes an assertion that always fails; the same defect is made where the constant is used (KG01b).	MaxCommentLength = 255; => MaxCommentLength = 256;
 SshKeyGenerator.cs	KG01b-max-comment-256-at-use	killed			comment.Length > MaxCommentLength => comment.Length > MaxCommentLength + 1
 SshKeyGenerator.cs	KG02-comment-ge	killed			comment.Length > MaxCommentLength => comment.Length >= MaxCommentLength
@@ -1625,6 +1825,139 @@ SshLogins.cs	sl-limit-null	killed			ArgumentNullException.ThrowIfNull(login); if
 SshLogins.cs	sl-of-cast	killed			[.. profile.Endpoints.OfType<SshEndpoint>()] => [.. profile.Endpoints.Cast<SshEndpoint>()]
 SshLogins.cs	sl-of-isdefault	survived	equivalent	On this runtime `OfType` over a default (never initialized) immutable array yields nothing instead of throwing, so the explicit check changes no result; it states the intent and keeps the result right on a runtime that throws.	return profile.Endpoints.IsDefault ? [] : [.. profile.Endpoints.OfType<SshEndpoint>()]; => return [.. profile.Endpoints.OfType<SshEndpoint>()];
 SshLogins.cs	sl-of-null	killed			ArgumentNullException.ThrowIfNull(profile); return profile.Endpoints.IsDefault => return profile.Endpoints.IsDefault
+SshPublicKey.cs	SK01-parse-null-allowed	killed			ArgumentNullException.ThrowIfNull(text); if (!TryParse(text, out SshPublicKey? key, out string? problem)) => if (!TryParse(text, out SshPublicKey? key, out string? problem))
+SshPublicKey.cs	SK02-blank-text-goes-on	killed			if (string.IsNullOrWhiteSpace(text)) => if (text is null)
+SshPublicKey.cs	SK03a-length-limit-refuses-the-limit	killed			if (text.Length > MaxTextLength) => if (text.Length >= MaxTextLength)
+SshPublicKey.cs	SK03b-length-limit-one-more	killed			if (text.Length > MaxTextLength) => if (text.Length > MaxTextLength + 1)
+SshPublicKey.cs	SK03c-length-limit-removed	killed			if (text.Length > MaxTextLength) { problem = "The text is too long to be a public key."; return false; } => (removed)
+SshPublicKey.cs	SK04a-trim-blanks-and-tabs-only	killed			text.Trim(' ', '\t', '\r', '\n') => text.Trim(' ', '\t')
+SshPublicKey.cs	SK04b-trim-all-white-space	killed			text.Trim(' ', '\t', '\r', '\n') => text.Trim()
+SshPublicKey.cs	SK04c-no-trim	killed			string line = text.Trim(' ', '\t', '\r', '\n'); => string line = text;
+SshPublicKey.cs	SK05-pem-looked-for-untrimmed	killed			if (line.StartsWith("-----BEGIN", StringComparison.Ordinal)) => if (text.StartsWith("-----BEGIN", StringComparison.Ordinal))
+SshPublicKey.cs	SK06-private-and-pem-swapped	killed			problem = line.Contains("PRIVATE KEY", StringComparison.Ordinal) => problem = !line.Contains("PRIVATE KEY", StringComparison.Ordinal)
+SshPublicKey.cs	SK07-rfc4716-not-recognized	killed			if (line.StartsWith("---- BEGIN SSH2 PUBLIC KEY", StringComparison.Ordinal)) => if (line.StartsWith("---- BEGIN SSH2 PUBLIC KEYX", StringComparison.Ordinal))
+SshPublicKey.cs	SK08a-carriage-return-is-no-line-break	killed			if (line.Contains('\n', StringComparison.Ordinal) || line.Contains('\r', StringComparison.Ordinal)) => if (line.Contains('\n', StringComparison.Ordinal))
+SshPublicKey.cs	SK08b-line-feed-is-no-line-break	killed			if (line.Contains('\n', StringComparison.Ordinal) || line.Contains('\r', StringComparison.Ordinal)) => if (line.Contains('\r', StringComparison.Ordinal))
+SshPublicKey.cs	SK09-type-ends-at-blank-only	killed			int algorithmEnd = line.AsSpan().IndexOfAny(' ', '\t'); => int algorithmEnd = line.AsSpan().IndexOf(' ');
+SshPublicKey.cs	SK10-leading-tabs-kept	killed			line.AsSpan(algorithmEnd).TrimStart(" \t") => line.AsSpan(algorithmEnd).TrimStart(' ')
+SshPublicKey.cs	SK11-key-ends-at-blank-only	killed			int dataEnd = afterAlgorithm.IndexOfAny(' ', '\t'); => int dataEnd = afterAlgorithm.IndexOf(' ');
+SshPublicKey.cs	SK12-comment-of-nothing	killed			string comment = dataEnd < 0 ? string.Empty : CleanComment(afterAlgorithm[dataEnd..]); => string comment = CleanComment(afterAlgorithm[dataEnd..]);
+SshPublicKey.cs	SK13-data-without-comment	killed			ReadOnlySpan<char> data = dataEnd < 0 ? afterAlgorithm : afterAlgorithm[..dataEnd]; => ReadOnlySpan<char> data = afterAlgorithm[..dataEnd];
+SshPublicKey.cs	SK14-unsupported-not-looked-for	killed			if (!IsSupported(algorithm)) => if (!IsSupported(algorithm) && algorithm.Length == 0)
+SshPublicKey.cs	SK15-buffer-one-byte-short	killed			byte[] blob = new byte[data.Length / 4 * 3]; => byte[] blob = new byte[(data.Length / 4 * 3) - 1];
+SshPublicKey.cs	SK16-blob-not-cut-to-length	killed			blob = blob[..blobLength]; => _ = blobLength;
+SshPublicKey.cs	SK17-blob-problem-generic	killed			problem = blobProblem; => problem = "The key is damaged, or it is not a key of the type the line says.";
+SshPublicKey.cs	SK18-canonical-text-not-required	killed			if (!Convert.ToBase64String(blob).AsSpan().SequenceEqual(data)) { problem = "The key is not valid base64."; re => (removed)
+SshPublicKey.cs	SK19-equals-null-throws	killed			=> other is not null && _blob.AsSpan().SequenceEqual(other._blob); => => _blob.AsSpan().SequenceEqual(other!._blob);
+SshPublicKey.cs	SK20-equals-any-key	killed			=> other is not null && _blob.AsSpan().SequenceEqual(other._blob); => => other is not null;
+SshPublicKey.cs	SK21-hash-of-nothing	killed			hash.AddBytes(_blob); => (removed)
+SshPublicKey.cs	SK22-tostring-fingerprint-only	killed			=> $"{Algorithm} {FingerprintSha256}"; => => FingerprintSha256;
+SshPublicKey.cs	SK23-line-without-comment-has-blank	killed			? $"{algorithm} {Convert.ToBase64String(blob)}" => ? $"{algorithm} {Convert.ToBase64String(blob)} "
+SshPublicKey.cs	SK24-line-comment-dropped	killed			: $"{algorithm} {Convert.ToBase64String(blob)} {comment}"; => : $"{algorithm} {Convert.ToBase64String(blob)}";
+SshPublicKey.cs	SK25-fingerprint-of-line	killed			FingerprintSha256 = new HostPublicKey(blob).FingerprintSha256; => FingerprintSha256 = new HostPublicKey(System.Text.Encoding.ASCII.GetBytes(algorithm)).FingerprintSha256;
+SshPublicKey.cs	SK26-description-comment-always	killed			{(Comment.Length is 0 ? "no comment" : Comment)} => {Comment}
+SshPublicKey.cs	SK27-description-no-bits	killed			$"{Bits} {FingerprintSha256} => $"{FingerprintSha256}
+SshPublicKey.cs	SK30-name-dss-unknown	killed			name.SequenceEqual("ssh-dss"u8) => name.SequenceEqual("ssh-dssx"u8)
+SshPublicKey.cs	SK30-name-ed25519-unknown	killed			name.SequenceEqual("ssh-ed25519"u8) => name.SequenceEqual("ssh-ed25519x"u8)
+SshPublicKey.cs	SK30-name-p256-unknown	killed			name.SequenceEqual("ecdsa-sha2-nistp256"u8) => name.SequenceEqual("ecdsa-sha2-nistp256x"u8)
+SshPublicKey.cs	SK30-name-p384-unknown	killed			name.SequenceEqual("ecdsa-sha2-nistp384"u8) => name.SequenceEqual("ecdsa-sha2-nistp384x"u8)
+SshPublicKey.cs	SK30-name-p521-unknown	killed			name.SequenceEqual("ecdsa-sha2-nistp521"u8) => name.SequenceEqual("ecdsa-sha2-nistp521x"u8)
+SshPublicKey.cs	SK30-name-rsa-unknown	killed			name.SequenceEqual("ssh-rsa"u8) => name.SequenceEqual("ssh-rsax"u8)
+SshPublicKey.cs	SK30-name-sk-ecdsa-unknown	killed			name.SequenceEqual("sk-ecdsa-sha2-nistp256@openssh.com"u8) => name.SequenceEqual("sk-ecdsa-sha2-nistp256@openssh.comx"u8)
+SshPublicKey.cs	SK30-name-sk-ed-unknown	killed			name.SequenceEqual("sk-ssh-ed25519@openssh.com"u8) => name.SequenceEqual("sk-ssh-ed25519@openssh.comx"u8)
+SshPublicKey.cs	SK31-name-cert-v01-unknown	killed			name.EndsWith("-cert-v01@openssh.com"u8) => name.EndsWith("-cert-v01@openssh.comx"u8)
+SshPublicKey.cs	SK32-name-cert-v00-unknown	killed			name.EndsWith("-cert-v00@openssh.com"u8) => name.EndsWith("-cert-v00@openssh.comx"u8)
+SshPublicKey.cs	SK33-name-anything-with-ssh-prefix	killed			|| name.SequenceEqual("ssh-dss"u8) => || name.StartsWith("ssh-"u8)
+SshPublicKey.cs	SK34-supported-ed25519-missing	killed			algorithm is "ssh-ed25519" => algorithm is "xssh-ed25519"
+SshPublicKey.cs	SK34-supported-p256-missing	killed			or "ecdsa-sha2-nistp256" => or "xecdsa-sha2-nistp256"
+SshPublicKey.cs	SK34-supported-p384-missing	killed			or "ecdsa-sha2-nistp384" => or "xecdsa-sha2-nistp384"
+SshPublicKey.cs	SK34-supported-p521-missing	killed			or "ecdsa-sha2-nistp521" => or "xecdsa-sha2-nistp521"
+SshPublicKey.cs	SK34-supported-rsa-missing	killed			or "ssh-rsa" => or "xssh-rsa"
+SshPublicKey.cs	SK34-supported-sk-ecdsa-missing	killed			or "sk-ecdsa-sha2-nistp256@openssh.com"; => or "xsk-ecdsa-sha2-nistp256@openssh.com";
+SshPublicKey.cs	SK34-supported-sk-ed-missing	killed			or "sk-ssh-ed25519@openssh.com" => or "xsk-ssh-ed25519@openssh.com"
+SshPublicKey.cs	SK40a-cert-v01-not-a-certificate	killed			first.EndsWith("-cert-v01@openssh.com", StringComparison.Ordinal) || first.EndsWith("-cert-v00@openssh.com", S => first.EndsWith("-cert-v00@openssh.com", StringComparison.Ordinal)
+SshPublicKey.cs	SK40b-cert-v00-not-a-certificate	killed			first.EndsWith("-cert-v01@openssh.com", StringComparison.Ordinal) || first.EndsWith("-cert-v00@openssh.com", S => first.EndsWith("-cert-v01@openssh.com", StringComparison.Ordinal)
+SshPublicKey.cs	SK41-dsa-not-recognized	killed			if (first is "ssh-dss") => if (first is "ssh-dsx")
+SshPublicKey.cs	SK42a-equals-is-no-option	killed			first.AsSpan().IndexOfAny('=', '"', ',') >= 0 => first.AsSpan().IndexOfAny('"', ',') >= 0
+SshPublicKey.cs	SK42b-quote-is-no-option	killed			first.AsSpan().IndexOfAny('=', '"', ',') >= 0 => first.AsSpan().IndexOfAny('=', ',') >= 0
+SshPublicKey.cs	SK42c-comma-is-no-option	killed			first.AsSpan().IndexOfAny('=', '"', ',') >= 0 => first.AsSpan().IndexOfAny('=', '"') >= 0
+SshPublicKey.cs	SK42d-option-char-at-start-missed	killed			first.AsSpan().IndexOfAny('=', '"', ',') >= 0 => first.AsSpan().IndexOfAny('=', '"', ',') > 0
+SshPublicKey.cs	SK43-key-type-after-is-no-option	killed			|| IsKeyTypeName(Encoding.ASCII.GetBytes(next.ToString())) => (removed)
+SshPublicKey.cs	SK44-options-message-for-all	killed			return "This kind of key is not supported."; => return "The line starts with options. Give only the key: its type, the key itself and the comment.";
+SshPublicKey.cs	SK50a-control-becomes-underscore	killed			clean.Append(char.IsControl(c) ? ' ' : c); => clean.Append(char.IsControl(c) ? '_' : c);
+SshPublicKey.cs	SK50b-only-low-control-characters	killed			clean.Append(char.IsControl(c) ? ' ' : c); => clean.Append(c < ' ' ? ' ' : c);
+SshPublicKey.cs	SK50c-white-space-becomes-blank	killed			clean.Append(char.IsControl(c) ? ' ' : c); => clean.Append(char.IsWhiteSpace(c) ? ' ' : c);
+SshPublicKey.cs	SK50d-control-characters-kept	killed			clean.Append(char.IsControl(c) ? ' ' : c); => clean.Append(c);
+SshPublicKey.cs	SK51a-trim-all-white-space	killed			return clean.ToString().Trim(' '); => return clean.ToString().Trim();
+SshPublicKey.cs	SK51b-no-trim	killed			return clean.ToString().Trim(' '); => return clean.ToString();
+SshPublicKey.cs	SK60-name-in-blob-not-compared	killed			if (!reader.TryReadString(out ReadOnlySpan<byte> name) || !name.SequenceEqual(Encoding.ASCII.GetBytes(algorith => if (!reader.TryReadString(out ReadOnlySpan<byte> name))
+SshPublicKey.cs	SK61a-ed25519-length-31	killed			edKey.Length != 32 || !reader.AtEnd => edKey.Length != 31 || !reader.AtEnd
+SshPublicKey.cs	SK61b-ed25519-any-length	killed			edKey.Length != 32 || !reader.AtEnd => !reader.AtEnd
+SshPublicKey.cs	SK61c-ed25519-trailing-bytes	killed			edKey.Length != 32 || !reader.AtEnd => edKey.Length != 32
+SshPublicKey.cs	SK62a-sk-ed25519-any-length	killed			skEdKey.Length != 32 || !IsApplication(ref reader) || !reader.AtEnd => !IsApplication(ref reader) || !reader.AtEnd
+SshPublicKey.cs	SK62b-sk-ed25519-no-application	killed			skEdKey.Length != 32 || !IsApplication(ref reader) || !reader.AtEnd => skEdKey.Length != 32 || !reader.AtEnd
+SshPublicKey.cs	SK62c-sk-ed25519-trailing-bytes	killed			skEdKey.Length != 32 || !IsApplication(ref reader) || !reader.AtEnd => skEdKey.Length != 32 || !IsApplication(ref reader)
+SshPublicKey.cs	SK63a-p256-trailing-bytes	killed			IsEcdsaPoint(ref reader, "nistp256", 256, 32, out bits) || !reader.AtEnd => IsEcdsaPoint(ref reader, "nistp256", 256, 32, out bits)
+SshPublicKey.cs	SK63b-p384-trailing-bytes	killed			IsEcdsaPoint(ref reader, "nistp384", 384, 48, out bits) || !reader.AtEnd => IsEcdsaPoint(ref reader, "nistp384", 384, 48, out bits)
+SshPublicKey.cs	SK63c-p521-trailing-bytes	killed			IsEcdsaPoint(ref reader, "nistp521", 521, 66, out bits) || !reader.AtEnd => IsEcdsaPoint(ref reader, "nistp521", 521, 66, out bits)
+SshPublicKey.cs	SK63d-sk-ecdsa-trailing-bytes	killed			IsEcdsaPoint(ref reader, "nistp256", 256, 32, out bits) || !IsApplication(ref reader) || !reader.AtEnd => IsEcdsaPoint(ref reader, "nistp256", 256, 32, out bits) || !IsApplication(ref reader)
+SshPublicKey.cs	SK63e-sk-ecdsa-no-application	killed			IsEcdsaPoint(ref reader, "nistp256", 256, 32, out bits) || !IsApplication(ref reader) || !reader.AtEnd => IsEcdsaPoint(ref reader, "nistp256", 256, 32, out bits) || !reader.AtEnd
+SshPublicKey.cs	SK63f-p384-curve-of-p256	killed			IsEcdsaPoint(ref reader, "nistp384", 384, 48, out bits) => IsEcdsaPoint(ref reader, "nistp256", 384, 48, out bits)
+SshPublicKey.cs	SK63g-p521-curve-of-p384	killed			IsEcdsaPoint(ref reader, "nistp521", 521, 66, out bits) => IsEcdsaPoint(ref reader, "nistp384", 521, 66, out bits)
+SshPublicKey.cs	SK63h-p256-bits-255	killed			IsEcdsaPoint(ref reader, "nistp256", 256, 32, out bits) || !reader.AtEnd => IsEcdsaPoint(ref reader, "nistp256", 255, 32, out bits) || !reader.AtEnd
+SshPublicKey.cs	SK63i-p384-bits-383	killed			IsEcdsaPoint(ref reader, "nistp384", 384, 48, out bits) => IsEcdsaPoint(ref reader, "nistp384", 383, 48, out bits)
+SshPublicKey.cs	SK63j-p521-bits-512	killed			IsEcdsaPoint(ref reader, "nistp521", 521, 66, out bits) => IsEcdsaPoint(ref reader, "nistp521", 512, 66, out bits)
+SshPublicKey.cs	SK63k-p384-coordinate-49	killed			IsEcdsaPoint(ref reader, "nistp384", 384, 48, out bits) => IsEcdsaPoint(ref reader, "nistp384", 384, 49, out bits)
+SshPublicKey.cs	SK63l-p521-coordinate-65	killed			IsEcdsaPoint(ref reader, "nistp521", 521, 66, out bits) => IsEcdsaPoint(ref reader, "nistp521", 521, 65, out bits)
+SshPublicKey.cs	SK63m-sk-ecdsa-curve-p384	killed			IsEcdsaPoint(ref reader, "nistp256", 256, 32, out bits) || !IsApplication => IsEcdsaPoint(ref reader, "nistp384", 384, 48, out bits) || !IsApplication
+SshPublicKey.cs	SK64a-rsa-trailing-bytes	killed			if (!TryReadRsaBits(ref reader, out bits) || !reader.AtEnd) => if (!TryReadRsaBits(ref reader, out bits))
+SshPublicKey.cs	SK64b-rsa-no-lower-limit	killed			bits is < MinRsaBits or > MaxRsaBits => bits is > MaxRsaBits
+SshPublicKey.cs	SK64c-rsa-no-upper-limit	killed			bits is < MinRsaBits or > MaxRsaBits => bits is < MinRsaBits
+SshPublicKey.cs	SK64d-rsa-lower-limit-open	killed			bits is < MinRsaBits or > MaxRsaBits => bits is <= MinRsaBits or > MaxRsaBits
+SshPublicKey.cs	SK64e-rsa-upper-limit-open	killed			bits is < MinRsaBits or > MaxRsaBits => bits is < MinRsaBits or >= MaxRsaBits
+SshPublicKey.cs	SK64f-rsa-message-without-sizes	killed			problem = $"An RSA key must have between {MinRsaBits} and {MaxRsaBits} bits, as OpenSSH takes no other."; => problem = "The key is damaged, or it is not a key of the type the line says.";
+SshPublicKey.cs	SK65-min-rsa-1023	killed			private const int MinRsaBits = 1024; => private const int MinRsaBits = 1023;
+SshPublicKey.cs	SK66-max-rsa-16385	killed			private const int MaxRsaBits = 16384; => private const int MaxRsaBits = 16385;
+SshPublicKey.cs	SK67-max-exponent-513	killed			private const int MaxRsaExponentBytes = 512; => private const int MaxRsaExponentBytes = 513;
+SshPublicKey.cs	SK68-max-application-1025	killed			private const int MaxApplicationBytes = 1024; => private const int MaxApplicationBytes = 1025;
+SshPublicKey.cs	SK69a-application-may-be-empty	killed			application.Length is > 0 and <= MaxApplicationBytes => application.Length is >= 0 and <= MaxApplicationBytes
+SshPublicKey.cs	SK69b-application-limit-open	killed			application.Length is > 0 and <= MaxApplicationBytes => application.Length is > 0 and < MaxApplicationBytes
+SshPublicKey.cs	SK69c-application-unbounded	killed			application.Length is > 0 and <= MaxApplicationBytes => application.Length is > 0
+SshPublicKey.cs	SK70a-point-curve-not-compared	killed			if (!reader.TryReadString(out ReadOnlySpan<byte> curve) || !curve.SequenceEqual(Encoding.ASCII.GetBytes(expect => if (!reader.TryReadString(out ReadOnlySpan<byte> curve))
+SshPublicKey.cs	SK70b-point-length-not-compared	killed			point.Length != 1 + (2 * coordinateBytes) || point[0] != 0x04 => point[0] != 0x04
+SshPublicKey.cs	SK70c-point-not-uncompressed	killed			point.Length != 1 + (2 * coordinateBytes) || point[0] != 0x04 => point.Length != 1 + (2 * coordinateBytes)
+SshPublicKey.cs	SK70d-point-half-length	killed			point.Length != 1 + (2 * coordinateBytes) => point.Length != 1 + coordinateBytes
+SshPublicKey.cs	SK70e-point-bits-not-set	killed			bits = curveBits; return true; => return true;
+SshPublicKey.cs	SK71a-rsa-exponent-not-positive	killed			if (!reader.TryReadString(out ReadOnlySpan<byte> exponent) || !IsPositiveMpint(exponent) || exponent.Length > => if (!reader.TryReadString(out ReadOnlySpan<byte> exponent) || exponent.Length > MaxRsaExponentBytes)
+SshPublicKey.cs	SK71b-rsa-exponent-unbounded	killed			|| exponent.Length > MaxRsaExponentBytes) => )
+SshPublicKey.cs	SK71c-rsa-exponent-limit-open	killed			exponent.Length > MaxRsaExponentBytes => exponent.Length >= MaxRsaExponentBytes
+SshPublicKey.cs	SK71d-rsa-modulus-not-positive	killed			if (!reader.TryReadString(out ReadOnlySpan<byte> modulus) || !IsPositiveMpint(modulus)) => if (!reader.TryReadString(out ReadOnlySpan<byte> modulus))
+SshPublicKey.cs	SK71e-rsa-zero-in-front-counted	survived	equivalent	The count is the same either way: with a zero byte in front the length term is eight bits larger and the leading-bit term is zero; without it, the next byte counts as a full eight bits, because a zero in front is allowed only before a byte whose top bit is set.	ReadOnlySpan<byte> magnitude = modulus[0] is 0 ? modulus[1..] : modulus; => ReadOnlySpan<byte> magnitude = modulus;
+SshPublicKey.cs	SK71f-rsa-bits-one-byte-more	killed			bits = ((magnitude.Length - 1) * 8) + (32 - BitOperations.LeadingZeroCount((uint)magnitude[0])); => bits = (magnitude.Length * 8) + (32 - BitOperations.LeadingZeroCount((uint)magnitude[0]));
+SshPublicKey.cs	SK71g-rsa-bits-first-byte-whole	killed			bits = ((magnitude.Length - 1) * 8) + (32 - BitOperations.LeadingZeroCount((uint)magnitude[0])); => bits = magnitude.Length * 8;
+SshPublicKey.cs	SK71h-rsa-bits-first-byte-8	killed			bits = ((magnitude.Length - 1) * 8) + (32 - BitOperations.LeadingZeroCount((uint)magnitude[0])); => bits = ((magnitude.Length - 1) * 8) + 8;
+SshPublicKey.cs	SK72a-mpint-empty-allowed	killed			if (value.IsEmpty || (value[0] & 0x80) != 0) => if ((value[0] & 0x80) != 0)
+SshPublicKey.cs	SK72b-mpint-negative-allowed	killed			if (value.IsEmpty || (value[0] & 0x80) != 0) => if (value.IsEmpty)
+SshPublicKey.cs	SK72c-mpint-zero-allowed	killed			return value[0] != 0 || (value.Length > 1 && (value[1] & 0x80) != 0); => return true;
+SshPublicKey.cs	SK72d-mpint-needless-zero-allowed	killed			return value[0] != 0 || (value.Length > 1 && (value[1] & 0x80) != 0); => return value[0] != 0 || value.Length > 1;
+SshPublicKey.cs	SK72e-mpint-zero-before-low-byte	killed			return value[0] != 0 || (value.Length > 1 && (value[1] & 0x80) != 0); => return value[0] != 0 || (value.Length > 1 && (value[1] & 0x80) == 0);
+SshPublicKey.cs	SK72f-mpint-lone-zero-allowed	survived	equivalent	The expression is only reached when the first byte is zero; with a single byte the changed index reads that same zero, and a zero has no top bit, so the result is false as before.	(value.Length > 1 && (value[1] & 0x80) != 0) => ((value[1 % value.Length] & 0x80) != 0)
+SshPublicKeyFile.cs	PF01-blank-path-allowed	killed			ArgumentException.ThrowIfNullOrWhiteSpace(path); => (removed)
+SshPublicKeyFile.cs	PF02-buffer-without-the-extra-byte	killed			byte[] buffer = new byte[SshPublicKey.MaxTextLength + 1]; => byte[] buffer = new byte[SshPublicKey.MaxTextLength];
+SshPublicKeyFile.cs	PF03-length-of-the-last-read	withdrawn	withdrawn	The loop it changed was replaced by Stream.ReadAtLeastAsync after the round (PF16 is the same defect against the new form).	length += read; => length = read;
+SshPublicKeyFile.cs	PF04-sharing-read-only	survived	platform	Sharing modes of a file are enforced on Windows only (on Unix a reader takes an advisory shared lock that a writer who allows reading does not conflict with). The test of a file that another program has open for writing exists and passes here, and it would fail on Windows with this change; it has not run there.	FileShare.ReadWrite | FileShare.Delete => FileShare.Read
+SshPublicKeyFile.cs	PF05-big-endian-utf16-not-known	killed			if (bytes.StartsWith(Utf16LittleEndianMark) || bytes.StartsWith(Utf16BigEndianMark)) => if (bytes.StartsWith(Utf16LittleEndianMark))
+SshPublicKeyFile.cs	PF06-little-endian-utf16-not-known	killed			if (bytes.StartsWith(Utf16LittleEndianMark) || bytes.StartsWith(Utf16BigEndianMark)) => if (bytes.StartsWith(Utf16BigEndianMark))
+SshPublicKeyFile.cs	PF07-utf8-mark-kept	killed			if (bytes.StartsWith(Utf8Mark)) bytes = bytes[Utf8Mark.Length..]; => (removed)
+SshPublicKeyFile.cs	PF08-utf8-mark-cut-short	killed			bytes = bytes[Utf8Mark.Length..]; => bytes = bytes[(Utf8Mark.Length - 1)..];
+SshPublicKeyFile.cs	PF09-limit-refuses-the-limit	killed			if (bytes.Length > SshPublicKey.MaxTextLength) => if (bytes.Length >= SshPublicKey.MaxTextLength)
+SshPublicKeyFile.cs	PF10-length-not-looked-at	killed			if (bytes.Length > SshPublicKey.MaxTextLength) return new SshPublicKeyFileContent(null, SshPublicKey.TooLongPr => (removed)
+SshPublicKeyFile.cs	PF11-text-read-as-ascii	killed			Encoding.UTF8.GetString(bytes) => Encoding.ASCII.GetString(bytes)
+SshPublicKeyFile.cs	PF12-problem-without-the-parser	killed			: new SshPublicKeyFileContent(null, problem); => : new SshPublicKeyFileContent(null, "This is not a public key.");
+SshPublicKeyFile.cs	PF13-missing-file-is-made	killed			FileMode.Open, => FileMode.OpenOrCreate,
+SshPublicKeyFile.cs	PF14-read-not-cancellable	killed			throwOnEndOfStream: false, cancellationToken) => throwOnEndOfStream: false, CancellationToken.None)
+SshPublicKeyFile.cs	PF15-utf16-problem-generic	killed			return new SshPublicKeyFileContent(null, Utf16Problem); => return new SshPublicKeyFileContent(null, "This is not a public key.");
+SshPublicKeyFile.cs	PF16-read-not-continued	survived	not-observable	A read of a regular file on this computer returns all that was asked for, or what is left of the file, in one call; only a file system that answers in pieces (a network share, a pipe) would show the difference.	stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken) => stream.ReadAsync(buffer, cancellationToken)
 SshWireWriter.cs	WW01-strip-nonzero	killed			unsignedBigEndian[start] == 0) => unsignedBigEndian[start] != 0)
 SshWireWriter.cs	WW02-empty-mpint-not-special	killed			if (significant.IsEmpty) return WriteUInt32(0); => (removed)
 SshWireWriter.cs	WW03-padding-inverted	killed			bool needsPadding = (significant[0] & 0x80) != 0; => bool needsPadding = (significant[0] & 0x80) == 0;
