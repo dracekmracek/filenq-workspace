@@ -297,6 +297,9 @@ namespace Files.App
 						Clipboard.Flush();
 				}, Logger);
 
+				// FilenQ: the changes of files of servers that are being edited are sent before the window is gone. See UPSTREAM.md.
+				await Workspace.Remote.RemoteEditService.FlushAsync();
+
 				await Task.Run(FileOperationsHelpers.WaitForCompletion);
 			}
 			catch (Exception ex)

@@ -141,9 +141,10 @@ namespace Files.App.Utils.Storage
 
 		public static IAsyncOperation<BaseStorageFolder?> GetFolderFromPathAsync(string path)
 		{
+			// FilenQ: sftp:// first, because a folder named like an archive on a server must not be read as one. See UPSTREAM.md.
 			return
 				AsyncInfo.Run<BaseStorageFolder?>(async (cancellationToken)
-					=> await ZipStorageFolder.FromPathAsync(path) ?? await FtpStorageFolder.FromPathAsync(path) ?? await ShellStorageFolder.FromPathAsync(path) ?? await SystemStorageFolder.FromPathAsync(path));
+					=> await Workspace.Remote.SftpStorageFolder.FromPathAsync(path) ?? await ZipStorageFolder.FromPathAsync(path) ?? await FtpStorageFolder.FromPathAsync(path) ?? await ShellStorageFolder.FromPathAsync(path) ?? await SystemStorageFolder.FromPathAsync(path));
 		}
 
 		public abstract IAsyncOperation<IReadOnlyList<BaseStorageFolder>?> GetFoldersAsync();

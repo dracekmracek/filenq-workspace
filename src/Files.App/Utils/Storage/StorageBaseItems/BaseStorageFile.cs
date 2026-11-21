@@ -167,8 +167,9 @@ namespace Files.App.Utils.Storage
 
 		public static IAsyncOperation<BaseStorageFile?> GetFileFromPathAsync(string path)
 		{
+			// FilenQ: sftp:// first, because a file inside a folder named like an archive on a server must not be read as inside one. See UPSTREAM.md.
 			return AsyncInfo.Run<BaseStorageFile?>(async (cancellationToken)
-					=> await ZipStorageFile.FromPathAsync(path) ?? await FtpStorageFile.FromPathAsync(path) ?? await ShellStorageFile.FromPathAsync(path) ?? await NativeStorageFile.FromPathAsync(path) ?? await SystemStorageFile.FromPathAsync(path)
+					=> await Workspace.Remote.SftpStorageFile.FromPathAsync(path) ?? await ZipStorageFile.FromPathAsync(path) ?? await FtpStorageFile.FromPathAsync(path) ?? await ShellStorageFile.FromPathAsync(path) ?? await NativeStorageFile.FromPathAsync(path) ?? await SystemStorageFile.FromPathAsync(path)
 				);
 		}
 

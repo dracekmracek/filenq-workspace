@@ -722,6 +722,19 @@ namespace Files.App.Helpers
 		private static async Task<FilesystemResult> OpenFile(string path, IShellPage associatedInstance, ShellLinkItem shortcutInfo, bool openViaApplicationPicker = false, string? args = default)
 		{
 			var opened = (FilesystemResult)false;
+
+			// FilenQ: a file on an sftp:// server is opened through a working copy on this computer, and what is saved in it is sent back. See UPSTREAM.md.
+			if (Workspace.Remote.SftpPaths.IsSftpPath(path))
+			{
+				var working = await Workspace.Remote.RemoteEditService.PrepareAsync(path, openViaApplicationPicker);
+
+				if (working is null)
+					return opened;
+
+				path = working.Path;
+				openViaApplicationPicker = working.UsePicker;
+			}
+
 			bool isHiddenItem = Win32Helper.HasFileAttribute(path, System.IO.FileAttributes.Hidden);
 			bool isShortcut = FileExtensionHelpers.IsShortcutOrUrlFile(path) || !string.IsNullOrEmpty(shortcutInfo.TargetPath);
 

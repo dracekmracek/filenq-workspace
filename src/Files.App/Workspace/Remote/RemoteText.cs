@@ -1,0 +1,151 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+namespace Files.App.Workspace.Remote
+{
+	/// <summary>
+	/// Every text that the remote (SFTP) locations show: the questions of a connection and the messages about a connection that was not made. As
+	/// with <see cref="Hosts.HostsText"/>, FilenQ's own texts are not in the upstream resource file, so they are English only for now; this class is
+	/// the single place to move them from.
+	/// </summary>
+	internal static class RemoteText
+	{
+		public static string Cancel => "Cancel";
+
+		public static string Continue => "Continue";
+
+		public static string Connect => "Connect";
+
+		public static string HostKeyTitle => "Trust this server?";
+
+		/// <summary>A format: {0} is the server (and the name of its profile, when it has one).</summary>
+		public static string HostKeyIntro => "You are connecting to {0} for the first time. Compare the fingerprint below with the one that the administrator of the server gave you before you trust it. Nothing is sent to the server until you do.";
+
+		public static string HostKeyServerLabel => "Server";
+
+		public static string HostKeyTypeLabel => "Key type";
+
+		public static string HostKeyFingerprintLabel => "Fingerprint (SHA-256)";
+
+		public static string TrustAndConnect => "Trust and connect";
+
+		public static string UserNameTitle => "User name";
+
+		/// <summary>A format: {0} is the server.</summary>
+		public static string UserNameIntro => "Which account on {0}? To use another account, write it in the address (sftp://name@host).";
+
+		public static string UserNameHeader => "User name";
+
+		public static string PasswordTitle => "Password";
+
+		/// <summary>A format: {0} is the user name and {1} the server.</summary>
+		public static string PasswordIntro => "The password of {0} on {1}. It is kept in memory while the connection is open and is not saved.";
+
+		public static string PasswordHeader => "Password";
+
+		public static string PasswordRefused => "The server refused the password. Try again.";
+
+		public static string PassphraseTitle => "Passphrase of the key";
+
+		/// <summary>A format: {0} is the name of the key file and {1} the server.</summary>
+		public static string PassphraseIntro => "The key file {0} is protected. Enter its passphrase to connect to {1}. It is kept in memory while the connection is open and is not saved.";
+
+		public static string PassphraseHeader => "Passphrase";
+
+		public static string PassphraseRefused => "That passphrase does not open the key. Try again.";
+
+		public static string DeclinedTitle => "The connection was not made";
+
+		public static string DeclinedMessage => "A question was cancelled, so nothing was sent to the server. Open the folder again to be asked once more.";
+
+		public static string TrustedKeyLabel => "Trusted key";
+
+		public static string PresentedKeyLabel => "Key that the server presents now";
+
+		public static string ForgetKey => "Forget the saved key";
+
+		public static string KeepRefusing => "Keep refusing";
+
+		public static string KeyForgottenTitle => "The saved key was forgotten";
+
+		public static string KeyForgottenMessage => "Open the folder again. You will be asked about the key that the server presents then, and you can compare its fingerprint with the one of the administrator.";
+
+		public static string KeyNotForgottenTitle => "The saved key was not forgotten";
+
+		public static string KeyNotForgottenMessage => "The list of trusted servers could not be changed. The server stays refused.";
+
+		public static string Close => "Close";
+
+		public static string MoveBetweenLoginsNotSupported => "A folder cannot be moved between two servers, or between a server and this computer, in one step yet. Copy it and delete the original.";
+
+		public static string NameNotUsable => "This name cannot be used on a server. It must not be empty, contain a slash or a backslash, or be longer than 255 bytes.";
+
+		public static string RootCannotBeChanged => "The top folder of a server cannot be renamed, moved or deleted.";
+
+		public static string OtherKindIsThere => "A file and a folder cannot have the same name. Something of the other kind with this name exists already.";
+
+		/// <summary>A format: {0} is the largest number of items that the file manager reads from one folder.</summary>
+		public static string FolderTooLarge => "This folder holds more than {0:N0} items, which is more than it can handle at once.";
+
+		public static string OpeningNotAvailableTitle => "This is not available for a file on a server";
+
+		public static string OpeningNotAvailableMessage => "A file on a server is opened by opening it as usual: it is fetched, opened in the program for its kind of file, and what you change is sent back by itself. Running, printing and the other commands that need the file itself work on a copy: copy the file to this computer first. Nothing was sent to the server.";
+
+		public static string ProgramNotOpenedTitle => "This file is not opened from a server";
+
+		/// <summary>A format: {0} is the name of the file.</summary>
+		public static string ProgramNotOpenedMessage => "{0} is a program, an installer or a shortcut, and opening it would run it. A file like that is not run from a server. Copy it to this computer and open it there if you trust it. Nothing was downloaded.";
+
+		public static string EditSavedTitle => "Changes saved to the server";
+
+		/// <summary>A format: {0} is the name of the file.</summary>
+		public static string EditSavedMessage => "{0} is sent to the server whenever it is saved. You are told again only if that fails.";
+
+		public static string EditSaveFailedTitle => "Changes could not be saved to the server";
+
+		/// <summary>A format: {0} is the name of the file and {1} what went wrong.</summary>
+		public static string EditSaveFailedMessage => "{0}: {1} The changes stay on this computer and are sent again by themselves. Do not close the application before that.";
+
+		public static string OpenFailedTitle => "The file could not be opened";
+
+		public static string ConflictTitle => "The file changed on the server";
+
+		/// <summary>A format: {0} is the name of the file.</summary>
+		public static string ConflictIntro => "{0} was changed on the server while you were editing it. Nothing was overwritten, and your changes are safe in the copy on this computer.";
+
+		/// <summary>A format: {0} is the size in bytes and {1} the time of the change.</summary>
+		public static string ConflictServerNow => "On the server now: {0:N0} bytes, changed {1}.";
+
+		public static string ConflictServerGone => "The file was removed from the server.";
+
+		public static string ConflictKeepServersSaveMine => "Keep the server's file, save mine as a copy";
+
+		public static string ConflictReplaceServers => "Replace the server's file with mine";
+
+		public static string ConflictPutBack => "Put my file back on the server";
+
+		public static string ConflictDecideLater => "Decide later";
+
+		/// <summary>Part of the name of the copy that keeps the changes: <c>report (my changes).txt</c>.</summary>
+		public static string ConflictCopyLabel => "my changes";
+
+		public static string ConflictCopySavedTitle => "Your changes were saved as a copy";
+
+		/// <summary>A format: {0} is the name of the copy on the server.</summary>
+		public static string ConflictCopySavedMessage => "{0} is on the server next to the original. The copy that is open on this computer now shows the version of the server.";
+
+		public static string ConflictDecisionFailedTitle => "The decision could not be carried out";
+
+		public static string EditsKeptTitle => "Changes that were not sent";
+
+		/// <summary>A format: {0} is the number of files and {1} the folder that holds them.</summary>
+		public static string EditsKeptMessage => "{0} file(s) from servers have changes that could not be sent. They are kept in {1}.";
+
+		public static string EditsMayBeKeptMessage => "Some files from servers may have changes that were not sent before the application ended. Changes that were not sent are kept in {0}.";
+
+		public static string DestinationNotSupported => "A file from a server cannot be copied to this kind of folder.";
+
+		public static string CopyNotCreated => "The copy could not be created.";
+
+		public static string WritingNotAvailable => "A file on a server cannot be changed in place yet. Copy it to this computer, change it there and copy it back.";
+	}
+}

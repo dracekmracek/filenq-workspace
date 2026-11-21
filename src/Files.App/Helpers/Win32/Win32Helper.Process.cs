@@ -21,6 +21,15 @@ namespace Files.App.Helpers
 		{
 			var application = applicationPaths.FirstOrDefault();
 
+			// FilenQ: a file on an sftp:// server that gets here was not fetched into a working copy first, and the shell would hand its address to whatever
+			// program is registered for the sftp scheme. See UPSTREAM.md.
+			if (Workspace.Remote.SftpPaths.IsSftpPath(application))
+			{
+				await Workspace.Remote.RemoteFailureDialogs.TellOpeningNotAvailableAsync();
+
+				return false;
+			}
+
 			if (string.IsNullOrEmpty(workingDirectory) &&
 				associatedInstance?.ShellViewModel is { IsSearchResults: false } shellViewModel)
 			{

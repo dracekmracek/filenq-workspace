@@ -400,6 +400,17 @@ namespace Files.App.ViewModels
 			IsLocationUnavailable = true;
 		}
 
+		// FilenQ: the folder of a server that could not be read says why, in the words of the remote layer, instead of passing for an unplugged drive or an
+		// empty folder. See UPSTREAM.md.
+		private void ShowRemoteLocationUnavailable(string title, string message)
+		{
+			(LocationUnavailableGlyph, LocationUnavailableTitle, LocationUnavailableMessage) = ("\uE7BA", title, message);
+
+			FilesAndFolders.Clear();
+			FoldersCount = 0;
+			IsLocationUnavailable = true;
+		}
+
 		private void ShowLocationInaccessibleOrMissing(string path)
 		{
 			// A folder pending deletion fails enumeration with ERROR_ACCESS_DENIED;
@@ -2571,11 +2582,19 @@ namespace Files.App.ViewModels
 					await ApplyFilesAndFoldersChangesAsync();
 				}, cancellationToken);
 
-				IsLocationUnavailable = false;
+				// FilenQ: a server whose folder could not be listed says why instead of showing an empty folder.
+				if (rootFolder is Workspace.Remote.SftpStorageFolder failedFolder && failedFolder.DescribeListingFailure() is { } failure)
+					ShowRemoteLocationUnavailable(failure.Title, failure.Message);
+				else
+					IsLocationUnavailable = false;
 			}
 			catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) // Password dialog dismissed
 			{
-				ShowLocationUnavailable(LocationUnavailableKind.PasswordRequired);
+				// FilenQ: for a server it is a question about its key, account or password that was declined, not a protected archive.
+				if (rootFolder is Workspace.Remote.SftpStorageFolder declinedFolder && declinedFolder.DescribeListingFailure() is { } declined)
+					ShowRemoteLocationUnavailable(declined.Title, declined.Message);
+				else
+					ShowLocationUnavailable(LocationUnavailableKind.PasswordRequired);
 			}
 
 			if (rootFolder is IPasswordProtectedItem ppiu)

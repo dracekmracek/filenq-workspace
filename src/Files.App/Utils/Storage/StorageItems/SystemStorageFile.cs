@@ -156,6 +156,11 @@ namespace Files.App.Utils.Storage
 					return;
 				}
 				await CopyAsync(destinationFolder, desiredNewName, option);
+
+				// FilenQ: a file that was moved to a server is gone from here once the copy is complete. See UPSTREAM.md.
+				if (destFolder is Files.App.Workspace.Remote.SftpStorageFolder)
+					await File.DeleteAsync();
+
 				// Move unsupported, copy but do not delete original
 			});
 		}

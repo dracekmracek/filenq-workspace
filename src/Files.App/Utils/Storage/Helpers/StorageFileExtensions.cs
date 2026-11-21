@@ -15,8 +15,9 @@ namespace Files.App.Utils.Storage
 		private const int SINGLE_DOT_DIRECTORY_LENGTH = 2;
 		private const int DOUBLE_DOT_DIRECTORY_LENGTH = 3;
 
+		// FilenQ: "sftp:/" joins the schemes whose first path component is not shown in the address bar. See UPSTREAM.md.
 		public static readonly ImmutableHashSet<string> _ftpPaths =
-			new HashSet<string>() { "ftp:/", "ftps:/", "ftpes:/" }.ToImmutableHashSet();
+			new HashSet<string>() { "ftp:/", "ftps:/", "ftpes:/", "sftp:/" }.ToImmutableHashSet();
 
 		[DynamicWindowsRuntimeCast(typeof(StorageFile))]
 		public static BaseStorageFile? AsBaseStorageFile(this IStorageItem? item)

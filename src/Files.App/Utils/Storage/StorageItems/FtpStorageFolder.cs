@@ -50,8 +50,9 @@ namespace Files.App.Utils.Storage
 			FtpPath = FtpHelpers.GetFtpPath(item.Path);
 		}
 
+		// FilenQ: an sftp:// path is not an FTP one (see FtpHelpers.IsFtpPath); it has its own storage items. See UPSTREAM.md.
 		public static IAsyncOperation<BaseStorageFolder?> FromPathAsync(string path)
-			=> FtpHelpers.IsFtpPath(path) && FtpHelpers.VerifyFtpPath(path)
+			=> FtpHelpers.IsFtpPath(path) && !Workspace.Remote.SftpPaths.IsSftpPath(path) && FtpHelpers.VerifyFtpPath(path)
 				? Task.FromResult<BaseStorageFolder?>(new FtpStorageFolder(new StorageFolderWithPath(null, path))).AsAsyncOperation()
 				: Task.FromResult<BaseStorageFolder?>(null).AsAsyncOperation();
 

@@ -89,10 +89,15 @@ namespace Files.App.Utils.Storage
 
 			var returnStatus = ReturnResult.InProgress;
 
+			// FilenQ: nothing on an sftp:// server goes to the recycle bin or can be taken back, so deleting there is asked about whatever the setting says,
+			// and the shell is not asked about a recycle bin for it. See UPSTREAM.md.
+			var onServer = source.Any(item => Workspace.Remote.SftpPaths.IsSftpPath(item.Path));
+
 			var deleteFromRecycleBin = source.Select(item => item.Path).Any(StorageTrashBinService.IsUnderTrashBin);
-			var canBeSentToBin = !deleteFromRecycleBin && await StorageTrashBinService.CanGoTrashBin(source.FirstOrDefault()?.Path);
+			var canBeSentToBin = !onServer && !deleteFromRecycleBin && await StorageTrashBinService.CanGoTrashBin(source.FirstOrDefault()?.Path);
 
 			if (showDialog is DeleteConfirmationPolicies.Always ||
+				onServer ||
 				showDialog is DeleteConfirmationPolicies.PermanentOnly &&
 				(permanently || !canBeSentToBin))
 			{
@@ -673,6 +678,10 @@ namespace Files.App.Utils.Storage
 
 		private static async Task<bool> FtpFileExistsAsync(string path)
 		{
+			// FilenQ: an sftp:// destination is asked of its server, for a file and for a folder alike. See UPSTREAM.md.
+			if (Workspace.Remote.SftpPaths.IsSftpPath(path))
+				return await Workspace.Remote.SftpStorageFolder.ExistsAsync(path);
+
 			try
 			{
 				var normalizedPath = path.Replace('\\', '/');

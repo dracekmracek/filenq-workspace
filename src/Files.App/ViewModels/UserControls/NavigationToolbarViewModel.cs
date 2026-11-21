@@ -1162,6 +1162,10 @@ namespace Files.App.ViewModels.UserControls
 					if (FolderAliasHelpers.HasPrefix(pathText) && FolderAliasHelpers.TryResolve(pathText, FolderAliasHelpers.Aliases, out var aliasPath))
 						pathText = aliasPath;
 
+					// FilenQ: typing an sftp:// address never connects, asks a question or lists a server on a keystroke. See UPSTREAM.md.
+					if (Workspace.Remote.SftpPaths.IsSftpPath(pathText))
+						return false;
+
 					var isFtp = FtpHelpers.IsFtpPath(pathText);
 					pathText = NormalizePathInput(pathText, isFtp);
 					var expandedPath = StorageFileExtensions.GetResolvedPath(pathText, isFtp);

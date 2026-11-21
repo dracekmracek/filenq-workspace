@@ -1,6 +1,6 @@
 # Upstream: how this repository relates to files-community/Files
 
-Last updated: 2026-11-13.
+Last updated: 2026-11-21 (the opening of files of a server, slice S3).
 
 FilenQ Workspace is built on the open-source file manager **Files** (`https://github.com/files-community/Files`). The upstream source is adopted at the repository root, with its
 history, and is meant to stay mergeable. This file records exactly what was adopted, what FilenQ has changed in it, and how to take upstream updates.
@@ -22,29 +22,52 @@ The upstream licenses, notices, `AGENTS.md` and `.editorconfig` are preserved un
 ## What FilenQ changed in upstream-owned files (OBSERVED)
 
 Until the commit that introduced the workspace tab kind (milestone M1, "a tab that is not an explorer"), `git diff --name-status upstream-baseline-f6f35e7 HEAD` listed **no modified, deleted or renamed file**:
-FilenQ had only **added** files. From that commit on it lists exactly the six modified files below (and still no deleted or renamed one). Check it at any time:
+FilenQ had only **added** files. It now lists exactly the eighteen modified files of the two tables below (and still no deleted or renamed one): six for the workspace tab kind (M1) and twelve more for
+SFTP locations in the file list and the opening of their files (M2). Check it at any time:
 
 ```
 git diff --name-status upstream-baseline-f6f35e7 HEAD | rg "^[MDR]"
 ```
 
-The output must be the six `M` lines of this table and nothing else; this section must be updated, with the reason, whenever that stops being true. Every changed line carries a `// FilenQ` comment (an XML comment in the project file), so
-`rg "FilenQ" src --glob "!src/Files.App/Workspace/**"` finds all of them. Together the six files have 40 added and 2 removed lines.
+The output must be the eighteen `M` lines of the tables and nothing else; this section must be updated, with the reason, whenever that stops being true. Every changed line carries a `// FilenQ` comment (an XML comment in the project file), so
+`rg "FilenQ" src --glob "!src/Files.App/Workspace/**"` finds all of them. Together the eighteen files have 122 added and 11 removed lines (`git diff --numstat upstream-baseline-f6f35e7` over them).
+
+### The workspace tab kind (M1, six files)
 
 | File | Change | Why | Effect without a non-explorer tab (argued from the code; nothing was run) |
 | :--- | :--- | :--- | :--- |
 | `src/Files.App/Data/Parameters/TabBarItemParameter.cs` | +1 line in the `Deserialize` switch: a page type name that `NonShellTabKinds` knows is restored as that page (the other names still fall back to `ShellPanesPage`) | a saved session, a dragged tab and a tab moved to a new window must bring a Hosts tab back instead of turning it into an explorer | none: the extra arm matches nothing |
-| `src/Files.App/Helpers/Navigation/NavigationHelpers.cs` | +12 lines: `AddNewTabByParamAsync` hands a page type that is a non-explorer tab kind to `NonShellTabKinds.AddTab` and returns; the window title code names such a tab by its header instead of looking up a path | every tab, restored, duplicated, reopened or torn off, is created through this method, and the rest of it assumes a folder path | none: `TryFind` is false for the three explorer page types |
+| `src/Files.App/Helpers/Navigation/NavigationHelpers.cs` | +12 lines for the tab kind: `AddNewTabByParamAsync` hands a page type that is a non-explorer tab kind to `NonShellTabKinds.AddTab` and returns; the window title code names such a tab by its header instead of looking up a path (the further +13 lines are in the second table) | every tab, restored, duplicated, reopened or torn off, is created through this method, and the rest of it assumes a folder path | none: `TryFind` is false for the three explorer page types |
 | `src/Files.App/ViewModels/UserControls/SidebarViewModel.cs` | +7 / -2 lines: the sidebar's Settings entry and its item invocation open a new tab when the selected tab is not an explorer shell (instead of doing nothing); the sidebar's Properties flyout returns instead of throwing `InvalidOperationException("There is no active pane for sidebar properties.")` | with a Hosts tab selected the sidebar has no pane to act on | none: these branches run only when `PaneHolder` or its active pane is null |
 | `src/Files.App/Views/MainPage.xaml.cs` | +5 lines: when the selected tab's content is not an `IShellPanesPage`, the sidebar's `PaneHolder` is set to null | upstream never cleared it, so the sidebar kept following the shell of the tab that was left (`docs/ARCHITECTURE.md`, 2.4) | none: every explorer tab takes the `if` branch above |
 | `src/Files.App/Views/ShellPanesPage.xaml.cs` | +13 lines: the pane drop overlay refuses and ignores a dragged tab whose payload is a non-explorer tab kind | dropping a Hosts tab on an explorer must not try to open it as a pane (`NavigationParameter` is not a path) and must not close it as if it had been | none: the check is false for explorer tab payloads |
-| `src/Files.App/Files.App.csproj` | +2 lines: a `ProjectReference` to `filenq/src/FilenQ.Profiles` | the Hosts tab reads and writes host profiles with that library | none at run time; **the effect on the Windows build (restore, `-warnaserror`, the lock file) is unverified** until a Windows run has built it |
+| `src/Files.App/Files.App.csproj` | +5 lines in all: a `ProjectReference` to `filenq/src/FilenQ.Profiles` (the Hosts tab reads and writes host profiles with it) and, for SFTP locations, to `filenq/src/FilenQ.Remote` and `filenq/src/FilenQ.Secrets.Windows` (the Windows credential store that holds their passwords) | the libraries are separate projects with their own build configuration | none at run time; **the effect on the Windows build (restore, `-warnaserror`, the lock file, NativeAOT and trimming of SSH.NET) is unverified** until a Windows run has built it |
 
-New files in an upstream-owned directory: the nine files of `src/Files.App/Workspace/` (the tab kind registry, the Hosts page, its view model, texts, dialog, store location and the `OpenHostsAction` command). They are FilenQ-authored and carry FilenQ's header.
-Nothing there is referenced by upstream code except through the five hooks above. **None of this was built on Windows or run** (`docs/IMPLEMENTATION_STATUS.md`); the C# was compiled on macOS by the semantic check (`docs/WINDOWS_BUILD_AND_TEST.md`, section 7) with no new diagnostic against the baseline.
+### SFTP locations in the file list and the opening of their files (M2, twelve more files)
 
-Consequences for merging upstream: conflicts are now possible in the five C# files, and the likeliest place is `SidebarViewModel.cs`, a large file upstream edits often. A conflict is resolved by keeping upstream's code and re-adding the FilenQ lines.
-The shared files of the tab model, `MainPage.xaml` and the storage chain (`docs/ARCHITECTURE.md`, section 2.4) are still untouched.
+An `sftp://user@host:port/path` address is a remote location like the FTP ones, with storage items of its own (`src/Files.App/Workspace/Remote`, below). The upstream code that treats a remote path specially, or that picks a storage item from a path,
+is told about it in the places below; so are the places where a file is opened, where a file is moved from this computer to a server, and where the window closes. **Every hook acts only on a path that starts with `sftp://`**; a local, FTP or archive path takes the same branch as before. Checked by reading, nothing was run.
+
+| File | Change | Why | Effect for a path that is not `sftp://` |
+| :--- | :--- | :--- | :--- |
+| `src/Files.App/Utils/Storage/Helpers/FtpHelpers.cs` | `IsFtpPath` is also true for an `sftp://` path | everything that treats a remote path specially (no shell operations, no icons from the shell, no folder watching, no path suggestions) then does so for SFTP as well | none: no FTP scheme is a prefix of `sftp://` |
+| `src/Files.App/Utils/Storage/Helpers/StorageFileExtensions.cs` | `"sftp:/"` joins the set of schemes whose first path component the address bar does not show | the breadcrumb of an FTP location hides the scheme component; SFTP is shown the same way | none |
+| `src/Files.App/Utils/Storage/StorageBaseItems/BaseStorageFolder.cs`, `.../BaseStorageFile.cs` | `SftpStorageFolder.FromPathAsync` / `SftpStorageFile.FromPathAsync` come first in the chain that turns a path into a storage item | a folder or file inside a folder named like an archive on a server must not be read as inside one | one prefix check returning null per lookup |
+| `src/Files.App/Utils/Storage/StorageItems/FtpStorageFolder.cs`, `.../FtpStorageFile.cs` | `FromPathAsync` refuses an `sftp://` path | `IsFtpPath` is true for it now, and the FTP client must not be asked to connect to an SFTP server | none |
+| `src/Files.App/Utils/Storage/Operations/FilesystemHelpers.cs` | an `sftp://` destination is asked of its server when a name conflict is checked; deleting items of a server is always confirmed, whatever the setting says, and the shell is not asked about a recycle bin for it | nothing on a server goes to the recycle bin or can be taken back | `onServer` is false: the same expression as before |
+| `src/Files.App/ViewModels/UserControls/NavigationToolbarViewModel.cs` | a typed `sftp://` address is not offered path suggestions | a suggestion would connect, and possibly ask for a password, on a keystroke | none |
+| `src/Files.App/Helpers/Navigation/NavigationHelpers.cs` | +13 lines in `OpenFile` (of the 25 that this file has in all): a file at an `sftp://` path is not handed to the shell with its address; `RemoteEditService.PrepareAsync` fetches it into a working copy on this computer and the rest of the opening goes on with that copy as with any local file (a program of a server is refused, a script is opened in an editor and never run) | the shell would hand the address to whatever program is registered for the scheme; the working copy is how a file of a server is opened and edited, and what a program saves in it is sent back | none: the branch needs an `sftp://` path |
+| `src/Files.App/Helpers/Win32/Win32Helper.Process.cs` | +9 lines: a program is not started for an `sftp://` path that was not fetched into a working copy first; the person is told that the command needs the file itself (running it, printing it) and to copy it to this computer first | the shell would hand the address to whatever program is registered for the `sftp` scheme | none |
+| `src/Files.App/Utils/Storage/StorageItems/SystemStorageFile.cs` | +5 lines in `MoveAsync`: after the copy of a file of this computer into a folder of a server, the original is deleted | upstream copies and keeps the original for every destination that is not a local folder ("Move unsupported, copy but do not delete original"), which would turn a move to a server into a copy | none: the test is `destFolder is SftpStorageFolder`; the line above it is upstream's. **A conflict is possible here when upstream edits the method** |
+| `src/Files.App/App.xaml.cs` | +3 lines in `Window_Closed`: `RemoteEditService.FlushAsync()` is awaited before the wait for file operations, so that the changes of files of servers that are being edited are sent before the window is gone | a program that is still open can hold changes that were saved a second ago and have not been sent yet | none: it returns at once when no file of a server was opened |
+| `src/Files.App/ViewModels/ShellViewModel.cs` | a folder of a server that could not be read shows why (unreachable, host key changed, access refused, declined) in the "location unavailable" view, in the two places that set it after the listing | the file list would show an empty folder, or the "password required" text meant for archives | the new branch tests `rootFolder is SftpStorageFolder` |
+
+New files in an upstream-owned directory: the nine files of `src/Files.App/Workspace/` (the tab kind registry, the Hosts page, its view model, texts, dialog, store location and the `OpenHostsAction` command) and the twelve files of `src/Files.App/Workspace/Remote/`
+(the two storage item classes, their state and properties, the session service, the dialogs, the texts, and `RemoteEditService`, which opens a file of a server and sends back what a program saved). They are FilenQ-authored and carry FilenQ's header.
+Nothing there is referenced by upstream code except through the hooks above. **None of this was built on Windows or run** (`docs/IMPLEMENTATION_STATUS.md`); the C# was compiled on macOS by the semantic check (`docs/WINDOWS_BUILD_AND_TEST.md`, section 7).
+
+Consequences for merging upstream: conflicts are now possible in the eighteen files, and the likeliest places are the large ones that upstream edits often: `SidebarViewModel.cs`, `ShellViewModel.cs`, `FilesystemHelpers.cs`, `NavigationHelpers.cs` and `App.xaml.cs`.
+A conflict is resolved by keeping upstream's code and re-adding the FilenQ lines. The shared files of the tab model, `MainPage.xaml` and the rest of the storage chain (`docs/ARCHITECTURE.md`, section 2.4) are still untouched.
 
 ## Taking upstream updates
 

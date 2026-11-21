@@ -1,0 +1,388 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using FilenQ.Connections.HostKeys;
+using FilenQ.Remote;
+using FilenQ.Sftp;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using System.Globalization;
+
+namespace Files.App.Workspace.Remote
+{
+	/// <summary>What the person decided about a file that was changed on the server while it was edited here.</summary>
+	internal enum RemoteConflictChoice
+	{
+		/// <summary>Nothing was decided: the changes stay in the working copy and the question comes back when the file is opened again.</summary>
+		DecideLater,
+
+		/// <summary>The server's file stays as it is and the changes of the working copy are saved next to it as a new file.</summary>
+		KeepServersAndSaveMine,
+
+		/// <summary>The server's file is replaced by the working copy (or put back, when it was removed).</summary>
+		ReplaceServers,
+	}
+
+	/// <summary>
+	/// What a connection needs from the person: the dialogs that ask whether to trust a server, which account to use, and for a password or the passphrase
+	/// of a key. Every dialog says which server it is about, because several connections can ask at the same time; they are shown one after the other.
+	/// Declining a dialog answers "no" to the connection, which then stops without an error message.
+	/// </summary>
+	internal sealed class RemoteInteraction : IRemoteInteraction
+	{
+		/// <summary>How long to wait before looking again whether a dialog can be shown, when another one is open.</summary>
+		private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(100);
+
+		/// <summary>How long a question waits for the window to be free of other dialogs before it is given up as declined.</summary>
+		private static readonly TimeSpan MaxWait = TimeSpan.FromMinutes(2);
+
+		/// <summary>How long after a notice was closed the same notice is not shown again.</summary>
+		private static readonly TimeSpan NoticeWindow = TimeSpan.FromSeconds(5);
+
+		private readonly SemaphoreSlim gate = new(1, 1);
+
+		/// <summary>When each notice (by its title) was closed, as a <see cref="Stopwatch"/> timestamp; <see langword="null"/> while it is open.</summary>
+		private readonly Dictionary<string, long?> notices = [];
+
+		/// <summary>The accounts that were typed for a server that the address did not name one for, so that a further connection to it does not ask again.</summary>
+		private readonly Dictionary<HostEndpoint, string> userNames = [];
+
+		public static RemoteInteraction Instance { get; } = new();
+
+		public async ValueTask<bool> ConfirmHostKeyAsync(HostKeyPrompt prompt, CancellationToken cancellationToken)
+		{
+			var (result, _) = await AskAsync(() => BuildHostKey(prompt), cancellationToken);
+
+			return result == ContentDialogResult.Primary;
+		}
+
+		public async ValueTask<string?> RequestUserNameAsync(UserNamePrompt prompt, CancellationToken cancellationToken)
+		{
+			lock (userNames)
+			{
+				if (userNames.TryGetValue(prompt.Endpoint, out var known))
+					return known;
+			}
+
+			var (result, answer) = await AskAsync(() => BuildUserName(prompt), cancellationToken);
+
+			if (result != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(answer))
+				return null;
+
+			lock (userNames)
+				userNames[prompt.Endpoint] = answer;
+
+			return answer;
+		}
+
+		public async ValueTask<string?> RequestPasswordAsync(PasswordPrompt prompt, CancellationToken cancellationToken)
+		{
+			var (result, answer) = await AskAsync(() => BuildSecret(
+				RemoteText.PasswordTitle,
+				string.Format(CultureInfo.CurrentCulture, RemoteText.PasswordIntro, prompt.UserName, ServerName(prompt.Endpoint, prompt.ProfileName)),
+				RemoteText.PasswordHeader,
+				prompt.PreviousWasRefused ? RemoteText.PasswordRefused : null), cancellationToken);
+
+			return result == ContentDialogResult.Primary ? answer : null;
+		}
+
+		public async ValueTask<string?> RequestKeyPassphraseAsync(PassphrasePrompt prompt, CancellationToken cancellationToken)
+		{
+			var (result, answer) = await AskAsync(() => BuildSecret(
+				RemoteText.PassphraseTitle,
+				string.Format(CultureInfo.CurrentCulture, RemoteText.PassphraseIntro, prompt.KeyFileName, ServerName(prompt.Endpoint, prompt.ProfileName)),
+				RemoteText.PassphraseHeader,
+				prompt.PreviousWasRefused ? RemoteText.PassphraseRefused : null), cancellationToken);
+
+			return result == ContentDialogResult.Primary ? answer : null;
+		}
+
+		/// <summary>Forgets the account that was typed for a server, because the server did not accept it: the next connection asks again.</summary>
+		public void ForgetUserName(HostEndpoint endpoint)
+		{
+			lock (userNames)
+				_ = userNames.Remove(endpoint);
+		}
+
+		/// <summary>
+		/// Shows the failure of a server whose key has changed, with both fingerprints, and asks whether the saved key is to be forgotten. The default answer
+		/// is to keep refusing: forgetting the key is only right after the administrator confirmed that the server was rebuilt.
+		/// </summary>
+		public async Task<bool> ConfirmForgettingHostKeyAsync(RemoteFailureDescription failure, CancellationToken cancellationToken)
+		{
+			var (result, _) = await AskAsync(() => BuildKeyChanged(failure), cancellationToken);
+
+			return result == ContentDialogResult.Primary;
+		}
+
+		/// <summary>Tells the person something and waits until the dialog was closed.</summary>
+		public async Task TellAsync(string title, string message, CancellationToken cancellationToken)
+		{
+			_ = await AskAsync(() => new Question(new ContentDialog
+			{
+				Title = title,
+				Content = Text(message),
+				CloseButtonText = RemoteText.Close,
+				DefaultButton = ContentDialogButton.Close,
+			}), cancellationToken);
+		}
+
+		/// <summary>
+		/// Tells the person something unless the same thing was told a moment ago. A command on many selected items asks the same question for each of
+		/// them; the person is told once, and again when asking later.
+		/// </summary>
+		public async Task TellOnceAsync(string title, string message, CancellationToken cancellationToken)
+		{
+			lock (notices)
+			{
+				// A notice that is open now (no closing time yet) is not queued a second time.
+				if (notices.TryGetValue(title, out var closedAt) && (closedAt is null || Stopwatch.GetElapsedTime(closedAt.Value) < NoticeWindow))
+					return;
+
+				notices[title] = null;
+			}
+
+			try
+			{
+				await TellAsync(title, message, cancellationToken);
+			}
+			finally
+			{
+				// The window runs from the closing of the notice, because the next ask of a command on many items follows it at once.
+				lock (notices)
+					notices[title] = Stopwatch.GetTimestamp();
+			}
+		}
+
+		/// <summary>
+		/// Asks what to do with a file whose copy on this computer has changes and whose original on the server changed too. <paramref name="serverNow"/> is what the
+		/// server has now, or <see langword="null"/> when the file was removed there. Closing the dialog decides nothing.
+		/// </summary>
+		public async Task<RemoteConflictChoice> AskConflictAsync(string fileName, SftpEntry? serverNow, CancellationToken cancellationToken)
+		{
+			var (result, _) = await AskAsync(() => BuildConflict(fileName, serverNow), cancellationToken);
+
+			return result switch
+			{
+				ContentDialogResult.Primary => serverNow is null ? RemoteConflictChoice.ReplaceServers : RemoteConflictChoice.KeepServersAndSaveMine,
+				ContentDialogResult.Secondary => RemoteConflictChoice.ReplaceServers,
+				_ => RemoteConflictChoice.DecideLater,
+			};
+		}
+
+		private async Task<(ContentDialogResult Result, string? Answer)> AskAsync(Func<Question> build, CancellationToken cancellationToken)
+		{
+			await gate.WaitAsync(cancellationToken);
+
+			try
+			{
+				return await OnUiThreadAsync(() => ShowAsync(build, cancellationToken));
+			}
+			finally
+			{
+				_ = gate.Release();
+			}
+		}
+
+		/// <summary>Runs on the UI thread. Shows the dialog as soon as no other one is open, and returns how it was closed and what was entered.</summary>
+		private static async Task<(ContentDialogResult Result, string? Answer)> ShowAsync(Func<Question> build, CancellationToken cancellationToken)
+		{
+			var question = build();
+			var dialog = question.Dialog;
+			var opened = false;
+			dialog.Opened += (_, _) => opened = true;
+
+			var window = MainWindow.Instance.DispatcherQueue;
+			using var registration = cancellationToken.Register(() => window.TryEnqueue(() => dialog.Hide()));
+			var waited = Stopwatch.StartNew();
+
+			while (true)
+			{
+				cancellationToken.ThrowIfCancellationRequested();
+
+				if (UIHelpers.CanShowDialog)
+				{
+					var result = await dialog.TryShowAsync();
+
+					if (opened)
+					{
+						// A dialog that was closed because the connection was given up has no answer.
+						cancellationToken.ThrowIfCancellationRequested();
+
+						return (result, result == ContentDialogResult.Primary ? question.ReadAnswer?.Invoke() : null);
+					}
+				}
+
+				if (waited.Elapsed > MaxWait)
+					return (ContentDialogResult.None, null);
+
+				await Task.Delay(RetryDelay, cancellationToken);
+			}
+		}
+
+		private static Task<T> OnUiThreadAsync<T>(Func<Task<T>> work)
+		{
+			var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+			var enqueued = MainWindow.Instance.DispatcherQueue.TryEnqueue(async () =>
+			{
+				try
+				{
+					completion.TrySetResult(await work());
+				}
+				catch (Exception ex)
+				{
+					completion.TrySetException(ex);
+				}
+			});
+
+			if (!enqueued)
+				completion.TrySetException(new InvalidOperationException("The window is closing, so the question cannot be asked."));
+
+			return completion.Task;
+		}
+
+		private static string ServerName(HostEndpoint endpoint, string? profileName)
+			=> string.IsNullOrWhiteSpace(profileName) ? endpoint.ToString() : $"{profileName} ({endpoint})";
+
+		private static Question BuildHostKey(HostKeyPrompt prompt)
+		{
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, RemoteText.HostKeyIntro, ServerName(prompt.Endpoint, prompt.ProfileName))));
+			panel.Children.Add(Field(RemoteText.HostKeyServerLabel, prompt.Endpoint.ToString()));
+			panel.Children.Add(Field(RemoteText.HostKeyTypeLabel, prompt.Key.KeyType));
+			panel.Children.Add(Field(RemoteText.HostKeyFingerprintLabel, prompt.Key.FingerprintSha256, monospace: true));
+
+			return new Question(new ContentDialog
+			{
+				Title = RemoteText.HostKeyTitle,
+				Content = panel,
+				PrimaryButtonText = RemoteText.TrustAndConnect,
+				CloseButtonText = RemoteText.Cancel,
+
+				// Trusting a key is a decision, so Enter must not make it.
+				DefaultButton = ContentDialogButton.Close,
+			});
+		}
+
+		private static Question BuildKeyChanged(RemoteFailureDescription failure)
+		{
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(failure.Message));
+
+			if (failure.KeyVerdict is { } verdict)
+			{
+				foreach (var trusted in verdict.Expected)
+					panel.Children.Add(Field(RemoteText.TrustedKeyLabel, $"{trusted.KeyType} {trusted.FingerprintSha256}", monospace: true));
+
+				panel.Children.Add(Field(RemoteText.PresentedKeyLabel, $"{verdict.Presented.KeyType} {verdict.Presented.FingerprintSha256}", monospace: true));
+			}
+
+			return new Question(new ContentDialog
+			{
+				Title = failure.Title,
+				Content = panel,
+				PrimaryButtonText = RemoteText.ForgetKey,
+				CloseButtonText = RemoteText.KeepRefusing,
+				DefaultButton = ContentDialogButton.Close,
+			});
+		}
+
+		private static Question BuildConflict(string fileName, SftpEntry? serverNow)
+		{
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, RemoteText.ConflictIntro, fileName)));
+			panel.Children.Add(Text(serverNow is null
+				? RemoteText.ConflictServerGone
+				: string.Format(CultureInfo.CurrentCulture, RemoteText.ConflictServerNow, serverNow.Size, serverNow.Modified.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))));
+
+			return new Question(new ContentDialog
+			{
+				Title = RemoteText.ConflictTitle,
+				Content = panel,
+				PrimaryButtonText = serverNow is null ? RemoteText.ConflictPutBack : RemoteText.ConflictKeepServersSaveMine,
+				SecondaryButtonText = serverNow is null ? string.Empty : RemoteText.ConflictReplaceServers,
+				CloseButtonText = RemoteText.ConflictDecideLater,
+
+				// Every answer but one overwrites somebody's work, so Enter must not give one.
+				DefaultButton = ContentDialogButton.Close,
+			});
+		}
+
+		private static Question BuildUserName(UserNamePrompt prompt)
+		{
+			var box = new TextBox { Header = RemoteText.UserNameHeader };
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, RemoteText.UserNameIntro, ServerName(prompt.Endpoint, prompt.ProfileName))));
+			panel.Children.Add(box);
+
+			var dialog = new ContentDialog
+			{
+				Title = RemoteText.UserNameTitle,
+				Content = panel,
+				PrimaryButtonText = RemoteText.Continue,
+				CloseButtonText = RemoteText.Cancel,
+				DefaultButton = ContentDialogButton.Primary,
+				IsPrimaryButtonEnabled = false,
+			};
+
+			box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(box.Text);
+			dialog.Opened += (_, _) => box.Focus(FocusState.Programmatic);
+
+			return new Question(dialog, () => box.Text.Trim());
+		}
+
+		/// <summary>A dialog with one hidden entry: a password or the passphrase of a key. <paramref name="refused"/> is shown when the last one did not work.</summary>
+		private static Question BuildSecret(string title, string intro, string header, string? refused)
+		{
+			var box = new PasswordBox { Header = header };
+			var panel = new StackPanel { Spacing = 12 };
+
+			if (refused is not null)
+				panel.Children.Add(new InfoBar { Severity = InfoBarSeverity.Error, IsOpen = true, IsClosable = false, Message = refused });
+
+			panel.Children.Add(Text(intro));
+			panel.Children.Add(box);
+
+			var dialog = new ContentDialog
+			{
+				Title = title,
+				Content = panel,
+				PrimaryButtonText = RemoteText.Connect,
+				CloseButtonText = RemoteText.Cancel,
+				DefaultButton = ContentDialogButton.Primary,
+				IsPrimaryButtonEnabled = false,
+			};
+
+			box.PasswordChanged += (_, _) => dialog.IsPrimaryButtonEnabled = box.Password.Length > 0;
+			dialog.Opened += (_, _) => box.Focus(FocusState.Programmatic);
+
+			return new Question(dialog, () => box.Password);
+		}
+
+		private static TextBlock Text(string text)
+			=> new() { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+
+		private static StackPanel Field(string label, string value, bool monospace = false)
+		{
+			var shown = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+
+			if (monospace)
+				shown.FontFamily = new FontFamily("Consolas");
+
+			var panel = new StackPanel { Spacing = 2 };
+			panel.Children.Add(new TextBlock { Text = label, FontSize = 12, Opacity = 0.7 });
+			panel.Children.Add(shown);
+
+			return panel;
+		}
+
+		/// <summary>A dialog and, for one with an entry, how to read what was entered once it was closed.</summary>
+		private sealed class Question(ContentDialog dialog, Func<string?>? readAnswer = null)
+		{
+			public ContentDialog Dialog { get; } = dialog;
+
+			public Func<string?>? ReadAnswer { get; } = readAnswer;
+		}
+	}
+}
