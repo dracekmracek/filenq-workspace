@@ -219,6 +219,24 @@ namespace Files.App.Workspace.Remote
 			return result == ContentDialogResult.Primary;
 		}
 
+		/// <summary>
+		/// Asks a person to agree to something that cannot be taken back (a change of the permissions of a whole folder). Only an explicit answer says yes: Enter and closing the
+		/// dialog keep things as they are.
+		/// </summary>
+		public async Task<bool> ConfirmAsync(string title, string message, string confirmText, CancellationToken cancellationToken)
+		{
+			var (result, _) = await AskAsync(() => new Question(new ContentDialog
+			{
+				Title = title,
+				Content = Text(message),
+				PrimaryButtonText = confirmText,
+				CloseButtonText = RemoteText.Cancel,
+				DefaultButton = ContentDialogButton.Close,
+			}), cancellationToken);
+
+			return result == ContentDialogResult.Primary;
+		}
+
 		private async Task<(ContentDialogResult Result, string? Answer)> AskAsync(Func<Question> build, CancellationToken cancellationToken)
 		{
 			await gate.WaitAsync(cancellationToken);

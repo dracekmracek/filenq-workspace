@@ -473,6 +473,12 @@
 					</GridView>
 				</StackPanel>
 
+				<!--  FilenQ: the permissions of an item of a server (built in code, see Workspace/Remote/RemotePermissionsView.cs)  -->
+				<ContentPresenter
+					Margin="12,0,12,8"
+					HorizontalContentAlignment="Stretch"
+					Content="{x:Bind RemotePermissionsRoot}" />
+
 				<!--  Open Properties Button  -->
 				<Button
 					x:Name="DetailsOpenProperties"

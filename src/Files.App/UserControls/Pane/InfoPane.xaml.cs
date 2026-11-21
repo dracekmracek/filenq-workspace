@@ -29,6 +29,13 @@ namespace Files.App.UserControls
 
 		private ObservableContext Context { get; } = new();
 
+		// FilenQ: the permission editor of an item of a server; it shows nothing for any other item (see UPSTREAM.md).
+		// It is made with the field, so that it exists when InitializeComponent binds it.
+		private readonly global::Files.App.Workspace.Remote.RemotePermissionsView remotePermissions = new(Ioc.Default.GetRequiredService<InfoPaneViewModel>());
+
+		// FilenQ: bound in InfoPane.xaml.
+		internal FrameworkElement RemotePermissionsRoot => remotePermissions.Root;
+
 		public InfoPane()
 		{
 			InitializeComponent();
@@ -57,6 +64,7 @@ namespace Files.App.UserControls
 		{
 			ViewModel.UnloadPreview();
 			PreviewControlPresenter.Content = null;
+			remotePermissions.Dispose(); // FilenQ
 			Bindings.StopTracking();
 		}
 

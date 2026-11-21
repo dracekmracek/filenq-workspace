@@ -22,15 +22,15 @@ The upstream licenses, notices, `AGENTS.md` and `.editorconfig` are preserved un
 ## What FilenQ changed in upstream-owned files (OBSERVED)
 
 Until the commit that introduced the workspace tab kind (milestone M1, "a tab that is not an explorer"), `git diff --name-status upstream-baseline-f6f35e7 HEAD` listed **no modified, deleted or renamed file**:
-FilenQ had only **added** files. It now lists exactly the nineteen modified files of the two tables below (and still no deleted or renamed one): six for the workspace tab kind (M1) and thirteen more for
-SFTP locations in the file list and the opening of their files (M2). Check it at any time:
+FilenQ had only **added** files. It now lists exactly the twenty-one modified files of the three tables below (and still no deleted or renamed one): six for the workspace tab kind (M1), thirteen more for
+SFTP locations in the file list and the opening of their files (M2), and two for the permission editor in the details pane (S4b; these two are in the working tree until the commit of S4b, and `HEAD` lists the nineteen of M1 and M2 until then). Check it at any time:
 
 ```
 git diff --name-status upstream-baseline-f6f35e7 HEAD | rg "^[MDR]"
 ```
 
-The output must be the nineteen `M` lines of the tables and nothing else; this section must be updated, with the reason, whenever that stops being true. Every changed line carries a `// FilenQ` comment (an XML comment in the project file), so
-`rg "FilenQ" src --glob "!src/Files.App/Workspace/**"` finds all of them. Together the nineteen files have 131 added and 11 removed lines (`git diff --numstat upstream-baseline-f6f35e7` over them).
+The output must be the twenty-one `M` lines of the tables and nothing else; this section must be updated, with the reason, whenever that stops being true. Every changed line carries a `// FilenQ` comment (an XML comment in the project file), so
+`rg "FilenQ" src --glob "!src/Files.App/Workspace/**"` finds all of them. Together the twenty-one files have 145 added and 11 removed lines (`git diff --numstat upstream-baseline-f6f35e7` over them).
 
 ### The workspace tab kind (M1, six files)
 
@@ -63,11 +63,21 @@ is told about it in the places below; so are the places where a file is opened, 
 | `src/Files.App/ViewModels/ShellViewModel.cs` | a folder of a server that could not be read shows why (unreachable, host key changed, access refused, declined) in the "location unavailable" view, in the two places that set it after the listing | the file list would show an empty folder, or the "password required" text meant for archives | the new branch tests `rootFolder is SftpStorageFolder` |
 | `src/Files.App/Utils/Storage/Operations/FilesystemOperations.cs` | +6 lines (S3c): in `CopyItemsAsync` and `MoveItemsAsync`, the overloads for a list of `IStorageItemWithPath`, right after the first progress report, `RemoteTransferProgress.Begin(progress, token, source.Count)` announces the progress sink and the token of the card of the status center for the rest of the call (each hook is a comment and a `using var` line) | the card of a copy takes its numbers from the progress that is passed down and upstream passes none to the single items, so a download from a server showed nothing and the cancel button did not reach a transfer that was under way | none for an item that is not on a server: only `SftpStorageFile` and `SftpStorageFolder` read the announcement; the cost is one `AsyncLocal` write and one small object per call. **A conflict is possible here when upstream edits the two methods** |
 
-New files in an upstream-owned directory: the ten files of `src/Files.App/Workspace/` (the tab kind registry, the Hosts page, its row type, view model and texts, the two dialogs, the store location and the `OpenHostsAction` command) and the thirteen files of `src/Files.App/Workspace/Remote/`
-(the two storage item classes, their state and properties, the session service, the dialogs, the texts, `RemoteEditService`, which opens a file of a server and sends back what a program saved, and `RemoteTransferProgress`, which joins the card of a copy in the status center with the transfer that it ends in). They are FilenQ-authored and carry FilenQ's header.
+### The permission editor in the details pane (S4b, two more files)
+
+The details pane (`InfoPane`) shows the permissions of the one selected item of a server and lets the person change them, like the details panel of filenq.app (`docs/PRODUCT_SPEC.md`, section 8). The editor is `src/Files.App/Workspace/Remote/RemotePermissionsView.cs`, built in code; the pane only holds it. **Every hook acts only for an item at an `sftp://` path**; for any other item, for several items and for the root of a server the editor sets itself to hidden (a collapsed panel). Checked by reading, nothing was run.
+
+| File | Change | Why | Effect for an item that is not on a server |
+| :--- | :--- | :--- | :--- |
+| `src/Files.App/UserControls/Pane/InfoPane.xaml` | +6 lines: a `ContentPresenter` between the tags and the "open properties" button, whose `Content` is bound once (`x:Bind`) to `RemotePermissionsRoot` | the details pane is where the permissions of the selected item belong; nothing in it is named, so no member that only the XAML compiler generates is used from code | none visible: the presenter holds a panel that is collapsed. **The XAML compiler has not seen the `x:Bind`** (macOS cannot run it) |
+| `src/Files.App/UserControls/Pane/InfoPane.xaml.cs` | +8 lines: the field `remotePermissions` (made with the field, from the singleton `InfoPaneViewModel`, so that it exists when `InitializeComponent` binds it), the internal property `RemotePermissionsRoot` that the XAML binds, and its `Dispose()` in `Root_Unloaded` | the editor follows `SelectedItem` of the same view model as the pane and must stop doing so when the pane is gone (the pane is `x:Load`ed: a new instance is made each time it is shown) | one more subscription to `PropertyChanged` of the view model for the life of the pane; the handler returns at once for a path that is not `sftp://` (no request, no question) |
+
+New files in an upstream-owned directory: the ten files of `src/Files.App/Workspace/` (the tab kind registry, the Hosts page, its row type, view model and texts, the two dialogs, the store location and the `OpenHostsAction` command) and the fifteen files of `src/Files.App/Workspace/Remote/`
+(the two storage item classes, their state and properties, the session service, the dialogs, the texts, `RemoteEditService`, which opens a file of a server and sends back what a program saved, `RemoteTransferProgress`, which joins the card of a copy in the status center with the transfer that it ends in,
+and `RemotePermissionsView` with its texts `PermissionText`, the permission editor of the details pane). They are FilenQ-authored and carry FilenQ's header.
 Nothing there is referenced by upstream code except through the hooks above. **None of this was built on Windows or run** (`docs/IMPLEMENTATION_STATUS.md`); the C# was compiled on macOS by the semantic check (`docs/WINDOWS_BUILD_AND_TEST.md`, section 7).
 
-Consequences for merging upstream: conflicts are now possible in the nineteen files, and the likeliest places are the large ones that upstream edits often: `SidebarViewModel.cs`, `ShellViewModel.cs`, `FilesystemHelpers.cs`, `FilesystemOperations.cs`, `NavigationHelpers.cs` and `App.xaml.cs`.
+Consequences for merging upstream: conflicts are now possible in the twenty-one files, and the likeliest places are the large ones that upstream edits often: `SidebarViewModel.cs`, `ShellViewModel.cs`, `FilesystemHelpers.cs`, `FilesystemOperations.cs`, `NavigationHelpers.cs` and `App.xaml.cs`.
 A conflict is resolved by keeping upstream's code and re-adding the FilenQ lines. The shared files of the tab model, `MainPage.xaml` and the rest of the storage chain (`docs/ARCHITECTURE.md`, section 2.4) are still untouched.
 
 ## Taking upstream updates

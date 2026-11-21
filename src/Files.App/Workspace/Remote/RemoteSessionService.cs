@@ -91,6 +91,17 @@ namespace Files.App.Workspace.Remote
 			}
 		}
 
+		/// <summary>
+		/// True when the login that <paramref name="address"/> names has its shared session open, so that a request on it connects nothing and asks nobody anything. For what is
+		/// done on its own, such as reading the permissions of the item that was selected: it must not open a password dialog.
+		/// </summary>
+		public static async ValueTask<bool> IsOpenAsync(SftpUrl address, CancellationToken cancellationToken)
+		{
+			var target = await ResolveTargetAsync(address, cancellationToken);
+
+			return Shared.Value.Sessions.GetLogins().Any(login => login.SharedSessionOpen && string.Equals(login.Target.Key, target.Key, StringComparison.Ordinal));
+		}
+
 		/// <summary>Lets the next request of a login connect again: the person asked for it (opened or refreshed a folder).</summary>
 		public static async ValueTask ForgetFailureAsync(SftpUrl address, CancellationToken cancellationToken)
 		{
