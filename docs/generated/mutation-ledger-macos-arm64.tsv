@@ -292,21 +292,23 @@ RemoteConnector.cs	probe-failure-not-logged	killed			catch (SshConnectionFailedE
 RemoteConnector.cs	probe-without-legacy-algorithms	killed			SshHostKeyProbe.FetchAsync(endpoint, plan.Legacy, logger: _logger, cancellationToken: cancellationToken) => SshHostKeyProbe.FetchAsync(endpoint, SshLegacyAlgorithms.None, logger: _logger, cancellationToken: cancellatio
 RemoteConnector.cs	profile-argument-unchecked	killed			ArgumentNullException.ThrowIfNull(profile); => (removed)
 RemoteConnector.cs	profile-cancellation-not-checked	survived	redundant	The connection attempt that follows observes the same token before it does any work.	ArgumentNullException.ThrowIfNull(endpoint); cancellationToken.ThrowIfCancellationRequested(); => ArgumentNullException.ThrowIfNull(endpoint);
+RemoteConnector.cs	rc-start-fallback-always-logged	killed			if (start.FellBack) RemoteLog.StartFolderFellBack => if (start.Path.Length >= 0) RemoteLog.StartFolderFellBack
+RemoteConnector.cs	rc-start-flag-dropped	killed			return new RemoteSftpConnection(session, start.Path, start.FellBack); => return new RemoteSftpConnection(session, start.Path, false);
+RemoteConnector.cs	rc-start-lost-not-told	killed			catch (SftpOperationException ex) { throw LoggedFailure(LostConnectionReason(ex.Reason), $"The connection to { => catch (SftpOperationException ex) when (ex.Reason == (SftpFailureReason)(-1)) { throw LoggedFailure(LostConnec
+RemoteConnector.cs	rc-start-lost-reason	killed			throw LoggedFailure(LostConnectionReason(ex.Reason), $"The connection to {plan.Address} was lost.", plan.Addre => throw LoggedFailure(RemoteFailureReason.ConnectionFailed, $"The connection to {plan.Address} was lost.", plan.
+RemoteConnector.cs	rc-start-path-ignored	killed			return new RemoteSftpConnection(session, start.Path, start.FellBack); => return new RemoteSftpConnection(session, session.InitialDirectory, start.FellBack);
 RemoteConnector.cs	retry-cancellation-not-checked	survived	redundant	The connection attempt that follows observes the same token before it does any work.	cancellationToken.ThrowIfCancellationRequested(); SftpSession? session = null; => SftpSession? session = null;
 RemoteConnector.cs	seam-not-run	killed			if (AfterSessionOpened is { } afterOpened) await afterOpened(session).ConfigureAwait(false); => _ = AfterSessionOpened;
 RemoteConnector.cs	secret-store-failure-escapes	killed			throw LoggedFailure(RemoteFailureReason.SecretStoreFailed, "A saved password or passphrase could not be read." => throw new InvalidOperationException("mutant", ex);
 RemoteConnector.cs	secret-store-failure-reason	killed			throw LoggedFailure(RemoteFailureReason.SecretStoreFailed, => throw LoggedFailure(RemoteFailureReason.ConnectionFailed,
 RemoteConnector.cs	secrets-argument-unchecked	killed			ArgumentNullException.ThrowIfNull(secrets); => (removed)
 RemoteConnector.cs	session-not-handed-over	killed			session = null; return connection; => return connection;
-RemoteConnector.cs	start-folder-fallback-not-logged	killed			RemoteLog.StartFolderFellBack(_logger, plan.Address); => (removed)
-RemoteConnector.cs	start-folder-fell-back-not-said	killed			return new RemoteSftpConnection(session, initial, StartPathFellBack: true); => return new RemoteSftpConnection(session, initial, StartPathFellBack: false);
+RemoteConnector.cs	start-folder-fallback-not-logged	killed			RemoteLog.StartFolderFellBack(_logger, plan.Address); => _ = plan;
 RemoteConnector.cs	start-folder-forbidden-is-an-error	killed			SftpFailureReason.PermissionDenied or SftpFailureReason.NotADirectory => SftpFailureReason.NotADirectory
 RemoteConnector.cs	start-folder-invalid-path-is-an-error	killed			ex is ArgumentException or SftpOperationException => ex is SftpOperationException
-RemoteConnector.cs	start-folder-kind-ignored	killed			if (entry.Kind is SftpEntryKind.Directory) => if (true)
 RemoteConnector.cs	start-folder-lost-connection-is-swallowed	killed			Reason: SftpFailureReason.NotFound or => Reason: SftpFailureReason.ConnectionLost or SftpFailureReason.NotFound or
 RemoteConnector.cs	start-folder-not-a-directory-is-an-error	killed			SftpFailureReason.NotADirectory or SftpFailureReason.Failure => SftpFailureReason.Failure
 RemoteConnector.cs	start-folder-not-found-is-an-error	killed			SftpFailureReason.NotFound or SftpFailureReason.PermissionDenied => SftpFailureReason.PermissionDenied
-RemoteConnector.cs	start-folder-not-looked-at	killed			if (plan.StartFolder is not { } requested) => if (plan.StartFolder is not { } requested || requested.Length >= 0)
 RemoteConnector.cs	stored-passphrase-not-used	killed			=> plan.KeyPassphrase is { } reference ? await owner._secrets.GetAsync(reference, cancellationToken).Configure => => null;
 RemoteConnector.cs	stored-password-not-counted	killed			PasswordsTried++; return stored; => return stored;
 RemoteConnector.cs	stored-password-not-used	killed			if (!refusedBefore && plan.Password is { } reference) => if (!refusedBefore && plan.Password is { } reference && reference.IsEmpty)
@@ -826,6 +828,19 @@ RemoteSessions.cs	watch-transfer-no-late-check	killed			OnFaulted(login, shared:
 RemoteSessionsOptions.cs	options-default-wrong	killed			public int MaxTransferSessions { get; init; } = RemoteSessions.DefaultMaxTransferSessions; => public int MaxTransferSessions { get; init; } = 1;
 RemoteSessionsOptions.cs	options-limit-excluded	killed			> RemoteSessions.MaxTransferSessionsLimit => >= RemoteSessions.MaxTransferSessionsLimit
 RemoteSessionsOptions.cs	options-zero-allowed	killed			MaxTransferSessions is < 1 or > RemoteSessions.MaxTransferSessionsLimit => MaxTransferSessions is < 0 or > RemoteSessions.MaxTransferSessionsLimit
+RemoteStart.cs	rs-blank-flag-set	killed			return new RemoteStartFolder(initial, FellBack: false); string folder => return new RemoteStartFolder(initial, FellBack: true); string folder
+RemoteStart.cs	rs-blank-is-null-only	survived	equivalent	A blank folder resolves to the folder that the server starts in anyway (it is taken relative to that folder); the check only saves a round trip to the server.	if (string.IsNullOrWhiteSpace(requested)) => if (requested is null)
+RemoteStart.cs	rs-every-failure-is-a-folder-problem	killed			catch (Exception ex) when (RemoteConnector.IsFolderProblem(ex)) => catch (Exception)
+RemoteStart.cs	rs-fallback-not-initial	killed			return new RemoteStartFolder(initial, FellBack: true); } => return new RemoteStartFolder(folder, FellBack: true); }
+RemoteStart.cs	rs-found-flag-set	killed			return new RemoteStartFolder(folder, FellBack: false); => return new RemoteStartFolder(folder, FellBack: true);
+RemoteStart.cs	rs-found-returns-initial	killed			return new RemoteStartFolder(folder, FellBack: false); => return new RemoteStartFolder(initial, FellBack: false);
+RemoteStart.cs	rs-no-failure-is-a-folder-problem	killed			when (RemoteConnector.IsFolderProblem(ex)) => when (ex is null)
+RemoteStart.cs	rs-requested-not-resolved	killed			string folder = RemoteConnector.ResolveRequestedFolder(requested, initial); => string folder = requested;
+RemoteStart.cs	rs-session-unchecked	killed			ArgumentNullException.ThrowIfNull(session); => (removed)
+RemoteStart.cs	rs-token-ignored	killed			session.StatAsync(folder, cancellationToken) => session.StatAsync(folder, CancellationToken.None)
+RemoteStart.cs	start-folder-fell-back-not-said	killed			return new RemoteStartFolder(initial, FellBack: true); } => return new RemoteStartFolder(initial, FellBack: false); }
+RemoteStart.cs	start-folder-kind-ignored	killed			if (entry.Kind is SftpEntryKind.Directory) => if (true)
+RemoteStart.cs	start-folder-not-looked-at	killed			if (string.IsNullOrWhiteSpace(requested)) => if (string.IsNullOrWhiteSpace(requested) || requested.Length >= 0)
 RemoteTarget.cs	endpoint-null-allowed	killed			ArgumentNullException.ThrowIfNull(endpoint); => _ = endpoint;
 RemoteTarget.cs	equality-always-true-for-non-null	killed			other is not null && string.Equals(Key, other.Key, StringComparison.Ordinal) => other is not null
 RemoteTarget.cs	equality-ignores-case	killed			string.Equals(Key, other.Key, StringComparison.Ordinal) => string.Equals(Key, other.Key, StringComparison.OrdinalIgnoreCase)
@@ -866,6 +881,7 @@ RemoteTargets.cs	port-not-compared	killed			if (endpoint.Port != url.Port) retur
 RemoteTargets.cs	resolve-always-uses-the-url	killed			? RemoteTarget.ForProfile(profile, endpoint) : RemoteTarget.ForUrl(url); => ? RemoteTarget.ForUrl(url) : RemoteTarget.ForUrl(url);
 RemoteTargets.cs	resolve-never-uses-a-profile	killed			return TryFind(url, profiles, out HostProfile? profile, out SshEndpoint? endpoint) ? RemoteTarget.ForProfile(p => return TryFind(url, profiles, out HostProfile? profile, out SshEndpoint? endpoint) && profile is null ? Remote
 RemoteTargets.cs	resolve-profiles-null-unchecked	survived	redundant	TryFind checks the same argument next.	ArgumentNullException.ThrowIfNull(url); ArgumentNullException.ThrowIfNull(profiles); return TryFind => ArgumentNullException.ThrowIfNull(url); return TryFind
+RemoteTargets.cs	rt-url-port-dropped	killed			return SftpUrl.Create(endpoint.Host ?? profile.Address, endpoint.Port, string.IsNullOrWhiteSpace => return SftpUrl.Create(endpoint.Host ?? profile.Address, 22, string.IsNullOrWhiteSpace
 RemoteTargets.cs	tofind-url-null-unchecked	killed			public static bool TryFind(SftpUrl url, IEnumerable<HostProfile> profiles, [NotNullWhen(true)] out HostProfile => public static bool TryFind(SftpUrl url, IEnumerable<HostProfile> profiles, [NotNullWhen(true)] out HostProfile
 RemoteTargets.cs	tourl-endpoint-null-unchecked	killed			ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(endpoint); return SftpUrl.Create => ArgumentNullException.ThrowIfNull(profile); return SftpUrl.Create
 RemoteTargets.cs	url-blank-user-kept	killed			string.IsNullOrWhiteSpace(endpoint.UserName) ? null : endpoint.UserName, path) => endpoint.UserName, path)
@@ -1121,6 +1137,125 @@ SshHostKeyProbe.cs	probe-start-not-logged	killed			SshConnectionLog.ProbingHostK
 SshHostKeyProbe.cs	probe-timeout-not-applied	killed			{ Timeout = limit }; => { };
 SshHostKeyProbe.cs	probe-trusts-the-key	killed			e.CanTrust = false; => e.CanTrust = true;
 SshHostKeyProbe.cs	probe-zero-timeout-allowed	killed			ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(limit, TimeSpan.Zero, nameof(timeout)); => ArgumentOutOfRangeException.ThrowIfLessThan(limit, TimeSpan.Zero, nameof(timeout));
+SshLoginEditor.cs	rt-reference-always	killed			KeyPassphrase = passphrase, => KeyPassphrase = passphrase ?? new SecretRef(profile.Id, identity, SecretPurpose.KeyPassphrase),
+SshLoginEditor.cs	rt-saved-passphrase-ignored-on-connect	killed			KeyPassphrase = passphrase, => KeyPassphrase = null,
+SshLoginEditor.cs	rt-secret-in-profile-file	killed			Name = input.Name, Host = input.Host, => Name = input.Name + input.KeyPassphrase.Typed, Host = input.Host,
+SshLoginEditor.cs	rt-secret-not-written	killed			await secrets.SetAsync(write.Reference, write.Secret, cancellationToken).ConfigureAwait(false); => await Task.CompletedTask.ConfigureAwait(false);
+SshLoginEditor.cs	rt-start-folder-dropped	killed			DefaultRemoteFolder = input.DefaultRemoteFolder, => DefaultRemoteFolder = null,
+SshLoginEditor.cs	se-add-always	killed			existing is null ? endpoints.Add(login) : endpoints.SetItem(index, login) => endpoints.Add(login)
+SshLoginEditor.cs	se-commit-no-restore	killed			await RestoreAsync(secrets, written, logger).ConfigureAwait(false); throw; => throw;
+SshLoginEditor.cs	se-commit-previous-null	killed			written.Add((write.Reference, await ReadPreviousAsync(secrets, write.Reference, cancellationToken).ConfigureAw => written.Add((write.Reference, null));
+SshLoginEditor.cs	se-commit-returns-plan-profile	killed			return new SshLoginSaved(saved, plan.Login); => return new SshLoginSaved(plan.Profile, plan.Login);
+SshLoginEditor.cs	se-commit-write-skipped	killed			await secrets.SetAsync(write.Reference, write.Secret, cancellationToken).ConfigureAwait(false); => (removed)
+SshLoginEditor.cs	se-commit-written-after-set	killed			written.Add((write.Reference, await ReadPreviousAsync(secrets, write.Reference, cancellationToken).ConfigureAw => string? previousValue = await ReadPreviousAsync(secrets, write.Reference, cancellationToken).ConfigureAwait(fa
+SshLoginEditor.cs	se-existing-null	killed			SshEndpoint? existing = loginId is null ? null : (SshEndpoint)endpoints[index]; => SshEndpoint? existing = null;
+SshLoginEditor.cs	se-field-folder	killed			DefaultRemoteFolder = input.DefaultRemoteFolder, => DefaultRemoteFolder = existing?.DefaultRemoteFolder,
+SshLoginEditor.cs	se-field-host	killed			Host = input.Host, => Host = existing?.Host,
+SshLoginEditor.cs	se-field-legacy	killed			LegacyAlgorithms = input.LegacyAlgorithms, => LegacyAlgorithms = existing?.LegacyAlgorithms ?? LegacySshAlgorithms.None,
+SshLoginEditor.cs	se-field-name	killed			Name = input.Name, => Name = existing?.Name,
+SshLoginEditor.cs	se-field-port	killed			Port = input.Port, => Port = existing?.Port ?? DefaultPort,
+SshLoginEditor.cs	se-field-user	killed			UserName = input.UserName, => UserName = existing?.UserName,
+SshLoginEditor.cs	se-folder-candidate-not-updated	killed			candidate = candidate with { Endpoints = candidate.Endpoints.SetItem(index, login) }; => (removed)
+SshLoginEditor.cs	se-folder-inverted	killed			if (folder is not null && !string.Equals(folder, login.DefaultRemoteFolder, StringComparison.Ordinal)) => if (folder is not null && string.Equals(folder, login.DefaultRemoteFolder, StringComparison.Ordinal))
+SshLoginEditor.cs	se-folder-never-updated	killed			if (folder is not null && !string.Equals(folder, login.DefaultRemoteFolder, StringComparison.Ordinal)) => if (folder is null)
+SshLoginEditor.cs	se-folder-unchecked	killed			return login.DefaultRemoteFolder is { } folder ? TryCreate(problems, new($"{path}.DefaultRemoteFolder", "The f => return login.DefaultRemoteFolder;
+SshLoginEditor.cs	se-folder-update-always	survived	equivalent	The folder is put in the login when it differs from what the login has. Putting it in when it does not differ puts in the same value; the condition only saves building a copy.	if (folder is not null && !string.Equals(folder, login.DefaultRemoteFolder, StringComparison.Ordinal)) => if (folder is not null)
+SshLoginEditor.cs	se-fresh-base	killed			(existing ?? new SshEndpoint { Id = identity }) with => new SshEndpoint { Id = identity } with
+SshLoginEditor.cs	se-identity-new	killed			Guid identity = existing?.Id ?? HostProfile.NewId(); => Guid identity = HostProfile.NewId();
+SshLoginEditor.cs	se-index-any-kind	killed			if (endpoints[index] is SshEndpoint login && login.Id == loginId) => if (endpoints[index] is ProfileEndpoint login && login.Id == loginId)
+SshLoginEditor.cs	se-index-inverted	killed			login.Id == loginId => login.Id != loginId
+SshLoginEditor.cs	se-index-new-zero	killed			loginId is { } id ? IndexOfLogin(endpoints, id) : endpoints.Length; => loginId is { } id ? IndexOfLogin(endpoints, id) : 0;
+SshLoginEditor.cs	se-insert-front	killed			existing is null ? endpoints.Add(login) : endpoints.SetItem(index, login) => existing is null ? endpoints.Insert(0, login) : endpoints.SetItem(index, login)
+SshLoginEditor.cs	se-keep-any-stored	killed			if (stored == reference) => if (stored is not null)
+SshLoginEditor.cs	se-keep-never	killed			if (stored == reference) => if (stored == reference && reference.IsEmpty)
+SshLoginEditor.cs	se-keep-returns-null	killed			if (stored == reference) return reference; => if (stored == reference) return null;
+SshLoginEditor.cs	se-keypath-always	killed			PrivateKeyPath = method == SshAuthMethod.PrivateKey ? input.PrivateKeyPath : null, => PrivateKeyPath = input.PrivateKeyPath,
+SshLoginEditor.cs	se-keypath-never	killed			PrivateKeyPath = method == SshAuthMethod.PrivateKey ? input.PrivateKeyPath : null, => PrivateKeyPath = null,
+SshLoginEditor.cs	se-method-drop-existing	killed			input.Method ?? existing?.Authentication ?? SshAuthMethod.Password => input.Method ?? SshAuthMethod.Password
+SshLoginEditor.cs	se-method-existing-first	killed			input.Method ?? existing?.Authentication ?? SshAuthMethod.Password => existing?.Authentication ?? input.Method ?? SshAuthMethod.Password
+SshLoginEditor.cs	se-missing-not-reported	killed			problems.Add(new(path, $"Type the {name} to keep it, or choose to be asked for it at every connection.")); => (removed)
+SshLoginEditor.cs	se-missing-returns-reference	survived	not-observable	After a missing secret was reported, the plan is refused, so the reference that the method returns with the problem is never used.	problems.Add(new(path, $"Type the {name} to keep it, or choose to be asked for it at every connection.")); ret => problems.Add(new(path, $"Type the {name} to keep it, or choose to be asked for it at every connection.")); ret
+SshLoginEditor.cs	se-no-normalize	killed			ProfileValidator.Normalize(profile with { Endpoints = existing is null ? endpoints.Add(login) : endpoints.SetI => profile with { Endpoints = existing is null ? endpoints.Add(login) : endpoints.SetItem(index, login) }
+SshLoginEditor.cs	se-no-validate	killed			problems.AddRange(ProfileValidator.Validate(candidate)); => (removed)
+SshLoginEditor.cs	se-null-input-plan	killed			ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(input); => ArgumentNullException.ThrowIfNull(profile);
+SshLoginEditor.cs	se-null-profile-plan	killed			ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(input); => ArgumentNullException.ThrowIfNull(input);
+SshLoginEditor.cs	se-null-profile-remove	killed			ArgumentNullException.ThrowIfNull(store); ArgumentNullException.ThrowIfNull(profile); ImmutableArray => ArgumentNullException.ThrowIfNull(store); ImmutableArray
+SshLoginEditor.cs	se-null-secrets-save	killed			ArgumentNullException.ThrowIfNull(store); ArgumentNullException.ThrowIfNull(secrets); => ArgumentNullException.ThrowIfNull(store);
+SshLoginEditor.cs	se-null-store-remove	killed			ArgumentNullException.ThrowIfNull(store); ArgumentNullException.ThrowIfNull(profile); ImmutableArray => ArgumentNullException.ThrowIfNull(profile); ImmutableArray
+SshLoginEditor.cs	se-null-store-save	killed			ArgumentNullException.ThrowIfNull(store); ArgumentNullException.ThrowIfNull(secrets); => ArgumentNullException.ThrowIfNull(secrets);
+SshLoginEditor.cs	se-path-fixed	killed			string path = $"Endpoints[{index}]"; => string path = "Endpoints[0]";
+SshLoginEditor.cs	se-plan-isdefault	killed			ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints.IsDefault ? [] : profile.Endpoints; int index => ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints; int index
+SshLoginEditor.cs	se-plan-no-writes	killed			return new SshLoginPlan(candidate, login, [.. writes]); => return new SshLoginPlan(candidate, login, []);
+SshLoginEditor.cs	se-plan-returns-profile	killed			return new SshLoginPlan(candidate, login, [.. writes]); => return new SshLoginPlan(profile, login, [.. writes]);
+SshLoginEditor.cs	se-pp-purpose	killed			new(profile.Id, identity, SecretPurpose.KeyPassphrase), => new(profile.Id, identity, SecretPurpose.Password),
+SshLoginEditor.cs	se-pp-stored-none	killed			existing?.KeyPassphrase, => null,
+SshLoginEditor.cs	se-pp-used-always	killed			method == SshAuthMethod.PrivateKey, => true,
+SshLoginEditor.cs	se-problems-none	killed			if (problems.Count > 0) => if (problems.Count > 1000)
+SshLoginEditor.cs	se-problems-threshold	killed			if (problems.Count > 0) => if (problems.Count > 1)
+SshLoginEditor.cs	se-pw-purpose	killed			new(profile.Id, identity, SecretPurpose.Password), => new(profile.Id, identity, SecretPurpose.KeyPassphrase),
+SshLoginEditor.cs	se-pw-stored-none	killed			existing?.Password, => null,
+SshLoginEditor.cs	se-pw-used-always	killed			method == SshAuthMethod.Password, => true,
+SshLoginEditor.cs	se-read-previous-all	rejected	rejected	CS7095: the filter would be the constant true.	when (ex.Failure == SecretStoreFailure.InvalidData) => when (true)
+SshLoginEditor.cs	se-read-previous-all2	killed			when (ex.Failure == SecretStoreFailure.InvalidData) => when (ex.Failure == SecretStoreFailure.InvalidData || ex.Failure != SecretStoreFailure.InvalidData)
+SshLoginEditor.cs	se-read-previous-inverted	killed			when (ex.Failure == SecretStoreFailure.InvalidData) => when (ex.Failure != SecretStoreFailure.InvalidData)
+SshLoginEditor.cs	se-read-previous-nonnull	killed			// What cannot be read cannot be put back. It is being replaced, so a person who wants a new secret is not sto => // What cannot be read cannot be put back. It is being replaced, so a person who wants a new secret is not sto
+SshLoginEditor.cs	se-remove-isdefault	killed			ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints.IsDefault ? [] : profile.Endpoints; return store => ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints; return store.UpdateAsync
+SshLoginEditor.cs	se-remove-wrong-index	killed			endpoints.RemoveAt(IndexOfLogin(endpoints, loginId)) => endpoints.RemoveAt(0)
+SshLoginEditor.cs	se-restore-forward	killed			for (int index = written.Count - 1; index >= 0; index--) => for (int index = 0; index < written.Count; index++)
+SshLoginEditor.cs	se-restore-inverted	rejected	rejected	CS8604: the nullable analysis refuses the argument.	if (previous is null) await secrets.DeleteAsync => if (previous is not null) await secrets.DeleteAsync
+SshLoginEditor.cs	se-restore-inverted2	killed			if (previous is null) await secrets.DeleteAsync => if (previous is null || previous.Length >= 0) await secrets.DeleteAsync
+SshLoginEditor.cs	se-restore-not-logged	killed			RemoteLog.SecretNotRestored(logger, reference.Purpose, ex.GetType()); => _ = ex;
+SshLoginEditor.cs	se-restore-swallow-removed	rejected	rejected	CS0168: the variable would be declared and never used.	RemoteLog.SecretNotRestored(logger, reference.Purpose, ex.GetType()); => throw;
+SshLoginEditor.cs	se-restore-swallow2	killed			RemoteLog.SecretNotRestored(logger, reference.Purpose, ex.GetType()); => _ = ex;
+SshLoginEditor.cs	se-restore-swallow3	killed			RemoteLog.SecretNotRestored(logger, reference.Purpose, ex.GetType()); => _ = ex; throw;
+SshLoginEditor.cs	se-save-flag-and	killed			if (!usedByMethod || !input.Save) => if (!usedByMethod && !input.Save)
+SshLoginEditor.cs	se-save-flag-ignored	killed			if (!usedByMethod || !input.Save) => if (!usedByMethod)
+SshLoginEditor.cs	se-too-long-continues	survived	not-observable	After a secret that is too long was reported, the plan is refused, so what the method returns or queues afterwards is never used: the save stops before any secret is written.	which is the most that can be kept."))); return null; => which is the most that can be kept.")));
+SshLoginEditor.cs	se-too-long-ge	killed			input.Typed.Length > SecretLimits.GuaranteedLength => input.Typed.Length >= SecretLimits.GuaranteedLength
+SshLoginEditor.cs	se-too-long-never	killed			input.Typed.Length > SecretLimits.GuaranteedLength => input.Typed.Length > 100000
+SshLoginEditor.cs	se-trycreate-always-adds	killed			if (!problems.Any(existing => existing.Path == problem.Path)) problems.Add(problem); => problems.Add(problem);
+SshLoginEditor.cs	se-trycreate-never-adds	killed			if (!problems.Any(existing => existing.Path == problem.Path)) problems.Add(problem); => (removed)
+SshLoginEditor.cs	se-trycreate-path-compare	killed			existing.Path == problem.Path => existing.Path != problem.Path
+SshLoginEditor.cs	se-typed-never	rejected	rejected	CS8602: the nullable analysis refuses the dereference that follows.	if (!string.IsNullOrEmpty(input.Typed)) => if (input.Typed is null)
+SshLoginEditor.cs	se-typed-never2	killed			if (!string.IsNullOrEmpty(input.Typed)) => if (input.Typed is { } typedNever && typedNever.Length < 0)
+SshLoginEditor.cs	se-typed-notnull	killed			if (!string.IsNullOrEmpty(input.Typed)) => if (input.Typed is not null)
+SshLoginEditor.cs	se-typed-returns-null	killed			writes.Add(new SecretWrite(reference, input.Typed)); return reference; => writes.Add(new SecretWrite(reference, input.Typed)); return null;
+SshLoginEditor.cs	se-used-ignored	killed			if (!usedByMethod || !input.Save) => if (!input.Save)
+SshLoginEditor.cs	se-user-unchecked	killed			if (login.UserName is { } user) _ = TryCreate( => if (login.UserName is { } user && user.Length < 0) _ = TryCreate(
+SshLoginEditor.cs	se-write-missing	killed			writes.Add(new SecretWrite(reference, input.Typed)); => (removed)
+SshLoginInput.cs	in-default-port	killed			public int Port { get; init; } = SshLoginEditor.DefaultPort; => public int Port { get; init; }
+SshLoginInput.cs	in-from-folder	killed			DefaultRemoteFolder = login.DefaultRemoteFolder, => (removed)
+SshLoginInput.cs	in-from-host	killed			Host = login.Host, => (removed)
+SshLoginInput.cs	in-from-keypath	killed			PrivateKeyPath = login.PrivateKeyPath, => (removed)
+SshLoginInput.cs	in-from-legacy	killed			LegacyAlgorithms = login.LegacyAlgorithms, => (removed)
+SshLoginInput.cs	in-from-method	killed			Method = login.Authentication, => (removed)
+SshLoginInput.cs	in-from-name	killed			Name = login.Name, => (removed)
+SshLoginInput.cs	in-from-null	killed			ArgumentNullException.ThrowIfNull(login); return new() => return new()
+SshLoginInput.cs	in-from-passphrase	killed			KeyPassphrase = new(login.KeyPassphrase is not null), => KeyPassphrase = new(false),
+SshLoginInput.cs	in-from-password	killed			Password = new(login.Password is not null), => Password = new(false),
+SshLoginInput.cs	in-from-port	killed			Port = login.Port, => (removed)
+SshLoginInput.cs	in-from-user	killed			UserName = login.UserName, => (removed)
+SshLoginInput.cs	in-secret-ask	killed			=> !Save ? "Ask each time" => => Save ? "Ask each time"
+SshLoginInput.cs	in-secret-keep	killed			? "Keep the saved one" : "Save the typed one" => ? "Save the typed one" : "Keep the saved one"
+SshLogins.cs	sl-addr-brackets	killed			host.Contains(':', StringComparison.Ordinal) ? $"[{host}]" : host => host
+SshLogins.cs	sl-addr-host-ignored	killed			string host = login.Host ?? profile.Address; => string host = profile.Address;
+SshLogins.cs	sl-addr-null-login	killed			ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(login); string host => ArgumentNullException.ThrowIfNull(profile); string host
+SshLogins.cs	sl-addr-null-profile	killed			ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(login); string host => ArgumentNullException.ThrowIfNull(login); string host
+SshLogins.cs	sl-addr-port-always	killed			if (login.Port != SshLoginEditor.DefaultPort) => if (login.Port > 0)
+SshLogins.cs	sl-addr-port-eq	killed			if (login.Port != SshLoginEditor.DefaultPort) => if (login.Port == SshLoginEditor.DefaultPort)
+SshLogins.cs	sl-addr-user-null	killed			string.IsNullOrWhiteSpace(login.UserName) ? text : => login.UserName is null ? text :
+SshLogins.cs	sl-addr-user-trim	killed			$"{login.UserName.Trim()}@{text}" => $"{login.UserName}@{text}"
+SshLogins.cs	sl-label-agent-wrong	killed			return SshLoginLimit.Agent; => return SshLoginLimit.KeyboardInteractive;
+SshLogins.cs	sl-label-name-null	killed			string.IsNullOrWhiteSpace(login.Name) ? address : => login.Name is null ? address :
+SshLogins.cs	sl-label-name-trim	killed			$"{login.Name.Trim()} ({address})" => $"{login.Name} ({address})"
+SshLogins.cs	sl-limit-agent	killed			if (login.Authentication == SshAuthMethod.Agent) => if (login.Authentication != SshAuthMethod.Agent)
+SshLogins.cs	sl-limit-jump-any	killed			login.JumpHost is { IsEmpty: false } ? SshLoginLimit.JumpHost => login.JumpHost is not null ? SshLoginLimit.JumpHost
+SshLogins.cs	sl-limit-jump-none	killed			login.JumpHost is { IsEmpty: false } ? SshLoginLimit.JumpHost : SshLoginLimit.None => login.JumpHost is { IsEmpty: false } ? SshLoginLimit.None : SshLoginLimit.None
+SshLogins.cs	sl-limit-ki	killed			if (login.Authentication == SshAuthMethod.KeyboardInteractive) => if (login.Authentication != SshAuthMethod.KeyboardInteractive)
+SshLogins.cs	sl-limit-null	killed			ArgumentNullException.ThrowIfNull(login); if (login.Authentication == SshAuthMethod.Agent) => if (login.Authentication == SshAuthMethod.Agent)
+SshLogins.cs	sl-of-cast	killed			[.. profile.Endpoints.OfType<SshEndpoint>()] => [.. profile.Endpoints.Cast<SshEndpoint>()]
+SshLogins.cs	sl-of-isdefault	survived	equivalent	On this runtime `OfType` over a default (never initialized) immutable array yields nothing instead of throwing, so the explicit check changes no result; it states the intent and keeps the result right on a runtime that throws.	return profile.Endpoints.IsDefault ? [] : [.. profile.Endpoints.OfType<SshEndpoint>()]; => return [.. profile.Endpoints.OfType<SshEndpoint>()];
+SshLogins.cs	sl-of-null	killed			ArgumentNullException.ThrowIfNull(profile); return profile.Endpoints.IsDefault => return profile.Endpoints.IsDefault
 TaskWaiting.cs	waiting-no-token	killed			return await task.WaitAsync(cancellationToken).ConfigureAwait(false); => return await task.ConfigureAwait(false);
 TaskWaiting.cs	waiting-observe-noop	killed			_ = task.ContinueWith( static finished => _ = finished.Exception, CancellationToken.None, TaskContinuationOpti => _ = task;
 TaskWaiting.cs	waiting-observe-only-faulted-sync	killed			TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously => TaskContinuationOptions.OnlyOnCanceled | TaskContinuationOptions.ExecuteSynchronously
