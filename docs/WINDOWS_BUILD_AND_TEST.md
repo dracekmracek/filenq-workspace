@@ -142,7 +142,7 @@ mkdir -p artifacts                      # git-ignored
 dotnet publish filenq/spikes/FilenQ.NativeAot.Probe/FilenQ.NativeAot.Probe.csproj --configuration Release \
     -p:ProbeRuntimeIdentifier=osx-arm64 --output artifacts/aot-probe 2>&1 | tee artifacts/aot-publish.log
 pwsh -NoProfile -File scripts/ci/Assert-NoAotWarnings.ps1 -LogPath artifacts/aot-publish.log -Title 'NativeAOT publish (osx-arm64)'
-dotnet test --project filenq/tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj --no-build --configuration Release
+dotnet test --project filenq/tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj --no-build --configuration Release -- --filter "TestCategory!=WindowsOnly"
 dotnet test --project filenq/tests/FilenQ.Sftp.Tests/FilenQ.Sftp.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj --no-build --configuration Release

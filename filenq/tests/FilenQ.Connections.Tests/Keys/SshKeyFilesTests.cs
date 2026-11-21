@@ -12,6 +12,9 @@ namespace FilenQ.Connections.Tests.Keys;
 [TestClass]
 public sealed class SshKeyFilesTests
 {
+	/// <summary>The category of the tests that can only run on Windows: <c>dotnet test ... -- --filter "TestCategory!=WindowsOnly"</c> leaves them out.</summary>
+	private const string WindowsOnly = "WindowsOnly";
+
 	private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
 	public TestContext TestContext { get; set; } = null!;
@@ -459,7 +462,9 @@ public sealed class SshKeyFilesTests
 		Assert.IsEmpty(Directory.GetFileSystemEntries(directory.Path));
 	}
 
+	// The Linux job leaves this category out (it requires that no test is skipped), and the Windows job runs it.
 	[TestMethod]
+	[TestCategory(WindowsOnly)]
 	public async Task On_Windows_the_private_file_has_a_protected_access_list_that_names_its_owner_alone()
 	{
 		if (!OperatingSystem.IsWindows())

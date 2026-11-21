@@ -128,9 +128,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-NoAotWarnings.ps1 -LogPath "$RESULTS_DIR/aot-publish.log" -Title 'NativeAOT publish (linux-x64)'
 
-      - name: Test - FilenQ.Connections (real sshd)
+      # The category WindowsOnly (the access list of a private key file) cannot run here; the gate below requires that no test is skipped, so it is left out, and the Windows job runs it.
+      - name: Test - FilenQ.Connections (real sshd and ssh-keygen)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: dotnet test --project "$FILENQ_CONNECTIONS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Connections.Tests.trx --results-directory "$RESULTS_DIR"
+        run: dotnet test --project "$FILENQ_CONNECTIONS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Connections.Tests.trx --results-directory "$RESULTS_DIR" -- --filter "TestCategory!=WindowsOnly"
 
       - name: Test - FilenQ.Sql.PostgreSql (real PostgreSQL through a real sshd, published NativeAOT probe)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
