@@ -1,4 +1,54 @@
 file	mutant	verdict	class	reason	change (old => new, shortened)
+EditJournal.cs	ej-avoid-always	killed			=> IsOwnName(name) ? "_" + name : name; => => "_" + name;
+EditJournal.cs	ej-avoid-noop	killed			=> IsOwnName(name) ? "_" + name : name; => => name;
+EditJournal.cs	ej-check-context-len	killed			if (stored.Context.Length > MaxContextLength || stored.Context.Any(char.IsControl)) => if (stored.Context.Length > MaxContextLength + 1 || stored.Context.Any(char.IsControl))
+EditJournal.cs	ej-check-context-len-ge	killed			if (stored.Context.Length > MaxContextLength || stored.Context.Any(char.IsControl)) => if (stored.Context.Length >= MaxContextLength || stored.Context.Any(char.IsControl))
+EditJournal.cs	ej-check-context-no-ctl	killed			if (stored.Context.Length > MaxContextLength || stored.Context.Any(char.IsControl)) => if (stored.Context.Length > MaxContextLength)
+EditJournal.cs	ej-check-hash-len-lt	killed			if (stored.ContentSha256.Length != 64 || !stored.ContentSha256.All(Uri.IsHexDigit)) => if (stored.ContentSha256.Length < 64 || !stored.ContentSha256.All(Uri.IsHexDigit))
+EditJournal.cs	ej-check-hash-no-hex	killed			if (stored.ContentSha256.Length != 64 || !stored.ContentSha256.All(Uri.IsHexDigit)) => if (stored.ContentSha256.Length != 64)
+EditJournal.cs	ej-check-hash-no-len	killed			if (stored.ContentSha256.Length != 64 || !stored.ContentSha256.All(Uri.IsHexDigit)) => if (!stored.ContentSha256.All(Uri.IsHexDigit))
+EditJournal.cs	ej-check-name-no-own	killed			if (!LocalFileName.IsSafe(stored.LocalName) || IsOwnName(stored.LocalName)) => if (!LocalFileName.IsSafe(stored.LocalName))
+EditJournal.cs	ej-check-name-no-safe	killed			if (!LocalFileName.IsSafe(stored.LocalName) || IsOwnName(stored.LocalName)) => if (IsOwnName(stored.LocalName))
+EditJournal.cs	ej-check-path-off	killed			if (!IsUsablePath(stored.RemotePath)) => if (stored.RemotePath.Length == 0)
+EditJournal.cs	ej-check-problem-null	killed			Problem: null); } => Problem: "x"); }
+EditJournal.cs	ej-check-sizes-local-le	killed			if (stored.RemoteSize < 0 || stored.LocalLength < 0) => if (stored.RemoteSize < 0 || stored.LocalLength <= 0)
+EditJournal.cs	ej-check-sizes-no-local	killed			if (stored.RemoteSize < 0 || stored.LocalLength < 0) => if (stored.RemoteSize < 0)
+EditJournal.cs	ej-check-sizes-no-remote	killed			if (stored.RemoteSize < 0 || stored.LocalLength < 0) => if (stored.LocalLength < 0)
+EditJournal.cs	ej-check-sizes-remote-le	killed			if (stored.RemoteSize < 0 || stored.LocalLength < 0) => if (stored.RemoteSize <= 0 || stored.LocalLength < 0)
+EditJournal.cs	ej-check-time-no-catch	killed			DateTimeOffset remoteModified; try { remoteModified = DateTimeOffset.FromUnixTimeSeconds(stored.RemoteModified => DateTimeOffset remoteModified = DateTimeOffset.FromUnixTimeSeconds(stored.RemoteModifiedUnixSeconds);
+EditJournal.cs	ej-check-version-off	killed			if (stored.Version != Version) => if (stored.Version < 0)
+EditJournal.cs	ej-json-catch-removed	killed			catch (JsonException) { return Damaged("The journal is not what this program writes."); } => catch (JsonException) when (bytes.Length < 0) { return Damaged("The journal is not what this program writes.")
+EditJournal.cs	ej-lock-create-mode	killed			=> new(Open(folder, FileMode.CreateNew)); => => new(Open(folder, FileMode.Create));
+EditJournal.cs	ej-lock-dispose-noop	killed			=> Interlocked.Exchange(ref _stream, null)?.Dispose(); => => _ = _stream;
+EditJournal.cs	ej-lock-filter-exists	killed			when (ex is not FileNotFoundException and not DirectoryNotFoundException && File.Exists(Path.Combine(folder, E => when (ex is not FileNotFoundException and not DirectoryNotFoundException)
+EditJournal.cs	ej-lock-take-create	killed			return new EditFolderLock(Open(folder, FileMode.Open)); => return new EditFolderLock(Open(folder, FileMode.OpenOrCreate));
+EditJournal.cs	ej-maxbytes-big	killed			private const int MaxBytes = 64 * 1024; => private const int MaxBytes = 64 * 1024 * 1024;
+EditJournal.cs	ej-missing-as-damaged	killed			if (!info.Exists) return new EditJournalReading(EditJournalStatus.Missing, null, null); if (info.Length => if (!info.Exists) return Damaged("x"); if (info.Length
+EditJournal.cs	ej-no-size-check	killed			if (info.Length > MaxBytes) return Damaged("The journal is too large to be one."); => (removed)
+EditJournal.cs	ej-notfound-damaged	survived	unreachable	The journal is looked for first, so a journal that is missing is already told apart; the catch is for a file that vanishes between that look and the read, which no fixture can time.	catch (FileNotFoundException) { return new EditJournalReading(EditJournalStatus.Missing, null, null); => catch (FileNotFoundException) { return Damaged("x");
+EditJournal.cs	ej-null-document-ok	rejected	rejected	CS8604: the nullable analysis refuses the argument.	if (stored is null) return Damaged("The journal is empty."); => (removed)
+EditJournal.cs	ej-null-document-ok2	killed			if (stored is null) return Damaged("The journal is empty."); return Check(stored); => return Check(stored!);
+EditJournal.cs	ej-ownname-ordinal	killed			name.StartsWith(NamePrefix, StringComparison.OrdinalIgnoreCase) => name.StartsWith(NamePrefix, StringComparison.Ordinal)
+EditJournal.cs	ej-ownname-prefix	killed			private const string NamePrefix = ".filenq-edit."; => private const string NamePrefix = ".filenq-edit.l";
+EditJournal.cs	ej-path-no-absolute	killed			return SftpPath.IsAbsolute(path) && string.Equals( => return string.Equals(
+EditJournal.cs	ej-path-no-entry	killed			SftpPath.ThrowIfNamesNoEntry(path, nameof(path)); => (removed)
+EditJournal.cs	ej-path-no-invalid	killed			SftpPath.ThrowIfInvalid(path, nameof(path)); => (removed)
+EditJournal.cs	ej-path-no-normal	killed			return SftpPath.IsAbsolute(path) && string.Equals(SftpPath.Normalize(path), path, StringComparison.Ordinal); => return SftpPath.IsAbsolute(path);
+EditJournal.cs	ej-private-none	killed			if (!OperatingSystem.IsWindows() && mode is FileMode.Create or FileMode.CreateNew) result.UnixCreateMode = Uni => (removed)
+EditJournal.cs	ej-private-share	killed			Share = FileShare.None, => Share = FileShare.ReadWrite | FileShare.Delete,
+EditJournal.cs	ej-private-wider	killed			result.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite; => result.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode
+EditJournal.cs	ej-read-hash-lost	killed			Convert.FromHexString(stored.ContentSha256), => new byte[32],
+EditJournal.cs	ej-read-remote-time	killed			new SftpFileVersion(stored.RemoteSize, remoteModified), => new SftpFileVersion(stored.RemoteSize, DateTimeOffset.UnixEpoch),
+EditJournal.cs	ej-version-2	killed			private const int Version = 1; => private const int Version = 2;
+EditJournal.cs	ej-write-context	killed			Context = journal.Context, => Context = string.Empty,
+EditJournal.cs	ej-write-local-length	killed			LocalLength = journal.LocalLength, => LocalLength = journal.Remote.Size,
+EditJournal.cs	ej-write-no-cleanup	killed			TryDelete(temporary); throw; => throw;
+EditJournal.cs	ej-write-no-overwrite	killed			File.Move(temporary, target, overwrite: true); => File.Move(temporary, target, overwrite: false);
+EditJournal.cs	ej-write-no-writethrough	survived	not-observable	Whether the journal survives a power loss right after the write returned; a test cannot cut the power.	FileOptions.Asynchronous | FileOptions.WriteThrough => FileOptions.Asynchronous
+EditJournal.cs	ej-write-opened	killed			OpenedUtc = journal.OpenedUtc, => OpenedUtc = DateTimeOffset.UnixEpoch,
+EditJournal.cs	ej-write-remote-size	killed			RemoteSize = journal.Remote.Size, => RemoteSize = journal.LocalLength,
+EditJournal.cs	ej-write-time-unspecified	killed			new DateTimeOffset(DateTime.SpecifyKind(journal.LocalModifiedUtc, DateTimeKind.Utc)) => new DateTimeOffset(DateTime.SpecifyKind(journal.LocalModifiedUtc, DateTimeKind.Local))
+EditJournal.cs	ej-write-version	killed			Version = Version, => Version = 0,
 EndingStream.cs	ending-failure-not-final	killed			_failure = ExceptionDispatchInfo.Capture(ex); _ended = true; => _failure = ExceptionDispatchInfo.Capture(ex);
 EndingStream.cs	ending-ignores-stop	killed			if (_ended || stop.IsCancellationRequested) => if (_ended)
 EndingStream.cs	ending-no-failure-capture	killed			_failure = ExceptionDispatchInfo.Capture(ex); => _failure = ex.Message.Length < 0 ? ExceptionDispatchInfo.Capture(ex) : null;
@@ -332,10 +382,88 @@ RemoteEditHost.cs	open-not-coalesced	killed			if (existing is null && !_opening.
 RemoteEditHost.cs	opened-event-missing	killed			Raise(edit, RemoteEditChange.Opened); => (removed)
 RemoteEditHost.cs	reopen-clean-not-refreshed	killed			_ = await WithSessionAsync(edit, async session => await session.RefreshFromServerAsync(progress: null, cancell => await Task.CompletedTask.ConfigureAwait(false);
 RemoteEditHost.cs	reopen-gone-copy-reused	killed			return edit.HasUnsavedChanges; => return true;
+RemoteEditHost.cs	rh-contextof-null	killed			return target.ToServerUrl().ToString(); => return null;
+RemoteEditHost.cs	rh-describes-catch-true	killed			catch (ArgumentException) { return false; } return string.Equals(named.Host => catch (ArgumentException) { return true; } return string.Equals(named.Host
+RemoteEditHost.cs	rh-describes-host-ignorecase	survived	equivalent	`SftpUrl` writes the host in lower case, so the two host names that are compared never differ in case.	string.Equals(named.Host, server.Host, StringComparison.Ordinal) => string.Equals(named.Host, server.Host, StringComparison.OrdinalIgnoreCase)
+RemoteEditHost.cs	rh-describes-no-host	killed			return string.Equals(named.Host, server.Host, StringComparison.Ordinal) && named.Port == server.Port => return named.Port == server.Port
+RemoteEditHost.cs	rh-describes-no-port	killed			&& named.Port == server.Port => (removed)
+RemoteEditHost.cs	rh-describes-no-user	killed			&& named.Port == server.Port && (named.UserName is null || string.Equals(named.UserName, server.UserName, Stri => && named.Port == server.Port;
+RemoteEditHost.cs	rh-describes-parse-ok	killed			if (!SftpUrl.TryParse(context, out SftpUrl? named, out _)) return false; => if (!SftpUrl.TryParse(context, out SftpUrl? named, out _)) return true;
+RemoteEditHost.cs	rh-describes-user-strict	killed			(named.UserName is null || string.Equals(named.UserName, server.UserName, StringComparison.Ordinal)) => string.Equals(named.UserName, server.UserName, StringComparison.Ordinal)
+RemoteEditHost.cs	rh-discard-always-flag	killed			=> RemoteEditRecovery.DiscardAsync(leftover, _options.WorkFolder, discardChanges, cancellationToken); => => RemoteEditRecovery.DiscardAsync(leftover, _options.WorkFolder, true, cancellationToken);
+RemoteEditHost.cs	rh-discard-ignores-flag	killed			=> RemoteEditRecovery.DiscardAsync(leftover, _options.WorkFolder, discardChanges, cancellationToken); => => RemoteEditRecovery.DiscardAsync(leftover, _options.WorkFolder, false, cancellationToken);
+RemoteEditHost.cs	rh-find-other-folder	rejected	rejected	CA1822: the member would no longer use the instance.	=> RemoteEditRecovery.FindAsync(_options.WorkFolder, cancellationToken); => => RemoteEditRecovery.FindAsync(Path.GetTempPath(), cancellationToken);
+RemoteEditHost.cs	rh-find-other-folder2	killed			=> RemoteEditRecovery.FindAsync(_options.WorkFolder, cancellationToken); => => RemoteEditRecovery.FindAsync(_options.WorkFolder + "x", cancellationToken);
+RemoteEditHost.cs	rh-istaken-always-closed-ok	killed			existing.State is not RemoteEditState.Closed) => existing.State is not RemoteEditState.Closed && existing.State is not RemoteEditState.Clean)
+RemoteEditHost.cs	rh-istaken-closed-counts	killed			existing.State is not RemoteEditState.Closed) => existing.State is RemoteEditState.Closed)
+RemoteEditHost.cs	rh-istaken-no-opening	killed			=> _opening.ContainsKey(key) || (_edits.TryGetValue => => (_edits.TryGetValue
+RemoteEditHost.cs	rh-open-no-context	killed			Context = ContextOf(target) }, => Context = null },
+RemoteEditHost.cs	rh-recover-attach-options-size	killed			new RemoteEditOptions { WorkFolder = _options.WorkFolder, MaxFileSize = _options.MaxFileSize, WriteInPlace = _ => new RemoteEditOptions { WorkFolder = _options.WorkFolder, MaxFileSize = _options.MaxFileSize, WriteInPlace = !
+RemoteEditHost.cs	rh-recover-empty-context-checked	killed			leftover.Context is { Length: > 0 } context => leftover.Context is { } context
+RemoteEditHost.cs	rh-recover-key-target	killed			string key = string.Concat(target.Key, "\n", remotePath); => string key = string.Concat(target.Key, "\n", leftover.Folder);
+RemoteEditHost.cs	rh-recover-kind-any	killed			if (leftover.Kind is not (RemoteEditLeftoverKind.Unsent or RemoteEditLeftoverKind.Unchanged) || leftover.Remot => if (leftover.RemotePath is not { } remotePath)
+RemoteEditHost.cs	rh-recover-kind-unchanged-refused	killed			if (leftover.Kind is not (RemoteEditLeftoverKind.Unsent or RemoteEditLeftoverKind.Unchanged) || leftover.Remot => if (leftover.Kind is not RemoteEditLeftoverKind.Unsent || leftover.RemotePath is not { } remotePath)
+RemoteEditHost.cs	rh-recover-no-describes	killed			if (leftover.Context is { Length: > 0 } context && !Describes(context, target)) => if (leftover.Context is { Length: > 0 } context && !Describes(context, target) && context.Length > 100000)
+RemoteEditHost.cs	rh-recover-no-raise-opened	killed			Raise(edit, RemoteEditChange.Opened); return edit; } /// <summary>Removes a working folder that nobody uses; => return edit; } /// <summary>Removes a working folder that nobody uses;
+RemoteEditHost.cs	rh-recover-no-second-check	killed			disposed = _disposed; taken = IsTaken(key); if (!disposed && !taken) => disposed = _disposed; taken = false; if (!disposed && !taken)
+RemoteEditHost.cs	rh-recover-no-taken-check	killed			if (IsTaken(key)) throw new RemoteEditException(RemoteEditFailure.AlreadyOpen, "The file is open in another ed => _ = key; } RemoteEditSession session = await RemoteEditSession.AttachAsync(
+RemoteEditHost.cs	rh-recover-second-disposed	killed			disposed = _disposed; taken = IsTaken(key); => disposed = false; taken = IsTaken(key);
 RemoteEditHost.cs	save-delay-ignored	killed			< _options.SaveDelay) => < TimeSpan.Zero)
 RemoteEditHost.cs	saved-event-missing	killed			Raise(edit, RemoteEditChange.Saved); => (removed)
 RemoteEditHost.cs	stamp-ignored	killed			if (edit.StableSince is null || edit.LastStamp != stamp) => if (edit.StableSince is null)
 RemoteEditHost.cs	tick-lets-declined-question-out	killed			|| (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)) { // Told and remembered => ) { // Told and remembered by SaveHeldAsync; the next try is later.
+RemoteEditOptions.cs	ro-context-length-ge	killed			context.Length > EditJournalFile.MaxContextLength || context.Any(char.IsControl) => context.Length >= EditJournalFile.MaxContextLength || context.Any(char.IsControl)
+RemoteEditOptions.cs	ro-context-no-control	killed			context.Length > EditJournalFile.MaxContextLength || context.Any(char.IsControl) => context.Length > EditJournalFile.MaxContextLength
+RemoteEditOptions.cs	ro-context-no-length	killed			context.Length > EditJournalFile.MaxContextLength || context.Any(char.IsControl) => context.Any(char.IsControl)
+RemoteEditRecovery.cs	rr-copy-link-allowed	killed			if (info.LinkTarget is not null) return new RemoteEditLeftover(folder, RemoteEditLeftoverKind.Unreadable, jour => (removed)
+RemoteEditRecovery.cs	rr-copy-missing-unreadable	killed			return new RemoteEditLeftover(folder, RemoteEditLeftoverKind.CopyMissing, journal, copy); if (info.LinkTarget  => return new RemoteEditLeftover(folder, RemoteEditLeftoverKind.Unreadable, journal, copy); if (info.LinkTarget i
+RemoteEditRecovery.cs	rr-discard-catch-io	killed			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { // A program still holds a file => catch (IOException) { // A program still holds a file of it.
+RemoteEditRecovery.cs	rr-discard-final-true	killed			return !Directory.Exists(folder); => return true;
+RemoteEditRecovery.cs	rr-discard-gone-false	killed			catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException) { return true; => catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException) { return false;
+RemoteEditRecovery.cs	rr-discard-no-check	killed			if (!MayBeRemoved(now.Leftover.Kind, discardChanges)) return false; => (removed)
+RemoteEditRecovery.cs	rr-discard-no-release	survived	platform	A file that is open does not stop the removal of a folder on Unix; on Windows it does, and the lock is a file of the folder, so the tests that remove a folder are expected to catch this there. Not run on Windows.	held?.Dispose(); try { Directory.Delete => try { Directory.Delete
+RemoteEditRecovery.cs	rr-discard-nonrecursive	killed			Directory.Delete(folder, recursive: true); => Directory.Delete(folder, recursive: false);
+RemoteEditRecovery.cs	rr-discard-using-lost	killed			using EditFolderLock? held = now.Lock; => EditFolderLock? held = now.Lock;
+RemoteEditRecovery.cs	rr-ex-catch-all	killed			when ((ex is IOException or UnauthorizedAccessException) && ex is not (DirectoryNotFoundException or FileNotFo => when (ex is IOException or UnauthorizedAccessException)
+RemoteEditRecovery.cs	rr-ex-catch-no-unauthorized	killed			when ((ex is IOException or UnauthorizedAccessException) && ex is not (DirectoryNotFoundException or FileNotFo => when (ex is IOException && ex is not (DirectoryNotFoundException or FileNotFoundException))
+RemoteEditRecovery.cs	rr-ex-damaged-problem-lost	killed			RemoteEditLeftoverKind.Unreadable, problem: reading.Problem), ref held); => RemoteEditLeftoverKind.Unreadable, problem: null), ref held);
+RemoteEditRecovery.cs	rr-ex-finally-leak	killed			finally { held?.Dispose(); } => finally { _ = held; }
+RemoteEditRecovery.cs	rr-ex-inuse-kind	killed			return new Examination(new RemoteEditLeftover(folder, RemoteEditLeftoverKind.InUse), null); => return new Examination(new RemoteEditLeftover(folder, RemoteEditLeftoverKind.Unreadable), null);
+RemoteEditRecovery.cs	rr-ex-lockless-always-unreadable	killed			? Unreadable(folder, "The folder was not made by this program.") : new Examination(new RemoteEditLeftover(fold => ? Unreadable(folder, "The folder was not made by this program.") : Unreadable(folder, "The folder was not made
+RemoteEditRecovery.cs	rr-ex-lockless-swap	killed			? Unreadable(folder, "The folder was not made by this program.") : new Examination(new RemoteEditLeftover(fold => ? new Examination(new RemoteEditLeftover(folder, RemoteEditLeftoverKind.Unfinished), null) : Unreadable(folder
+RemoteEditRecovery.cs	rr-ex-missing-unreadable	killed			if (reading.Status is EditJournalStatus.Missing) return Held(new RemoteEditLeftover(folder, RemoteEditLeftover => if (reading.Status is EditJournalStatus.Missing) return Held(new RemoteEditLeftover(folder, RemoteEditLeftover
+RemoteEditRecovery.cs	rr-ex-no-link-check	killed			if (new DirectoryInfo(folder).LinkTarget is not null) return Unreadable(folder, "The folder is a link."); => (removed)
+RemoteEditRecovery.cs	rr-find-catch-narrow	survived	unreachable	A lock file that vanishes between the look at it and its opening (another run removing the folder) is a race that no fixture can time; the case of a folder that is gone is tested.	catch (Exception ex) when (ex is DirectoryNotFoundException or FileNotFoundException) { // Removed while the o => catch (DirectoryNotFoundException) { // Removed while the others were looked at
+RemoteEditRecovery.cs	rr-find-lock-leak	killed			examination.Lock?.Dispose(); => (removed)
+RemoteEditRecovery.cs	rr-find-no-add	killed			found.Add(examination.Leftover); => (removed)
+RemoteEditRecovery.cs	rr-find-no-cancel	killed			cancellationToken.ThrowIfCancellationRequested(); => (removed)
+RemoteEditRecovery.cs	rr-find-no-name-filter	killed			Directory.EnumerateDirectories(root).Where(static path => IsSessionFolderName(Path.GetFileName(path))).Order(S => Directory.EnumerateDirectories(root).Order(StringComparer.Ordinal)
+RemoteEditRecovery.cs	rr-find-no-order	killed			.Where(static path => IsSessionFolderName(Path.GetFileName(path))).Order(StringComparer.Ordinal)) => .Where(static path => IsSessionFolderName(Path.GetFileName(path))))
+RemoteEditRecovery.cs	rr-find-no-root-check	killed			if (!Directory.Exists(root)) return []; => (removed)
+RemoteEditRecovery.cs	rr-folderin-ignorecase	killed			StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringCompari => StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+RemoteEditRecovery.cs	rr-folderin-no-name	killed			if (!string.Equals(Path.GetDirectoryName(full), root, comparison) || !IsSessionFolderName(Path.GetFileName(ful => if (!string.Equals(Path.GetDirectoryName(full), root, comparison))
+RemoteEditRecovery.cs	rr-folderin-no-parent	killed			if (!string.Equals(Path.GetDirectoryName(full), root, comparison) || !IsSessionFolderName(Path.GetFileName(ful => if (!IsSessionFolderName(Path.GetFileName(full)))
+RemoteEditRecovery.cs	rr-folderin-no-trim-full	killed			string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)); => string full = Path.GetFullPath(folder);
+RemoteEditRecovery.cs	rr-folderin-no-trim-root	killed			string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(workFolder)); => string root = Path.GetFullPath(workFolder);
+RemoteEditRecovery.cs	rr-folderin-or-and	killed			if (!string.Equals(Path.GetDirectoryName(full), root, comparison) || !IsSessionFolderName(Path.GetFileName(ful => if (!string.Equals(Path.GetDirectoryName(full), root, comparison) && !IsSessionFolderName(Path.GetFileName(ful
+RemoteEditRecovery.cs	rr-hash-catch-io	killed			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { // A program that holds the cop => catch (IOException ex) { // A program that holds the copy
+RemoteEditRecovery.cs	rr-hash-compare-always-unsent	killed			hash.AsSpan().SequenceEqual(journal.ContentSha256) ? RemoteEditLeftoverKind.Unchanged : RemoteEditLeftoverKind => RemoteEditLeftoverKind.Unsent
+RemoteEditRecovery.cs	rr-hash-compare-inverted	killed			hash.AsSpan().SequenceEqual(journal.ContentSha256) ? RemoteEditLeftoverKind.Unchanged : RemoteEditLeftoverKind => hash.AsSpan().SequenceEqual(journal.ContentSha256) ? RemoteEditLeftoverKind.Unsent : RemoteEditLeftoverKind.Un
+RemoteEditRecovery.cs	rr-hash-notfound-removed	survived	unreachable	A copy that vanishes between the look at its existence and the read for its hash is a race that no fixture can time.	catch (FileNotFoundException) { return new RemoteEditLeftover(folder, RemoteEditLeftoverKind.CopyMissing, jour => (removed)
+RemoteEditRecovery.cs	rr-held-handover	killed			EditFolderLock? lockOfFolder = held; held = null; => EditFolderLock? lockOfFolder = held;
+RemoteEditRecovery.cs	rr-policy-copymissing-no	killed			RemoteEditLeftoverKind.Unchanged or RemoteEditLeftoverKind.CopyMissing or RemoteEditLeftoverKind.Unfinished => => RemoteEditLeftoverKind.Unchanged or RemoteEditLeftoverKind.Unfinished => true,
+RemoteEditRecovery.cs	rr-policy-inuse-yes	killed			_ => false, => _ => true,
+RemoteEditRecovery.cs	rr-policy-unchanged-no	killed			RemoteEditLeftoverKind.Unchanged or RemoteEditLeftoverKind.CopyMissing or RemoteEditLeftoverKind.Unfinished => => RemoteEditLeftoverKind.CopyMissing or RemoteEditLeftoverKind.Unfinished => true,
+RemoteEditRecovery.cs	rr-policy-unfinished-no	killed			RemoteEditLeftoverKind.Unchanged or RemoteEditLeftoverKind.CopyMissing or RemoteEditLeftoverKind.Unfinished => => RemoteEditLeftoverKind.Unchanged or RemoteEditLeftoverKind.CopyMissing => true,
+RemoteEditRecovery.cs	rr-policy-unreadable-only	killed			RemoteEditLeftoverKind.Unsent or RemoteEditLeftoverKind.Unreadable => discardChanges, => RemoteEditLeftoverKind.Unreadable => discardChanges,
+RemoteEditRecovery.cs	rr-policy-unsent-free	killed			RemoteEditLeftoverKind.Unsent or RemoteEditLeftoverKind.Unreadable => discardChanges, => RemoteEditLeftoverKind.Unsent or RemoteEditLeftoverKind.Unreadable => true,
+RemoteEditRecovery.cs	rr-policy-unsent-only	killed			RemoteEditLeftoverKind.Unsent or RemoteEditLeftoverKind.Unreadable => discardChanges, => RemoteEditLeftoverKind.Unsent => discardChanges,
+RemoteEditRecovery.cs	rr-regex-len	killed			"^[0-9a-f]{12}$" => "^[0-9a-f]{11}$"
+RemoteEditRecovery.cs	rr-regex-unanchored	killed			"^[0-9a-f]{12}$" => "[0-9a-f]{12}"
+RemoteEditRecovery.cs	rr-regex-upper	killed			"^[0-9a-f]{12}$" => "^[0-9a-fA-F]{12}$"
+RemoteEditRecovery.cs	rr-stamp-length-only	killed			if (length == journal.LocalLength && modified == journal.LocalModifiedUtc) => if (length == journal.LocalLength)
+RemoteEditRecovery.cs	rr-stamp-or	killed			if (length == journal.LocalLength && modified == journal.LocalModifiedUtc) => if (length == journal.LocalLength || modified == journal.LocalModifiedUtc)
+RemoteEditRecovery.cs	rr-stamp-time-only	killed			if (length == journal.LocalLength && modified == journal.LocalModifiedUtc) => if (modified == journal.LocalModifiedUtc)
 RemoteEditSession.cs	edit2-close-ignores-unsaved	killed			if (!discardChanges && await HasUnsavedChangesAsync(cancellationToken).ConfigureAwait(false)) => if (!discardChanges && State is RemoteEditState.Closed)
 RemoteEditSession.cs	edit2-copy-no-closed-check	killed			ThrowIfClosed(); StagedCopy staged = await StageAsync(force: true => StagedCopy staged = await StageAsync(force: true
 RemoteEditSession.cs	edit2-copy-not-private	killed			MakePrivate(destination); => (removed)
@@ -385,6 +513,38 @@ RemoteEditSession.cs	edit2-take-no-after-check	killed			if (!SftpFileVersion.Of(
 RemoteEditSession.cs	edit2-take-not-private	killed			MakePrivate(reload); => (removed)
 RemoteEditSession.cs	edit2-time-not-kept	killed			await sftp.DownloadFileAsync(remote, local, new SftpDownloadOptions { Resume = false, PreserveModifiedTime = t => await sftp.DownloadFileAsync(remote, local, new SftpDownloadOptions { Resume = false, PreserveModifiedTime = f
 RemoteEditSession.cs	edit2-too-large-boundary	killed			if (entry.Size > options.MaxFileSize) => if (entry.Size >= options.MaxFileSize)
+RemoteEditSession.cs	rs-abandon-keeps-lock	killed			Volatile.Write(ref _state, (int)RemoteEditState.Closed); ReleaseLock(); } private void ReleaseLock() => Volatile.Write(ref _state, (int)RemoteEditState.Closed); } private void ReleaseLock()
+RemoteEditSession.cs	rs-attach-gone-rethrow	killed			throw new RemoteEditException(RemoteEditFailure.NotRecoverable, "The folder is gone."); => throw;
+RemoteEditSession.cs	rs-attach-journal-hash	killed			journal.ContentSha256, new LocalStamp => new byte[32], new LocalStamp
+RemoteEditSession.cs	rs-attach-journal-remote	killed			journal.Remote, => new SftpFileVersion(0, DateTimeOffset.UnixEpoch),
+RemoteEditSession.cs	rs-attach-journal-time	killed			new LocalStamp(journal.LocalLength, journal.LocalModifiedUtc), => new LocalStamp(journal.LocalLength, DateTime.UnixEpoch),
+RemoteEditSession.cs	rs-attach-keeps-lock-released	killed			held = null; return session; => return session;
+RemoteEditSession.cs	rs-attach-no-identity-context	killed			if (!string.Equals(journal.RemotePath, leftover.RemotePath, StringComparison.Ordinal) || !string.Equals(journa => if (!string.Equals(journal.RemotePath, leftover.RemotePath, StringComparison.Ordinal))
+RemoteEditSession.cs	rs-attach-no-identity-path	killed			if (!string.Equals(journal.RemotePath, leftover.RemotePath, StringComparison.Ordinal) || !string.Equals(journa => if (!string.Equals(journal.Context, leftover.Context, StringComparison.Ordinal))
+RemoteEditSession.cs	rs-attach-no-inuse	killed			if (now.Kind is RemoteEditLeftoverKind.InUse) throw new RemoteEditException(RemoteEditFailure.FolderInUse, "An => (removed)
+RemoteEditSession.cs	rs-attach-no-kind	killed			if (now.Kind is not (RemoteEditLeftoverKind.Unsent or RemoteEditLeftoverKind.Unchanged) || now.Journal is not  => if (now.Journal is not { } journal
+RemoteEditSession.cs	rs-attach-opened	killed			journal.OpenedUtc, => DateTimeOffset.UtcNow,
+RemoteEditSession.cs	rs-attach-state-swap	killed			session.SetState(now.Kind is RemoteEditLeftoverKind.Unsent ? RemoteEditState.Modified : RemoteEditState.Clean) => session.SetState(now.Kind is RemoteEditLeftoverKind.Unsent ? RemoteEditState.Clean : RemoteEditState.Modified)
+RemoteEditSession.cs	rs-close-keeps-lock	survived	platform	On Unix a folder is removed while its lock file is open; on Windows an open file blocks the removal, so the tests that remove a folder are expected to catch this there. Not run on Windows.	ReleaseLock(); DeleteFolder(_folder); => DeleteFolder(_folder);
+RemoteEditSession.cs	rs-close-no-stale-write	rejected	rejected	CS0414: the field would be assigned and never read.	// The folder stays, and the next run finds it by its journal: that must say what is true now. if (_journalSta => (removed)
+RemoteEditSession.cs	rs-close-no-stale-write2	killed			if (_journalStale) await PersistAsync(strict: false).ConfigureAwait(false); => if (_journalStale && discardChanges) await PersistAsync(strict: false).ConfigureAwait(false);
+RemoteEditSession.cs	rs-open-cleanup-lock	killed			folderLock?.Dispose(); DeleteFolder(folder); => DeleteFolder(folder);
+RemoteEditSession.cs	rs-open-lenient	killed			await session.PersistAsync(strict: true).ConfigureAwait(false); => await session.PersistAsync(strict: false).ConfigureAwait(false);
+RemoteEditSession.cs	rs-open-no-avoid-own	killed			LocalFileName.Map(EditJournalFile.AvoidOwnNames(SftpPath.GetName(remote)), nameBudget) => LocalFileName.Map(SftpPath.GetName(remote), nameBudget)
+RemoteEditSession.cs	rs-open-no-persist	killed			// Before anybody can open the copy: an edit that has no journal could not be found again. await session.Persi => (removed)
+RemoteEditSession.cs	rs-open-options-context	killed			options.Context ?? string.Empty, => string.Empty,
+RemoteEditSession.cs	rs-persist-stale-never-cleared	killed			_journalStale = false; } catch => } catch
+RemoteEditSession.cs	rs-persist-stale-never-set	killed			_journalStale = true; => _journalStale = false;
+RemoteEditSession.cs	rs-persist-swallows-more	rejected	rejected	CS0168: the variable would be declared and never used.	catch (Exception ex) when (!strict && ex is IOException or UnauthorizedAccessException) => catch (Exception ex) when (!strict)
+RemoteEditSession.cs	rs-persist-swallows-strict	killed			catch (Exception ex) when (!strict && ex is IOException or UnauthorizedAccessException) => catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+RemoteEditSession.cs	rs-persist-writes-baseline-hash	killed			_context, _remoteBaseline, _contentBaseline, _stampBaseline.Length => _context, _remoteBaseline, new byte[32], _stampBaseline.Length
+RemoteEditSession.cs	rs-persist-writes-baseline-stamp	killed			_stampBaseline.Length, _stampBaseline.ModifiedUtc, _openedUtc) => 0, _stampBaseline.ModifiedUtc, _openedUtc)
+RemoteEditSession.cs	rs-persist-writes-remote	killed			_context, _remoteBaseline, _contentBaseline, => _context, new SftpFileVersion(0, DateTimeOffset.UnixEpoch), _contentBaseline,
+RemoteEditSession.cs	rs-save-no-persist	killed			Volatile.Write(ref _lastError, null); await PersistAsync(strict: false).ConfigureAwait(false); // The program  => Volatile.Write(ref _lastError, null); // The program may
+RemoteEditSession.cs	rs-take-no-persist	killed			_conflictSeen = null; await PersistAsync(strict: false).ConfigureAwait(false); SetState(RemoteEditState.Clean) => _conflictSeen = null; SetState(RemoteEditState.Clean);
+RemoteFailureDescription.cs	rf-alreadyopen-generic	killed			"The file is open already" => "The file cannot be opened"
+RemoteFailureDescription.cs	rf-folderinuse-generic	killed			"The copy on this computer is in use" => "The file cannot be opened"
+RemoteFailureDescription.cs	rf-notrecoverable-generic	killed			"The copy on this computer cannot be taken up again" => "The file cannot be opened"
 RemoteFailureMemory.cs	mem-clock-ignored	killed			_time = timeProvider ?? TimeProvider.System; => _time = TimeProvider.System;
 RemoteFailureMemory.cs	mem-evicts-for-a-known-login	killed			if (!_failures.ContainsKey(target.Key) && _failures.Count >= MaxLogins) => if (_failures.Count >= MaxLogins)
 RemoteFailureMemory.cs	mem-evicts-the-newest	killed			_failures.MinBy(pair => pair.Value.At) => _failures.MaxBy(pair => pair.Value.At)
@@ -682,6 +842,7 @@ RemoteTarget.cs	membership-check-removed	killed			if (!profile.Endpoints.Any(can
 RemoteTarget.cs	name-ignores-endpoint-name	killed			string.IsNullOrWhiteSpace(endpoint.Name) ? profile.Name : $"{profile.Name} ({endpoint.Name})" => profile.Name
 RemoteTarget.cs	name-whitespace-counts	killed			string.IsNullOrWhiteSpace(endpoint.Name) => string.IsNullOrEmpty(endpoint.Name)
 RemoteTarget.cs	profile-null-allowed	killed			ArgumentNullException.ThrowIfNull(profile); => _ = profile;
+RemoteTarget.cs	rt-serverurl-keeps-path	killed			? url.WithPath(null) => ? url
 RemoteTarget.cs	url-display-keeps-path	killed			url.WithPath(null).ToString() => url.ToString()
 RemoteTarget.cs	url-key-without-endpoint	killed			$"url:{url.UserName}@{url.Endpoint}" => $"url:{url.UserName}"
 RemoteTarget.cs	url-key-without-user	killed			$"url:{url.UserName}@{url.Endpoint}" => $"url:{url.Endpoint}"
