@@ -36,6 +36,12 @@ namespace Files.App.UserControls
 		// FilenQ: bound in InfoPane.xaml.
 		internal FrameworkElement RemotePermissionsRoot => remotePermissions.Root;
 
+		// FilenQ: the SSH key section (key generator, public key view, install on a server); it reads a selected local .pub file and does nothing else until it is used (see UPSTREAM.md).
+		private readonly global::Files.App.Workspace.Remote.SshKeyView sshKeys = new(Ioc.Default.GetRequiredService<InfoPaneViewModel>());
+
+		// FilenQ: bound in InfoPane.xaml.
+		internal FrameworkElement SshKeyRoot => sshKeys.Root;
+
 		public InfoPane()
 		{
 			InitializeComponent();
@@ -65,6 +71,7 @@ namespace Files.App.UserControls
 			ViewModel.UnloadPreview();
 			PreviewControlPresenter.Content = null;
 			remotePermissions.Dispose(); // FilenQ
+			sshKeys.Dispose(); // FilenQ
 			Bindings.StopTracking();
 		}
 

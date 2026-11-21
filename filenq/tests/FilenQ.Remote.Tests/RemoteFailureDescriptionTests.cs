@@ -242,4 +242,79 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void Nothing_is_described_without_a_failure()
 		=> Assert.Throws<ArgumentNullException>(() => RemoteFailureDescription.Describe(null!));
+
+	[TestMethod]
+	public void A_key_that_cannot_be_installed_is_told_in_the_words_of_keys_and_of_the_file_that_lists_them()
+	{
+		const string message = "The details of this failure.";
+
+		(SftpFailureReason Reason, string Title)[] expected =
+		[
+			(SftpFailureReason.NotFound, "The home folder was not found"),
+			(SftpFailureReason.NotADirectory, "The home folder or .ssh is not a folder"),
+			(SftpFailureReason.NotAFile, "authorized_keys is not a file"),
+			(SftpFailureReason.PermissionDenied, "Not allowed"),
+			(SftpFailureReason.AlreadyExists, "The file of keys keeps changing"),
+			(SftpFailureReason.Conflict, "The file of keys keeps changing"),
+			(SftpFailureReason.ConnectionLost, "The connection was lost"),
+			(SftpFailureReason.OperationTimedOut, "The server did not answer in time"),
+			(SftpFailureReason.Unsupported, "The server does not support this"),
+			(SftpFailureReason.Failure, "The server could not do this"),
+		];
+
+		Assert.AreEqual(Enum.GetValues<SftpFailureReason>().Length, expected.Length, "every reason has a row of its own");
+
+		foreach ((SftpFailureReason reason, string title) in expected)
+		{
+			RemoteFailureDescription description = RemoteFailureDescription.DescribeKeyInstall(new SftpOperationException(reason, message, "/home/alice/.ssh/authorized_keys"));
+
+			Assert.AreEqual(title, description.Title, reason.ToString());
+			Assert.IsFalse(string.IsNullOrWhiteSpace(description.Message), $"{reason} has a message");
+			Assert.IsFalse(description.Title.Contains("/home/alice", StringComparison.Ordinal), $"{reason} does not repeat the path in the title");
+			Assert.IsFalse(description.Message.Contains("/home/alice", StringComparison.Ordinal), $"{reason} does not repeat the path in the message");
+		}
+	}
+
+	[TestMethod]
+	public void A_refusal_to_write_the_file_of_keys_says_what_the_account_needs_and_a_changing_file_says_that_nothing_was_lost()
+	{
+		const string message = "The details of this failure.";
+
+		string refused = RemoteFailureDescription.DescribeKeyInstall(new SftpOperationException(SftpFailureReason.PermissionDenied, message)).Message;
+
+		Assert.Contains("home folder", refused, StringComparison.Ordinal);
+		Assert.Contains(".ssh", refused, StringComparison.Ordinal);
+		Assert.DoesNotContain(message, refused, StringComparison.Ordinal);
+
+		foreach (SftpFailureReason reason in new[] { SftpFailureReason.AlreadyExists, SftpFailureReason.Conflict })
+		{
+			string changing = RemoteFailureDescription.DescribeKeyInstall(new SftpOperationException(reason, message)).Message;
+
+			Assert.Contains("Nothing was lost", changing, StringComparison.Ordinal, reason.ToString());
+			Assert.DoesNotContain(message, changing, StringComparison.Ordinal, reason.ToString());
+		}
+
+		foreach (SftpFailureReason reason in Enum.GetValues<SftpFailureReason>().Where(static reason => reason is not (SftpFailureReason.PermissionDenied or SftpFailureReason.AlreadyExists or SftpFailureReason.Conflict)))
+			Assert.AreEqual(message, RemoteFailureDescription.DescribeKeyInstall(new SftpOperationException(reason, message)).Message, reason.ToString());
+	}
+
+	[TestMethod]
+	public void A_server_that_cannot_be_reached_for_a_key_is_told_like_a_folder_that_cannot_be_reached()
+	{
+		RemoteConnectionException failure = new(RemoteFailureReason.HostKeyChanged, "The key of the server has changed.", Server);
+
+		Assert.AreEqual(RemoteFailureDescription.Describe(failure), RemoteFailureDescription.DescribeKeyInstall(failure));
+	}
+
+	[TestMethod]
+	public void A_failure_that_is_not_the_remote_layers_own_is_not_explained_with_its_own_words_for_a_key_either()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.DescribeKeyInstall(new InvalidOperationException("secret internal state /home/user/.ssh/id_ed25519"));
+
+		Assert.DoesNotContain("secret", description.Message, StringComparison.Ordinal);
+		Assert.DoesNotContain("id_ed25519", description.Message, StringComparison.Ordinal);
+		Assert.IsFalse(string.IsNullOrWhiteSpace(description.Title));
+		Assert.Contains("look at it before you try again", description.Message, StringComparison.Ordinal, "what the person is left with is the state of the file of keys: they are told to look at it");
+		Assert.Throws<ArgumentNullException>(() => RemoteFailureDescription.DescribeKeyInstall(null!));
+	}
 }

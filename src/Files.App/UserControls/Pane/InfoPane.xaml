@@ -479,6 +479,12 @@
 					HorizontalContentAlignment="Stretch"
 					Content="{x:Bind RemotePermissionsRoot}" />
 
+				<!--  FilenQ: the SSH key generator and the view of a public key (built in code, see Workspace/Remote/SshKeyView.cs)  -->
+				<ContentPresenter
+					Margin="12,0,12,8"
+					HorizontalContentAlignment="Stretch"
+					Content="{x:Bind SshKeyRoot}" />
+
 				<!--  Open Properties Button  -->
 				<Button
 					x:Name="DetailsOpenProperties"

@@ -63,6 +63,21 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		};
 	}
 
+	/// <summary>
+	/// Describes why a public key could not be put on a server. The words are those of keys and of the file that lists them; the connection failures are the same as for a folder.
+	/// </summary>
+	public static RemoteFailureDescription DescribeKeyInstall(Exception failure)
+	{
+		ArgumentNullException.ThrowIfNull(failure);
+
+		return failure switch
+		{
+			RemoteConnectionException connection => FromConnection(connection),
+			SftpOperationException operation => KeyInstallFromOperation(operation),
+			_ => new RemoteFailureDescription("The key could not be installed", "Something went wrong while the key was put on the server. The file of keys on the server is either as it was or complete with the key; look at it before you try again. If it happens again, the log tells what it was."),
+		};
+	}
+
 	private static RemoteFailureDescription FromConnection(RemoteConnectionException failure)
 	{
 		string title = failure.Reason switch
@@ -148,6 +163,31 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		string message = failure.Reason is SftpFailureReason.PermissionDenied
 			? "The server did not let you do this. As a rule only the owner of an item, or an administrator, can change its permissions."
 			: failure.Message;
+
+		return new RemoteFailureDescription(title, message);
+	}
+
+	private static RemoteFailureDescription KeyInstallFromOperation(SftpOperationException failure)
+	{
+		string title = failure.Reason switch
+		{
+			SftpFailureReason.NotFound => "The home folder was not found",
+			SftpFailureReason.NotADirectory => "The home folder or .ssh is not a folder",
+			SftpFailureReason.NotAFile => "authorized_keys is not a file",
+			SftpFailureReason.PermissionDenied => "Not allowed",
+			SftpFailureReason.AlreadyExists or SftpFailureReason.Conflict => "The file of keys keeps changing",
+			SftpFailureReason.ConnectionLost => "The connection was lost",
+			SftpFailureReason.OperationTimedOut => "The server did not answer in time",
+			SftpFailureReason.Unsupported => "The server does not support this",
+			_ => "The server could not do this",
+		};
+
+		string message = failure.Reason switch
+		{
+			SftpFailureReason.PermissionDenied => "The server did not let this account write the file of keys. The account needs to be allowed to write in its home folder and in the .ssh folder, and in the file if it exists.",
+			SftpFailureReason.AlreadyExists or SftpFailureReason.Conflict => "Somebody else changed the file of keys on the server several times while the key was being added. Nothing was lost and nothing was overwritten. Try again in a moment.",
+			_ => failure.Message,
+		};
 
 		return new RemoteFailureDescription(title, message);
 	}

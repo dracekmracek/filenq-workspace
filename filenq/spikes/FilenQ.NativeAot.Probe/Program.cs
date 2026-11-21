@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography.X509Certificates;
 using FilenQ.Connections.HostKeys;
+using FilenQ.Connections.Keys;
 using FilenQ.Connections.Ssh;
 using FilenQ.Sql.PostgreSql;
 
@@ -14,7 +15,7 @@ namespace FilenQ.NativeAot.Probe;
 /// Exits with 0 only when every expectation held. Arguments are <c>--name value</c> pairs; secrets (the database password in
 /// <c>FILENQ_PROBE_PG_PASSWORD</c>, an optional private key passphrase in <c>FILENQ_PROBE_SSH_PASSPHRASE</c>) come from the
 /// environment so that they never appear in a process listing. <c>--scenario quick</c> stops after the first query; it is
-/// meant for running the same probe with many key types.
+/// meant for running the same probe with many key types. <c>--scenario keys --keys-directory &lt;folder&gt;</c> needs no server at all (see <see cref="RunKeysAsync"/>).
 /// </summary>
 internal static class Program
 {
@@ -23,7 +24,12 @@ internal static class Program
 		try
 		{
 			Dictionary<string, string> options = Parse(args);
-			await RunAsync(options).ConfigureAwait(false);
+
+			if (options.GetValueOrDefault("scenario") is "keys")
+				await RunKeysAsync(options).ConfigureAwait(false);
+			else
+				await RunAsync(options).ConfigureAwait(false);
+
 			Console.WriteLine("PROBE-OK");
 			return 0;
 		}
@@ -145,6 +151,41 @@ internal static class Program
 			Expect(passwordRequests is 0, "the password was requested before the server was verified");
 			Console.WriteLine("wrong-server-name=rejected");
 		}
+	}
+
+	/// <summary>
+	/// The scenario that needs no server: a key of every kind is made, saved, read back as a public key line and put into the text of an <c>authorized_keys</c> file. The files stay in
+	/// <c>--keys-directory</c> so that the caller can check them with the real <c>ssh-keygen</c>. When <c>FILENQ_PROBE_SSH_PASSPHRASE</c> is set, the Ed25519 key and the P-256 key are saved
+	/// with it, which reaches the code of the encrypted format (<c>bcrypt_pbkdf</c> and AES-CTR).
+	/// </summary>
+	private static async Task RunKeysAsync(Dictionary<string, string> options)
+	{
+		string directory = Required(options, "keys-directory");
+		string? passphrase = Environment.GetEnvironmentVariable("FILENQ_PROBE_SSH_PASSPHRASE");
+		using CancellationTokenSource overall = new(TimeSpan.FromSeconds(90));
+		byte[] authorizedKeys = [];
+
+		foreach (SshKeyKind kind in Enum.GetValues<SshKeyKind>())
+		{
+			string name = "probe_" + ((int)kind).ToString(CultureInfo.InvariantCulture);
+			string? protection = kind is SshKeyKind.Ed25519 or SshKeyKind.EcdsaP256 && !string.IsNullOrEmpty(passphrase) ? passphrase : null;
+
+			using GeneratedSshKey key = await SshKeyGenerator.GenerateAsync(kind, "probe@" + name, overall.Token).ConfigureAwait(false);
+			SavedSshKey saved = await SshKeyFiles.SaveAsync(key, directory, name, protection, GeneratedSshKey.DefaultKdfRounds, overall.Token).ConfigureAwait(false);
+			SshPublicKeyFileContent content = await SshPublicKeyFile.ReadAsync(saved.PublicKeyPath, overall.Token).ConfigureAwait(false);
+			SshPublicKey read = content.Key ?? throw new InvalidOperationException($"the public key file of {name} was not read as a key: {content.Problem}");
+
+			Expect(read.Algorithm == key.KeyType && read.Bits == key.Bits && read.FingerprintSha256 == key.FingerprintSha256, $"the public key file of {name} does not hold the key that was made");
+			Expect(AuthorizedKeys.Find(authorizedKeys, read) is AuthorizedKeyState.NotPresent, $"{name} was found in a file that does not have it");
+
+			authorizedKeys = AuthorizedKeys.Append(authorizedKeys, read);
+			Expect(AuthorizedKeys.Find(authorizedKeys, read) is AuthorizedKeyState.Present, $"{name} was not found in the file that it was added to");
+
+			Console.WriteLine($"key={name} type={key.KeyType} bits={key.Bits.ToString(CultureInfo.InvariantCulture)} protected={protection is not null} fingerprint={read.FingerprintSha256}");
+		}
+
+		await File.WriteAllBytesAsync(Path.Combine(directory, "authorized_keys"), authorizedKeys, overall.Token).ConfigureAwait(false);
+		Console.WriteLine("keys=ok");
 	}
 
 	/// <summary>Behaviors that matter for the product beyond "it connects": server-rendered text, bounded results, cancellation.</summary>

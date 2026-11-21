@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Globalization;
+using FilenQ.Connections.Keys;
 using FilenQ.TestSupport;
 
 namespace FilenQ.Sql.PostgreSql.Tests;
@@ -43,7 +44,58 @@ public sealed class NativeAotProbeTests
 	public Task Other_host_key_and_client_key_types_work(SshKeyType hostKeyType, ProbeClientKey clientKey)
 		=> RunProbeAsync(hostKeyType, clientKey, full: false);
 
-	private async Task RunProbeAsync(SshKeyType hostKeyType, ProbeClientKey clientKey, bool full)
+	// The key code needs no server: the published probe makes keys of every kind, saves, reads and installs them in a text, and the real ssh-keygen is asked about what it left.
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task The_keys_scenario_makes_saves_reads_and_lists_keys_that_the_real_ssh_keygen_accepts()
+	{
+		string probe = RequireProbe();
+		string keygen = Integration.Require(() => ToolLocator.SshKeygen);
+		using TempDirectory temp = new("filenq-aot-keys");
+		string directory = temp.Combine("keys");
+		const string passphrase = "a probe passphrase";
+
+		string output = await ManagedProcess.RunAsync(
+			probe,
+			["--scenario", "keys", "--keys-directory", directory],
+			TimeSpan.FromSeconds(100),
+			environment: new Dictionary<string, string> { ["FILENQ_PROBE_SSH_PASSPHRASE"] = passphrase });
+
+		Assert.Contains("keys=ok", output, StringComparison.Ordinal, "the probe did not report its result. Output:" + Environment.NewLine + output);
+		Assert.Contains("PROBE-OK", output, StringComparison.Ordinal);
+		Assert.DoesNotContain(passphrase, output, StringComparison.Ordinal);
+
+		string[] lines = output.Split('\n', StringSplitOptions.TrimEntries);
+		SshKeyKind[] kinds = Enum.GetValues<SshKeyKind>();
+
+		foreach (SshKeyKind kind in kinds)
+		{
+			string name = "probe_" + ((int)kind).ToString(CultureInfo.InvariantCulture);
+			string line = lines.Single(l => l.StartsWith($"key={name} ", StringComparison.Ordinal));
+			bool protectedKey = kind is SshKeyKind.Ed25519 or SshKeyKind.EcdsaP256;
+			string publicFile = Path.Combine(directory, name + ".pub");
+
+			Assert.Contains($"protected={protectedKey}", line, StringComparison.Ordinal, line);
+
+			// What the AOT-compiled code wrote is read by OpenSSH: the same fingerprint, and the private file (with its passphrase when it has one) gives the same public key.
+			string listing = (await ManagedProcess.RunAsync(keygen, ["-l", "-E", "sha256", "-f", publicFile], TimeSpan.FromSeconds(60))).Trim();
+			string fingerprint = line[(line.IndexOf("fingerprint=", StringComparison.Ordinal) + "fingerprint=".Length)..];
+			Assert.Contains(fingerprint, listing, StringComparison.Ordinal, line);
+
+			string derived = (await ManagedProcess.RunAsync(keygen, ["-y", "-P", protectedKey ? passphrase : string.Empty, "-f", Path.Combine(directory, name)], TimeSpan.FromSeconds(60))).Trim();
+			string[] written = (await File.ReadAllTextAsync(publicFile, TestContext.CancellationToken)).Trim().Split(' ');
+			Assert.AreEqual(written[1], derived.Split(' ')[1], "the private key file of " + name + " must hold the key of the public one");
+		}
+
+		// Every line of the file that the probe built is read by OpenSSH as a key, in the order they were added.
+		string all = (await ManagedProcess.RunAsync(keygen, ["-l", "-E", "sha256", "-f", Path.Combine(directory, "authorized_keys")], TimeSpan.FromSeconds(60))).Trim();
+		string[] listed = all.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+		Assert.HasCount(kinds.Length, listed, all);
+		Assert.AreEqual(kinds.Length, new HashSet<string>(listed, StringComparer.Ordinal).Count, "every key is a different one");
+	}
+
+	private static string RequireProbe()
 	{
 		string? probe = Environment.GetEnvironmentVariable("FILENQ_AOT_PROBE_EXE");
 		if (string.IsNullOrWhiteSpace(probe))
@@ -55,6 +107,13 @@ public sealed class NativeAotProbeTests
 		}
 
 		Assert.IsTrue(File.Exists(probe), $"FILENQ_AOT_PROBE_EXE does not point at a file: {probe}");
+
+		return probe;
+	}
+
+	private async Task RunProbeAsync(SshKeyType hostKeyType, ProbeClientKey clientKey, bool full)
+	{
+		string probe = RequireProbe();
 
 		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
 		await using SshdFixture sshd = await Integration.RequireAsync(() => SshdFixture.StartAsync(new SshdFixtureOptions

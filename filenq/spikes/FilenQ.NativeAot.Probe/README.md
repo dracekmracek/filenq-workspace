@@ -17,6 +17,7 @@ only if every expectation held:
 | `tls=… server=…` / `answer=42` | PostgreSQL TLS (`verify-full`) through the tunnel, one query |
 | `wrong-server-name=rejected` | trusted chain, wrong logical name → `TlsVerificationFailed`, password never requested |
 | `text-rendering=ok`, `bounded-rows=ok`, `cancel=ok` | (`--scenario full` only) server-rendered text, row limit with server-side cancel, cancellation through the tunnel |
+| `key=… type=… bits=… protected=… fingerprint=…`, `keys=ok` | (`--scenario keys --keys-directory <folder>`, no server needed) a key of every kind of `FilenQ.Connections.Keys` is made, saved (the Ed25519 and the P-256 key with the passphrase of `FILENQ_PROBE_SSH_PASSPHRASE` when it is set), read back from its `.pub` file and added to the text of an `authorized_keys` file; the files stay in the folder for the real `ssh-keygen` to check |
 
 ## Build and run
 
@@ -53,6 +54,10 @@ FILENQ_AOT_PROBE_EXE=/tmp/filenq-aot-probe/FilenQ.NativeAot.Probe \
 
 Without `FILENQ_AOT_PROBE_EXE` the tests are inconclusive; `FILENQ_REQUIRE_AOT_PROBE=1` turns that into a failure.
 
+The keys scenario is driven by `NativeAotProbeTests` as well (`The_keys_scenario_makes_saves_reads_and_lists_keys_that_the_real_ssh_keygen_accepts`):
+it needs the published binary and a real `ssh-keygen`, and no server. It asks `ssh-keygen` for the fingerprint of every public file and for the public key
+that every private file (with its passphrase) holds, and compares them with what the AOT-compiled code printed.
+
 Secrets never appear on the command line: the database password comes from `FILENQ_PROBE_PG_PASSWORD`, an optional
 private key passphrase from `FILENQ_PROBE_SSH_PASSPHRASE`.
 
@@ -60,6 +65,8 @@ private key passphrase from `FILENQ_PROBE_SSH_PASSPHRASE`.
 
 - It proves the code paths the probe reaches work in a native binary **on the platform it was built and run on**.
 - ILC analyses only what is reachable from `Main`. Features the probe does not call (SFTP, shell streams, keyboard-interactive
-  or certificate authentication, other Npgsql features) are **not** covered and need their own probe before they are used.
+  or certificate authentication, other Npgsql features) are **not** covered and need their own probe before they are used. The
+  keys scenario reaches `FilenQ.Connections.Keys` (generation, the OpenSSH private key format, reading public key files, the text of an
+  `authorized_keys` file) and not `FilenQ.Sftp`, which installs a key on a server.
 - A native binary on macOS uses Apple's crypto and TLS stacks; on Windows the same code uses CNG and SChannel. A result from one
   platform is not a result for the other. See `docs/IMPLEMENTATION_STATUS.md` for what has actually been run where.
