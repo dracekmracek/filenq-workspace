@@ -113,5 +113,123 @@ namespace Files.App.Workspace.Hosts
 		public static string EnvironmentTest => "Test";
 
 		public static string EnvironmentProduction => "Production";
+
+		// ---- SSH logins of a host ----
+
+		public static string OpenFiles => "Open files";
+
+		public static string OpenFilesTip => "Browse the files of this host over SFTP";
+
+		public static string Logins => "SSH logins";
+
+		public static string AddLogin => "Add SSH login...";
+
+		public static string EditLogin => "Edit...";
+
+		public static string RemoveLogin => "Remove...";
+
+		public static string AddLoginTitle => "Add SSH login";
+
+		public static string EditLoginTitle => "Edit SSH login";
+
+		public static string LoginNameHeader => "Name";
+
+		public static string LoginNamePlaceholder => "Optional while the host has one login";
+
+		public static string LoginAddressHeader => "Address";
+
+		/// <summary>A format: {0} is the address of the host.</summary>
+		public static string LoginAddressPlaceholder => "Same as the host ({0})";
+
+		public static string LoginPortHeader => "Port";
+
+		public static string LoginUserHeader => "User name";
+
+		public static string LoginUserPlaceholder => "Empty: asked for at every connection";
+
+		public static string LoginMethodHeader => "Sign in with";
+
+		public static string LoginMethodPassword => "Password";
+
+		public static string LoginMethodKey => "Private key file";
+
+		/// <summary>A format: {0} is the method that this version cannot use but keeps.</summary>
+		public static string LoginMethodKept => "{0} (not available in this version, kept as it is)";
+
+		public static string MethodAgent => "SSH agent";
+
+		public static string MethodKeyboardInteractive => "Keyboard-interactive";
+
+		public static string SecretAsk => "Ask every time";
+
+		public static string SecretSave => "Save in the Windows Credential Manager";
+
+		public static string PasswordHeader => "Password";
+
+		public static string PasswordPlaceholder => "Type the password";
+
+		public static string PasswordSavedPlaceholder => "A password is saved. Type a new one to replace it.";
+
+		public static string PassphraseHeader => "Passphrase of the key";
+
+		public static string PassphrasePlaceholder => "Type the passphrase";
+
+		public static string PassphraseSavedPlaceholder => "A passphrase is saved. Type a new one to replace it.";
+
+		public static string KeyFileHeader => "Private key file";
+
+		public static string KeyFilePlaceholder => "For example C:\\Users\\you\\.ssh\\id_ed25519";
+
+		public static string Browse => "Browse...";
+
+		public static string AllFiles => "All files";
+
+		public static string StartFolderHeader => "Start in folder";
+
+		public static string StartFolderPlaceholder => "On the server, such as /var/www. Empty: where the server starts";
+
+		public static string LegacyHeader => "Old servers";
+
+		public static string LegacyWarning => "Each of these makes the connection weaker. Turn on only what this server cannot do without.";
+
+		public static string LegacyKeyExchange => "Diffie-Hellman key exchange with SHA-1";
+
+		public static string LegacyCbc => "AES ciphers in CBC mode";
+
+		public static string LegacyTripleDes => "3DES cipher";
+
+		public static string LegacyHmacSha1 => "HMAC-SHA1 integrity check";
+
+		public static string LegacyRsaSha1 => "Host keys of type ssh-rsa (signed with SHA-1)";
+
+		public static string RemoveLoginTitle => "Remove login?";
+
+		/// <summary>A format: {0} is the login.</summary>
+		public static string RemoveLoginMessage => "\"{0}\" is removed from this host, together with the password or passphrase that is saved for it. Nothing on the server changes.";
+
+		public static string RemoveLoginFailedTitle => "The login was not removed";
+
+		public static string OpenFailedTitle => "The files could not be opened";
+
+		public static string OpenFailedAddress => "The address, the port or the user name of this login cannot be written as an sftp:// address. Edit the login.";
+
+		public static string NoUsableLoginTitle => "This host has no login that can be opened";
+
+		public static string NoUsableLoginMessage => "Its logins need a way to sign in that this version cannot use yet: an SSH agent, keyboard-interactive sign-in or a jump host. Edit one of them to use a password or a key file.";
+
+		/// <summary>A format: {0} is the host that is being connected to.</summary>
+		public static string Opening => "Opening the files of {0}...";
+
+		/// <summary>A format: {0} is the reason, one of the <c>Limit...</c> texts.</summary>
+		public static string CannotOpen => "Cannot be opened: {0}";
+
+		/// <summary>A format: {0} is the problem that the Windows Credential Manager reported.</summary>
+		public static string SecretNotSaved => "The password or passphrase could not be saved in the Windows Credential Manager: {0}";
+
+		public static string LimitAgent => "needs an SSH agent, which this version cannot use";
+
+		public static string LimitKeyboardInteractive => "needs keyboard-interactive sign-in, which this version cannot use";
+
+		public static string LimitJumpHost => "connects through a jump host, which this version cannot use";
 	}
 }

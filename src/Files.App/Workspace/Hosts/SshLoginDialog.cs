@@ -1,0 +1,341 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using FilenQ.Profiles;
+using FilenQ.Profiles.Endpoints;
+using FilenQ.Profiles.Secrets;
+using FilenQ.Remote;
+using Microsoft.Extensions.Logging;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using System.Globalization;
+
+namespace Files.App.Workspace.Hosts
+{
+	/// <summary>
+	/// The dialog in which an SSH login of a host is added or changed: the account, the way to sign in, whether the password (or the passphrase of the
+	/// key file) is kept in the Windows Credential Manager, the folder to open first and the old algorithms that a server may need.
+	/// </summary>
+	/// <remarks>
+	/// The dialog only collects entries; what they mean and what is checked is <see cref="SshLoginEditor"/>, which has tests. A secret that was typed is
+	/// read from its box once, when the person confirms, and the boxes are emptied when the dialog closes. The boxes have no button to reveal what was
+	/// typed: a screen that is shared must not show a password.
+	/// </remarks>
+	internal static class SshLoginDialog
+	{
+		private const int MethodPassword = 0;
+		private const int MethodKey = 1;
+		private const int MethodKept = 2;
+
+		private const int SecretAsk = 0;
+		private const int SecretSave = 1;
+
+		private static readonly (LegacySshAlgorithms Flag, Func<string> Text)[] LegacyFlags =
+		[
+			(LegacySshAlgorithms.DiffieHellmanSha1, () => HostsText.LegacyKeyExchange),
+			(LegacySshAlgorithms.CbcCiphers, () => HostsText.LegacyCbc),
+			(LegacySshAlgorithms.TripleDesCbc, () => HostsText.LegacyTripleDes),
+			(LegacySshAlgorithms.HmacSha1, () => HostsText.LegacyHmacSha1),
+			(LegacySshAlgorithms.RsaSha1HostKey, () => HostsText.LegacyRsaSha1),
+		];
+
+		/// <summary>Shows the dialog and returns whether a login was saved.</summary>
+		/// <param name="profile">The host that the login belongs to.</param>
+		/// <param name="existing">The login to change, or <see langword="null"/> to add one.</param>
+		/// <param name="save">
+		/// Called when the person confirms. It returns <see langword="null"/> when the login was saved, otherwise the text to show; the dialog then
+		/// stays open so that the entries are not lost.
+		/// </param>
+		public static async Task<bool> ShowAsync(HostProfile profile, SshEndpoint? existing, Func<SshLoginInput, Task<string?>> save)
+		{
+			var start = existing is null ? new SshLoginInput() : SshLoginInput.From(existing);
+
+			var nameBox = new TextBox
+			{
+				Header = HostsText.LoginNameHeader,
+				PlaceholderText = HostsText.LoginNamePlaceholder,
+				Text = start.Name ?? string.Empty,
+				MaxLength = ProfileLimits.MaxEndpointNameLength,
+			};
+
+			var hostBox = new TextBox
+			{
+				Header = HostsText.LoginAddressHeader,
+				PlaceholderText = string.Format(CultureInfo.CurrentCulture, HostsText.LoginAddressPlaceholder, profile.Address),
+				Text = start.Host ?? string.Empty,
+				IsSpellCheckEnabled = false,
+				MaxLength = 255,
+			};
+
+			var portBox = new NumberBox
+			{
+				Header = HostsText.LoginPortHeader,
+				Minimum = 1,
+				Maximum = 65535,
+				Value = start.Port,
+				SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden,
+				HorizontalAlignment = HorizontalAlignment.Stretch,
+			};
+
+			var userBox = new TextBox
+			{
+				Header = HostsText.LoginUserHeader,
+				PlaceholderText = HostsText.LoginUserPlaceholder,
+				Text = start.UserName ?? string.Empty,
+				IsSpellCheckEnabled = false,
+				MaxLength = ProfileLimits.MaxUserNameLength,
+			};
+
+			var methodBox = new ComboBox
+			{
+				Header = HostsText.LoginMethodHeader,
+				HorizontalAlignment = HorizontalAlignment.Stretch,
+			};
+			methodBox.Items.Add(HostsText.LoginMethodPassword);
+			methodBox.Items.Add(HostsText.LoginMethodKey);
+
+			// A method that this version has no code for stays what it is unless the person chooses another one.
+			if (existing is not null && existing.Authentication is not (SshAuthMethod.Password or SshAuthMethod.PrivateKey))
+			{
+				var keptName = existing.Authentication == SshAuthMethod.Agent ? HostsText.MethodAgent : HostsText.MethodKeyboardInteractive;
+				methodBox.Items.Add(string.Format(CultureInfo.CurrentCulture, HostsText.LoginMethodKept, keptName));
+				methodBox.SelectedIndex = MethodKept;
+			}
+			else
+			{
+				methodBox.SelectedIndex = existing?.Authentication == SshAuthMethod.PrivateKey ? MethodKey : MethodPassword;
+			}
+
+			var passwordMode = CreateSecretMode(start.Password.Save);
+			var passwordBox = CreateSecretBox(HostsText.PasswordHeader, start.Password.Save ? HostsText.PasswordSavedPlaceholder : HostsText.PasswordPlaceholder);
+			passwordMode.SelectionChanged += (_, _) => passwordBox.IsEnabled = passwordMode.SelectedIndex == SecretSave;
+			passwordBox.IsEnabled = passwordMode.SelectedIndex == SecretSave;
+
+			var passwordPanel = new StackPanel { Spacing = 12 };
+			passwordPanel.Children.Add(passwordMode);
+			passwordPanel.Children.Add(passwordBox);
+
+			var keyPathBox = new TextBox
+			{
+				Header = HostsText.KeyFileHeader,
+				PlaceholderText = HostsText.KeyFilePlaceholder,
+				Text = start.PrivateKeyPath ?? string.Empty,
+				IsSpellCheckEnabled = false,
+				MaxLength = ProfileLimits.MaxPathLength,
+				HorizontalAlignment = HorizontalAlignment.Stretch,
+			};
+
+			var browseButton = new Button
+			{
+				Content = HostsText.Browse,
+				VerticalAlignment = VerticalAlignment.Bottom,
+			};
+			browseButton.Click += (_, _) => BrowseForKey(keyPathBox);
+
+			var keyRow = new Grid { ColumnSpacing = 8 };
+			keyRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+			keyRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+			keyRow.Children.Add(keyPathBox);
+			keyRow.Children.Add(browseButton);
+			Grid.SetColumn(browseButton, 1);
+
+			var passphraseMode = CreateSecretMode(start.KeyPassphrase.Save);
+			var passphraseBox = CreateSecretBox(HostsText.PassphraseHeader, start.KeyPassphrase.Save ? HostsText.PassphraseSavedPlaceholder : HostsText.PassphrasePlaceholder);
+			passphraseMode.SelectionChanged += (_, _) => passphraseBox.IsEnabled = passphraseMode.SelectedIndex == SecretSave;
+			passphraseBox.IsEnabled = passphraseMode.SelectedIndex == SecretSave;
+
+			var keyPanel = new StackPanel { Spacing = 12 };
+			keyPanel.Children.Add(keyRow);
+			keyPanel.Children.Add(passphraseMode);
+			keyPanel.Children.Add(passphraseBox);
+
+			void ShowMethodPanels()
+			{
+				passwordPanel.Visibility = methodBox.SelectedIndex == MethodPassword ? Visibility.Visible : Visibility.Collapsed;
+				keyPanel.Visibility = methodBox.SelectedIndex == MethodKey ? Visibility.Visible : Visibility.Collapsed;
+			}
+
+			methodBox.SelectionChanged += (_, _) => ShowMethodPanels();
+			ShowMethodPanels();
+
+			var folderBox = new TextBox
+			{
+				Header = HostsText.StartFolderHeader,
+				PlaceholderText = HostsText.StartFolderPlaceholder,
+				Text = start.DefaultRemoteFolder ?? string.Empty,
+				IsSpellCheckEnabled = false,
+				MaxLength = ProfileLimits.MaxPathLength,
+			};
+
+			var legacyBoxes = new List<(LegacySshAlgorithms Flag, CheckBox Box)>();
+			var legacyPanel = new StackPanel { Spacing = 4 };
+			legacyPanel.Children.Add(new TextBlock
+			{
+				Text = HostsText.LegacyWarning,
+				TextWrapping = TextWrapping.Wrap,
+				Opacity = 0.8,
+			});
+
+			foreach (var (flag, text) in LegacyFlags)
+			{
+				var box = new CheckBox { Content = text(), IsChecked = (start.LegacyAlgorithms & flag) != 0 };
+				legacyBoxes.Add((flag, box));
+				legacyPanel.Children.Add(box);
+			}
+
+			var legacyExpander = new Expander
+			{
+				Header = HostsText.LegacyHeader,
+				Content = legacyPanel,
+				IsExpanded = start.LegacyAlgorithms != LegacySshAlgorithms.None,
+				HorizontalAlignment = HorizontalAlignment.Stretch,
+				HorizontalContentAlignment = HorizontalAlignment.Stretch,
+			};
+
+			var errorBar = new InfoBar
+			{
+				Severity = InfoBarSeverity.Error,
+				IsClosable = false,
+				IsOpen = false,
+			};
+
+			var form = new StackPanel { Spacing = 12, MinWidth = 380 };
+			form.Children.Add(errorBar);
+			form.Children.Add(userBox);
+			form.Children.Add(hostBox);
+			form.Children.Add(portBox);
+			form.Children.Add(methodBox);
+			form.Children.Add(passwordPanel);
+			form.Children.Add(keyPanel);
+			form.Children.Add(folderBox);
+			form.Children.Add(nameBox);
+			form.Children.Add(legacyExpander);
+
+			var dialog = new ContentDialog
+			{
+				Title = existing is null ? HostsText.AddLoginTitle : HostsText.EditLoginTitle,
+				Content = form,
+				PrimaryButtonText = HostsText.Save,
+				CloseButtonText = HostsText.Cancel,
+				DefaultButton = ContentDialogButton.Primary,
+			};
+
+			dialog.Opened += (_, _) => userBox.Focus(FocusState.Programmatic);
+
+			// Whatever was typed for a secret does not stay in the boxes of a window that is closed.
+			dialog.Closed += (_, _) =>
+			{
+				passwordBox.Password = string.Empty;
+				passphraseBox.Password = string.Empty;
+			};
+
+			var saved = false;
+			var saving = false;
+
+			dialog.PrimaryButtonClick += async (_, args) =>
+			{
+				if (saving)
+				{
+					args.Cancel = true;
+					return;
+				}
+
+				saving = true;
+				var deferral = args.GetDeferral();
+
+				try
+				{
+					errorBar.IsOpen = false;
+
+					var problem = await save(Build());
+					if (problem is null)
+					{
+						saved = true;
+					}
+					else
+					{
+						errorBar.Message = problem;
+						errorBar.IsOpen = true;
+						args.Cancel = true;
+					}
+				}
+				catch (Exception ex)
+				{
+					// An entry that the dialog is meant to keep must not be lost to a crash of the window. The exception is logged without the entries.
+					App.Logger.LogError(ex, "Saving an SSH login failed unexpectedly.");
+					errorBar.Message = HostsText.SaveFailed;
+					errorBar.IsOpen = true;
+					args.Cancel = true;
+				}
+				finally
+				{
+					saving = false;
+					deferral.Complete();
+				}
+			};
+
+			await dialog.TryShowAsync();
+			return saved;
+
+			SshLoginInput Build()
+			{
+				var legacy = LegacySshAlgorithms.None;
+				foreach (var (flag, box) in legacyBoxes)
+				{
+					if (box.IsChecked == true)
+						legacy |= flag;
+				}
+
+				return new SshLoginInput
+				{
+					Name = nameBox.Text,
+					Host = hostBox.Text,
+					Port = double.IsNaN(portBox.Value) ? 0 : (int)portBox.Value,
+					UserName = userBox.Text,
+					Method = methodBox.SelectedIndex switch
+					{
+						MethodPassword => SshAuthMethod.Password,
+						MethodKey => SshAuthMethod.PrivateKey,
+						_ => null,
+					},
+					Password = new SecretInput(passwordMode.SelectedIndex == SecretSave, passwordBox.Password),
+					PrivateKeyPath = keyPathBox.Text,
+					KeyPassphrase = new SecretInput(passphraseMode.SelectedIndex == SecretSave, passphraseBox.Password),
+					LegacyAlgorithms = legacy,
+					DefaultRemoteFolder = folderBox.Text,
+				};
+			}
+		}
+
+		private static RadioButtons CreateSecretMode(bool saved)
+		{
+			var mode = new RadioButtons();
+			mode.Items.Add(HostsText.SecretAsk);
+			mode.Items.Add(HostsText.SecretSave);
+			mode.SelectedIndex = saved ? SecretSave : SecretAsk;
+
+			return mode;
+		}
+
+		private static PasswordBox CreateSecretBox(string header, string placeholder)
+			=> new()
+			{
+				Header = header,
+				PlaceholderText = placeholder,
+				PasswordRevealMode = PasswordRevealMode.Hidden,
+				MaxLength = SecretLimits.GuaranteedLength,
+			};
+
+		private static void BrowseForKey(TextBox keyPathBox)
+		{
+			var picked = Ioc.Default.GetRequiredService<ICommonDialogService>().Open_FileOpenDialog(
+				MainWindow.Instance.WindowHandle,
+				false,
+				[HostsText.AllFiles, "*.*"],
+				Environment.SpecialFolder.UserProfile,
+				out var path);
+
+			if (picked)
+				keyPathBox.Text = path;
+		}
+	}
+}

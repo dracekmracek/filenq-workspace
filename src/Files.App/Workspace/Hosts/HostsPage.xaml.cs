@@ -1,6 +1,8 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Profiles;
+using FilenQ.Profiles.Endpoints;
+using FilenQ.Remote;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System.Globalization;
@@ -19,7 +21,7 @@ namespace Files.App.Workspace.Hosts
 
 		public HostsPage()
 		{
-			ViewModel = new HostsViewModel(HostProfileStore.Instance, DispatcherQueue);
+			ViewModel = new HostsViewModel(HostProfileStore.Instance, HostProfileStore.Secrets, DispatcherQueue);
 			ViewModel.EditRequested += ViewModel_EditRequested;
 			ViewModel.RemoveRequested += ViewModel_RemoveRequested;
 
@@ -96,6 +98,145 @@ namespace Files.App.Workspace.Hosts
 			await SafetyExtensions.IgnoreExceptions(
 				() => ConfirmAndChangeAsync(HostsText.StartFreshTitle, HostsText.StartFreshMessage, HostsText.StartFresh, ViewModel.StartFreshAsync),
 				App.Logger);
+		}
+
+		private async void OpenFiles_Click(object sender, RoutedEventArgs e)
+		{
+			if (sender is FrameworkElement { Tag: HostProfile profile } anchor)
+				await SafetyExtensions.IgnoreExceptions(() => OpenFilesAsync(profile, anchor), App.Logger);
+		}
+
+		private void Logins_Click(object sender, RoutedEventArgs e)
+		{
+			if (sender is FrameworkElement { Tag: HostProfile profile } anchor)
+				ShowLoginsMenu(profile, anchor);
+		}
+
+		private async Task OpenFilesAsync(HostProfile profile, FrameworkElement anchor)
+		{
+			var logins = SshLogins.Of(profile);
+
+			if (logins.IsEmpty)
+			{
+				// There is nothing to open yet: the login is made first, and its files are opened when it was saved.
+				var added = await EditLoginAsync(profile, existing: null);
+				if (added is not null)
+					await OpenAsync(added.Profile, added.Login);
+
+				return;
+			}
+
+			var openable = logins.Where(login => SshLogins.LimitOf(login) == SshLoginLimit.None).ToList();
+
+			switch (openable.Count)
+			{
+				case 0:
+					await DialogDisplayHelper.ShowDialogAsync(HostsText.NoUsableLoginTitle, HostsText.NoUsableLoginMessage);
+					break;
+				case 1:
+					await OpenAsync(profile, openable[0]);
+					break;
+				default:
+					var menu = new MenuFlyout();
+					foreach (var login in openable)
+						menu.Items.Add(CreateItem(SshLogins.Label(profile, login), () => OpenAsync(profile, login)));
+
+					menu.ShowAt(anchor);
+					break;
+			}
+		}
+
+		private async Task OpenAsync(HostProfile profile, SshEndpoint login)
+		{
+			var outcome = await ViewModel.PrepareOpenAsync(profile, login);
+
+			if (outcome.Path is { } path)
+				await NavigationHelpers.OpenPathInNewTab(path, true);
+			else if (outcome.FailureTitle is { } title)
+				await DialogDisplayHelper.ShowDialogAsync(title, outcome.FailureMessage ?? string.Empty);
+		}
+
+		private void ShowLoginsMenu(HostProfile profile, FrameworkElement anchor)
+		{
+			var menu = new MenuFlyout();
+
+			foreach (var login in SshLogins.Of(profile))
+			{
+				var item = new MenuFlyoutSubItem { Text = SshLogins.Label(profile, login) };
+				var limit = SshLogins.LimitOf(login);
+
+				if (limit == SshLoginLimit.None)
+					item.Items.Add(CreateItem(HostsText.OpenFiles, () => OpenAsync(profile, login)));
+				else
+					item.Items.Add(new MenuFlyoutItem { Text = string.Format(CultureInfo.CurrentCulture, HostsText.CannotOpen, Describe(limit)), IsEnabled = false });
+
+				var edit = CreateItem(HostsText.EditLogin, () => EditLoginAsync(profile, login));
+				edit.IsEnabled = ViewModel.CanChange;
+				item.Items.Add(edit);
+
+				var remove = CreateItem(HostsText.RemoveLogin, () => RemoveLoginAsync(profile, login));
+				remove.IsEnabled = ViewModel.CanChange;
+				item.Items.Add(remove);
+
+				menu.Items.Add(item);
+			}
+
+			if (menu.Items.Count > 0)
+				menu.Items.Add(new MenuFlyoutSeparator());
+
+			var add = CreateItem(HostsText.AddLogin, () => EditLoginAsync(profile, existing: null));
+			add.IsEnabled = ViewModel.CanChange;
+			menu.Items.Add(add);
+
+			menu.ShowAt(anchor);
+		}
+
+		private static string Describe(SshLoginLimit limit)
+			=> limit switch
+			{
+				SshLoginLimit.Agent => HostsText.LimitAgent,
+				SshLoginLimit.KeyboardInteractive => HostsText.LimitKeyboardInteractive,
+				_ => HostsText.LimitJumpHost,
+			};
+
+		private static MenuFlyoutItem CreateItem(string text, Func<Task> action)
+		{
+			var item = new MenuFlyoutItem { Text = text };
+			item.Click += async (_, _) => await SafetyExtensions.IgnoreExceptions(action, App.Logger);
+
+			return item;
+		}
+
+		/// <summary>Shows the dialog of a login, and returns what was saved, or <see langword="null"/> when nothing was.</summary>
+		private async Task<SshLoginSaved?> EditLoginAsync(HostProfile profile, SshEndpoint? existing)
+		{
+			SshLoginSaved? saved = null;
+
+			await SshLoginDialog.ShowAsync(profile, existing, async input =>
+			{
+				var outcome = await ViewModel.SaveLoginAsync(profile, existing?.Id, input);
+				saved = outcome.Saved;
+
+				return outcome.Problem;
+			});
+
+			return saved;
+		}
+
+		private async Task RemoveLoginAsync(HostProfile profile, SshEndpoint login)
+		{
+			var confirmed = await DialogDisplayHelper.ShowDialogAsync(
+				HostsText.RemoveLoginTitle,
+				string.Format(CultureInfo.CurrentCulture, HostsText.RemoveLoginMessage, SshLogins.Label(profile, login)),
+				HostsText.Remove,
+				HostsText.Cancel);
+
+			if (!confirmed)
+				return;
+
+			var problem = await ViewModel.RemoveLoginAsync(profile, login);
+			if (problem is not null)
+				await DialogDisplayHelper.ShowDialogAsync(HostsText.RemoveLoginFailedTitle, problem);
 		}
 
 		private Task EditAsync(HostProfile? existing)

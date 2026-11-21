@@ -72,12 +72,33 @@
 			PlaceholderText="{x:Bind local:HostsText.FilterPlaceholder}"
 			Text="{x:Bind ViewModel.FilterText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-		<!--  How many hosts match, or that the list is cut  -->
-		<TextBlock
-			Grid.Row="3"
-			Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-			Style="{StaticResource App.Theme.CaptionTextBlockStyle}"
-			Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}" />
+		<!--  How many hosts match, or that the list is cut; and what is being done while the files of a login are opened  -->
+		<Grid Grid.Row="3" ColumnSpacing="12">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="*" />
+				<ColumnDefinition Width="Auto" />
+			</Grid.ColumnDefinitions>
+
+			<TextBlock
+				Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+				Style="{StaticResource App.Theme.CaptionTextBlockStyle}"
+				Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}" />
+
+			<StackPanel
+				Grid.Column="1"
+				Orientation="Horizontal"
+				Spacing="8"
+				Visibility="{x:Bind ViewModel.OpeningVisibility, Mode=OneWay}">
+				<ProgressRing
+					Width="14"
+					Height="14"
+					IsActive="True" />
+				<TextBlock
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Style="{StaticResource App.Theme.CaptionTextBlockStyle}"
+					Text="{x:Bind ViewModel.OpeningText, Mode=OneWay}" />
+			</StackPanel>
+		</Grid>
 
 		<!--  The hosts. The list virtualizes, so it must stay in a row of fixed size, never inside a panel that measures it without limit.  -->
 		<ListView
@@ -148,6 +169,23 @@
 							VerticalAlignment="Center"
 							Orientation="Horizontal"
 							Spacing="4">
+							<Button
+								AutomationProperties.Name="{x:Bind local:HostsText.OpenFiles}"
+								Click="OpenFiles_Click"
+								Tag="{x:Bind Profile}"
+								ToolTipService.ToolTip="{x:Bind local:HostsText.OpenFilesTip}">
+								<StackPanel Orientation="Horizontal" Spacing="6">
+									<FontIcon FontSize="16" Glyph="&#xE838;" />
+									<TextBlock Text="{x:Bind local:HostsText.OpenFiles}" />
+								</StackPanel>
+							</Button>
+							<Button
+								AutomationProperties.Name="{x:Bind local:HostsText.Logins}"
+								Click="Logins_Click"
+								Tag="{x:Bind Profile}"
+								ToolTipService.ToolTip="{x:Bind local:HostsText.Logins}">
+								<FontIcon FontSize="16" Glyph="&#xE72E;" />
+							</Button>
 							<Button
 								AutomationProperties.Name="{x:Bind local:HostsText.EditHost}"
 								Command="{x:Bind EditCommand}"

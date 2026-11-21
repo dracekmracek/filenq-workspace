@@ -2,7 +2,6 @@
 
 using FilenQ.Connections.HostKeys;
 using FilenQ.Remote;
-using FilenQ.Secrets.Windows;
 using Files.App.Workspace.Hosts;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
@@ -123,7 +122,7 @@ namespace Files.App.Workspace.Remote
 			var directory = SystemIO.Path.Combine(ApplicationData.Current.LocalFolder.Path, FolderName);
 
 			var hostKeys = new FileHostKeyStore(SystemIO.Path.Combine(directory, HostKeyFileName), App.Logger);
-			var connector = new RemoteConnector(hostKeys, new WindowsSecretStore(App.Logger), RemoteInteraction.Instance, App.Logger);
+			var connector = new RemoteConnector(hostKeys, HostProfileStore.Secrets, RemoteInteraction.Instance, App.Logger);
 			var sessions = new RemoteSessions(connector, logger: App.Logger);
 			var workArea = new WorkArea(SystemIO.Path.Combine(directory, WorkFolderName));
 

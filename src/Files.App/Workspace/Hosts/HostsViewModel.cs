@@ -1,7 +1,11 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Profiles;
+using FilenQ.Profiles.Endpoints;
+using FilenQ.Profiles.Secrets;
 using FilenQ.Profiles.Storage;
+using FilenQ.Remote;
+using Files.App.Workspace.Remote;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -20,6 +24,7 @@ namespace Files.App.Workspace.Hosts
 		public const int MaxVisibleRows = 500;
 
 		private readonly ProfileStore _store;
+		private readonly ISecretStore _secrets;
 		private readonly DispatcherQueue _dispatcher;
 		private readonly CancellationTokenSource _lifetime = new();
 		private ProfileStoreSnapshot? _snapshot;
@@ -27,9 +32,12 @@ namespace Files.App.Workspace.Hosts
 		private bool _attached;
 		private bool _disposed;
 
-		public HostsViewModel(ProfileStore store, DispatcherQueue dispatcher)
+		/// <param name="store">The host list.</param>
+		/// <param name="secrets">Where the passwords and passphrases of logins are kept; the store that <paramref name="store"/> was given.</param>
+		public HostsViewModel(ProfileStore store, ISecretStore secrets, DispatcherQueue dispatcher)
 		{
 			_store = store;
+			_secrets = secrets;
 			_dispatcher = dispatcher;
 		}
 
@@ -126,6 +134,23 @@ namespace Files.App.Workspace.Hosts
 			get => _startFreshVisibility;
 			private set => SetProperty(ref _startFreshVisibility, value);
 		}
+
+		private int _openings;
+		private string _openingText = string.Empty;
+
+		/// <summary>What is being done while the files of a login are about to be opened (the connection, and the question that it may need), or empty.</summary>
+		public string OpeningText
+		{
+			get => _openingText;
+			private set
+			{
+				if (SetProperty(ref _openingText, value))
+					OnPropertyChanged(nameof(OpeningVisibility));
+			}
+		}
+
+		public Visibility OpeningVisibility
+			=> OpeningText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
 		/// <summary>Starts to follow the store's changes and shows its current state. Called when the page is loaded into the window.</summary>
 		public async Task AttachAsync()
@@ -229,6 +254,131 @@ namespace Files.App.Workspace.Hosts
 			catch (ProfileInUseException ex)
 			{
 				return string.Format(CultureInfo.CurrentCulture, HostsText.UsedByOthers, string.Join(", ", ex.DependentProfileNames));
+			}
+			catch (OperationCanceledException)
+			{
+				return null;
+			}
+			catch (Exception ex) when (TryDescribeStoreFailure(ex, out var text))
+			{
+				return text;
+			}
+		}
+
+		/// <summary>
+		/// What <see cref="PrepareOpenAsync"/> found: the place to open in a new tab, or what to tell the user. Nothing is set when the person declined a question or
+		/// the tab was closed meanwhile.
+		/// </summary>
+		internal readonly record struct OpenOutcome(string? Path, string? FailureTitle, string? FailureMessage);
+
+		/// <summary>
+		/// Connects to the server of a login (asking what the connection needs) and works out the folder in which its files are shown first: the "start in folder" of the
+		/// login, or the folder that the server starts in. Nothing is opened here; the view opens the tab with the place that is returned.
+		/// </summary>
+		public async Task<OpenOutcome> PrepareOpenAsync(HostProfile profile, SshEndpoint login)
+		{
+			SftpUrl address;
+
+			try
+			{
+				address = RemoteTargets.ToUrl(profile, login);
+			}
+			catch (ArgumentException)
+			{
+				return new OpenOutcome(null, HostsText.OpenFailedTitle, HostsText.OpenFailedAddress);
+			}
+
+			_openings++;
+			OpeningText = string.Format(CultureInfo.CurrentCulture, HostsText.Opening, profile.Name);
+
+			try
+			{
+				var start = await SftpAccess.ResolveStartAsync(address, login.DefaultRemoteFolder, _lifetime.Token);
+
+				return new OpenOutcome(start.ToExplorerPath(), null, null);
+			}
+			catch (OperationCanceledException)
+			{
+				// A question that the person declined, or the tab was closed.
+				return default;
+			}
+			catch (Exception ex)
+			{
+				// The words of the failures of the remote layer never contain a secret (see RemoteFailureDescription); what else went wrong is said in general terms.
+				App.Logger.LogWarning(ex, "The files of a login could not be opened.");
+				RemoteFailureDialogs.OfferToForgetHostKey(ex);
+
+				var description = RemoteFailureDescription.Describe(SftpAccess.Original(ex));
+
+				return new OpenOutcome(null, description.Title, description.Message);
+			}
+			finally
+			{
+				if (--_openings == 0)
+					OpeningText = string.Empty;
+			}
+		}
+
+		/// <summary>
+		/// What <see cref="SaveLoginAsync"/> did: the text to show the user when the login was not saved, or the login that was saved. Neither is set when
+		/// the tab was closed while the login was being saved.
+		/// </summary>
+		internal readonly record struct LoginSaveOutcome(string? Problem, SshLoginSaved? Saved);
+
+		/// <summary>Adds (<paramref name="loginId"/> is <see langword="null"/>) or changes an SSH login of a host; see <see cref="SshLoginEditor.SaveAsync"/>.</summary>
+		public async Task<LoginSaveOutcome> SaveLoginAsync(HostProfile profile, Guid? loginId, SshLoginInput input)
+		{
+			try
+			{
+				return new LoginSaveOutcome(null, await SshLoginEditor.SaveAsync(_store, _secrets, profile, loginId, input, App.Logger, _lifetime.Token));
+			}
+			catch (ProfileValidationException ex)
+			{
+				return new LoginSaveOutcome(string.Join(Environment.NewLine, ex.Problems.Select(DescribeLoginProblem).Distinct()), null);
+			}
+			catch (ProfileConflictException)
+			{
+				return new LoginSaveOutcome(HostsText.ChangedElsewhere, null);
+			}
+			catch (ProfileNotFoundException)
+			{
+				return new LoginSaveOutcome(HostsText.Missing, null);
+			}
+			catch (OperationCanceledException)
+			{
+				return default;
+			}
+			catch (SecretStoreException ex)
+			{
+				// The message names the operation and the kind of failure and never contains a secret (ISecretStore), so it can be shown and logged.
+				App.Logger.LogWarning(ex, "A secret of an SSH login could not be saved.");
+				return new LoginSaveOutcome(string.Format(CultureInfo.CurrentCulture, HostsText.SecretNotSaved, ex.Message), null);
+			}
+			catch (Exception ex) when (TryDescribeStoreFailure(ex, out var text))
+			{
+				return new LoginSaveOutcome(text, null);
+			}
+		}
+
+		/// <summary>Removes an SSH login of a host and what is saved for it. Returns the text to show the user when it was not removed, otherwise <see langword="null"/>.</summary>
+		public async Task<string?> RemoveLoginAsync(HostProfile profile, SshEndpoint login)
+		{
+			try
+			{
+				await SshLoginEditor.RemoveAsync(_store, profile, login.Id, _lifetime.Token);
+				return null;
+			}
+			catch (ProfileValidationException ex)
+			{
+				return string.Join(Environment.NewLine, ex.Problems.Select(DescribeLoginProblem).Distinct());
+			}
+			catch (ProfileConflictException)
+			{
+				return HostsText.ChangedElsewhere;
+			}
+			catch (ProfileNotFoundException)
+			{
+				return HostsText.Missing;
 			}
 			catch (OperationCanceledException)
 			{
@@ -437,6 +587,30 @@ namespace Files.App.Workspace.Hosts
 				"Labels" => HostsText.LabelsHeader,
 				"Notes" => HostsText.NotesHeader,
 				"DefaultLocalFolder" => HostsText.FolderHeader,
+				_ => null,
+			};
+
+			return header is null ? problem.Message : $"{header}: {problem.Message}";
+		}
+
+		/// <summary>Puts the name of the entry of a login in front of a validation message. A problem of the host itself is shown as it is.</summary>
+		private static string DescribeLoginProblem(ProfileProblem problem)
+		{
+			// "Profiles[3].Endpoints[1].UserName" is about "UserName" of a login; "Name" without a login in front of it is the name of the host.
+			var path = problem.Path;
+			if (!path.Contains("Endpoints[", StringComparison.Ordinal))
+				return problem.Message;
+
+			var header = path[(path.LastIndexOf('.') + 1)..] switch
+			{
+				"Name" => HostsText.LoginNameHeader,
+				"Host" => HostsText.LoginAddressHeader,
+				"Port" => HostsText.LoginPortHeader,
+				"UserName" => HostsText.LoginUserHeader,
+				"Password" => HostsText.PasswordHeader,
+				"KeyPassphrase" => HostsText.PassphraseHeader,
+				"PrivateKeyPath" => HostsText.KeyFileHeader,
+				"DefaultRemoteFolder" => HostsText.StartFolderHeader,
 				_ => null,
 			};
 

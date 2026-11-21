@@ -67,6 +67,17 @@ namespace Files.App.Workspace.Remote
 				return true;
 			}, cancellationToken);
 
+		/// <summary>
+		/// The place in which the files of the login that <paramref name="address"/> names are shown first: <paramref name="requestedFolder"/> (the "start in folder" of a
+		/// saved login) when the server can show it, otherwise the folder that the server starts in. Connects, and asks, when the login has no open session.
+		/// </summary>
+		public static async Task<SftpUrl> ResolveStartAsync(SftpUrl address, string? requestedFolder, CancellationToken cancellationToken)
+		{
+			var start = await RunAsync(address, (session, token) => RemoteStart.ResolveAsync(session, requestedFolder, token), cancellationToken);
+
+			return address.WithPath(start.Path);
+		}
+
 		/// <summary>The entry at <paramref name="path"/> with links followed, or <see langword="null"/> when nothing is there (or the way leads through a file).</summary>
 		public static async Task<SftpEntry?> TryStatAsync(SftpSession session, string path, CancellationToken cancellationToken)
 		{

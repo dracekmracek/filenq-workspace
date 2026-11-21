@@ -1,6 +1,8 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.Profiles.Secrets;
 using FilenQ.Profiles.Storage;
+using FilenQ.Secrets.Windows;
 using Windows.Storage;
 
 namespace Files.App.Workspace.Hosts
@@ -14,17 +16,25 @@ namespace Files.App.Workspace.Hosts
 	{
 		private const string FolderName = "FilenQ";
 
+		private static readonly Lazy<ISecretStore> SecretStore = new(() => new WindowsSecretStore(App.Logger), LazyThreadSafetyMode.ExecutionAndPublication);
+
 		private static readonly Lazy<ProfileStore> Store = new(Create, LazyThreadSafetyMode.ExecutionAndPublication);
 
 		public static ProfileStore Instance
 			=> Store.Value;
 
+		/// <summary>
+		/// The one secret store of this process: the Windows Credential Manager of the user. The profile store deletes the secrets of what is removed
+		/// from it, so it is given this store, and connections and the login editor use the same one.
+		/// </summary>
+		public static ISecretStore Secrets
+			=> SecretStore.Value;
+
 		private static ProfileStore Create()
 		{
 			var filePath = SystemIO.Path.Combine(ApplicationData.Current.LocalFolder.Path, FolderName, ProfileStore.DefaultFileName);
 
-			// No secret store is given yet: nothing in this application saves a secret.
-			return new ProfileStore(filePath, secrets: null, logger: App.Logger);
+			return new ProfileStore(filePath, Secrets, logger: App.Logger);
 		}
 	}
 }
