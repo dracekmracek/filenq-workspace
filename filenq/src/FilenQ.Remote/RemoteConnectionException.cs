@@ -53,6 +53,9 @@ public enum RemoteFailureReason
 
 	/// <summary>The connection and the login worked, and the server did not start a terminal: it allows no pseudo-terminal or no shell for this login.</summary>
 	TerminalRefused,
+
+	/// <summary>The connection and the login worked, and the local port that a forward needs could not be opened on this computer.</summary>
+	TunnelFailed,
 }
 
 /// <summary>

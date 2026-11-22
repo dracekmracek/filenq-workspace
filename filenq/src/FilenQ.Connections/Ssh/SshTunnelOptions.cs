@@ -24,6 +24,32 @@ public sealed class SshTunnelOptions : SshConnectionOptions
 	/// <summary>Exposing the forwarded service beyond this machine is a deliberate, explicit opt-in.</summary>
 	public bool AllowNonLoopbackLocalAddress { get; init; }
 
+	/// <summary>
+	/// The tunnel to <paramref name="remoteHost"/> and <paramref name="remotePort"/> through the server that <paramref name="connection"/> describes. Every setting of
+	/// the connection is carried over (a test fails when a setting is added to <see cref="SshConnectionOptions"/> and not here); the listener is the default one: a free
+	/// port on the loopback address.
+	/// </summary>
+	public static SshTunnelOptions From(SshConnectionOptions connection, string remoteHost, int remotePort)
+	{
+		ArgumentNullException.ThrowIfNull(connection);
+
+		return new SshTunnelOptions
+		{
+			Host = connection.Host,
+			Port = connection.Port,
+			UserName = connection.UserName,
+			Authentication = connection.Authentication,
+			HostKeys = connection.HostKeys,
+			PinnedHostKeyFingerprints = connection.PinnedHostKeyFingerprints,
+			LegacyAlgorithms = connection.LegacyAlgorithms,
+			ConnectTimeout = connection.ConnectTimeout,
+			KeepAliveInterval = connection.KeepAliveInterval,
+			Logger = connection.Logger,
+			RemoteHost = remoteHost,
+			RemotePort = remotePort,
+		};
+	}
+
 	internal override void Validate()
 	{
 		base.Validate();

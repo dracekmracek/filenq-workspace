@@ -83,6 +83,16 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 	/// that was not trusted is asked about again by connecting again, not by opening a folder.
 	/// </summary>
 	public static RemoteFailureDescription DescribeTerminal(Exception failure)
+		=> DescribeConnecting(failure, "The terminal cannot be opened", "Something went wrong while the terminal was opened. Try again; if it happens again, the log tells what it was.");
+
+	/// <summary>
+	/// Describes why a connection through an SSH server (the forward of a database connection) could not be made. The words are those of the connection; a server that was
+	/// not trusted is asked about again by connecting again, not by opening a folder.
+	/// </summary>
+	public static RemoteFailureDescription DescribeTunnel(Exception failure)
+		=> DescribeConnecting(failure, "The connection through the server cannot be made", "Something went wrong while the connection through the SSH server was set up. Try again; if it happens again, the log tells what it was.");
+
+	private static RemoteFailureDescription DescribeConnecting(Exception failure, string fallbackTitle, string fallbackMessage)
 	{
 		ArgumentNullException.ThrowIfNull(failure);
 
@@ -90,7 +100,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		{
 			RemoteConnectionException { Reason: RemoteFailureReason.HostKeyDeclined } declined => FromConnection(declined) with { Message = declined.Message + " Connect again to be asked once more." },
 			RemoteConnectionException connection => FromConnection(connection),
-			_ => new RemoteFailureDescription("The terminal cannot be opened", "Something went wrong while the terminal was opened. Try again; if it happens again, the log tells what it was."),
+			_ => new RemoteFailureDescription(fallbackTitle, fallbackMessage),
 		};
 	}
 
@@ -110,6 +120,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteFailureReason.ConnectTimeout => "The server did not answer in time",
 			RemoteFailureReason.NoCommonAlgorithm => "No common encryption method",
 			RemoteFailureReason.TerminalRefused => "The server did not open a terminal",
+			RemoteFailureReason.TunnelFailed => "The connection through the server could not be set up",
 			_ => "The server cannot be reached",
 		};
 

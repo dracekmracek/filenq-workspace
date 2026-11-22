@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Net;
 using System.Reflection;
 using FilenQ.TestSupport;
 
@@ -100,6 +101,63 @@ public sealed class PostgreSqlTlsTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_host_that_is_dialed_can_differ_from_the_name_that_is_verified()
+	{
+		// localhost is a name that the certificate does not list and that the driver resolves itself, to each address it has (the server listens on one of them).
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+
+		foreach (string connectHost in new[] { "localhost", "127.0.0.1" })
+		{
+			long mark = pg.LogMark;
+			await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(pg, connectHost: connectHost));
+
+			PostgreSqlServerInfo info = await session.ConnectAsync(TestContext.CancellationToken);
+
+			Assert.IsNotNull(info.TlsProtocol, connectHost);
+			Assert.AreEqual("42", PgTest.Only(await session.ExecuteAsync("select 6 * 7", cancellationToken: TestContext.CancellationToken)), connectHost);
+			Assert.IsTrue(
+				await pg.WaitForLogAsync("database=filenq_test application_name=FilenQ SSL enabled", mark, TimeSpan.FromSeconds(10)),
+				$"the server did not log an authorized TLS connection for {connectHost}. Log:" + Environment.NewLine + pg.ReadLogSince(mark));
+		}
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task The_host_that_is_dialed_is_never_the_name_that_is_verified()
+	{
+		// The same dialing as above reaches the server, so what fails here is the check of the name that the certificate must carry.
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+
+		int passwordRequests = 0;
+		await using PostgreSqlSession session = PostgreSqlSession.Create(
+			PgTest.Options(pg, host: "other.example", connectHost: "localhost", onPasswordRequested: () => Interlocked.Increment(ref passwordRequests)));
+
+		long mark = pg.LogMark;
+		PostgreSqlException failure = await Assert.ThrowsAsync<PostgreSqlException>(() => session.ConnectAsync(TestContext.CancellationToken));
+
+		Assert.AreEqual(PostgreSqlFailureReason.TlsVerificationFailed, failure.Reason);
+		await AssertRejectedWithoutAuthenticationAsync(pg, mark, passwordRequests);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_host_that_cannot_be_resolved_is_a_connection_failure_and_not_a_certificate_failure()
+	{
+		// The name that is verified would be dialed and fail the certificate check, if the host to dial were ignored: the failure that is expected says which of them was dialed.
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+
+		int passwordRequests = 0;
+		await using PostgreSqlSession session = PostgreSqlSession.Create(
+			PgTest.Options(pg, host: "localhost", connectHost: "no-such-host.filenq.invalid", onPasswordRequested: () => Interlocked.Increment(ref passwordRequests)));
+
+		PostgreSqlException failure = await Assert.ThrowsAsync<PostgreSqlException>(() => session.ConnectAsync(TestContext.CancellationToken));
+
+		Assert.AreEqual(PostgreSqlFailureReason.ConnectionFailed, failure.Reason);
+		Assert.AreEqual(0, passwordRequests);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
 	public async Task A_wrong_password_is_reported_as_authentication_failure_and_never_appears_in_errors_or_logs()
 	{
 		const string WrongPassword = "Synthetic-Wrong-Password-ZZ9";
@@ -115,6 +173,39 @@ public sealed class PostgreSqlTlsTests
 		Assert.DoesNotContain(WrongPassword, failure.ToString(), StringComparison.Ordinal, "the exception chain must not contain the password");
 		Assert.DoesNotContain(WrongPassword, logger.AllText, StringComparison.Ordinal, "logs must not contain the password");
 		StringAssert.Contains(logger.AllText, "AuthenticationFailed", "the failure itself must still be logged, otherwise the assertion above proves nothing");
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_cancellation_while_the_password_provider_waits_is_a_cancellation_and_not_a_failed_connection()
+	{
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		PostgreSqlConnectionOptions waiting = new()
+		{
+			Host = PostgreSqlFixture.ServerName,
+			ConnectEndpoint = pg.Endpoint,
+			Port = pg.Port,
+			Database = PostgreSqlFixture.DatabaseName,
+			UserName = PostgreSqlFixture.AppUser,
+			TlsTrust = PgTest.TrustOf(pg.Pki),
+			PasswordProvider = async token =>
+			{
+				asked.SetResult();
+				await Task.Delay(Timeout.Infinite, token);
+
+				return string.Empty;
+			},
+		};
+		await using PostgreSqlSession session = PostgreSqlSession.Create(waiting);
+		using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+
+		Task<PostgreSqlServerInfo> connecting = session.ConnectAsync(cancellation.Token);
+
+		await asked.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+		await cancellation.CancelAsync();
+
+		await Assert.ThrowsAsync<OperationCanceledException>(() => connecting);
 	}
 
 	[TestMethod]
@@ -166,10 +257,12 @@ public sealed class PostgreSqlTlsTests
 	[TestMethod]
 	public void Invalid_options_are_rejected_before_any_network_use()
 	{
-		PostgreSqlConnectionOptions Make(string host = "db.example.test", int port = 5432, string database = "d", string user = "u", int maxConnections = 4, TimeSpan? connectTimeout = null)
+		PostgreSqlConnectionOptions Make(string host = "db.example.test", int port = 5432, string database = "d", string user = "u", int maxConnections = 4, TimeSpan? connectTimeout = null, string? connectHost = null, IPEndPoint? connectEndpoint = null)
 			=> new()
 			{
 				Host = host,
+				ConnectHost = connectHost,
+				ConnectEndpoint = connectEndpoint,
 				Port = port,
 				Database = database,
 				UserName = user,
@@ -186,6 +279,11 @@ public sealed class PostgreSqlTlsTests
 		Assert.ThrowsExactly<ArgumentException>(() => PostgreSqlSession.Create(Make(host: "db host")));
 		Assert.ThrowsExactly<ArgumentException>(() => PostgreSqlSession.Create(Make(database: "d\nx")));
 		Assert.ThrowsExactly<ArgumentException>(() => PostgreSqlSession.Create(Make(user: " ")));
+		Assert.ThrowsExactly<ArgumentException>(() => PostgreSqlSession.Create(Make(connectHost: "")));
+		Assert.ThrowsExactly<ArgumentException>(() => PostgreSqlSession.Create(Make(connectHost: "db host")));
+		Assert.ThrowsExactly<ArgumentException>(() => PostgreSqlSession.Create(Make(connectHost: "db\nhost")));
+		Assert.ThrowsExactly<ArgumentException>(() => PostgreSqlSession.Create(Make(connectHost: new string('a', 254))));
+		Assert.ThrowsExactly<ArgumentException>(() => PostgreSqlSession.Create(Make(connectHost: "10.0.0.5", connectEndpoint: new IPEndPoint(IPAddress.Loopback, 5432))), "where to dial is said twice");
 		Assert.ThrowsExactly<ArgumentException>(() => PostgreSqlTlsTrust.CustomRoots([]));
 	}
 

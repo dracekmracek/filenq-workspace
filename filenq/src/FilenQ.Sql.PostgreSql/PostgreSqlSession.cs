@@ -66,6 +66,9 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException)
 		{
+			// The driver reports a cancellation that happens inside a callback of ours (the password provider) as a failure of the connection.
+			linked.Token.ThrowIfCancellationRequested();
+
 			PostgreSqlException? mapped = PostgreSqlErrors.Map(ex);
 			if (mapped is null)
 				throw;
@@ -108,6 +111,9 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException)
 		{
+			// A cancellation that the driver reports as a failure of the connection (for instance while it opens one) is still the caller's cancellation.
+			linked.Token.ThrowIfCancellationRequested();
+
 			PostgreSqlException? mapped = PostgreSqlErrors.Map(ex);
 			if (mapped is null)
 				throw;
@@ -376,7 +382,7 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 		}
 		else
 		{
-			settings.Host = options.Host;
+			settings.Host = options.ConnectHost ?? options.Host;
 			settings.Port = options.Port;
 		}
 

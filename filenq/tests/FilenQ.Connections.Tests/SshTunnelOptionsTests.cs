@@ -3,6 +3,7 @@
 using System.Net;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Connections.Ssh;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FilenQ.Connections.Tests;
 
@@ -80,6 +81,72 @@ public sealed class SshTunnelOptionsTests
 		SshConnectionFailedException failure = await Assert.ThrowsAsync<SshConnectionFailedException>(
 			() => SshTunnel.StartAsync(Make(pins: [TestKeys.Key(1).FingerprintSha256]), TestContext.CancellationToken));
 		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
+	}
+
+	[TestMethod]
+	public void Options_that_describe_a_connection_become_the_options_of_a_tunnel_with_every_setting_kept()
+	{
+		InMemoryHostKeyStore hostKeys = new();
+		PasswordAuthentication authentication = new(static _ => ValueTask.FromResult<string?>("not used"));
+		string[] pins = [TestKeys.Key(2).FingerprintSha256];
+		NullLogger logger = NullLogger.Instance;
+
+		SshConnectionOptions connection = new()
+		{
+			Host = "jump.example.test",
+			Port = 2222,
+			UserName = "operator",
+			Authentication = authentication,
+			HostKeys = hostKeys,
+			PinnedHostKeyFingerprints = pins,
+			LegacyAlgorithms = SshLegacyAlgorithms.CbcCiphers | SshLegacyAlgorithms.HmacSha1,
+			ConnectTimeout = TimeSpan.FromSeconds(7),
+			KeepAliveInterval = TimeSpan.FromSeconds(11),
+			Logger = logger,
+		};
+
+		SshTunnelOptions tunnel = SshTunnelOptions.From(connection, "db.internal.example.test", 6543);
+
+		Assert.AreEqual("jump.example.test", tunnel.Host);
+		Assert.AreEqual(2222, tunnel.Port);
+		Assert.AreEqual("operator", tunnel.UserName);
+		Assert.AreSame(authentication, tunnel.Authentication);
+		Assert.AreSame(hostKeys, tunnel.HostKeys);
+		Assert.AreSame(pins, tunnel.PinnedHostKeyFingerprints);
+		Assert.AreEqual(SshLegacyAlgorithms.CbcCiphers | SshLegacyAlgorithms.HmacSha1, tunnel.LegacyAlgorithms);
+		Assert.AreEqual(TimeSpan.FromSeconds(7), tunnel.ConnectTimeout);
+		Assert.AreEqual(TimeSpan.FromSeconds(11), tunnel.KeepAliveInterval);
+		Assert.AreSame(logger, tunnel.Logger);
+		Assert.AreEqual("db.internal.example.test", tunnel.RemoteHost);
+		Assert.AreEqual(6543, tunnel.RemotePort);
+		Assert.AreEqual(IPAddress.Loopback, tunnel.LocalAddress, "the listener is the default one");
+		Assert.AreEqual(0, tunnel.LocalPort, "a free port");
+		Assert.IsFalse(tunnel.AllowNonLoopbackLocalAddress);
+
+		// A setting that is added to the connection must be carried over by From, and this test must be taught about it.
+		string[] settings = [.. typeof(SshConnectionOptions).GetProperties().Select(static property => property.Name).Order(StringComparer.Ordinal)];
+
+		CollectionAssert.AreEqual(
+			new[] { "Authentication", "ConnectTimeout", "Host", "HostKeys", "KeepAliveInterval", "LegacyAlgorithms", "Logger", "PinnedHostKeyFingerprints", "Port", "UserName" },
+			settings,
+			"a setting of SshConnectionOptions was added or removed: SshTunnelOptions.From and this test must follow");
+	}
+
+	[TestMethod]
+	public void Options_of_a_tunnel_cannot_be_made_from_nothing_and_keep_the_defaults_of_the_connection()
+	{
+		Assert.Throws<ArgumentNullException>(() => SshTunnelOptions.From(null!, "db.example.test", 5432));
+
+		SshConnectionOptions connection = new()
+		{
+			Host = "jump.example.test",
+			UserName = "operator",
+			Authentication = new PasswordAuthentication(static _ => ValueTask.FromResult<string?>("not used")),
+			HostKeys = new InMemoryHostKeyStore(),
+		};
+
+		Assert.AreEqual(5432, SshTunnelOptions.From(connection, "db.example.test", 5432).RemotePort);
+		Assert.AreEqual(22, SshTunnelOptions.From(connection, "db.example.test", 5432).Port, "the default port of the connection stays the default");
 	}
 
 	private async Task AssertInvalidAsync(SshTunnelOptions options)

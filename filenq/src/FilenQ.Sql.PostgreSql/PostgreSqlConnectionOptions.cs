@@ -26,6 +26,13 @@ public sealed class PostgreSqlConnectionOptions
 	/// </summary>
 	public IPEndPoint? ConnectEndpoint { get; init; }
 
+	/// <summary>
+	/// The name or address to dial when it differs from <see cref="Host"/>: a server that is reached by its address, or by a name that its certificate does not list.
+	/// The driver resolves a name and tries each address it has, as it does for <see cref="Host"/>. TLS is still verified against <see cref="Host"/>, never against
+	/// this. It cannot be given together with <see cref="ConnectEndpoint"/>, which already says where to dial.
+	/// </summary>
+	public string? ConnectHost { get; init; }
+
 	public required string Database { get; init; }
 
 	public required string UserName { get; init; }
@@ -68,6 +75,17 @@ public sealed class PostgreSqlConnectionOptions
 
 		if (Host.Any(char.IsWhiteSpace))
 			throw new ArgumentException("The host name must not contain whitespace.", nameof(Host));
+
+		if (ConnectHost is not null)
+		{
+			RequireText(ConnectHost, nameof(ConnectHost), maxLength: 253);
+
+			if (ConnectHost.Any(char.IsWhiteSpace))
+				throw new ArgumentException("The host name must not contain whitespace.", nameof(ConnectHost));
+
+			if (ConnectEndpoint is not null)
+				throw new ArgumentException("Where to dial is given twice: by an address and port, and by a host name.", nameof(ConnectHost));
+		}
 
 		ArgumentOutOfRangeException.ThrowIfLessThan(Port, 1);
 		ArgumentOutOfRangeException.ThrowIfGreaterThan(Port, 65535);

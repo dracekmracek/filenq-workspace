@@ -364,4 +364,39 @@ public sealed class RemoteFailureDescriptionTests
 		StringAssert.StartsWith(description.Message, "The server did not give a terminal.");
 		Assert.Contains("no shell", description.Message, StringComparison.Ordinal);
 	}
+
+	[TestMethod]
+	public void A_connection_through_a_server_is_told_like_a_terminal_that_cannot_be_reached_in_every_case_the_failure_names()
+	{
+		foreach (RemoteFailureReason reason in Enum.GetValues<RemoteFailureReason>())
+		{
+			RemoteConnectionException failure = new(reason, "The details of this failure.", Server);
+
+			Assert.AreEqual(RemoteFailureDescription.DescribeTerminal(failure), RemoteFailureDescription.DescribeTunnel(failure), reason.ToString());
+		}
+	}
+
+	[TestMethod]
+	public void A_forward_that_could_not_be_opened_after_a_good_login_says_so_and_is_not_about_the_key()
+	{
+		RemoteConnectionException failure = new(RemoteFailureReason.TunnelFailed, "The login worked, but the local port could not be opened.", Server);
+
+		RemoteFailureDescription description = RemoteFailureDescription.DescribeTunnel(failure);
+
+		Assert.AreEqual("The connection through the server could not be set up", description.Title);
+		Assert.AreEqual("The login worked, but the local port could not be opened.", description.Message);
+		Assert.IsNull(description.KeyVerdict);
+		Assert.IsFalse(description.CanForgetHostKey);
+	}
+
+	[TestMethod]
+	public void A_failure_that_is_not_the_remote_layers_own_is_not_explained_with_its_own_words_for_a_forward_either()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.DescribeTunnel(new InvalidOperationException("secret internal state /home/user/.ssh/id_ed25519"));
+
+		Assert.DoesNotContain("secret", description.Message, StringComparison.Ordinal);
+		Assert.DoesNotContain("id_ed25519", description.Message, StringComparison.Ordinal);
+		Assert.AreEqual("The connection through the server cannot be made", description.Title);
+		Assert.Throws<ArgumentNullException>(() => RemoteFailureDescription.DescribeTunnel(null!));
+	}
 }

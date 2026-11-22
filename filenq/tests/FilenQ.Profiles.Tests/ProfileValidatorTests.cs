@@ -26,7 +26,7 @@ public sealed class ProfileValidatorTests
 			Endpoints =
 			[
 				new SshEndpoint { Id = Samples.Id(10), Name = " main ", Host = " HOST.Example.test. ", UserName = " ", PrivateKeyPath = "  ", HostKeyPin = "  " + Samples.SyntheticPin + " " },
-				new PostgreSqlEndpoint { Id = Samples.Id(11), Name = "db", Database = "  app ", RootCertificatePath = " " },
+				new PostgreSqlEndpoint { Id = Samples.Id(11), Name = "db", Database = "  app ", RootCertificatePath = " ", ServerName = " DB.Example.TEST. " },
 			],
 		};
 
@@ -49,6 +49,7 @@ public sealed class ProfileValidatorTests
 		PostgreSqlEndpoint postgres = (PostgreSqlEndpoint)normalized.Endpoints[1];
 		Assert.AreEqual("app", postgres.Database);
 		Assert.IsNull(postgres.RootCertificatePath);
+		Assert.AreEqual("db.example.test", postgres.ServerName);
 
 		Assert.IsEmpty(ProfileValidator.Validate(normalized), "what normalization produces is valid");
 	}
@@ -172,6 +173,20 @@ public sealed class ProfileValidatorTests
 		Samples.AssertNoProblemAt(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Host = null })), "Endpoints[0].Host");
 		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Host = "no good" })), "Endpoints[0].Host");
 		Samples.AssertHasProblem(ProfileValidator.Validate(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Host = "HOST.example.test" })), "Endpoints[0].Host");
+	}
+
+	[TestMethod]
+	public void The_name_that_a_database_certificate_must_carry_is_a_valid_address_in_canonical_form_and_may_be_left_out()
+	{
+		PostgreSqlEndpoint Database(string? serverName)
+			=> new() { Id = Samples.Id(11), Name = "db", Database = "app", ServerName = serverName };
+
+		Samples.AssertNoProblemAt(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Database(null))), "Endpoints[0].ServerName");
+		Samples.AssertNoProblemAt(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Database("db.example.test"))), "Endpoints[0].ServerName");
+		Samples.AssertNoProblemAt(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Database("2001:db8::1"))), "Endpoints[0].ServerName");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Database("no good"))), "Endpoints[0].ServerName");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Database("1.2.3"))), "Endpoints[0].ServerName");
+		Samples.AssertHasProblem(ProfileValidator.Validate(Samples.WithEndpoints(Samples.Profile(1), Database("DB.example.test"))), "Endpoints[0].ServerName");
 	}
 
 	[TestMethod]

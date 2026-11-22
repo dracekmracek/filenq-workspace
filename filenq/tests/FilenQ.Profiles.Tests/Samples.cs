@@ -82,6 +82,7 @@ internal static class Samples
 					Password = new SecretRef(profileId, postgresId, SecretPurpose.Password),
 					Tunnel = new EndpointRef(profileId, sshId),
 					RootCertificatePath = "/certs/root.pem",
+					ServerName = "db.example.test",
 				},
 				new SqlServerEndpoint
 				{

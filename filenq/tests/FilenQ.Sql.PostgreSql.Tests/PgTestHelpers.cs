@@ -21,7 +21,8 @@ internal static class PgTest
 
 	/// <summary>
 	/// Options that dial the fixture's loopback address but verify the certificate against the logical name
-	/// <see cref="PostgreSqlFixture.ServerName"/>, exactly like a connection through an SSH tunnel.
+	/// <see cref="PostgreSqlFixture.ServerName"/>, exactly like a connection through an SSH tunnel. With <paramref name="connectHost"/> the
+	/// driver dials that host name or address itself instead, and no endpoint is given.
 	/// </summary>
 	public static PostgreSqlConnectionOptions Options(
 		PostgreSqlFixture pg,
@@ -32,13 +33,15 @@ internal static class PgTest
 		string? password = null,
 		ILogger? logger = null,
 		Action? onPasswordRequested = null,
-		int? maxConnections = null)
+		int? maxConnections = null,
+		string? connectHost = null)
 	{
 		return new PostgreSqlConnectionOptions
 		{
 			Host = host ?? PostgreSqlFixture.ServerName,
 			Port = pg.Port,
-			ConnectEndpoint = connectEndpoint ?? pg.Endpoint,
+			ConnectEndpoint = connectHost is null ? connectEndpoint ?? pg.Endpoint : null,
+			ConnectHost = connectHost,
 			Database = PostgreSqlFixture.DatabaseName,
 			UserName = PostgreSqlFixture.AppUser,
 			PasswordProvider = _ =>

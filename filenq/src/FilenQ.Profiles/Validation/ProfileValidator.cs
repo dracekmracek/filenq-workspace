@@ -254,6 +254,14 @@ public static partial class ProfileValidator
 		CheckOptionalText(problems, $"{path}.RootCertificatePath", postgres.RootCertificatePath, ProfileLimits.MaxPathLength);
 		CheckSecret(problems, $"{path}.Password", profile, postgres, postgres.Password, SecretPurpose.Password);
 
+		if (postgres.ServerName is { } serverName)
+		{
+			if (!HostAddress.TryNormalize(serverName, out string? canonicalName, out string? nameProblem))
+				problems.Add(new($"{path}.ServerName", nameProblem));
+			else if (!string.Equals(canonicalName, serverName, StringComparison.Ordinal))
+				problems.Add(new($"{path}.ServerName", "The name is not in canonical form."));
+		}
+
 		if (postgres.Tunnel is { IsEmpty: true })
 			problems.Add(new($"{path}.Tunnel", "The tunnel reference is empty."));
 	}
@@ -453,6 +461,7 @@ public static partial class ProfileValidator
 				UserName = user,
 				Database = (postgres.Database ?? string.Empty).Trim(),
 				RootCertificatePath = Trimmed(postgres.RootCertificatePath),
+				ServerName = NormalizeOptionalAddress(postgres.ServerName),
 			},
 			SqlServerEndpoint sqlServer => sqlServer with
 			{

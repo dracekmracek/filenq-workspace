@@ -113,6 +113,41 @@ public sealed class RemoteConnector
 	}
 
 	/// <summary>
+	/// Opens a local forward through an SSH endpoint of a profile to a service that only the server can reach (a database, say): the tunnel listens on a free port of
+	/// this computer's loopback address (<see cref="SshTunnel.LocalEndPoint"/>) and ends at <paramref name="remoteHost"/> and <paramref name="remotePort"/> as the
+	/// server sees them. The same questions are asked and the same rules hold as for <see cref="ConnectSftpAsync(HostProfile, SshEndpoint, SftpOptions?, CancellationToken)"/>
+	/// (the key of the server is decided first, nothing is sent before it is trusted, a refused password is asked for again), and what the person typed is not kept
+	/// for another connection. The caller owns the tunnel and disposes it.
+	/// </summary>
+	/// <param name="profile">The profile that the endpoint belongs to.</param>
+	/// <param name="endpoint">The SSH endpoint to forward through.</param>
+	/// <param name="remoteHost">The host the server connects to, as the server sees it.</param>
+	/// <param name="remotePort">The port the server connects to.</param>
+	/// <param name="cancellationToken">Cancels the connection.</param>
+	/// <exception cref="RemoteConnectionException">The connection could not be made, or the local port could not be opened (<see cref="RemoteFailureReason.TunnelFailed"/>).</exception>
+	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled, or the person canceled a question.</exception>
+	public async Task<SshTunnel> ConnectTunnelAsync(HostProfile profile, SshEndpoint endpoint, string remoteHost, int remotePort, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(profile);
+		ArgumentNullException.ThrowIfNull(endpoint);
+		ArgumentException.ThrowIfNullOrWhiteSpace(remoteHost);
+		ArgumentOutOfRangeException.ThrowIfLessThan(remotePort, 1);
+		ArgumentOutOfRangeException.ThrowIfGreaterThan(remotePort, 65535);
+		cancellationToken.ThrowIfCancellationRequested();
+
+		Plan plan = CreatePlan(profile, endpoint, withStartFolder: false);
+
+		return await ConnectAsync(
+			plan,
+			null,
+			(logger, address) => RemoteLog.ConnectingTunnel(logger, address, remoteHost, remotePort),
+			(connection, token) => StartTunnelAsync(SshTunnelOptions.From(connection, remoteHost, remotePort), token),
+			null,
+			static (tunnel, _) => Task.FromResult(tunnel),
+			cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>
 	/// Opens an SFTP session to an address that was typed. There is no profile, so the person is asked for the password (and for the user name when the
 	/// address names none); nothing is stored.
 	/// </summary>
@@ -194,6 +229,9 @@ public sealed class RemoteConnector
 
 		return _hostKeys.RemoveHostAsync(endpoint, cancellationToken);
 	}
+
+	/// <summary>Test seam: starts the tunnel of <see cref="ConnectTunnelAsync"/>. A test makes it fail the way the layer below does, which a real server cannot be made to.</summary>
+	internal Func<SshTunnelOptions, CancellationToken, Task<SshTunnel>> StartTunnelAsync { get; set; } = static (options, token) => SshTunnel.StartAsync(options, token);
 
 	/// <summary>Test seam: runs when a connection was opened and before the folder to show is looked at, to make exactly that step fail or be canceled.</summary>
 	internal Func<SftpSession, Task>? AfterSessionOpened { get; set; }
@@ -394,6 +432,10 @@ public sealed class RemoteConnector
 				RemoteLog.Failed(_logger, endpoint, mapped.Reason);
 
 				throw mapped;
+			}
+			catch (SshTunnelException ex)
+			{
+				throw LoggedFailure(RemoteFailureReason.TunnelFailed, $"The login to {endpoint} worked, but the local port for the connection through it could not be opened.", endpoint, ex);
 			}
 			catch (HostKeyStoreException ex)
 			{

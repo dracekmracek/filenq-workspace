@@ -30,6 +30,12 @@ public sealed record PostgreSqlEndpoint : ProfileEndpoint
 	/// <summary>Path of a PEM file with the certificate authority that signed the server certificate, for servers that use a private authority.</summary>
 	public string? RootCertificatePath { get; init; }
 
+	/// <summary>
+	/// The name that the server certificate must carry, when it is not <see cref="ProfileEndpoint.Host"/>: a server that is reached by its address, or by a name that its
+	/// certificate does not list. <see langword="null"/> means the host. The certificate is always checked against this name; there is no way to skip the check.
+	/// </summary>
+	public string? ServerName { get; init; }
+
 	public override IReadOnlyList<SecretRef> GetSecretReferences()
 		=> Password is { } password ? [password] : [];
 }

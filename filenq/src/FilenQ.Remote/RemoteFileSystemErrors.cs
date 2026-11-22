@@ -64,6 +64,7 @@ public static class RemoteFileSystemErrors
 			RemoteFailureReason.HostKeyStoreUnusable => new IOException(failure.Message, failure),
 			RemoteFailureReason.SecretStoreFailed => new IOException(failure.Message, failure),
 			RemoteFailureReason.ConnectionFailed => new IOException(failure.Message, failure),
+			RemoteFailureReason.TunnelFailed => new IOException(failure.Message, failure),
 			_ => new IOException(failure.Message, failure),
 		};
 }

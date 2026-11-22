@@ -77,4 +77,7 @@ internal static partial class RemoteLog
 
 	[LoggerMessage(EventId = 322, Level = LogLevel.Information, Message = "Connecting to {Endpoint} for a terminal.")]
 	public static partial void ConnectingTerminal(ILogger logger, HostEndpoint endpoint);
+
+	[LoggerMessage(EventId = 323, Level = LogLevel.Information, Message = "Connecting to {Endpoint} for a forward to {RemoteHost}:{RemotePort}.")]
+	public static partial void ConnectingTunnel(ILogger logger, HostEndpoint endpoint, string remoteHost, int remotePort);
 }
