@@ -318,6 +318,26 @@ public sealed class PostgreSqlQueryTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task What_one_request_sets_up_in_its_connection_is_gone_in_the_next_because_a_request_gives_its_connection_back_to_the_pool()
+	{
+		// A temporary table, a setting and a transaction belong to the connection, and the pool resets a connection when it takes it back. A window that is to keep BEGIN of one run
+		// until COMMIT of another would need a connection of its own: this pins what the session does today, so that a change of it is a decision and not a surprise.
+		string table = PgTest.UniqueName("temp");
+
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(pg, allowWrites: true, maxConnections: 1));
+
+		_ = await session.ExecuteAsync($"create temp table {table} (id int); set application_name = 'kept_by_the_connection'; begin;", cancellationToken: TestContext.CancellationToken);
+
+		QueryExecutionResult setting = await session.ExecuteAsync("select current_setting('application_name')", cancellationToken: TestContext.CancellationToken);
+		Assert.AreNotEqual("kept_by_the_connection", PgTest.Only(setting), "the setting is not there any more");
+
+		PostgreSqlException missing = await Assert.ThrowsAsync<PostgreSqlException>(() => session.ExecuteAsync($"select * from {table}", cancellationToken: TestContext.CancellationToken));
+		Assert.AreEqual("42P01", missing.SqlState, "undefined_table: the temporary table went with the connection's state");
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
 	public async Task A_request_in_which_no_statement_returns_columns_has_no_result_set_but_the_count_of_the_changed_rows()
 	{
 		// The driver leaves its reader on one empty result when nothing returns columns; that is not a result of the request, and a window would show it as a grid with nothing in it.
