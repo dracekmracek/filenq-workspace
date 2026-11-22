@@ -200,6 +200,19 @@ namespace Files.App.Workspace.Hosts
 
 		public static string StartFolderPlaceholder => "On the server, such as /var/www. Empty: where the server starts";
 
+		public static string LoginJumpHostHeader => "Connect through";
+
+		public static string LoginJumpHostDirect => "Directly, without a jump host";
+
+		/// <summary>A format: {0} is the login that the connection goes through now and that cannot be chosen from the list.</summary>
+		public static string LoginJumpHostKept => "{0} (cannot be chosen now, kept as it is)";
+
+		public static string LoginJumpHostUnsaved => "A login that is not saved";
+
+		public static string LoginJumpHostNote => "The login that you choose is connected first, and this server is reached from it, so the address above is the one that login sees. Only logins that sign in with a password or a key file are listed.";
+
+		public static string LoginJumpHostNoChoice => "No other login can be chosen yet. Save the login of the jump host first: it has to sign in with a password or a key file.";
+
 		public static string LegacyHeader => "Old servers";
 
 		public static string LegacyWarning => "Each of these makes the connection weaker. Turn on only what this server cannot do without.";
@@ -220,6 +233,9 @@ namespace Files.App.Workspace.Hosts
 		public static string RemoveLoginMessage => "\"{0}\" is removed from this host, together with the password or passphrase that is saved for it. Nothing on the server changes.";
 
 		public static string RemoveLoginFailedTitle => "The login was not removed";
+
+		/// <summary>A format: {0} is the names of the hosts that connect through the login.</summary>
+		public static string LoginUsedByOthers => "Other hosts connect through this login: {0}. Change those first.";
 
 		public static string OpenFailedTitle => "The files could not be opened";
 

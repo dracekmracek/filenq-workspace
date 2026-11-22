@@ -361,11 +361,41 @@ namespace Files.App.Workspace.Hosts
 			}
 		}
 
+		/// <summary>
+		/// The list from which the jump host of a login is chosen, made from the hosts that are saved now (see <see cref="JumpHostChoices.Menu"/>), or <see langword="null"/>
+		/// when the tab was closed meanwhile. When the file cannot be read, the list has the logins of this host only; saving says what is wrong with the file.
+		/// </summary>
+		public async Task<JumpHostMenu?> LoadJumpHostMenuAsync(HostProfile profile, SshEndpoint? existing)
+		{
+			IReadOnlyList<HostProfile> saved;
+
+			try
+			{
+				saved = (await _store.LoadAsync(_lifetime.Token)).Profiles;
+			}
+			catch (OperationCanceledException)
+			{
+				return null;
+			}
+			catch (Exception ex) when (ex is SystemIO.IOException or UnauthorizedAccessException)
+			{
+				App.Logger.LogWarning(ex, "The host profile file could not be read to list the jump hosts.");
+				saved = new[] { profile };
+			}
+
+			return JumpHostChoices.Menu(saved, profile, existing);
+		}
+
 		/// <summary>Removes an SSH login of a host and what is saved for it. Returns the text to show the user when it was not removed, otherwise <see langword="null"/>.</summary>
 		public async Task<string?> RemoveLoginAsync(HostProfile profile, SshEndpoint login)
 		{
 			try
 			{
+				// The store refuses to remove a login that something goes through; its message names an entry of another host, so the hosts are named here instead.
+				var users = SshLogins.HostsGoingThrough((await _store.LoadAsync(_lifetime.Token)).Profiles, profile, login);
+				if (!users.IsEmpty)
+					return string.Format(CultureInfo.CurrentCulture, HostsText.LoginUsedByOthers, string.Join(", ", users));
+
 				await SshLoginEditor.RemoveAsync(_store, profile, login.Id, _lifetime.Token);
 				return null;
 			}
@@ -682,6 +712,7 @@ namespace Files.App.Workspace.Hosts
 				"KeyPassphrase" => HostsText.PassphraseHeader,
 				"PrivateKeyPath" => HostsText.KeyFileHeader,
 				"DefaultRemoteFolder" => HostsText.StartFolderHeader,
+				"JumpHost" => HostsText.LoginJumpHostHeader,
 				_ => null,
 			};
 

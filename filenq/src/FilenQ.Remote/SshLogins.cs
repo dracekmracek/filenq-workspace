@@ -55,6 +55,40 @@ public static class SshLogins
 	}
 
 	/// <summary>
+	/// The names of the saved hosts that have an endpoint which connects through the login, as its jump host or as the tunnel of a database, in the order they are
+	/// saved. The store refuses to remove a login that something goes through; this tells the person what to change first.
+	/// </summary>
+	/// <param name="saved">The hosts as they are saved.</param>
+	/// <param name="profile">The host that has the login.</param>
+	/// <param name="login">The login.</param>
+	public static ImmutableArray<string> HostsGoingThrough(IReadOnlyList<HostProfile> saved, HostProfile profile, SshEndpoint login)
+	{
+		ArgumentNullException.ThrowIfNull(saved);
+		ArgumentNullException.ThrowIfNull(profile);
+		ArgumentNullException.ThrowIfNull(login);
+
+		EndpointRef reference = new(profile.Id, login.Id);
+		ImmutableArray<string>.Builder names = ImmutableArray.CreateBuilder<string>();
+
+		foreach (HostProfile host in saved)
+		{
+			if (!host.Endpoints.IsDefault && host.Endpoints.Any(endpoint => GoesThrough(endpoint, reference)))
+				names.Add(host.Name);
+		}
+
+		return names.ToImmutable();
+	}
+
+	private static bool GoesThrough(ProfileEndpoint endpoint, EndpointRef reference)
+		=> endpoint switch
+		{
+			SshEndpoint { JumpHost: { } jump } => jump == reference,
+			PostgreSqlEndpoint { Tunnel: { } tunnel } => tunnel == reference,
+			SqlServerEndpoint { Tunnel: { } tunnel } => tunnel == reference,
+			_ => false,
+		};
+
+	/// <summary>
 	/// Why a login cannot be opened as a file location, in the order the connection checks it (<c>RemoteConnector</c>). A host that was edited by
 	/// hand can have a login that signs in with a method this version has no code for; it is listed, kept, and not opened. This looks at the login
 	/// alone: whether the logins of its jump hosts can be opened is found out when it is connected, and told then.

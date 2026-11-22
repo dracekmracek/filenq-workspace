@@ -13,7 +13,8 @@ namespace Files.App.Workspace.Hosts
 {
 	/// <summary>
 	/// The dialog in which an SSH login of a host is added or changed: the account, the way to sign in, whether the password (or the passphrase of the
-	/// key file) is kept in the Windows Credential Manager, the folder to open first and the old algorithms that a server may need.
+	/// key file) is kept in the Windows Credential Manager, the folder to open first, the login to connect through first (a jump host) and the old
+	/// algorithms that a server may need.
 	/// </summary>
 	/// <remarks>
 	/// The dialog only collects entries; what they mean and what is checked is <see cref="SshLoginEditor"/>, which has tests. A secret that was typed is
@@ -41,11 +42,12 @@ namespace Files.App.Workspace.Hosts
 		/// <summary>Shows the dialog and returns whether a login was saved.</summary>
 		/// <param name="profile">The host that the login belongs to.</param>
 		/// <param name="existing">The login to change, or <see langword="null"/> to add one.</param>
+		/// <param name="jumpHosts">The logins that this login may go through, as <see cref="JumpHostChoices.Menu"/> lists them.</param>
 		/// <param name="save">
 		/// Called when the person confirms. It returns <see langword="null"/> when the login was saved, otherwise the text to show; the dialog then
 		/// stays open so that the entries are not lost.
 		/// </param>
-		public static async Task<bool> ShowAsync(HostProfile profile, SshEndpoint? existing, Func<SshLoginInput, Task<string?>> save)
+		public static async Task<bool> ShowAsync(HostProfile profile, SshEndpoint? existing, JumpHostMenu jumpHosts, Func<SshLoginInput, Task<string?>> save)
 		{
 			var start = existing is null ? new SshLoginInput() : SshLoginInput.From(existing);
 
@@ -166,6 +168,30 @@ namespace Files.App.Workspace.Hosts
 				MaxLength = ProfileLimits.MaxPathLength,
 			};
 
+			var jumpHostBox = new ComboBox
+			{
+				Header = HostsText.LoginJumpHostHeader,
+				HorizontalAlignment = HorizontalAlignment.Stretch,
+			};
+
+			foreach (var item in jumpHosts.Items)
+				jumpHostBox.Items.Add(DescribeJumpHost(item));
+
+			jumpHostBox.SelectedIndex = jumpHosts.Selected;
+
+			// With no other login to choose there is nothing to pick: the list says so and stays on "directly".
+			var hasChoice = jumpHosts.Items.Length > 1;
+			jumpHostBox.IsEnabled = hasChoice;
+
+			var jumpHostPanel = new StackPanel { Spacing = 4 };
+			jumpHostPanel.Children.Add(jumpHostBox);
+			jumpHostPanel.Children.Add(new TextBlock
+			{
+				Text = hasChoice ? HostsText.LoginJumpHostNote : HostsText.LoginJumpHostNoChoice,
+				TextWrapping = TextWrapping.Wrap,
+				Opacity = 0.8,
+			});
+
 			var legacyBoxes = new List<(LegacySshAlgorithms Flag, CheckBox Box)>();
 			var legacyPanel = new StackPanel { Spacing = 4 };
 			legacyPanel.Children.Add(new TextBlock
@@ -207,6 +233,7 @@ namespace Files.App.Workspace.Hosts
 			form.Children.Add(passwordPanel);
 			form.Children.Add(keyPanel);
 			form.Children.Add(folderBox);
+			form.Children.Add(jumpHostPanel);
 			form.Children.Add(nameBox);
 			form.Children.Add(legacyExpander);
 
@@ -302,9 +329,20 @@ namespace Files.App.Workspace.Hosts
 					KeyPassphrase = new SecretInput(passphraseMode.SelectedIndex == SecretSave, passphraseBox.Password),
 					LegacyAlgorithms = legacy,
 					DefaultRemoteFolder = folderBox.Text,
+					JumpHost = jumpHostBox.SelectedIndex >= 0 && jumpHostBox.SelectedIndex < jumpHosts.Items.Length
+						? jumpHosts.Items[jumpHostBox.SelectedIndex].Input
+						: SshJumpHostInput.Keep,
 				};
 			}
 		}
+
+		private static string DescribeJumpHost(JumpHostItem item)
+			=> item.Kind switch
+			{
+				JumpHostItemKind.Direct => HostsText.LoginJumpHostDirect,
+				JumpHostItemKind.Kept => string.Format(CultureInfo.CurrentCulture, HostsText.LoginJumpHostKept, item.Label ?? HostsText.LoginJumpHostUnsaved),
+				_ => item.Label ?? string.Empty,
+			};
 
 		private static RadioButtons CreateSecretMode(bool saved)
 		{

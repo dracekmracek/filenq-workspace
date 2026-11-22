@@ -22,6 +22,35 @@ public readonly record struct SecretInput(bool Save, string? Typed = null)
 		=> !Save ? "Ask each time" : string.IsNullOrEmpty(Typed) ? "Keep the saved one" : "Save the typed one";
 }
 
+/// <summary>What the form of an SSH login does with the jump host of the login.</summary>
+public enum SshJumpHostKind
+{
+	/// <summary>Leaves the jump host as it is: none for a new login.</summary>
+	Keep = 0,
+
+	/// <summary>The connection is made directly, without a jump host.</summary>
+	None,
+
+	/// <summary>The connection goes through another SSH login of a saved host.</summary>
+	Login,
+}
+
+/// <summary>Whether, and through which saved SSH login, the connection of a login goes.</summary>
+/// <param name="Kind">What to do.</param>
+/// <param name="Login">The SSH login of a saved host to go through, for <see cref="SshJumpHostKind.Login"/>.</param>
+public readonly record struct SshJumpHostInput(SshJumpHostKind Kind, EndpointRef Login = default)
+{
+	/// <summary>Keeps the jump host that the login has.</summary>
+	public static SshJumpHostInput Keep => default;
+
+	/// <summary>No jump host: the connection is direct.</summary>
+	public static SshJumpHostInput None => new(SshJumpHostKind.None);
+
+	/// <summary>Goes through the SSH login with this reference.</summary>
+	public static SshJumpHostInput Through(EndpointRef login)
+		=> new(SshJumpHostKind.Login, login);
+}
+
 /// <summary>
 /// The entries of the form in which an SSH login of a host is added or changed. Text is as it was typed: the profile store trims it and writes an
 /// address in its canonical form.
@@ -56,6 +85,9 @@ public sealed record SshLoginInput
 	/// <summary>The folder that opening the login shows first. Empty is the folder the server starts in.</summary>
 	public string? DefaultRemoteFolder { get; init; }
 
+	/// <summary>The SSH login that the connection goes through. The default keeps what the login has already (a new login goes straight to its server).</summary>
+	public SshJumpHostInput JumpHost { get; init; }
+
 	/// <summary>The entries that describe a login as it is, for an editor to start from.</summary>
 	public static SshLoginInput From(SshEndpoint login)
 	{
@@ -73,6 +105,12 @@ public sealed record SshLoginInput
 			KeyPassphrase = new(login.KeyPassphrase is not null),
 			LegacyAlgorithms = login.LegacyAlgorithms,
 			DefaultRemoteFolder = login.DefaultRemoteFolder,
+			JumpHost = login.JumpHost switch
+			{
+				null => SshJumpHostInput.None,
+				{ IsEmpty: false } reference => SshJumpHostInput.Through(reference),
+				_ => SshJumpHostInput.Keep,
+			},
 		};
 	}
 }

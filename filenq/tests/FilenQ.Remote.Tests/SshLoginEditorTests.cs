@@ -210,13 +210,92 @@ public sealed class SshLoginEditorTests
 	{
 		Guid hostId = Guid.NewGuid();
 		string pin = "SHA256:" + new string('A', 43);
-		EndpointRef jump = new(Guid.NewGuid(), Guid.NewGuid());
-		SshEndpoint login = Login(hostId, "main") with { HostKeyPin = pin, JumpHost = jump };
+		SshEndpoint login = Login(hostId, "main") with { HostKeyPin = pin };
 
 		SshLoginPlan plan = SshLoginEditor.Plan(Host(hostId, login), login.Id, SshLoginInput.From(login) with { Port = 2200 });
 
 		Assert.AreEqual(pin, plan.Login.HostKeyPin);
-		Assert.AreEqual(jump, plan.Login.JumpHost);
+	}
+
+	// ---- Plan: the jump host ----
+
+	[TestMethod]
+	public void The_form_starts_with_the_jump_host_of_the_login_and_with_none_when_it_has_none()
+	{
+		Guid hostId = Guid.NewGuid();
+		EndpointRef jump = new(Guid.NewGuid(), Guid.NewGuid());
+
+		Assert.AreEqual(SshJumpHostInput.None, SshLoginInput.From(Login(hostId, "direct")).JumpHost);
+		Assert.AreEqual(SshJumpHostInput.Through(jump), SshLoginInput.From(Login(hostId, "through") with { JumpHost = jump }).JumpHost);
+		Assert.AreEqual(SshJumpHostInput.Keep, SshLoginInput.From(Login(hostId, "empty") with { JumpHost = default(EndpointRef) }).JumpHost, "a reference that refers to nothing is not shown as a choice");
+		Assert.AreEqual(SshJumpHostKind.Keep, new SshLoginInput().JumpHost.Kind, "an input that says nothing about it keeps what there is");
+		Assert.AreEqual(SshJumpHostInput.Keep, default(SshJumpHostInput));
+	}
+
+	[TestMethod]
+	public void A_login_goes_through_the_jump_host_that_was_chosen()
+	{
+		Guid hostId = Guid.NewGuid();
+		EndpointRef jump = new(Guid.NewGuid(), Guid.NewGuid());
+		EndpointRef other = new(Guid.NewGuid(), Guid.NewGuid());
+		SshEndpoint direct = Login(hostId, "direct");
+		SshEndpoint through = Login(hostId, "through") with { JumpHost = jump };
+		HostProfile host = Host(hostId, direct, through);
+
+		Assert.AreEqual(jump, SshLoginEditor.Plan(host, direct.Id, SshLoginInput.From(direct) with { JumpHost = SshJumpHostInput.Through(jump) }).Login.JumpHost);
+		Assert.AreEqual(other, SshLoginEditor.Plan(host, through.Id, SshLoginInput.From(through) with { JumpHost = SshJumpHostInput.Through(other) }).Login.JumpHost);
+		Assert.AreEqual(jump, SshLoginEditor.Plan(host, null, new SshLoginInput { Name = "new", UserName = "root", JumpHost = SshJumpHostInput.Through(jump) }).Login.JumpHost);
+		Assert.AreEqual(through, SshLoginEditor.Plan(host, through.Id, SshLoginInput.From(through)).Login, "what the form starts with changes nothing");
+	}
+
+	[TestMethod]
+	public void A_login_that_is_set_to_no_jump_host_connects_directly()
+	{
+		Guid hostId = Guid.NewGuid();
+		SshEndpoint through = Login(hostId, "through") with { JumpHost = new EndpointRef(Guid.NewGuid(), Guid.NewGuid()) };
+
+		SshLoginPlan plan = SshLoginEditor.Plan(Host(hostId, through), through.Id, SshLoginInput.From(through) with { JumpHost = SshJumpHostInput.None });
+
+		Assert.IsNull(plan.Login.JumpHost);
+		Assert.IsNull(SshLoginEditor.Plan(Host(), null, new SshLoginInput { UserName = "root", JumpHost = SshJumpHostInput.None }).Login.JumpHost);
+	}
+
+	[TestMethod]
+	public void A_caller_that_says_nothing_about_the_jump_host_does_not_clear_it_and_a_new_login_has_none()
+	{
+		Guid hostId = Guid.NewGuid();
+		EndpointRef jump = new(Guid.NewGuid(), Guid.NewGuid());
+		SshEndpoint through = Login(hostId, "through") with { JumpHost = jump };
+		HostProfile host = Host(hostId, through);
+		SshLoginInput silent = new() { Name = "through", UserName = "root", Port = 2200 };
+
+		Assert.AreEqual(jump, SshLoginEditor.Plan(host, through.Id, silent).Login.JumpHost);
+		Assert.IsNull(SshLoginEditor.Plan(host, null, silent with { Name = "new" }).Login.JumpHost);
+	}
+
+	[TestMethod]
+	[DataRow(SshJumpHostKind.Login, "Choose a login")]
+	[DataRow((SshJumpHostKind)99, "not one of the known")]
+	public void A_choice_that_names_no_login_and_a_way_that_is_not_known_are_refused_once(SshJumpHostKind kind, string expected)
+	{
+		ProfileValidationException failure = Assert.Throws<ProfileValidationException>(() => SshLoginEditor.Plan(Host(), null, new SshLoginInput { UserName = "root", JumpHost = new SshJumpHostInput(kind) }));
+
+		ProfileProblem problem = Assert.ContainsSingle(failure.Problems);
+		Assert.AreEqual("Endpoints[0].JumpHost", problem.Path);
+		Assert.Contains(expected, problem.Message, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	public void A_jump_host_reference_that_refers_to_nothing_is_not_kept_silently_and_choosing_replaces_it()
+	{
+		Guid hostId = Guid.NewGuid();
+		SshEndpoint broken = Login(hostId, "broken") with { JumpHost = default(EndpointRef) };
+		HostProfile host = Host(hostId, broken);
+
+		ProfileValidationException failure = Assert.Throws<ProfileValidationException>(() => SshLoginEditor.Plan(host, broken.Id, SshLoginInput.From(broken)));
+		Assert.EndsWith(".JumpHost", Assert.ContainsSingle(failure.Problems).Path, StringComparison.Ordinal);
+
+		Assert.IsNull(SshLoginEditor.Plan(host, broken.Id, SshLoginInput.From(broken) with { JumpHost = SshJumpHostInput.None }).Login.JumpHost);
 	}
 
 	[TestMethod]
@@ -543,11 +622,12 @@ public sealed class SshLoginEditorTests
 			UserName = "a/b",
 			Password = new(true),
 			DefaultRemoteFolder = "relative",
+			JumpHost = new SshJumpHostInput(SshJumpHostKind.Login),
 		}));
 
 		string[] paths = [.. failure.Problems.Select(problem => problem.Path).Order(StringComparer.Ordinal)];
 		CollectionAssert.AreEqual(
-			new[] { "Endpoints[1].DefaultRemoteFolder", "Endpoints[1].Name", "Endpoints[1].Password", "Endpoints[1].Port", "Endpoints[1].UserName" },
+			new[] { "Endpoints[1].DefaultRemoteFolder", "Endpoints[1].JumpHost", "Endpoints[1].Name", "Endpoints[1].Password", "Endpoints[1].Port", "Endpoints[1].UserName" },
 			paths);
 	}
 
@@ -692,6 +772,88 @@ public sealed class SshLoginEditorTests
 		HostProfile withoutThird = await SshLoginEditor.RemoveAsync(fx.Store, withoutSecond, third.Login.Id, Token);
 
 		CollectionAssert.AreEqual(new[] { first.Id }, withoutThird.Endpoints.Select(endpoint => endpoint.Id).ToArray());
+	}
+
+	[TestMethod]
+	public async Task A_login_that_goes_through_a_login_of_another_host_is_saved_with_the_reference()
+	{
+		using Fixture fx = new();
+		(HostProfile bastion, SshEndpoint bastionLogin, HostProfile target) = await AddBastionAndTargetAsync(fx);
+		EndpointRef through = new(bastion.Id, bastionLogin.Id);
+
+		SshLoginSaved saved = await SshLoginEditor.SaveAsync(fx.Store, fx.Secrets, target, null, new SshLoginInput { UserName = "root", JumpHost = SshJumpHostInput.Through(through) }, cancellationToken: Token);
+
+		Assert.AreEqual(through, saved.Login.JumpHost);
+		HostProfile stored = (await fx.Store.LoadAsync(Token)).Profiles.Single(profile => profile.Id == target.Id);
+		Assert.AreEqual(through, Assert.IsInstanceOfType<SshEndpoint>(Assert.ContainsSingle(stored.Endpoints)).JumpHost);
+
+		SshLoginSaved direct = await SshLoginEditor.SaveAsync(fx.Store, fx.Secrets, saved.Profile, saved.Login.Id, SshLoginInput.From(saved.Login) with { JumpHost = SshJumpHostInput.None }, cancellationToken: Token);
+
+		Assert.IsNull(direct.Login.JumpHost);
+	}
+
+	[TestMethod]
+	public async Task A_login_that_goes_through_nothing_that_is_saved_is_refused_by_the_store_and_nothing_changes()
+	{
+		using Fixture fx = new();
+		(HostProfile bastion, SshEndpoint bastionLogin, HostProfile target) = await AddBastionAndTargetAsync(fx);
+		byte[] before = await File.ReadAllBytesAsync(fx.ProfilePath, Token);
+
+		foreach (EndpointRef missing in new[]
+		{
+			new EndpointRef(Guid.NewGuid(), Guid.NewGuid()),
+			new EndpointRef(bastion.Id, Guid.NewGuid()),
+		})
+		{
+			ProfileValidationException failure = await Assert.ThrowsAsync<ProfileValidationException>(async () => await SshLoginEditor.SaveAsync(
+				fx.Store,
+				fx.Secrets,
+				target,
+				null,
+				new SshLoginInput { UserName = "root", Password = new(true, Secret), JumpHost = SshJumpHostInput.Through(missing) },
+				cancellationToken: Token));
+
+			Assert.EndsWith(".JumpHost", Assert.ContainsSingle(failure.Problems).Path, StringComparison.Ordinal);
+		}
+
+		CollectionAssert.AreEqual(before, await File.ReadAllBytesAsync(fx.ProfilePath, Token), "the file is as it was");
+		Assert.AreEqual(0, fx.Secrets.Count, "and no secret was left behind");
+		Assert.AreEqual(bastionLogin.Id, Assert.IsInstanceOfType<SshEndpoint>(Assert.ContainsSingle((await fx.Store.LoadAsync(Token)).Profiles.Single(profile => profile.Id == bastion.Id).Endpoints)).Id);
+	}
+
+	[TestMethod]
+	public async Task A_login_that_would_go_through_itself_or_make_a_cycle_is_refused_by_the_store_and_nothing_changes()
+	{
+		using Fixture fx = new();
+		(HostProfile bastion, SshEndpoint bastionLogin, HostProfile target) = await AddBastionAndTargetAsync(fx);
+		byte[] before = await File.ReadAllBytesAsync(fx.ProfilePath, Token);
+
+		ProfileValidationException itself = await Assert.ThrowsAsync<ProfileValidationException>(async () => await SshLoginEditor.SaveAsync(
+			fx.Store,
+			fx.Secrets,
+			bastion,
+			bastionLogin.Id,
+			SshLoginInput.From(bastionLogin) with { JumpHost = SshJumpHostInput.Through(new EndpointRef(bastion.Id, bastionLogin.Id)) },
+			cancellationToken: Token));
+		ProfileProblem own = Assert.ContainsSingle(itself.Problems);
+		Assert.EndsWith(".JumpHost", own.Path, StringComparison.Ordinal);
+		Assert.Contains("its own jump host", own.Message, StringComparison.Ordinal);
+		CollectionAssert.AreEqual(before, await File.ReadAllBytesAsync(fx.ProfilePath, Token), "the file is as it was");
+
+		// The target goes through the bastion; the bastion may not go through the target.
+		SshLoginSaved through = await SshLoginEditor.SaveAsync(fx.Store, fx.Secrets, target, null, new SshLoginInput { UserName = "root", JumpHost = SshJumpHostInput.Through(new EndpointRef(bastion.Id, bastionLogin.Id)) }, cancellationToken: Token);
+		before = await File.ReadAllBytesAsync(fx.ProfilePath, Token);
+
+		ProfileValidationException cycle = await Assert.ThrowsAsync<ProfileValidationException>(async () => await SshLoginEditor.SaveAsync(
+			fx.Store,
+			fx.Secrets,
+			bastion,
+			bastionLogin.Id,
+			SshLoginInput.From(bastionLogin) with { JumpHost = SshJumpHostInput.Through(new EndpointRef(target.Id, through.Login.Id)) },
+			cancellationToken: Token));
+		Assert.IsTrue(cycle.Problems.All(problem => problem.Path.EndsWith(".JumpHost", StringComparison.Ordinal)));
+		Assert.IsTrue(cycle.Problems.Any(problem => problem.Message.Contains("cycle", StringComparison.Ordinal)), "the problem says why");
+		CollectionAssert.AreEqual(before, await File.ReadAllBytesAsync(fx.ProfilePath, Token), "the file is as it was");
 	}
 
 	// ---- Save: a save that fails changes nothing ----
@@ -1068,6 +1230,38 @@ public sealed class SshLoginEditorTests
 		Assert.AreNotEqual(RemoteFailureReason.NotSupported, failure.Reason);
 	}
 
+	[TestMethod]
+	public void The_hosts_that_go_through_a_login_are_those_with_a_jump_host_or_a_database_tunnel_that_names_it()
+	{
+		Guid bastionId = Guid.NewGuid();
+		SshEndpoint bastionLogin = Login(bastionId, "main");
+		SshEndpoint otherLogin = Login(bastionId, "other");
+		HostProfile bastion = Host(bastionId, bastionLogin, otherLogin) with { Name = "Bastion" };
+		EndpointRef through = new(bastion.Id, bastionLogin.Id);
+		EndpointRef another = new(bastion.Id, otherLogin.Id);
+
+		HostProfile viaJump = Host(null, Login(Guid.NewGuid(), "a") with { JumpHost = through }, Login(Guid.NewGuid(), "a-direct")) with { Name = "Via jump host" };
+		HostProfile viaPostgres = Host(null, new PostgreSqlEndpoint { Id = Guid.NewGuid(), Name = "db", Database = "app", Tunnel = through }) with { Name = "Via PostgreSQL" };
+		HostProfile viaSqlServer = Host(null, new SqlServerEndpoint { Id = Guid.NewGuid(), Name = "mssql", Tunnel = through }) with { Name = "Via SQL Server" };
+		HostProfile viaBoth = Host(null, Login(Guid.NewGuid(), "b") with { JumpHost = through }, new SqlServerEndpoint { Id = Guid.NewGuid(), Name = "mssql", Tunnel = through }) with { Name = "Via both" };
+		HostProfile viaOther = Host(null, Login(Guid.NewGuid(), "c") with { JumpHost = another }) with { Name = "Via another login" };
+		HostProfile direct = Host(null, Login(Guid.NewGuid(), "d"), new PostgreSqlEndpoint { Id = Guid.NewGuid(), Name = "db", Database = "app" }) with { Name = "Direct" };
+		HostProfile noEndpoints = Host() with { Name = "No endpoints", Endpoints = default };
+		HostProfile[] saved = [bastion, viaJump, viaOther, viaPostgres, direct, viaSqlServer, noEndpoints, viaBoth];
+
+		CollectionAssert.AreEqual(
+			new[] { "Via jump host", "Via PostgreSQL", "Via SQL Server", "Via both" },
+			SshLogins.HostsGoingThrough(saved, bastion, bastionLogin).ToArray());
+		CollectionAssert.AreEqual(new[] { "Via another login" }, SshLogins.HostsGoingThrough(saved, bastion, otherLogin).ToArray());
+		Assert.IsEmpty(SshLogins.HostsGoingThrough(saved, viaJump, (SshEndpoint)viaJump.Endpoints[0]), "nothing goes through the login of the host that goes through another");
+		Assert.IsEmpty(SshLogins.HostsGoingThrough([], bastion, bastionLogin));
+		Assert.IsEmpty(SshLogins.HostsGoingThrough(saved, direct with { Id = Guid.NewGuid() }, bastionLogin), "a login of another host with the same identity is not the same login");
+
+		Assert.AreEqual("saved", Assert.Throws<ArgumentNullException>(() => SshLogins.HostsGoingThrough(null!, bastion, bastionLogin)).ParamName);
+		Assert.AreEqual("profile", Assert.Throws<ArgumentNullException>(() => SshLogins.HostsGoingThrough(saved, null!, bastionLogin)).ParamName);
+		Assert.AreEqual("login", Assert.Throws<ArgumentNullException>(() => SshLogins.HostsGoingThrough(saved, bastion, null!)).ParamName);
+	}
+
 	// ---- Helpers ----
 
 	private static HostProfile Host(Guid? id = null, params ProfileEndpoint[] endpoints)
@@ -1093,6 +1287,17 @@ public sealed class SshLoginEditorTests
 			Password = savedPassword ? new SecretRef(hostId, id, SecretPurpose.Password) : null,
 			KeyPassphrase = savedPassphrase ? new SecretRef(hostId, id, SecretPurpose.KeyPassphrase) : null,
 		};
+	}
+
+	/// <summary>Two hosts with different names in the store: "Bastion" with one login, and "Target" with none.</summary>
+	private static async Task<(HostProfile Bastion, SshEndpoint BastionLogin, HostProfile Target)> AddBastionAndTargetAsync(Fixture fx)
+	{
+		Guid bastionId = Guid.NewGuid();
+		SshEndpoint bastionLogin = Login(bastionId, "main");
+		HostProfile bastion = await fx.Store.AddAsync(Host(bastionId, bastionLogin) with { Name = "Bastion", Address = "bastion.example" }, CancellationToken.None);
+		HostProfile target = await fx.Store.AddAsync(Host() with { Name = "Target", Address = "target.example" }, CancellationToken.None);
+
+		return (bastion, bastionLogin, target);
 	}
 
 	/// <summary>A profile store over a temporary file and a secret store that remembers what was done to it.</summary>

@@ -221,6 +221,36 @@ HostKeyFile.cs	escaping-default	killed			Encoder = JavaScriptEncoder.UnsafeRelax
 HostKeyFile.cs	not-indented	killed			WriteIndented = true, => WriteIndented = false,
 HostKeyFile.cs	nullable-off	killed			RespectNullableAnnotations = true, => (removed)
 HostKeyFile.cs	strict-members-off	killed			UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, => (removed)
+JumpHostChoices.cs	F1-find-wrong-host	killed			if (host.Id != login.ProfileId) => if (host.Id == login.ProfileId)
+JumpHostChoices.cs	F2-find-missing-login-found	killed			return found is null ? null : new JumpHostChoice(login, LabelOf(host, found)); => return new JumpHostChoice(login, found is null ? host.Name : LabelOf(host, found));
+JumpHostChoices.cs	M1-direct-keeps	killed			new JumpHostItem(JumpHostItemKind.Direct, SshJumpHostInput.None, null) => new JumpHostItem(JumpHostItemKind.Direct, SshJumpHostInput.Keep, null)
+JumpHostChoices.cs	M10-other-choice-selected	killed			selected = items.FindIndex(item => item.Kind == JumpHostItemKind.Login && item.Input.Login == current); => selected = items.FindIndex(item => item.Kind == JumpHostItemKind.Login);
+JumpHostChoices.cs	M2-choice-without-login	killed			SshJumpHostInput.Through(choice.Login), choice.Label => SshJumpHostInput.Through(default), choice.Label
+JumpHostChoices.cs	M3-empty-reference-kept	killed			if (existing?.JumpHost is { IsEmpty: false } current) => if (existing?.JumpHost is { } current)
+JumpHostChoices.cs	M4-current-never-found	killed			selected = items.FindIndex(item => item.Kind == JumpHostItemKind.Login && item.Input.Login == current); => selected = -1;
+JumpHostChoices.cs	M5-kept-without-label	killed			Find(saved, current)?.Label)); => null));
+JumpHostChoices.cs	M6-kept-not-selected	killed			selected = items.Count - 1; => selected = 0;
+JumpHostChoices.cs	M7-self-not-excluded-in-menu	killed			foreach (JumpHostChoice choice in For(saved, profile, existing?.Id)) => foreach (JumpHostChoice choice in For(saved, profile, null))
+JumpHostChoices.cs	M8-kept-is-a-login	killed			items.Add(new JumpHostItem(JumpHostItemKind.Kept, => items.Add(new JumpHostItem(JumpHostItemKind.Login,
+JumpHostChoices.cs	M9-kept-keeps-nothing	killed			new JumpHostItem(JumpHostItemKind.Kept, SshJumpHostInput.Through(current), => new JumpHostItem(JumpHostItemKind.Kept, SshJumpHostInput.Keep,
+JumpHostChoices.cs	U1-self-offered	killed			candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate) => SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate)
+JumpHostChoices.cs	U10-depth-of-dependent-off-by-one	killed			deepest = Math.Max(deepest, chain.IndexOf(own) + 1); => deepest = Math.Max(deepest, chain.IndexOf(own));
+JumpHostChoices.cs	U11-depth-of-dependent-last-wins	killed			deepest = Math.Max(deepest, chain.IndexOf(own) + 1); => deepest = chain.IndexOf(own) + 1;
+JumpHostChoices.cs	U12-no-dependents-looked-at	killed			foreach (EndpointRef start in byReference.Keys) => foreach (EndpointRef start in Array.Empty<EndpointRef>())
+JumpHostChoices.cs	U13-chain-of-six-followed	survived	unreachable	The store neither loads nor saves a set with a chain of more than five jump hosts, so the walk that stops at the sixth link only matters for a chain that cannot exist; the length check of the candidate (U7 to U9) refuses a chain that long all the same.	chain.Count >= ProfileLimits.MaxJumpHostDepth => chain.Count > ProfileLimits.MaxJumpHostDepth
+JumpHostChoices.cs	U14-chain-never-grows	killed			chain.Add(next); => (removed)
+JumpHostChoices.cs	U15-saved-host-used-as-saved	killed			bool replaced = host.Id == profile.Id; => bool replaced = false;
+JumpHostChoices.cs	U16-unsaved-host-not-added	killed			if (!seen) => if (seen)
+JumpHostChoices.cs	U17-label-without-host	killed			=> $"{host.Name}: {SshLogins.Label(host, login)}"; => => SshLogins.Label(host, login);
+JumpHostChoices.cs	U18-first-duplicate-not-kept	killed			_ = byReference.TryAdd(new EndpointRef(host.Id, login.Id), login); => byReference[new EndpointRef(host.Id, login.Id)] = login;
+JumpHostChoices.cs	U2-unopenable-offered	killed			candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate) => candidate == self || !listed.Add(candidate)
+JumpHostChoices.cs	U3-duplicates-offered	killed			candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate) => candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None
+JumpHostChoices.cs	U4-broken-chain-offered	killed			if (Chain(candidate, byReference) is not { } chain) continue; => List<EndpointRef> chain = Chain(candidate, byReference) ?? [];
+JumpHostChoices.cs	U5-cycle-offered	killed			if (self is { } changed && chain.Contains(changed)) => if (self is { } changed && changed.IsEmpty && chain.Contains(changed))
+JumpHostChoices.cs	U6-unopenable-link-offered	killed			if (chain.Any(link => SshLogins.LimitOf(byReference[link]) != SshLoginLimit.None)) => if (chain.Any(link => SshLogins.LimitOf(byReference[link]) != SshLoginLimit.None && link.IsEmpty))
+JumpHostChoices.cs	U7-dependents-ignored	killed			if (deepest + 1 + chain.Count > ProfileLimits.MaxJumpHostDepth) => if (1 + chain.Count > ProfileLimits.MaxJumpHostDepth)
+JumpHostChoices.cs	U8-length-off-by-one-low	killed			if (deepest + 1 + chain.Count > ProfileLimits.MaxJumpHostDepth) => if (deepest + chain.Count > ProfileLimits.MaxJumpHostDepth)
+JumpHostChoices.cs	U9-length-off-by-one-high	killed			if (deepest + 1 + chain.Count > ProfileLimits.MaxJumpHostDepth) => if (deepest + 1 + chain.Count >= ProfileLimits.MaxJumpHostDepth)
 KeyInstallReport.cs	KR01-installed-is-information	killed			SftpKeyInstallOutcome.Installed => (KeyInstallSeverity.Success, => SftpKeyInstallOutcome.Installed => (KeyInstallSeverity.Informational,
 KeyInstallReport.cs	KR02-already-is-success	killed			SftpKeyInstallOutcome.AlreadyInstalled => (KeyInstallSeverity.Informational, => SftpKeyInstallOutcome.AlreadyInstalled => (KeyInstallSeverity.Success,
 KeyInstallReport.cs	KR03-options-is-information	killed			SftpKeyInstallOutcome.AlreadyInstalledWithOptions => (KeyInstallSeverity.Warning, => SftpKeyInstallOutcome.AlreadyInstalledWithOptions => (KeyInstallSeverity.Informational,
@@ -1874,6 +1904,12 @@ SshKeyGenerator.cs	KG28-ecdsa-d-not-zeroed	survived	not-observable	Zeroing of me
 SshKeyGenerator.cs	KG29-fields-not-cleared-ed25519	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(seed); fields.Clear(); => CryptographicOperations.ZeroMemory(seed);
 SshKeyGenerator.cs	KG30-ecdsa-curve-p384-is-p256	killed			ECCurve.NamedCurves.nistP384, "nistp384", 384 => ECCurve.NamedCurves.nistP256, "nistp384", 384
 SshKeyGenerator.cs	KG31-key-type-prefix	killed			"ecdsa-sha2-" + curveName => "ecdsa-sha2_" + curveName
+SshLoginEditor.cs	P1-keep-clears	killed			case SshJumpHostKind.Keep: return existing?.JumpHost; => case SshJumpHostKind.Keep: return null;
+SshLoginEditor.cs	P2-none-keeps	killed			case SshJumpHostKind.None: return null; => case SshJumpHostKind.None: return existing?.JumpHost;
+SshLoginEditor.cs	P3-choice-ignored	killed			if (!input.Login.IsEmpty) return input.Login; => if (input.Login.IsEmpty) return input.Login;
+SshLoginEditor.cs	P4-empty-choice-reported-elsewhere	killed			problems.Add(new($"{path}.JumpHost", "Choose a login to connect through, or none.")); => problems.Add(new($"{path}.Name", "Choose a login to connect through, or none."));
+SshLoginEditor.cs	P5-unknown-way-accepted	killed			problems.Add(new($"{path}.JumpHost", "The way to connect is not one of the known values.")); return null; => return null;
+SshLoginEditor.cs	P6-input-ignored	killed			JumpHost = PlanJumpHost(existing, input.JumpHost, path, problems), => JumpHost = existing?.JumpHost,
 SshLoginEditor.cs	rt-reference-always	killed			KeyPassphrase = passphrase, => KeyPassphrase = passphrase ?? new SecretRef(profile.Id, identity, SecretPurpose.KeyPassphrase),
 SshLoginEditor.cs	rt-saved-passphrase-ignored-on-connect	killed			KeyPassphrase = passphrase, => KeyPassphrase = null,
 SshLoginEditor.cs	rt-secret-in-profile-file	killed			Name = input.Name, Host = input.Host, => Name = input.Name + input.KeyPassphrase.Typed, Host = input.Host,
@@ -1960,6 +1996,11 @@ SshLoginEditor.cs	se-typed-returns-null	killed			writes.Add(new SecretWrite(refe
 SshLoginEditor.cs	se-used-ignored	killed			if (!usedByMethod || !input.Save) => if (!input.Save)
 SshLoginEditor.cs	se-user-unchecked	killed			if (login.UserName is { } user) _ = TryCreate( => if (login.UserName is { } user && user.Length < 0) _ = TryCreate(
 SshLoginEditor.cs	se-write-missing	killed			writes.Add(new SecretWrite(reference, input.Typed)); => (removed)
+SshLoginInput.cs	I1-no-jump-host-is-keep	killed			null => SshJumpHostInput.None, => null => SshJumpHostInput.Keep,
+SshLoginInput.cs	I2-reference-is-keep	killed			{ IsEmpty: false } reference => SshJumpHostInput.Through(reference), => { IsEmpty: false } reference => SshJumpHostInput.Keep,
+SshLoginInput.cs	I3-empty-reference-is-none	killed			_ => SshJumpHostInput.Keep, => _ => SshJumpHostInput.None,
+SshLoginInput.cs	I4-keep-is-none	killed			public static SshJumpHostInput Keep => default; => public static SshJumpHostInput Keep => new(SshJumpHostKind.None);
+SshLoginInput.cs	I5-through-without-login	killed			=> new(SshJumpHostKind.Login, login); => => new(SshJumpHostKind.Login);
 SshLoginInput.cs	in-default-port	killed			public int Port { get; init; } = SshLoginEditor.DefaultPort; => public int Port { get; init; }
 SshLoginInput.cs	in-from-folder	killed			DefaultRemoteFolder = login.DefaultRemoteFolder, => (removed)
 SshLoginInput.cs	in-from-host	killed			Host = login.Host, => (removed)
@@ -1974,6 +2015,12 @@ SshLoginInput.cs	in-from-port	killed			Port = login.Port, => (removed)
 SshLoginInput.cs	in-from-user	killed			UserName = login.UserName, => (removed)
 SshLoginInput.cs	in-secret-ask	killed			=> !Save ? "Ask each time" => => Save ? "Ask each time"
 SshLoginInput.cs	in-secret-keep	killed			? "Keep the saved one" : "Save the typed one" => ? "Save the typed one" : "Keep the saved one"
+SshLogins.cs	H1-any-login-of-the-host	killed			SshEndpoint { JumpHost: { } jump } => jump == reference, => SshEndpoint { JumpHost: { } jump } => jump.ProfileId == reference.ProfileId,
+SshLogins.cs	H2-postgres-tunnel-ignored	killed			PostgreSqlEndpoint { Tunnel: { } tunnel } => tunnel == reference, => PostgreSqlEndpoint { Tunnel: { } tunnel } => false,
+SshLogins.cs	H3-sqlserver-tunnel-ignored	killed			SqlServerEndpoint { Tunnel: { } tunnel } => tunnel == reference, => SqlServerEndpoint { Tunnel: { } tunnel } => false,
+SshLogins.cs	H4-reference-swapped	killed			EndpointRef reference = new(profile.Id, login.Id); => EndpointRef reference = new(login.Id, profile.Id);
+SshLogins.cs	H5-default-endpoints-unchecked	killed			if (!host.Endpoints.IsDefault && host.Endpoints.Any(endpoint => GoesThrough(endpoint, reference))) => if (host.Endpoints.Any(endpoint => GoesThrough(endpoint, reference)))
+SshLogins.cs	H6-all-instead-of-any	killed			host.Endpoints.Any(endpoint => GoesThrough(endpoint, reference)) => host.Endpoints.All(endpoint => GoesThrough(endpoint, reference))
 SshLogins.cs	sl-addr-brackets	killed			host.Contains(':', StringComparison.Ordinal) ? $"[{host}]" : host => host
 SshLogins.cs	sl-addr-host-ignored	killed			string host = login.Host ?? profile.Address; => string host = profile.Address;
 SshLogins.cs	sl-addr-null-login	killed			ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(login); string host => ArgumentNullException.ThrowIfNull(profile); string host

@@ -111,6 +111,7 @@ public static class SshLoginEditor
 			KeyPassphrase = passphrase,
 			LegacyAlgorithms = input.LegacyAlgorithms,
 			DefaultRemoteFolder = input.DefaultRemoteFolder,
+			JumpHost = PlanJumpHost(existing, input.JumpHost, path, problems),
 		};
 
 		HostProfile candidate = ProfileValidator.Normalize(profile with { Endpoints = existing is null ? endpoints.Add(login) : endpoints.SetItem(index, login) });
@@ -248,6 +249,35 @@ public static class SshLoginEditor
 		problems.Add(new(path, $"Type the {name} to keep it, or choose to be asked for it at every connection."));
 
 		return null;
+	}
+
+	/// <summary>
+	/// The jump host that the login keeps. Whether the login it names is saved, is an SSH login and makes no cycle or too long a chain is a rule of the whole
+	/// set of hosts, which the profile store enforces when the host is saved (<see cref="JumpHostChoices"/> lists what passes).
+	/// </summary>
+	private static EndpointRef? PlanJumpHost(SshEndpoint? existing, SshJumpHostInput input, string path, List<ProfileProblem> problems)
+	{
+		switch (input.Kind)
+		{
+			case SshJumpHostKind.Keep:
+				return existing?.JumpHost;
+
+			case SshJumpHostKind.None:
+				return null;
+
+			case SshJumpHostKind.Login:
+				if (!input.Login.IsEmpty)
+					return input.Login;
+
+				problems.Add(new($"{path}.JumpHost", "Choose a login to connect through, or none."));
+
+				return null;
+
+			default:
+				problems.Add(new($"{path}.JumpHost", "The way to connect is not one of the known values."));
+
+				return null;
+		}
 	}
 
 	/// <summary>

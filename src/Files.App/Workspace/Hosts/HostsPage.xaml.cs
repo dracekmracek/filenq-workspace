@@ -381,7 +381,11 @@ namespace Files.App.Workspace.Hosts
 		{
 			SshLoginSaved? saved = null;
 
-			await SshLoginDialog.ShowAsync(profile, existing, async input =>
+			// The tab was closed while the saved hosts were read.
+			if (await ViewModel.LoadJumpHostMenuAsync(profile, existing) is not { } jumpHosts)
+				return null;
+
+			await SshLoginDialog.ShowAsync(profile, existing, jumpHosts, async input =>
 			{
 				var outcome = await ViewModel.SaveLoginAsync(profile, existing?.Id, input);
 				saved = outcome.Saved;
