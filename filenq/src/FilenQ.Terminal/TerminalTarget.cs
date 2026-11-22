@@ -28,6 +28,9 @@ public sealed record TerminalTarget
 
 	internal const int Version = 1;
 
+	/// <summary>How a text that a person could have edited is read: a member that is given twice makes it unreadable, where the default would fail on the first member that is looked up.</summary>
+	internal static readonly JsonDocumentOptions ParseOptions = new() { AllowDuplicateProperties = false };
+
 	/// <summary>The saved host.</summary>
 	public Guid ProfileId { get; }
 
@@ -93,7 +96,7 @@ public sealed record TerminalTarget
 		try
 		{
 			// A text that names a shell of this computer is not a target of a login: the two kinds are told apart by that key.
-			if (JsonNode.Parse(text) is not JsonObject root
+			if (JsonNode.Parse(text, documentOptions: ParseOptions) is not JsonObject root
 				|| root.ContainsKey(LocalTerminalTarget.ShellKey)
 				|| !TryReadInt(root["v"], out int version) || version != Version
 				|| !TryReadGuid(root["profile"], out Guid profile)

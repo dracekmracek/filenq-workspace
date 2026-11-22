@@ -68,7 +68,7 @@ public sealed record LocalTerminalTarget
 
 		try
 		{
-			if (JsonNode.Parse(text) is not JsonObject root
+			if (JsonNode.Parse(text, documentOptions: TerminalTarget.ParseOptions) is not JsonObject root
 				|| root.ContainsKey("profile") || root.ContainsKey("endpoint")
 				|| !TerminalTarget.TryReadInt(root["v"], out int version) || version != TerminalTarget.Version
 				|| root[ShellKey] is not JsonValue shell || !shell.TryGetValue(out string? shellId) || !LocalShell.IsValidId(shellId)

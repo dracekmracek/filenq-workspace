@@ -34,7 +34,7 @@ public sealed class ProfileStore : IDisposable
 	public const string DefaultFileName = "profiles.json";
 
 	private static readonly TimeSpan LockRetryDelay = TimeSpan.FromMilliseconds(20);
-	private static readonly JsonDocumentOptions ParseOptions = new() { MaxDepth = 32 };
+	private static readonly JsonDocumentOptions ParseOptions = new() { MaxDepth = 32, AllowDuplicateProperties = false };
 
 	private readonly string _path;
 	private readonly string _backupPath;

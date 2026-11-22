@@ -77,6 +77,16 @@ public sealed class LocalTerminalTargetTests
 	}
 
 	[TestMethod]
+	[DataRow("""{"v":1,"shell":"pwsh","shell":"cmd"}""")]
+	[DataRow("""{"v":1,"v":1,"shell":"pwsh"}""")]
+	[DataRow("""{"v":1,"shell":"pwsh","title":"a","title":"b"}""")]
+	public void A_member_that_is_given_twice_makes_the_text_refused_where_the_default_reading_would_throw_on_the_first_lookup(string text)
+	{
+		Assert.IsFalse(LocalTerminalTarget.TryParse(text, out LocalTerminalTarget? target));
+		Assert.IsNull(target);
+	}
+
+	[TestMethod]
 	public void What_is_missing_wrong_or_empty_in_a_target_makes_it_refused()
 	{
 		Assert.IsTrue(LocalTerminalTarget.TryParse(Text(), out _), "the text that the other cases change is a target");
