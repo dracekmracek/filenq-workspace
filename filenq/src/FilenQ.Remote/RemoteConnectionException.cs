@@ -50,6 +50,9 @@ public enum RemoteFailureReason
 
 	/// <summary>The server and the client share no algorithm; the server may need an old one that is switched off (see <see cref="SshConnectionOptions.LegacyAlgorithms"/>).</summary>
 	NoCommonAlgorithm,
+
+	/// <summary>The connection and the login worked, and the server did not start a terminal: it allows no pseudo-terminal or no shell for this login.</summary>
+	TerminalRefused,
 }
 
 /// <summary>

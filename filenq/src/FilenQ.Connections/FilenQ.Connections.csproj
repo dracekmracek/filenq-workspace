@@ -19,6 +19,7 @@
 	<ItemGroup>
 		<InternalsVisibleTo Include="FilenQ.Connections.Tests" />
 		<InternalsVisibleTo Include="FilenQ.Sftp" />
+		<InternalsVisibleTo Include="FilenQ.Terminal" />
 	</ItemGroup>
 
 </Project>

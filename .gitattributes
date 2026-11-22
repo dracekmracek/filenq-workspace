@@ -63,3 +63,6 @@
 #*.RTF   diff=astextplain
 
 *.h linguist-language=C++
+
+# FilenQ: third-party files of the terminal page are compared byte for byte with the packages they came from (docs/LICENSING.md, L10): no line-ending conversion.
+src/Files.App/Assets/Terminal/vendor/** -text

@@ -34,6 +34,14 @@ public sealed class SshdFixtureOptions
 	public string? SftpStartDirectory { get; init; }
 
 	/// <summary>
+	/// A script that the server runs, with a pseudo-terminal, for every shell request (<c>PermitTTY yes</c> and <c>ForceCommand /bin/sh script</c>): an absolute path without blanks.
+	/// A terminal test never starts the login shell of the developer, with their startup files and history; the terminal talks to this script, and what it does is the test's
+	/// business. <see langword="null"/> keeps <c>PermitTTY no</c>, a server that has no terminal for anyone. The force command also takes over the SFTP subsystem, so it cannot be
+	/// combined with <see cref="EnableSftp"/>.
+	/// </summary>
+	public string? TerminalScript { get; init; }
+
+	/// <summary>
 	/// A second <c>authorized_keys</c> file that the server reads next to its own: an absolute path without blanks. It is where a test lets a key be installed on the server with the
 	/// library. The server reads the files at every authentication, so a key that gets into this one works from the next connection on, and a file that is not there yet is no error.
 	/// </summary>
@@ -122,6 +130,10 @@ public sealed class SshdFixture : IAsyncDisposable
 		// Both go into a line of sshd_config, where a blank ends the word and a percent sign starts a token.
 		ThrowIfNotUsableInConfig(options.SftpStartDirectory, nameof(options.SftpStartDirectory));
 		ThrowIfNotUsableInConfig(options.ExtraAuthorizedKeysFile, nameof(options.ExtraAuthorizedKeysFile));
+		ThrowIfNotUsableInConfig(options.TerminalScript, nameof(options.TerminalScript));
+
+		if (options is { TerminalScript: not null, EnableSftp: true })
+			throw new ArgumentException("A forced terminal script takes over the SFTP subsystem too; a server serves one or the other.", nameof(options));
 
 		string sshd = ToolLocator.Sshd;
 		string sshKeygen = ToolLocator.SshKeygen;
@@ -394,7 +406,7 @@ public sealed class SshdFixture : IAsyncDisposable
 		config.AppendLine("UsePAM no");
 		config.AppendLine("StrictModes no");
 		config.AppendLine("PermitRootLogin no");
-		config.AppendLine("PermitTTY no");
+		config.AppendLine(options.TerminalScript is null ? "PermitTTY no" : "PermitTTY yes");
 		config.AppendLine("PermitTunnel no");
 		config.AppendLine("X11Forwarding no");
 		config.AppendLine("AllowAgentForwarding no");
@@ -411,6 +423,9 @@ public sealed class SshdFixture : IAsyncDisposable
 
 		if (options.EnableSftp)
 			config.AppendLine(options.SftpStartDirectory is { } start ? $"Subsystem sftp internal-sftp -d {start}" : "Subsystem sftp internal-sftp");
+
+		if (options.TerminalScript is { } script)
+			config.AppendLine($"ForceCommand /bin/sh {script}");
 
 		AppendIfSet(config, "KexAlgorithms", options.KexAlgorithms);
 		AppendIfSet(config, "Ciphers", options.Ciphers);

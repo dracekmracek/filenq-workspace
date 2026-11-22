@@ -1,0 +1,19 @@
+/* Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md. */
+
+html, body {
+	margin: 0;
+	height: 100%;
+	overflow: hidden;
+	background: #0c0c0c;
+}
+
+@media (prefers-color-scheme: light) {
+	html, body {
+		background: #ffffff;
+	}
+}
+
+#terminal {
+	position: absolute;
+	inset: 0;
+}

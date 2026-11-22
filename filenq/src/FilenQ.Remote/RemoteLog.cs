@@ -74,4 +74,7 @@ internal static partial class RemoteLog
 
 	[LoggerMessage(EventId = 321, Level = LogLevel.Warning, Message = "The server refused to let the file be written into either; the edit goes back to replacing the file.")]
 	public static partial void EditWriteInPlaceRefused(ILogger logger);
+
+	[LoggerMessage(EventId = 322, Level = LogLevel.Information, Message = "Connecting to {Endpoint} for a terminal.")]
+	public static partial void ConnectingTerminal(ILogger logger, HostEndpoint endpoint);
 }

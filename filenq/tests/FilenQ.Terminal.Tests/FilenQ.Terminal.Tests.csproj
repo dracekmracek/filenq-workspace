@@ -1,0 +1,15 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.Terminal.Tests</RootNamespace>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\FilenQ.Terminal\FilenQ.Terminal.csproj" />
+		<ProjectReference Include="..\..\src\FilenQ.Terminal.Windows\FilenQ.Terminal.Windows.csproj" />
+		<ProjectReference Include="..\..\src\FilenQ.Connections\FilenQ.Connections.csproj" />
+		<ProjectReference Include="..\FilenQ.TestSupport\FilenQ.TestSupport.csproj" />
+	</ItemGroup>
+
+</Project>

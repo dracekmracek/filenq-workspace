@@ -6,6 +6,7 @@ using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.Profiles.Secrets;
 using FilenQ.Sftp;
+using FilenQ.Terminal;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -18,8 +19,8 @@ namespace FilenQ.Remote;
 public sealed record RemoteSftpConnection(SftpSession Session, string StartPath, bool StartPathFellBack);
 
 /// <summary>
-/// Turns a profile's SSH endpoint, or an address that was typed, into an open SFTP session, and asks the person for what is missing on the way: a user
-/// name, a password, a key's passphrase, and whether to trust a server they have not connected to before. Everything the layers below decide stays
+/// Turns a profile's SSH endpoint, or an address that was typed, into an open SFTP session or a terminal, and asks the person for what is missing on the
+/// way: a user name, a password, a key's passphrase, and whether to trust a server they have not connected to before. Everything the layers below decide stays
 /// decided here: a key that has changed is never put to the person as a question, a pinned fingerprint is never overruled, and nothing is sent to a
 /// server before its key is trusted.
 /// </summary>
@@ -77,7 +78,38 @@ public sealed class RemoteConnector
 
 		Plan plan = CreatePlan(profile, endpoint, withStartFolder: true);
 
-		return await ConnectAsync(plan, options, null, cancellationToken).ConfigureAwait(false);
+		return await ConnectSftpAsync(plan, options, null, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>
+	/// Opens a terminal on an SSH endpoint of a profile: a shell with a pseudo-terminal of the given size, on a connection of its own. The same questions
+	/// are asked and the same rules hold as for <see cref="ConnectSftpAsync(HostProfile, SshEndpoint, SftpOptions?, CancellationToken)"/> (the server's
+	/// key is decided first, nothing is sent before it is trusted, a refused password is asked for again), and what the person typed is not kept for another
+	/// connection. The caller owns the session and disposes it.
+	/// </summary>
+	/// <param name="profile">The profile that the endpoint belongs to.</param>
+	/// <param name="endpoint">The SSH endpoint to open the terminal on.</param>
+	/// <param name="size">The size of the pseudo-terminal when it is opened; the session is resized when its window knows its size.</param>
+	/// <param name="options">The settings of the session; the defaults when null.</param>
+	/// <param name="cancellationToken">Cancels the connection.</param>
+	/// <exception cref="RemoteConnectionException">The connection could not be made, or the server gave no terminal (<see cref="RemoteFailureReason.TerminalRefused"/>).</exception>
+	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled, or the person canceled a question.</exception>
+	public async Task<SshTerminalSession> ConnectTerminalAsync(HostProfile profile, SshEndpoint endpoint, TerminalSize size, SshTerminalOptions? options = null, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(profile);
+		ArgumentNullException.ThrowIfNull(endpoint);
+		cancellationToken.ThrowIfCancellationRequested();
+
+		Plan plan = CreatePlan(profile, endpoint, withStartFolder: false);
+
+		return await ConnectAsync(
+			plan,
+			null,
+			RemoteLog.ConnectingTerminal,
+			(connection, token) => SshTerminalSession.ConnectAsync(connection, size, options, token),
+			null,
+			static (session, _) => Task.FromResult(session),
+			cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -93,7 +125,7 @@ public sealed class RemoteConnector
 
 		Plan plan = CreatePlan(url, withStartFolder: true);
 
-		return await ConnectAsync(plan, options, null, cancellationToken).ConfigureAwait(false);
+		return await ConnectSftpAsync(plan, options, null, cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -110,7 +142,7 @@ public sealed class RemoteConnector
 			? CreatePlan(url, withStartFolder: false)
 			: CreatePlan(target.Profile!, target.ProfileEndpoint!, withStartFolder: false);
 
-		RemoteSftpConnection connection = await ConnectAsync(plan, options, credentials, cancellationToken).ConfigureAwait(false);
+		RemoteSftpConnection connection = await ConnectSftpAsync(plan, options, credentials, cancellationToken).ConfigureAwait(false);
 
 		return connection.Session;
 	}
@@ -251,7 +283,48 @@ public sealed class RemoteConnector
 		return new RemoteConnectionException(reason, message, endpoint, innerException: ex);
 	}
 
-	private async Task<RemoteSftpConnection> ConnectAsync(Plan plan, SftpOptions? sftpOptions, RemoteCredentialCache? credentialCache, CancellationToken cancellationToken)
+	/// <summary>A terminal that could not be opened on a connection that worked: the server gave none, or did not answer, or the connection was lost on the way.</summary>
+	internal static RemoteConnectionException Map(TerminalException ex, HostEndpoint endpoint)
+	{
+		(RemoteFailureReason reason, string message) = ex.Reason switch
+		{
+			TerminalFailureReason.Refused => (RemoteFailureReason.TerminalRefused, $"The server {endpoint} did not start a terminal for this login."),
+			TerminalFailureReason.TimedOut => (RemoteFailureReason.ConnectTimeout, $"Opening a terminal on {endpoint} timed out."),
+			_ => (RemoteFailureReason.ConnectionFailed, $"The connection to {endpoint} was lost while the terminal was opened."),
+		};
+
+		return new RemoteConnectionException(reason, message, endpoint, innerException: ex);
+	}
+
+	private Task<RemoteSftpConnection> ConnectSftpAsync(Plan plan, SftpOptions? sftpOptions, RemoteCredentialCache? credentialCache, CancellationToken cancellationToken)
+		=> ConnectAsync(
+			plan,
+			credentialCache,
+			RemoteLog.Connecting,
+			(connection, token) => SftpSession.ConnectAsync(connection, sftpOptions, token),
+			AfterSessionOpened,
+			(session, token) => ResolveStartAsync(session, plan, token),
+			cancellationToken);
+
+	/// <summary>
+	/// The connection that every kind of session shares: what is checked before anything is sent, the server's identity, the user name, and the loop that
+	/// asks for a password again when the server refuses one. What differs is passed in.
+	/// </summary>
+	/// <param name="plan">What to connect to and how.</param>
+	/// <param name="credentialCache">What the person typed for earlier connections of the same login; <see langword="null"/> for none.</param>
+	/// <param name="logConnecting">Writes the line that says what is being connected.</param>
+	/// <param name="open">Opens the session with the options that carry the answers collected so far.</param>
+	/// <param name="afterOpened">Runs when the session was opened and before the server's acceptance is recorded; a test seam.</param>
+	/// <param name="complete">Finishes what the caller gets once the credentials are accepted. When it throws, the session is disposed.</param>
+	private async Task<TResult> ConnectAsync<TSession, TResult>(
+		Plan plan,
+		RemoteCredentialCache? credentialCache,
+		Action<ILogger, HostEndpoint> logConnecting,
+		Func<SshConnectionOptions, CancellationToken, Task<TSession>> open,
+		Func<TSession, Task>? afterOpened,
+		Func<TSession, CancellationToken, Task<TResult>> complete,
+		CancellationToken cancellationToken)
+		where TSession : class, IAsyncDisposable
 	{
 		HostEndpoint endpoint = plan.Address;
 
@@ -264,7 +337,7 @@ public sealed class RemoteConnector
 		if (plan.JumpHost)
 			throw Failure(RemoteFailureReason.NotSupported, "Connecting through a jump host is not supported by this version.", endpoint);
 
-		RemoteLog.Connecting(_logger, endpoint);
+		logConnecting(_logger, endpoint);
 
 		// The server's identity first: nobody is asked for a user name or a password for a server they have not recognised.
 		await EnsureHostKeyIsDecidedAsync(plan, cancellationToken).ConfigureAwait(false);
@@ -276,23 +349,23 @@ public sealed class RemoteConnector
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 
-			SftpSession? session = null;
+			TSession? session = null;
 
 			try
 			{
-				session = await SftpSession.ConnectAsync(credentials.CreateOptions(), sftpOptions, cancellationToken).ConfigureAwait(false);
+				session = await open(credentials.CreateOptions(), cancellationToken).ConfigureAwait(false);
 
-				if (AfterSessionOpened is { } afterOpened)
+				if (afterOpened is not null)
 					await afterOpened(session).ConfigureAwait(false);
 
 				credentials.Accepted();
 
-				RemoteSftpConnection connection = await ResolveStartAsync(session, plan, cancellationToken).ConfigureAwait(false);
+				TResult result = await complete(session, cancellationToken).ConfigureAwait(false);
 
 				// Ownership passes to the caller.
 				session = null;
 
-				return connection;
+				return result;
 			}
 			catch (SshHostKeyVerificationException ex)
 			{
@@ -315,6 +388,13 @@ public sealed class RemoteConnector
 
 				throw mapped;
 			}
+			catch (TerminalException ex)
+			{
+				RemoteConnectionException mapped = Map(ex, endpoint);
+				RemoteLog.Failed(_logger, endpoint, mapped.Reason);
+
+				throw mapped;
+			}
 			catch (HostKeyStoreException ex)
 			{
 				throw LoggedFailure(RemoteFailureReason.HostKeyStoreUnusable, "The file of trusted host keys cannot be used, so no server can be trusted.", endpoint, ex);
@@ -325,7 +405,7 @@ public sealed class RemoteConnector
 			}
 			finally
 			{
-				// Only a session that was opened and then not handed over is left here (the start folder could not be looked at, or the call was canceled).
+				// Only a session that was opened and then not handed over is left here (it could not be finished, or the call was canceled).
 				if (session is not null)
 					await session.DisposeAsync().ConfigureAwait(false);
 			}

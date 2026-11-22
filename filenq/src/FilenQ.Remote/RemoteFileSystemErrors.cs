@@ -59,6 +59,7 @@ public static class RemoteFileSystemErrors
 			RemoteFailureReason.ConnectTimeout => new TimeoutException(failure.Message, failure),
 			RemoteFailureReason.NotSupported => new NotSupportedException(failure.Message, failure),
 			RemoteFailureReason.NoCommonAlgorithm => new NotSupportedException(failure.Message, failure),
+			RemoteFailureReason.TerminalRefused => new NotSupportedException(failure.Message, failure),
 			RemoteFailureReason.InvalidProfile => new IOException(failure.Message, failure),
 			RemoteFailureReason.HostKeyStoreUnusable => new IOException(failure.Message, failure),
 			RemoteFailureReason.SecretStoreFailed => new IOException(failure.Message, failure),

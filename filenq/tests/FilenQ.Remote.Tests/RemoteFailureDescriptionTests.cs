@@ -317,4 +317,51 @@ public sealed class RemoteFailureDescriptionTests
 		Assert.Contains("look at it before you try again", description.Message, StringComparison.Ordinal, "what the person is left with is the state of the file of keys: they are told to look at it");
 		Assert.Throws<ArgumentNullException>(() => RemoteFailureDescription.DescribeKeyInstall(null!));
 	}
+
+	[TestMethod]
+	public void A_terminal_that_cannot_be_reached_is_told_like_a_folder_that_cannot_be_reached_in_every_case_but_a_declined_key()
+	{
+		foreach (RemoteFailureReason reason in Enum.GetValues<RemoteFailureReason>().Where(static reason => reason is not RemoteFailureReason.HostKeyDeclined))
+		{
+			RemoteConnectionException failure = new(reason, "The details of this failure.", Server);
+
+			Assert.AreEqual(RemoteFailureDescription.Describe(failure), RemoteFailureDescription.DescribeTerminal(failure), reason.ToString());
+		}
+	}
+
+	[TestMethod]
+	public void A_server_that_was_not_trusted_is_asked_about_again_by_connecting_again_and_keeps_what_the_key_says()
+	{
+		RemoteConnectionException failure = new(RemoteFailureReason.HostKeyDeclined, "The key was not trusted.", Server);
+
+		RemoteFailureDescription terminal = RemoteFailureDescription.DescribeTerminal(failure);
+		RemoteFailureDescription folder = RemoteFailureDescription.Describe(failure);
+
+		Assert.AreEqual("The key was not trusted. Connect again to be asked once more.", terminal.Message);
+		Assert.DoesNotContain("folder", terminal.Message, StringComparison.OrdinalIgnoreCase);
+		Assert.AreEqual(folder with { Message = terminal.Message }, terminal, "nothing but the advice differs from the words for a folder");
+	}
+
+	[TestMethod]
+	public void A_failure_that_is_not_the_remote_layers_own_is_not_explained_with_its_own_words_for_a_terminal_either()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.DescribeTerminal(new InvalidOperationException("secret internal state /home/user/.ssh/id_ed25519"));
+
+		Assert.DoesNotContain("secret", description.Message, StringComparison.Ordinal);
+		Assert.DoesNotContain("id_ed25519", description.Message, StringComparison.Ordinal);
+		Assert.AreEqual("The terminal cannot be opened", description.Title);
+		Assert.Throws<ArgumentNullException>(() => RemoteFailureDescription.DescribeTerminal(null!));
+	}
+
+	[TestMethod]
+	public void A_terminal_that_a_server_refused_says_what_the_failure_says_and_what_the_account_may_lack()
+	{
+		RemoteConnectionException failure = new(RemoteFailureReason.TerminalRefused, "The server did not give a terminal.", Server);
+
+		RemoteFailureDescription description = RemoteFailureDescription.DescribeTerminal(failure);
+
+		Assert.AreEqual("The server did not open a terminal", description.Title);
+		StringAssert.StartsWith(description.Message, "The server did not give a terminal.");
+		Assert.Contains("no shell", description.Message, StringComparison.Ordinal);
+	}
 }

@@ -36,6 +36,7 @@ public sealed class RemoteFileSystemErrorsTests
 		[RemoteFailureReason.ConnectionFailed] = typeof(IOException),
 		[RemoteFailureReason.ConnectTimeout] = typeof(TimeoutException),
 		[RemoteFailureReason.NoCommonAlgorithm] = typeof(NotSupportedException),
+		[RemoteFailureReason.TerminalRefused] = typeof(NotSupportedException),
 	};
 
 	[TestMethod]

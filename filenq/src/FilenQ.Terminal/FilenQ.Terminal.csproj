@@ -1,0 +1,32 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Terminal sessions without a window: the byte stream of a pseudo-terminal (an SSH shell, or a shell of this computer behind the
+		IPseudoConsole seam), its size, its end, and the bridge to whatever draws it (docs/DECISIONS/ADR-003-terminal-rendering.md). Plain
+		net10.0 on purpose, like the other FilenQ libraries: it compiles, and its logic is tested against a real sshd and against a fake
+		pseudo-console, on macOS and Linux. Nothing in this project draws, and nothing in it is Windows-only: the Windows API calls of the
+		local terminal are in FilenQ.Terminal.Windows.
+	-->
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.Terminal</RootNamespace>
+		<IsAotCompatible>true</IsAotCompatible>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\FilenQ.Connections\FilenQ.Connections.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="SSH.NET" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="FilenQ.Terminal.Tests" />
+		<!--  The Windows side of the local terminal (FilenQ.Terminal.Windows) implements the seam of the pseudo-console and starts the session on it.  -->
+		<InternalsVisibleTo Include="FilenQ.Terminal.Windows" />
+	</ItemGroup>
+
+</Project>

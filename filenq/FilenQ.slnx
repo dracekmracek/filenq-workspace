@@ -6,6 +6,8 @@
     <Project Path="src/FilenQ.Secrets.Windows/FilenQ.Secrets.Windows.csproj" />
     <Project Path="src/FilenQ.Sftp/FilenQ.Sftp.csproj" />
     <Project Path="src/FilenQ.Sql.PostgreSql/FilenQ.Sql.PostgreSql.csproj" />
+    <Project Path="src/FilenQ.Terminal/FilenQ.Terminal.csproj" />
+    <Project Path="src/FilenQ.Terminal.Windows/FilenQ.Terminal.Windows.csproj" />
   </Folder>
   <Folder Name="/spikes/">
     <Project Path="spikes/FilenQ.Sftp.Throughput/FilenQ.Sftp.Throughput.csproj" />
@@ -18,6 +20,7 @@
     <Project Path="tests/FilenQ.Secrets.Windows.Tests/FilenQ.Secrets.Windows.Tests.csproj" />
     <Project Path="tests/FilenQ.Sftp.Tests/FilenQ.Sftp.Tests.csproj" />
     <Project Path="tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj" />
+    <Project Path="tests/FilenQ.Terminal.Tests/FilenQ.Terminal.Tests.csproj" />
     <Project Path="tests/FilenQ.TestSupport/FilenQ.TestSupport.csproj" />
     <Project Path="tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj" />
   </Folder>

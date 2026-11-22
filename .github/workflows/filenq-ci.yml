@@ -34,12 +34,14 @@ on:
     paths:
       - 'filenq/**'
       - 'scripts/ci/**'
+      - 'src/Files.App/Assets/Terminal/**'
       - 'global.json'
       - '.github/workflows/filenq-ci.yml'
   pull_request:
     paths:
       - 'filenq/**'
       - 'scripts/ci/**'
+      - 'src/Files.App/Assets/Terminal/**'
       - 'global.json'
       - '.github/workflows/filenq-ci.yml'
 
@@ -65,6 +67,7 @@ env:
   FILENQ_SECRETS_TESTS: filenq/tests/FilenQ.Secrets.Windows.Tests/FilenQ.Secrets.Windows.Tests.csproj
   FILENQ_SFTP_TESTS: filenq/tests/FilenQ.Sftp.Tests/FilenQ.Sftp.Tests.csproj
   FILENQ_REMOTE_TESTS: filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj
+  FILENQ_TERMINAL_TESTS: filenq/tests/FilenQ.Terminal.Tests/FilenQ.Terminal.Tests.csproj
   FILENQ_UPSTREAM_TESTS: filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj
 
 jobs:
@@ -157,6 +160,20 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_REMOTE_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Remote.Tests.trx --results-directory "$RESULTS_DIR/remote"
 
+      # The category WindowsOnly (a shell in the real pseudo-console of Windows) cannot run here; the gate below requires that no test is skipped, so it is left out, and the Windows job runs it.
+      - name: Test - FilenQ.Terminal (real sshd - the shell session, size and resize, byte-exact output, flow control, closing, lost connections)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project "$FILENQ_TERMINAL_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Terminal.Tests.trx --results-directory "$RESULTS_DIR/terminal" -- --filter "TestCategory!=WindowsOnly"
+
+      # Needs no build: the page is JavaScript, tested by node against fakes of its environment (no browser, no WebView2, no xterm.js).
+      - name: Test - terminal page (node - bridge duties, page wiring, limits that match the host)
+        if: ${{ !cancelled() }}
+        run: pwsh -NoProfile -File scripts/ci/Invoke-TerminalPageTests.ps1
+
+      - name: Check - the vendored terminal assets are the files that were recorded
+        if: ${{ !cancelled() }}
+        run: pwsh -NoProfile -File scripts/ci/Test-VendoredTerminalAssets.ps1
+
       - name: Gate - every test must have run, none may be skipped
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR" -Title 'FilenQ libraries on Linux' -FailOnNotExecuted
@@ -170,6 +187,11 @@ jobs:
       - name: Gate - every remote layer test must have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/remote" -Title 'FilenQ.Remote on Linux' -FailOnNotExecuted
+
+      # Own directory and own strict gate, for the same reason: a skipped test would hide that the real sshd did not run.
+      - name: Gate - every terminal session test must have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/terminal" -Title 'FilenQ.Terminal on Linux' -FailOnNotExecuted
 
       - name: Gate - the profile store tests must all have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -200,6 +222,7 @@ jobs:
             echo 'Real OpenSSH sshd and PostgreSQL from the Ubuntu packages, unprivileged on loopback, synthetic keys and certificates.'
             echo 'This does **not** prove behavior on Windows (SChannel, CNG), other PostgreSQL major versions, connection poolers,'
             echo 'SSH servers other than OpenSSH, or real networks, and it does not replace testing on an interactive Windows desktop.'
+            echo 'The terminal page tests run the page script against fakes of its environment; xterm.js and WebView2 are not run by any CI job.'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test reports and the NativeAOT publish log
@@ -252,6 +275,23 @@ jobs:
       - name: Test - FilenQ.Remote (server-free tests; tests that need sshd are not executed on Windows yet)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_REMOTE_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Remote.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'remote')
+
+      - name: Test - FilenQ.Terminal (server-free tests; tests that need sshd are not executed on Windows yet)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project $env:FILENQ_TERMINAL_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Terminal.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'terminal') -- --filter "TestCategory!=WindowsOnly"
+
+      # Own directory and own strict gate: a shell that cannot be started would report itself as inconclusive, which must not look like a pass.
+      - name: Test - FilenQ.Terminal (the real pseudo-console - shells started, typed into, resized and closed)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project $env:FILENQ_TERMINAL_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Terminal.ConPty.trx --results-directory (Join-Path $env:RESULTS_DIR 'terminal-conpty') -- --filter "TestCategory=WindowsOnly"
+
+      - name: Test - terminal page (node - the same tests as on Linux, on Windows' line endings and file system)
+        if: ${{ !cancelled() }}
+        run: ./scripts/ci/Invoke-TerminalPageTests.ps1
+
+      - name: Check - the vendored terminal assets are the files that were recorded (a checkout must not have changed their line endings)
+        if: ${{ !cancelled() }}
+        run: ./scripts/ci/Test-VendoredTerminalAssets.ps1
 
       - name: Test - FilenQ.UpstreamCharacterization (fake FTP servers; shows what the FTP library does with SChannel)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -310,6 +350,17 @@ jobs:
         run: |
           $explanation = 'Every remote layer test that needs a server (host-key questions, secrets, the session registry, listing, naming, connection loss) is not executed here: the sshd fixture has not been ported to Windows. What runs is the logic that needs no server (addresses, the choice of a saved host, error translation, failure memory, credential rules). It does not show the behavior of the layer against any server on Windows.'
           ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'remote') -Title 'FilenQ.Remote on Windows' -NotExecutedExplanation $explanation
+
+      - name: Gate - the terminal session tests that ran must pass, and what was not executed is stated
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          $explanation = 'Every terminal session test that needs a server (size and resize, byte-exact output, flow control, closing, lost connections, refused terminals, host keys) is not executed here: the sshd fixture has not been ported to Windows. What runs is the logic that needs no server (sizes, options, the bounded output queue, titles, error mapping). It does not show the behavior of a terminal against any server on Windows, and there is no Windows terminal code (ConPTY, the page, the tab) to test yet.'
+          ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'terminal') -Title 'FilenQ.Terminal on Windows' -NotExecutedExplanation $explanation
+
+      # Strict: here the shells must really start. A skipped test would look like a pass.
+      - name: Gate - every pseudo-console test must have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'terminal-conpty') -Title 'FilenQ.Terminal pseudo-console on Windows' -FailOnNotExecuted
 
       - name: Gate - the upstream tripwires must all have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

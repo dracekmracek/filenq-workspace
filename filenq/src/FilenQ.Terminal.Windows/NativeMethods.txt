@@ -1,0 +1,32 @@
+// The Windows API that the local terminal calls. CsWin32 generates the declarations at build time; nothing is declared by hand.
+// A constant is listed by the name of its enum (PROCESS_CREATION_FLAGS, JOB_OBJECT_LIMIT, ...), or the generator warns (PInvoke004).
+
+// The pseudo-console (Windows 10 version 1809 and later) and the pipes that feed it.
+CreatePseudoConsole
+ResizePseudoConsole
+ClosePseudoConsole
+CreatePipe
+
+// The program that runs in it, and the list of attributes that attaches it to the console.
+CreateProcess
+STARTUPINFOEXW
+PROCESS_INFORMATION
+PROCESS_CREATION_FLAGS
+PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE
+InitializeProcThreadAttributeList
+UpdateProcThreadAttribute
+DeleteProcThreadAttributeList
+ResumeThread
+
+// A job that ends the program and everything it started, however the terminal is closed.
+CreateJobObject
+SetInformationJobObject
+AssignProcessToJobObject
+TerminateJobObject
+JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+JOBOBJECTINFOCLASS
+JOB_OBJECT_LIMIT
+
+// The end of the program.
+GetExitCodeProcess
+TerminateProcess

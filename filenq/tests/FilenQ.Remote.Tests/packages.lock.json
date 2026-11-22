@@ -109,10 +109,19 @@
           "FilenQ.Connections": "[1.0.0, )",
           "FilenQ.Profiles": "[1.0.0, )",
           "FilenQ.Sftp": "[1.0.0, )",
+          "FilenQ.Terminal": "[1.0.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )"
         }
       },
       "filenq.sftp": {
+        "type": "Project",
+        "dependencies": {
+          "FilenQ.Connections": "[1.0.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )",
+          "SSH.NET": "[2026.0.0, )"
+        }
+      },
+      "filenq.terminal": {
         "type": "Project",
         "dependencies": {
           "FilenQ.Connections": "[1.0.0, )",

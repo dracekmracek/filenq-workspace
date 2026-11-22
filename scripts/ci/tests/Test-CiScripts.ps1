@@ -1125,6 +1125,140 @@ Join-String -InputObject 'x'
         Assert-True (([System.IO.File]::ReadAllText((Join-Path $elsewhere 'canary.txt')) -ceq 'alive')) 'what the link points to is untouched'
     }
 
+    Test-Case 'vendored terminal assets: the folder matches its record, and every kind of difference is reported' {
+        $script = Join-Path $CiDirectory 'Test-VendoredTerminalAssets.ps1'
+        $realFolder = Join-PathParts -Base $RepoRoot -Part @('src', 'Files.App', 'Assets', 'Terminal', 'vendor')
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @()
+        Assert-True ($result.ExitCode -eq 0 -and $result.Output -match '9 file\(s\) of 4 package\(s\) match the record \(offline against the record only\)') 'the vendored folder of this repository matches its record'
+
+        $copyCounter = 0
+        $newCopy = {
+            $script:copyCounter = $copyCounter + 1
+            $folder = Join-Path $tempRoot ('vendor-copy-' + $script:copyCounter)
+            New-Item -ItemType Directory -Force -Path $folder | Out-Null
+            Get-ChildItem -LiteralPath $realFolder -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $folder }
+            $folder
+        }
+        $readRecord = { param($folder) [System.IO.File]::ReadAllText((Join-Path $folder 'vendored-files.json')) | ConvertFrom-Json }
+        $writeRecord = { param($folder, $record) [System.IO.File]::WriteAllText((Join-Path $folder 'vendored-files.json'), ($record | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false))) }
+
+        $folder = & $newCopy
+        $bytes = [System.IO.File]::ReadAllBytes((Join-Path $folder 'xterm.js'))
+        $bytes[100] = $bytes[100] -bxor 1
+        [System.IO.File]::WriteAllBytes((Join-Path $folder 'xterm.js'), $bytes)
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Folder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match "'xterm.js' has SHA-256" -and $result.Output -notmatch 'bytes, the record says') 'one flipped bit is a hash problem and only that'
+
+        $folder = & $newCopy
+        [System.IO.File]::AppendAllText((Join-Path $folder 'xterm.css'), '/* x */')
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Folder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match "'xterm.css' has \d+ bytes, the record says 7112" -and $result.Output -match "'xterm.css' has SHA-256") 'a longer file is a size problem and a hash problem'
+
+        $folder = & $newCopy
+        Remove-Item -LiteralPath (Join-Path $folder 'addon-fit.js')
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Folder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match "records 'addon-fit.js', which does not exist") 'a missing file is reported'
+
+        $folder = & $newCopy
+        [System.IO.File]::WriteAllText((Join-Path $folder 'unreviewed.js'), 'alert(1)')
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Folder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match "'unreviewed.js' is in the folder and not in the record") 'a file that nobody recorded is reported'
+
+        $folder = & $newCopy
+        New-Item -ItemType Directory -Path (Join-Path $folder 'nested') | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $folder 'nested/hidden.js'), 'alert(1)')
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Folder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match "'nested/hidden.js' is in the folder and not in the record") 'a file in a sub-folder is found too'
+
+        $folder = & $newCopy
+        $record = & $readRecord $folder
+        $license = $record.packages[0].files | Where-Object { $_.file -eq 'LICENSE-xterm.txt' }
+        [System.IO.File]::WriteAllText((Join-Path $folder 'LICENSE-xterm.txt'), 'All rights reserved.')
+        $license.sha256 = Get-FileSha256Hex -Path (Join-Path $folder 'LICENSE-xterm.txt')
+        $license.bytes = (Get-Item -LiteralPath (Join-Path $folder 'LICENSE-xterm.txt')).Length
+        & $writeRecord $folder $record
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Folder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match "'LICENSE-xterm.txt' does not look like the text of a license") 'a license file that grants nothing is reported even when it matches the record'
+
+        $folder = & $newCopy
+        $record = & $readRecord $folder
+        $record.packages[1].files = @($record.packages[1].files | Where-Object { $_.file -notlike 'LICENSE*' })
+        & $writeRecord $folder $record
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Folder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'has no license file in the record') 'a package without a license is reported'
+
+        $folder = & $newCopy
+        $record = & $readRecord $folder
+        $record.packages[0].integrity = 'sha1-abcdef'
+        & $writeRecord $folder $record
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Folder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'records an integrity string that is not sha512') 'a weak or missing integrity string is reported'
+
+        $folder = & $newCopy
+        $record = & $readRecord $folder
+        $record.packages[0].files[0].file = '../xterm.js'
+        & $writeRecord $folder $record
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Folder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'records a file name that is a path') 'a recorded file name that climbs out of the folder is refused, not followed'
+
+        $folder = & $newCopy
+        Remove-Item -LiteralPath (Join-Path $folder 'vendored-files.json')
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Folder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'does not exist, so nothing can be checked') 'no record is a failure, not a pass'
+
+        $folder = & $newCopy
+        $record = & $readRecord $folder
+        $record.packages = @()
+        & $writeRecord $folder $record
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-Folder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'The record lists no package') 'a record without packages is a failure, not a pass'
+    }
+
+    Test-Case 'terminal page tests gate: passes only when enough tests ran and none failed, was skipped or is marked todo' {
+        $node = Get-Command -Name 'node' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -eq $node) { Write-Host '    (node is not installed; skipped)'; return }
+
+        $script = Join-Path $CiDirectory 'Invoke-TerminalPageTests.ps1'
+        $newFolder = {
+            param([string]$Name, [string]$Source)
+            $folder = Join-Path $tempRoot ('page-' + $Name)
+            New-Item -ItemType Directory -Force -Path $folder | Out-Null
+            if ($Source) { [System.IO.File]::WriteAllText((Join-Path $folder 'sample.test.cjs'), $Source) }
+            $folder
+        }
+        $header = "const test = require('node:test');`nconst assert = require('node:assert/strict');`n"
+
+        $folder = & $newFolder 'good' ($header + "test('a', () => { assert.equal(1, 1); });`ntest('b', () => { assert.equal(2, 2); });`ntest('c', () => { assert.equal(3, 3); });`n")
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-TestFolder', $folder, '-MinimumTests', '3')
+        Assert-True ($result.ExitCode -eq 0 -and $result.Output -match '3 test\(s\) in 1 file\(s\): 3 passed, 0 failed, 0 skipped, 0 todo') 'three passing tests with a minimum of three pass'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-TestFolder', $folder, '-MinimumTests', '4')
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'Only 3 test\(s\) ran; at least 4 are expected') 'fewer tests than the minimum fail'
+
+        $folder = & $newFolder 'failing' ($header + "test('a', () => { assert.equal(1, 1); });`ntest('b', () => { assert.equal(1, 2); });`n")
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-TestFolder', $folder, '-MinimumTests', '1')
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match '1 test\(s\) failed') 'a failing test fails the gate'
+
+        $folder = & $newFolder 'skipped' ($header + "test('a', () => { assert.equal(1, 1); });`ntest('b', { skip: true }, () => { });`n")
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-TestFolder', $folder, '-MinimumTests', '1')
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'were skipped') 'a skipped test fails the gate'
+
+        $folder = & $newFolder 'todo' ($header + "test('a', () => { assert.equal(1, 1); });`ntest('b', { todo: true }, () => { });`n")
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-TestFolder', $folder, '-MinimumTests', '1')
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'marked todo') 'a todo test fails the gate'
+
+        $folder = & $newFolder 'broken' ("this is not javascript`n")
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-TestFolder', $folder, '-MinimumTests', '1')
+        Assert-True ($result.ExitCode -ne 0) 'a file that does not load fails the gate'
+
+        $folder = & $newFolder 'empty' $null
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @('-TestFolder', $folder)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'There is no \*.test.cjs file') 'a folder without test files fails the gate'
+
+        $result = Invoke-ScriptProcess -ScriptPath $script -Arguments @()
+        Assert-True ($result.ExitCode -eq 0 -and $result.Output -match 'passed, 0 failed, 0 skipped, 0 todo') 'the real page tests of this repository pass'
+    }
+
     Test-Case 'Windows-only scripts refuse to run elsewhere (and say why)' {
         if ($env:OS -eq 'Windows_NT') { Write-Host '    (running on Windows; skipped)'; return }
         $result = Invoke-ScriptProcess -ScriptPath (Join-Path $CiDirectory 'New-EphemeralSigningCert.ps1') -Arguments @('-PfxPath', (Join-Path $tempRoot 'x.pfx'), '-CerPath', (Join-Path $tempRoot 'x.cer'))

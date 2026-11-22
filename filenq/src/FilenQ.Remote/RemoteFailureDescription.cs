@@ -78,6 +78,22 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		};
 	}
 
+	/// <summary>
+	/// Describes why a terminal could not be opened. The words are those of a terminal; the connection failures are the same as for a folder, except that a server
+	/// that was not trusted is asked about again by connecting again, not by opening a folder.
+	/// </summary>
+	public static RemoteFailureDescription DescribeTerminal(Exception failure)
+	{
+		ArgumentNullException.ThrowIfNull(failure);
+
+		return failure switch
+		{
+			RemoteConnectionException { Reason: RemoteFailureReason.HostKeyDeclined } declined => FromConnection(declined) with { Message = declined.Message + " Connect again to be asked once more." },
+			RemoteConnectionException connection => FromConnection(connection),
+			_ => new RemoteFailureDescription("The terminal cannot be opened", "Something went wrong while the terminal was opened. Try again; if it happens again, the log tells what it was."),
+		};
+	}
+
 	private static RemoteFailureDescription FromConnection(RemoteConnectionException failure)
 	{
 		string title = failure.Reason switch
@@ -93,6 +109,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteFailureReason.KeyLoadFailed => "The private key could not be used",
 			RemoteFailureReason.ConnectTimeout => "The server did not answer in time",
 			RemoteFailureReason.NoCommonAlgorithm => "No common encryption method",
+			RemoteFailureReason.TerminalRefused => "The server did not open a terminal",
 			_ => "The server cannot be reached",
 		};
 
@@ -101,6 +118,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteFailureReason.HostKeyDeclined => failure.Message + " Open the folder again to be asked once more.",
 			RemoteFailureReason.HostKeyChanged => failure.Message + " This can be a server that was rebuilt, or somebody between you and the server. Ask the administrator for the new fingerprint before you trust it.",
 			RemoteFailureReason.NoCommonAlgorithm => failure.Message + " The server may need an old algorithm that is switched off because it is weak.",
+			RemoteFailureReason.TerminalRefused => failure.Message + " The login worked, so the server may allow files but no terminal for this user, or have no shell for it.",
 			_ => failure.Message,
 		};
 

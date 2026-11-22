@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<!-- No network, no frames, no objects, and scripts only from this folder: the page shows what servers print, and is treated as hostile (ADR-003). Styles may be inline because xterm.js writes some. -->
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+	<meta name="color-scheme" content="light dark">
+	<title>Terminal</title>
+	<link rel="stylesheet" href="vendor/xterm.css">
+	<link rel="stylesheet" href="terminal.css">
+</head>
+<body>
+	<div id="terminal"></div>
+	<script src="vendor/xterm.js"></script>
+	<script src="vendor/addon-fit.js"></script>
+	<script src="vendor/addon-unicode11.js"></script>
+	<script src="vendor/addon-web-links.js"></script>
+	<script src="bridge-core.js"></script>
+	<script src="terminal.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		The Windows side of the terminal of this computer: a shell in a pseudo-console (ConPTY), started through the Windows API that CsWin32
+		generates (docs/DECISIONS/ADR-003-terminal-rendering.md, item 7). The logic that does not depend on Windows is in FilenQ.Terminal
+		(ConPtySession) and is tested there with a fake console; this project is the part that is only Windows.
+
+		The target framework is plain net10.0 on purpose, like FilenQ.Secrets.Windows: the project compiles on macOS and Linux, which is the only
+		compile check the developer machine has. What runs the Windows API is marked with SupportedOSPlatform, and what is public checks the
+		platform. It has been built, and not yet run: the tests that start a real shell run on Windows (the Windows job of the CI workflow, or a
+		developer on a Windows PC).
+	-->
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.Terminal.Windows</RootNamespace>
+		<IsAotCompatible>true</IsAotCompatible>
+		<!--  The calls take pointers and structures that hold pointers.  -->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\FilenQ.Terminal\FilenQ.Terminal.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+		<!--  Generates the declarations that NativeMethods.txt lists. Build time only: PrivateAssets keeps it out of everything that references this project.  -->
+		<PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
+	</ItemGroup>
+
+</Project>
