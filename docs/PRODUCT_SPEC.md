@@ -44,7 +44,7 @@ open a database that is reachable only through an SSH tunnel; keep several RDP s
 
 | Request in the kickoff message | Where it is planned | Note |
 | :--- | :--- | :--- |
-| a better file manager for Windows, "like WinSCP, DBeaver, PuTTY, Pageant, Windows Remote Desktop all in one" | M2 to M6 | Pageant-style key agent: the exact meaning needs the owner's decision (use the Windows OpenSSH agent, or an own agent) |
+| a better file manager for Windows, "like WinSCP, DBeaver, PuTTY, Pageant, Windows Remote Desktop all in one" | M2 to M6 | Pageant-style key agent: **a client for agents that speak the OpenSSH agent protocol exists** (the Windows OpenSSH agent, `ssh-agent`, password managers that offer the same; macOS-tested, UNTESTED on Windows); Pageant's own transport and an own agent that holds keys for other programs need the owner's decision |
 | drag and drop, including to and from remote folders | M2 | real transfer queue with progress and conflict handling; the explorer's existing drag and drop is the base |
 | a file on an FTP/SFTP server opens natively, can be modified in the app, and is saved back | M2 | remote edit: download to a safe temporary location, detect a change on the server before upload, never overwrite silently (master prompt, F2) |
 | SSH key generator in the details panel | M2 | the details panel is a real extension point (`docs/ARCHITECTURE.md`, 1.5); algorithm defaults and file permissions of the result need a security review |
@@ -74,7 +74,7 @@ open a database that is reachable only through an SSH tunnel; keep several RDP s
 
 1. The license for FilenQ-authored files, and the final product name (`docs/LICENSING.md`).
 2. How filenq.app's permission editing and details panel behave, so that the Windows version can match or improve on them.
-3. What "Pageant" should mean here: a client for the Windows OpenSSH agent, or an own key agent.
+3. What "Pageant" should mean here beyond what exists (a client for agents that speak the OpenSSH agent protocol, such as the Windows OpenSSH agent): support for Pageant's own transport, or an own key agent of FilenQ that holds keys for other programs.
 4. Whether Windows 10 must be supported (upstream declares a minimum of 10.0.19041.0, which has not been tested) or only Windows 11.
 5. How the application is to be distributed (signed MSIX through an own channel, the Microsoft Store, or portable), because it decides the signing and update work in M8.
 6. Whether a windowed fallback for RDP (separate windows placed beside the tiles) is acceptable if embedding fails (`docs/rdp-embedding-feasibility.md`, approach D).
