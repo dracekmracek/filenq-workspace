@@ -56,6 +56,8 @@ public static class RemoteFileSystemErrors
 			RemoteFailureReason.HostKeyPinMismatch => new UnauthorizedAccessException(failure.Message, failure),
 			RemoteFailureReason.AuthenticationFailed => new UnauthorizedAccessException(failure.Message, failure),
 			RemoteFailureReason.KeyLoadFailed => new UnauthorizedAccessException(failure.Message, failure),
+			RemoteFailureReason.AgentUnavailable => new UnauthorizedAccessException(failure.Message, failure),
+			RemoteFailureReason.TooManyAttempts => new UnauthorizedAccessException(failure.Message, failure),
 			RemoteFailureReason.ConnectTimeout => new TimeoutException(failure.Message, failure),
 			RemoteFailureReason.NotSupported => new NotSupportedException(failure.Message, failure),
 			RemoteFailureReason.NoCommonAlgorithm => new NotSupportedException(failure.Message, failure),

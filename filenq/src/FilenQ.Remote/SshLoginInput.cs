@@ -76,6 +76,10 @@ public sealed record SshLoginInput
 
 	public SecretInput Password { get; init; }
 
+	/// <summary>
+	/// The private key file of a key login. For an agent login the file that names the one key of the agent to use (a public key file, or a private key file that has one next to it); empty offers every
+	/// key of the agent. A login that signs in in another way keeps no file.
+	/// </summary>
 	public string? PrivateKeyPath { get; init; }
 
 	public SecretInput KeyPassphrase { get; init; }

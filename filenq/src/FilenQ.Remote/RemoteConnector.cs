@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.Connections.Agent;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Connections.Ssh;
 using FilenQ.Profiles;
@@ -49,6 +50,7 @@ public sealed class RemoteConnector
 	private readonly ILogger _logger;
 	private readonly TimeProvider _time;
 	private readonly Func<CancellationToken, ValueTask<IReadOnlyList<HostProfile>>>? _profiles;
+	private readonly ISshAgentTransport? _agent;
 
 	/// <param name="hostKeys">The keys the person trusts. A key becomes trusted only through <see cref="IRemoteInteraction.ConfirmHostKeyAsync"/>.</param>
 	/// <param name="secrets">Where the secrets that profiles refer to are kept.</param>
@@ -59,13 +61,18 @@ public sealed class RemoteConnector
 	/// The saved hosts as they are now, asked for when a login goes through a jump host: a jump host is another saved login, in this host or in another one, and is found by
 	/// the reference that the login keeps. Without it a login that goes through a jump host cannot be connected (<see cref="RemoteFailureReason.InvalidProfile"/>).
 	/// </param>
+	/// <param name="agent">
+	/// How the SSH agent of a login that signs in with one is reached. Without it the agent of the session is used, found when a connection needs it (<see cref="SshAgentLocator.Locate"/>:
+	/// the socket that <c>SSH_AUTH_SOCK</c> names, on Windows the pipe of the OpenSSH agent); a test gives the agent that it started, so that the agent of the person who runs it is never touched.
+	/// </param>
 	public RemoteConnector(
 		IHostKeyStore hostKeys,
 		ISecretStore secrets,
 		IRemoteInteraction interaction,
 		ILogger? logger = null,
 		TimeProvider? timeProvider = null,
-		Func<CancellationToken, ValueTask<IReadOnlyList<HostProfile>>>? profiles = null)
+		Func<CancellationToken, ValueTask<IReadOnlyList<HostProfile>>>? profiles = null,
+		ISshAgentTransport? agent = null)
 	{
 		ArgumentNullException.ThrowIfNull(hostKeys);
 		ArgumentNullException.ThrowIfNull(secrets);
@@ -77,6 +84,7 @@ public sealed class RemoteConnector
 		_logger = logger ?? NullLogger.Instance;
 		_time = timeProvider ?? TimeProvider.System;
 		_profiles = profiles;
+		_agent = agent;
 	}
 
 	/// <summary>Opens an SFTP session to an SSH endpoint of a profile.</summary>
@@ -377,6 +385,10 @@ public sealed class RemoteConnector
 			SshConnectionFailureReason.ConnectTimeout => (RemoteFailureReason.ConnectTimeout, $"Connecting to {endpoint} timed out."),
 			SshConnectionFailureReason.NoCommonAlgorithm => (RemoteFailureReason.NoCommonAlgorithm, $"{endpoint} and this client share no algorithm."),
 			SshConnectionFailureReason.ForwardFailed => (RemoteFailureReason.JumpHostFailed, ex.Message),
+
+			// The words of these two are the library's: they name the agent, the file that names the key, or the server, and never an address of an agent, a signature or a key.
+			SshConnectionFailureReason.AgentUnavailable => (RemoteFailureReason.AgentUnavailable, ex.Message),
+			SshConnectionFailureReason.TooManyAttempts => (RemoteFailureReason.TooManyAttempts, ex.Message),
 			_ => (RemoteFailureReason.ConnectionFailed, $"Could not connect to {endpoint}."),
 		};
 
@@ -430,6 +442,10 @@ public sealed class RemoteConnector
 		for (Plan? step = plan; step is not null; step = step.Via)
 			RefuseWhatIsNotSupported(step);
 
+		// The agent of a login is local: whether it can be used does not depend on any server, so it is found out before a server is asked about or contacted.
+		for (Plan? step = plan; step is not null; step = step.Via)
+			await CheckAgentAsync(step, cancellationToken).ConfigureAwait(false);
+
 		SshJumpRoute? route = await OpenJumpRouteAsync(plan.Via, credentialCache, cancellationToken).ConfigureAwait(false);
 
 		try
@@ -446,11 +462,34 @@ public sealed class RemoteConnector
 
 	private static void RefuseWhatIsNotSupported(Plan plan)
 	{
-		if (plan.Authentication is SshAuthMethod.Agent)
-			throw Failure(RemoteFailureReason.NotSupported, "Logging in with an SSH agent is not supported by this version.", plan.Address);
-
 		if (plan.Authentication is SshAuthMethod.KeyboardInteractive)
 			throw Failure(RemoteFailureReason.NotSupported, "Keyboard-interactive login is not supported by this version.", plan.Address);
+	}
+
+	/// <summary>The agent of a login, and the key that the login names in it, if any. The agent asks the person for whatever it wants to know itself; nothing is asked here, and nothing secret is held.</summary>
+	private AgentAuthentication CreateAgentAuthentication(Plan plan)
+		=> new(
+			_agent,
+			logger: _logger,
+			keyFile: string.IsNullOrWhiteSpace(plan.PrivateKeyPath) ? null : ExpandKeyPath(plan.PrivateKeyPath, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+
+	/// <exception cref="RemoteConnectionException">The login signs in with an agent that cannot be used (<see cref="RemoteFailureReason.AgentUnavailable"/>).</exception>
+	private async Task CheckAgentAsync(Plan plan, CancellationToken cancellationToken)
+	{
+		if (plan.Authentication is not SshAuthMethod.Agent)
+			return;
+
+		try
+		{
+			await CreateAgentAuthentication(plan).CheckAsync(cancellationToken).ConfigureAwait(false);
+		}
+		catch (SshConnectionFailedException ex)
+		{
+			RemoteConnectionException mapped = Map(ex, plan.Address);
+			RemoteLog.Failed(_logger, mapped.Endpoint ?? plan.Address, mapped.Reason);
+
+			throw mapped;
+		}
 	}
 
 	/// <summary>
@@ -771,12 +810,16 @@ public sealed class RemoteConnector
 
 		public SshConnectionOptions CreateOptions(SshJumpRoute? route)
 		{
-			SshAuthentication authentication = plan.Authentication is SshAuthMethod.PrivateKey
-				? new PrivateKeyAuthentication(
+			SshAuthentication authentication = plan.Authentication switch
+			{
+				SshAuthMethod.PrivateKey => new PrivateKeyAuthentication(
 					ExpandKeyPath(plan.PrivateKeyPath!, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
 					GetStoredPassphraseAsync,
-					RequestPassphraseAsync)
-				: new PasswordAuthentication(GetPasswordAsync);
+					RequestPassphraseAsync),
+
+				SshAuthMethod.Agent => owner.CreateAgentAuthentication(plan),
+				_ => new PasswordAuthentication(GetPasswordAsync),
+			};
 
 			return new SshConnectionOptions
 			{

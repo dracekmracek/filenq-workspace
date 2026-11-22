@@ -107,7 +107,7 @@ public static class SshLoginEditor
 			UserName = input.UserName,
 			Authentication = method,
 			Password = password,
-			PrivateKeyPath = method == SshAuthMethod.PrivateKey ? input.PrivateKeyPath : null,
+			PrivateKeyPath = method is SshAuthMethod.PrivateKey or SshAuthMethod.Agent ? input.PrivateKeyPath : null,
 			KeyPassphrase = passphrase,
 			LegacyAlgorithms = input.LegacyAlgorithms,
 			DefaultRemoteFolder = input.DefaultRemoteFolder,

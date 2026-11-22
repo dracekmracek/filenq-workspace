@@ -653,7 +653,6 @@ public sealed class RemoteConnectorJumpHostTests
 	}
 
 	[TestMethod]
-	[DataRow(SshAuthMethod.Agent)]
 	[DataRow(SshAuthMethod.KeyboardInteractive)]
 	public async Task A_jump_host_with_a_login_that_this_version_cannot_do_is_refused_before_anything_is_asked_or_sent_to_any_server(SshAuthMethod method)
 	{

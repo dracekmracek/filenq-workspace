@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Net.Sockets;
+using FilenQ.Connections.Agent;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Connections.Ssh;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -94,6 +95,72 @@ public sealed class SshConnectFailureClassificationTests
 			Assert.AreEqual(Server, result.Server, exception.GetType().Name);
 			Assert.DoesNotContain("did not connect on", result.Message, exception.GetType().Name);
 		}
+	}
+
+	[TestMethod]
+	public void A_failure_of_the_agent_while_it_signs_is_the_agents_and_not_the_servers_and_says_what_the_agent_said()
+	{
+		HostKeyVerdict trusted = new(HostKeyTrust.Trusted, TestKeys.Key(1), []);
+
+		foreach (SshAgentFailureReason reason in Enum.GetValues<SshAgentFailureReason>())
+		{
+			SshAgentException agent = new(reason, $"The SSH agent said {reason}.");
+
+			SshConnectionFailedException result = Classify(agent, trusted);
+
+			Assert.AreEqual(SshConnectionFailureReason.AgentUnavailable, result.Reason, reason.ToString());
+			Assert.AreEqual(agent.Message, result.Message, reason.ToString());
+			Assert.AreSame(agent, result.InnerException, reason.ToString());
+			Assert.AreEqual(Server, result.Server, reason.ToString());
+		}
+	}
+
+	[TestMethod]
+	public void A_server_that_gives_up_on_the_credentials_is_called_so_in_the_words_of_the_servers_that_are_known()
+	{
+		HostKeyVerdict trusted = new(HostKeyTrust.Trusted, TestKeys.Key(1), []);
+
+		(string Goodbye, DisconnectReason Reason)[] known =
+		[
+			("Too many authentication failures", DisconnectReason.ProtocolError),
+			("Too many authentication failures for operator", DisconnectReason.ProtocolError),
+			("Max auth tries reached - user 'operator' from 192.0.2.1:50000, 10 attempts", DisconnectReason.ProtocolError),
+			("TOO MANY AUTH FAILURES", DisconnectReason.NoMoreAuthenticationMethodsAvailable),
+			("Maximum authentication attempts exceeded", DisconnectReason.ByApplication),
+		];
+
+		foreach ((string goodbye, DisconnectReason reason) in known)
+		{
+			SshConnectionException exception = new($"The connection was closed by the server: {goodbye} ({reason}).", reason);
+
+			SshConnectionFailedException result = Classify(exception, trusted);
+
+			Assert.AreEqual(SshConnectionFailureReason.TooManyAttempts, result.Reason, goodbye);
+			Assert.AreSame(exception, result.InnerException, goodbye);
+			Assert.AreEqual(Server, result.Server, goodbye);
+			Assert.Contains("operator", result.Message, goodbye);
+			Assert.Contains(Server.ToString(), result.Message, goodbye);
+		}
+	}
+
+	[TestMethod]
+	public void Other_goodbyes_during_the_login_stay_ordinary_failed_connections_and_so_do_these_words_before_the_host_key_was_trusted()
+	{
+		HostKeyVerdict trusted = new(HostKeyTrust.Trusted, TestKeys.Key(1), []);
+
+		foreach (string goodbye in new[] { "Authentication timeout", "Bye Bye", "Access denied for user operator", "Too many connections from your address" })
+		{
+			SshConnectionException exception = new($"The connection was closed by the server: {goodbye} (ProtocolError).", DisconnectReason.ProtocolError);
+
+			Assert.AreEqual(SshConnectionFailureReason.ConnectionFailed, Classify(exception, trusted).Reason, goodbye);
+		}
+
+		// Before the host key is trusted nothing was refused yet: the words cannot mean the credentials, whatever they say.
+		SshConnectionException early = new("The connection was closed by the server: Too many authentication failures (ProtocolError).", DisconnectReason.ProtocolError);
+		HostKeyVerdict unknown = new(HostKeyTrust.UnknownHost, TestKeys.Key(1), []);
+
+		Assert.AreEqual(SshConnectionFailureReason.ConnectionFailed, Classify(early).Reason, "no host key was shown");
+		Assert.AreEqual(SshConnectionFailureReason.HostKeyRejected, Classify(early, unknown).Reason, "the host key was not trusted");
 	}
 
 	[TestMethod]

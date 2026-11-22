@@ -46,10 +46,10 @@ public sealed class SshGeneratedKeyLoginTests
 		// Nobody has told the server about the key yet, so it must refuse it: the login below proves something.
 		SshConnectionFailedException refused = await Assert.ThrowsAsync<SshConnectionFailedException>(() => SshTunnel.StartAsync(beforeAuthorizing, TestContext.CancellationToken));
 
-		// An RSA key is offered with one signature algorithm after the other, and a server that limits the attempts hangs up before the client is through; which of the two
-		// reasons comes out depends on that. Either way the server must not have accepted anything.
+		// An RSA key is offered with one signature algorithm after the other, and a server that limits the attempts hangs up before the client is through; whether the refusal
+		// or the hang-up (TooManyAttempts) is seen first depends on the timing. Either way the server must not have accepted anything.
 		Assert.IsTrue(
-			refused.Reason is SshConnectionFailureReason.AuthenticationFailed or SshConnectionFailureReason.ConnectionFailed,
+			refused.Reason is SshConnectionFailureReason.AuthenticationFailed or SshConnectionFailureReason.TooManyAttempts or SshConnectionFailureReason.ConnectionFailed,
 			$"The key was refused for the wrong reason: {refused.Reason}.");
 		Assert.IsTrue(await sshd.WaitForLogAsync("[preauth]", TimeSpan.FromSeconds(10)), "the server never logged the end of the connection. Log:" + Environment.NewLine + sshd.Log);
 		Assert.DoesNotContain("Accepted publickey", sshd.Log, StringComparison.Ordinal);

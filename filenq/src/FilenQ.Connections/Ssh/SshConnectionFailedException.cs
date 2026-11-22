@@ -34,6 +34,18 @@ public enum SshConnectionFailureReason
 	/// apart. <see cref="SshConnectionFailedException.Server"/> is the server that was to be reached.
 	/// </summary>
 	ForwardFailed,
+
+	/// <summary>
+	/// The SSH agent that the login was to use could not be used: none is running, it did not answer, it holds no key that can be offered (or not the key that was chosen, or the file that
+	/// names it cannot be used), or it would not sign. The message says which. Nothing was sent to the server, except when the agent failed while it was asked to sign.
+	/// </summary>
+	AgentUnavailable,
+
+	/// <summary>
+	/// The server closed the connection during the login because too many credentials had been refused (OpenSSH: <c>MaxAuthTries</c>, six by default). The usual cause is an SSH agent
+	/// that holds many keys and offers them one after the other, so that the server hangs up before it reaches the key that it knows; offering only that key avoids it.
+	/// </summary>
+	TooManyAttempts,
 }
 
 /// <summary>

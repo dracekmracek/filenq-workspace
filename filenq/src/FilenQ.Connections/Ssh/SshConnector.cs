@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Net.Sockets;
+using FilenQ.Connections.Agent;
 using FilenQ.Connections.HostKeys;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -260,6 +261,18 @@ internal static class SshConnector
 			// A declined host key surfaces as an SSH.NET key exchange failure; report the real cause.
 			_ when verdict is { IsTrusted: false } => new SshHostKeyVerificationException(endpoint, verdict, exception),
 			SshAuthenticationException => new SshConnectionFailedException(SshConnectionFailureReason.AuthenticationFailed, $"The SSH server {endpoint} rejected the credentials for user '{userName}'.", exception, endpoint),
+
+			// The agent that signs for the login failed while the server was waiting; it says why in words of its own, which are safe to show (no address, no key material).
+			SshAgentException => new SshConnectionFailedException(SshConnectionFailureReason.AgentUnavailable, exception.Message, exception, endpoint),
+
+			// A server counts the credentials that it refuses and hangs up when the count is used up. It says so in words that differ from server to server, and a server that words it
+			// differently is an ordinary failed connection here: the words only decide how the failure is named.
+			SshConnectionException when verdict is { IsTrusted: true } && SaysTooManyAttempts(exception.Message) =>
+				new SshConnectionFailedException(
+					SshConnectionFailureReason.TooManyAttempts,
+					$"The SSH server {endpoint} closed the connection after too many credentials were refused for user '{userName}'. Every key that it does not know counts as one, so an SSH agent that holds many keys can use them all up before the right key is tried.",
+					exception,
+					endpoint),
 			SshOperationTimeoutException or TimeoutException => new SshConnectionFailedException(SshConnectionFailureReason.ConnectTimeout, $"Connecting to SSH server {endpoint} timed out.", exception, endpoint),
 
 			// Without a host key the negotiation never got as far as the server's identity: the two sides share no algorithm.
@@ -279,6 +292,12 @@ internal static class SshConnector
 		SshConnectionLog.Failed(logger, endpoint, result.Reason);
 		return result;
 	}
+
+	/// <summary>Whether a server says in its goodbye that it gave up on the credentials: OpenSSH ("Too many authentication failures"), Dropbear ("Max auth tries reached") and the like.</summary>
+	private static bool SaysTooManyAttempts(string message)
+		=> message.Contains("too many auth", StringComparison.OrdinalIgnoreCase)
+			|| message.Contains("max auth tries", StringComparison.OrdinalIgnoreCase)
+			|| message.Contains("maximum authentication", StringComparison.OrdinalIgnoreCase);
 
 	/// <summary>
 	/// Whether the socket was closed before the server said anything. It surfaces as an orderly end (SSH.NET: the connection was lost before an identification

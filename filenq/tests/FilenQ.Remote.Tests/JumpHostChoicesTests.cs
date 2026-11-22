@@ -29,11 +29,11 @@ public sealed class JumpHostChoicesTests
 		ImmutableArray<JumpHostChoice> choices = JumpHostChoices.For([own, bastion, other], own, edited.Id);
 
 		CollectionAssert.AreEqual(
-			new[] { Ref(own, sibling), Ref(bastion, gate), Ref(other, key) },
+			new[] { Ref(own, sibling), Ref(bastion, gate), Ref(bastion, agent), Ref(other, key) },
 			choices.Select(choice => choice.Login).ToArray(),
-			"not the login itself, and not the ones that sign in with an agent or with keyboard-interactive authentication");
+			"not the login itself, and not the one that signs in with keyboard-interactive authentication; one that signs in with an agent can be gone through");
 		CollectionAssert.AreEqual(
-			new[] { "Own: sibling (ops@own.example.test)", "Bastion: gate (ops@bastion.example.test)", "Other: ops@other.example.test" },
+			new[] { "Own: sibling (ops@own.example.test)", "Bastion: gate (ops@bastion.example.test)", "Bastion: agent (ops@bastion.example.test)", "Other: ops@other.example.test" },
 			choices.Select(choice => choice.Label).ToArray());
 	}
 
@@ -150,10 +150,10 @@ public sealed class JumpHostChoicesTests
 		SshEndpoint own = Login("own");
 		HostProfile ownHost = Host("Own", own);
 
-		SshEndpoint agent = Login("agent", method: SshAuthMethod.Agent);
-		HostProfile agentHost = Host("Agent", agent);
-		SshEndpoint behindAgent = Login("behind-agent", via: Ref(agentHost, agent));
-		HostProfile behindAgentHost = Host("BehindAgent", behindAgent);
+		SshEndpoint interactive = Login("interactive", method: SshAuthMethod.KeyboardInteractive);
+		HostProfile interactiveHost = Host("Interactive", interactive);
+		SshEndpoint behindInteractive = Login("behind-interactive", via: Ref(interactiveHost, interactive));
+		HostProfile behindInteractiveHost = Host("BehindInteractive", behindInteractive);
 
 		SshEndpoint missing = Login("missing", via: new EndpointRef(Guid.NewGuid(), Guid.NewGuid()));
 		HostProfile missingHost = Host("Missing", missing);
@@ -171,7 +171,7 @@ public sealed class JumpHostChoicesTests
 		SshEndpoint fine = Login("fine");
 		HostProfile fineHost = Host("Fine", fine);
 
-		ImmutableArray<JumpHostChoice> choices = JumpHostChoices.For([ownHost, agentHost, behindAgentHost, missingHost, emptyHost, loopAHost, loopBHost, fineHost], ownHost, own.Id);
+		ImmutableArray<JumpHostChoice> choices = JumpHostChoices.For([ownHost, interactiveHost, behindInteractiveHost, missingHost, emptyHost, loopAHost, loopBHost, fineHost], ownHost, own.Id);
 
 		CollectionAssert.AreEqual(new[] { Ref(fineHost, fine) }, choices.Select(choice => choice.Login).ToArray());
 	}
@@ -197,8 +197,8 @@ public sealed class JumpHostChoicesTests
 	{
 		SshEndpoint edited = Login("edited");
 		SshEndpoint gate = Login("gate");
-		SshEndpoint gateAsAgent = gate with { Authentication = SshAuthMethod.Agent };
-		HostProfile bastion = Host("Bastion", gate, gate, gateAsAgent);
+		SshEndpoint gateAsInteractive = gate with { Authentication = SshAuthMethod.KeyboardInteractive };
+		HostProfile bastion = Host("Bastion", gate, gate, gateAsInteractive);
 		SshEndpoint through = Login("through", via: Ref(bastion, gate));
 		HostProfile own = Host("Own", edited, through);
 		HostProfile again = bastion with { };
@@ -216,15 +216,15 @@ public sealed class JumpHostChoicesTests
 	{
 		SshEndpoint edited = Login("edited");
 		SshEndpoint gate = Login("gate");
-		SshEndpoint agent = Login("agent", method: SshAuthMethod.Agent);
+		SshEndpoint interactive = Login("interactive", method: SshAuthMethod.KeyboardInteractive);
 		HostProfile own = Host("Own", edited);
-		HostProfile bastion = Host("Bastion", gate, agent);
+		HostProfile bastion = Host("Bastion", gate, interactive);
 		JumpHostItem direct = new(JumpHostItemKind.Direct, SshJumpHostInput.None, null);
 		JumpHostItem viaGate = new(JumpHostItemKind.Login, SshJumpHostInput.Through(Ref(bastion, gate)), "Bastion: gate (ops@bastion.example.test)");
 
 		JumpHostMenu changed = JumpHostChoices.Menu([own, bastion], own, edited);
 
-		CollectionAssert.AreEqual(new[] { direct, viaGate }, changed.Items.ToArray(), "the agent login that cannot carry a connection is not in it");
+		CollectionAssert.AreEqual(new[] { direct, viaGate }, changed.Items.ToArray(), "the login that cannot carry a connection is not in it");
 		Assert.AreEqual(0, changed.Selected);
 
 		JumpHostMenu added = JumpHostChoices.Menu([own, bastion], own, null);
@@ -256,18 +256,18 @@ public sealed class JumpHostChoicesTests
 	[TestMethod]
 	public void A_jump_host_that_cannot_be_chosen_is_kept_as_the_last_entry_and_the_menu_starts_on_it()
 	{
-		SshEndpoint agent = Login("agent", method: SshAuthMethod.Agent);
+		SshEndpoint interactive = Login("interactive", method: SshAuthMethod.KeyboardInteractive);
 		SshEndpoint gate = Login("gate");
-		HostProfile bastion = Host("Bastion", agent, gate);
-		SshEndpoint throughAgent = Login("through-agent", via: Ref(bastion, agent));
+		HostProfile bastion = Host("Bastion", interactive, gate);
+		SshEndpoint throughInteractive = Login("through-interactive", via: Ref(bastion, interactive));
 		SshEndpoint throughMissing = Login("through-missing", via: new EndpointRef(Guid.NewGuid(), Guid.NewGuid()));
-		HostProfile own = Host("Own", throughAgent, throughMissing);
+		HostProfile own = Host("Own", throughInteractive, throughMissing);
 
-		JumpHostMenu agentMenu = JumpHostChoices.Menu([bastion, own], own, throughAgent);
+		JumpHostMenu interactiveMenu = JumpHostChoices.Menu([bastion, own], own, throughInteractive);
 
-		Assert.AreEqual(agentMenu.Items.Length - 1, agentMenu.Selected);
-		Assert.AreEqual(new JumpHostItem(JumpHostItemKind.Kept, SshJumpHostInput.Through(Ref(bastion, agent)), "Bastion: agent (ops@bastion.example.test)"), agentMenu.Items[agentMenu.Selected], "the login is named, so that the person sees what it is");
-		Assert.AreEqual(1, agentMenu.Items.Count(item => item.Kind == JumpHostItemKind.Kept));
+		Assert.AreEqual(interactiveMenu.Items.Length - 1, interactiveMenu.Selected);
+		Assert.AreEqual(new JumpHostItem(JumpHostItemKind.Kept, SshJumpHostInput.Through(Ref(bastion, interactive)), "Bastion: interactive (ops@bastion.example.test)"), interactiveMenu.Items[interactiveMenu.Selected], "the login is named, so that the person sees what it is");
+		Assert.AreEqual(1, interactiveMenu.Items.Count(item => item.Kind == JumpHostItemKind.Kept));
 
 		JumpHostMenu missingMenu = JumpHostChoices.Menu([bastion, own], own, throughMissing);
 

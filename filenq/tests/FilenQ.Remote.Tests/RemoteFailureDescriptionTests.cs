@@ -28,6 +28,24 @@ public sealed class RemoteFailureDescriptionTests
 	}
 
 	[TestMethod]
+	public void An_agent_that_cannot_be_used_and_a_server_that_gave_up_on_the_keys_of_an_agent_are_told_apart_and_the_second_says_what_to_do()
+	{
+		const string message = "The details of this failure.";
+
+		RemoteFailureDescription agent = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteFailureReason.AgentUnavailable, message, Server));
+		RemoteFailureDescription tooMany = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteFailureReason.TooManyAttempts, message, Server));
+
+		Assert.AreEqual("The SSH agent cannot be used", agent.Title);
+		Assert.AreEqual(message, agent.Message, "what is wrong with the agent is the message, and nothing is added to it");
+		Assert.AreEqual("The server stopped asking for keys", tooMany.Title);
+		StringAssert.StartsWith(tooMany.Message, message);
+		Assert.Contains("name the key to use", tooMany.Message, "the person is told how to stop an agent from offering every key it has");
+		Assert.IsNull(agent.KeyVerdict);
+		Assert.IsFalse(agent.CanForgetHostKey);
+		Assert.IsFalse(tooMany.CanForgetHostKey);
+	}
+
+	[TestMethod]
 	public void A_file_that_cannot_be_fetched_or_saved_is_told_in_the_words_of_a_file_with_the_message_of_the_failure()
 	{
 		const string message = "The details of this failure.";

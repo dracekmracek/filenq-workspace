@@ -26,6 +26,8 @@ public sealed class SshPublicKey : IEquatable<SshPublicKey>
 	private const int MaxRsaBits = 16384;
 	private const int MaxRsaExponentBytes = 512;
 	private const int MaxApplicationBytes = 1024;
+	private const int MaxAlgorithmNameBytes = 64;
+	private const int MaxCommentBytes = 512;
 
 	private readonly byte[] _blob;
 
@@ -169,6 +171,29 @@ public sealed class SshPublicKey : IEquatable<SshPublicKey>
 		}
 
 		key = new SshPublicKey(algorithm, blob, comment, bits, typeLabel);
+		return true;
+	}
+
+	/// <summary>
+	/// Reads a key from the wire form in which an SSH agent lists its keys. The key is checked as strictly as a line of a file is: the key type must be one that this class takes (a
+	/// certificate is not), and the key must be built the way the type says. The comment is the agent's, cleaned like the comment of a file and cut short when it is very long.
+	/// </summary>
+	internal static bool TryFromBlob(ReadOnlySpan<byte> blob, ReadOnlySpan<byte> comment, [NotNullWhen(true)] out SshPublicKey? key)
+	{
+		key = null;
+		SshBlobReader reader = new(blob);
+
+		if (!reader.TryReadString(out ReadOnlySpan<byte> name) || name.Length is 0 or > MaxAlgorithmNameBytes)
+			return false;
+
+		string algorithm = Encoding.ASCII.GetString(name);
+
+		if (!IsSupported(algorithm) || !TryValidate(algorithm, blob, out int bits, out string? typeLabel, out _))
+			return false;
+
+		string text = Encoding.UTF8.GetString(comment[..Math.Min(comment.Length, MaxCommentBytes)]);
+		key = new SshPublicKey(algorithm, blob.ToArray(), CleanComment(text), bits, typeLabel);
+
 		return true;
 	}
 

@@ -17,6 +17,34 @@ internal ref struct SshBlobReader
 	public readonly bool AtEnd
 		=> _remaining.IsEmpty;
 
+	/// <summary>Reads a <c>byte</c>.</summary>
+	public bool TryReadByte(out byte value)
+	{
+		value = default;
+
+		if (_remaining.IsEmpty)
+			return false;
+
+		value = _remaining[0];
+		_remaining = _remaining[1..];
+
+		return true;
+	}
+
+	/// <summary>Reads a <c>uint32</c>: four bytes, the most significant first.</summary>
+	public bool TryReadUInt32(out uint value)
+	{
+		value = default;
+
+		if (_remaining.Length < sizeof(uint))
+			return false;
+
+		value = BinaryPrimitives.ReadUInt32BigEndian(_remaining);
+		_remaining = _remaining[sizeof(uint)..];
+
+		return true;
+	}
+
 	/// <summary>Reads a <c>string</c> (also an <c>mpint</c>, which has the same frame): a 32-bit length and that many bytes.</summary>
 	public bool TryReadString(out ReadOnlySpan<byte> value)
 	{

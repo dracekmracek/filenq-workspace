@@ -2,6 +2,7 @@
 
 using System.Buffers.Binary;
 using System.Text;
+using FilenQ.Connections.Agent;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
@@ -205,7 +206,10 @@ internal sealed class Harness
 {
 	public static readonly DateTimeOffset Now = new(2026, 11, 20, 12, 0, 0, TimeSpan.Zero);
 
-	public Harness(IHostKeyStore? hostKeys = null, ISecretStore? secrets = null)
+	/// <param name="hostKeys">The trusted host keys; none are trusted by default.</param>
+	/// <param name="secrets">The saved secrets.</param>
+	/// <param name="agent">How a login that signs in with an SSH agent reaches it: a test that uses one gives the agent that it started, never the agent of the person who runs the test.</param>
+	public Harness(IHostKeyStore? hostKeys = null, ISecretStore? secrets = null, ISshAgentTransport? agent = null)
 	{
 		HostKeys = hostKeys ?? new InMemoryHostKeyStore();
 		Secrets = secrets ?? new CountingSecretStore();
@@ -215,7 +219,8 @@ internal sealed class Harness
 			Interaction,
 			Logger,
 			new FixedTimeProvider(Now),
-			_ => ValueTask.FromResult<IReadOnlyList<HostProfile>>([.. Saved]));
+			_ => ValueTask.FromResult<IReadOnlyList<HostProfile>>([.. Saved]),
+			agent);
 	}
 
 	/// <summary>The saved hosts that the connector finds jump hosts in: a test adds the profiles that its logins refer to.</summary>

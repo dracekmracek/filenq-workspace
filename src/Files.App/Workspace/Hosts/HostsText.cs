@@ -170,6 +170,14 @@ namespace Files.App.Workspace.Hosts
 
 		public static string MethodAgent => "SSH agent";
 
+		public static string AgentNote => "The private key stays in the SSH agent that runs on this computer, for example the OpenSSH agent of Windows or the agent of a password manager. This app saves no secret for this sign-in and never reads the key.";
+
+		public static string AgentKeyHeader => "Key to use (optional)";
+
+		public static string AgentKeyPlaceholder => "Empty: the keys of the agent are tried one after the other";
+
+		public static string AgentKeyNote => "Name the key by its public key file (.pub), or by the private key file when its .pub file is next to it. A server hangs up after a few refused keys, so name the key when the agent holds many.";
+
 		public static string MethodKeyboardInteractive => "Keyboard-interactive";
 
 		public static string SecretAsk => "Ask every time";
@@ -243,7 +251,7 @@ namespace Files.App.Workspace.Hosts
 
 		public static string NoUsableLoginTitle => "This host has no login that can be opened";
 
-		public static string NoUsableLoginMessage => "Its logins need a way to sign in that this version cannot use yet: an SSH agent or keyboard-interactive sign-in. Edit one of them to use a password or a key file.";
+		public static string NoUsableLoginMessage => "Its logins need a way to sign in that this version cannot use yet: keyboard-interactive sign-in. Edit one of them to use a password, a key file or an SSH agent.";
 
 		/// <summary>A format: {0} is the host that is being connected to.</summary>
 		public static string Opening => "Opening the files of {0}...";
@@ -253,8 +261,6 @@ namespace Files.App.Workspace.Hosts
 
 		/// <summary>A format: {0} is the problem that the Windows Credential Manager reported.</summary>
 		public static string SecretNotSaved => "The password or passphrase could not be saved in the Windows Credential Manager: {0}";
-
-		public static string LimitAgent => "needs an SSH agent, which this version cannot use";
 
 		public static string LimitKeyboardInteractive => "needs keyboard-interactive sign-in, which this version cannot use";
 

@@ -117,6 +117,8 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteFailureReason.SecretStoreFailed => "A saved password could not be read",
 			RemoteFailureReason.AuthenticationFailed => "The server refused the login",
 			RemoteFailureReason.KeyLoadFailed => "The private key could not be used",
+			RemoteFailureReason.AgentUnavailable => "The SSH agent cannot be used",
+			RemoteFailureReason.TooManyAttempts => "The server stopped asking for keys",
 			RemoteFailureReason.ConnectTimeout => "The server did not answer in time",
 			RemoteFailureReason.NoCommonAlgorithm => "No common encryption method",
 			RemoteFailureReason.TerminalRefused => "The server did not open a terminal",
@@ -132,6 +134,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteFailureReason.NoCommonAlgorithm => failure.Message + " The server may need an old algorithm that is switched off because it is weak.",
 			RemoteFailureReason.TerminalRefused => failure.Message + " The login worked, so the server may allow files but no terminal for this user, or have no shell for it.",
 			RemoteFailureReason.JumpHostFailed => failure.Message + " The login to the jump host worked.",
+			RemoteFailureReason.TooManyAttempts => failure.Message + " Edit the login and name the key to use (the file of its public key), so that the agent offers that one only.",
 			_ => failure.Message,
 		};
 

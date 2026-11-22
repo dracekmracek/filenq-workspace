@@ -13,9 +13,6 @@ public enum SshLoginLimit
 	/// <summary>Nothing does: the login can be opened.</summary>
 	None = 0,
 
-	/// <summary>The login signs in with an SSH agent, which this version cannot do.</summary>
-	Agent = 1,
-
 	/// <summary>The login signs in with keyboard-interactive authentication, which this version cannot do.</summary>
 	KeyboardInteractive = 2,
 }
@@ -96,9 +93,6 @@ public static class SshLogins
 	public static SshLoginLimit LimitOf(SshEndpoint login)
 	{
 		ArgumentNullException.ThrowIfNull(login);
-
-		if (login.Authentication == SshAuthMethod.Agent)
-			return SshLoginLimit.Agent;
 
 		return login.Authentication == SshAuthMethod.KeyboardInteractive ? SshLoginLimit.KeyboardInteractive : SshLoginLimit.None;
 	}

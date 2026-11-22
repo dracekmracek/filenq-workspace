@@ -33,6 +33,8 @@ public sealed class RemoteFileSystemErrorsTests
 		[RemoteFailureReason.SecretStoreFailed] = typeof(IOException),
 		[RemoteFailureReason.AuthenticationFailed] = typeof(UnauthorizedAccessException),
 		[RemoteFailureReason.KeyLoadFailed] = typeof(UnauthorizedAccessException),
+		[RemoteFailureReason.AgentUnavailable] = typeof(UnauthorizedAccessException),
+		[RemoteFailureReason.TooManyAttempts] = typeof(UnauthorizedAccessException),
 		[RemoteFailureReason.ConnectionFailed] = typeof(IOException),
 		[RemoteFailureReason.ConnectTimeout] = typeof(TimeoutException),
 		[RemoteFailureReason.NoCommonAlgorithm] = typeof(NotSupportedException),

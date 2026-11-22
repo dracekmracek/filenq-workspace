@@ -13,7 +13,10 @@ public enum SshAuthMethod
 	/// <summary>A private key file, with an optional passphrase kept in the secret store.</summary>
 	PrivateKey = 1,
 
-	/// <summary>An SSH agent (the Windows OpenSSH agent or a Pageant-compatible one); nothing is stored.</summary>
+	/// <summary>
+	/// An SSH agent that speaks the protocol of the OpenSSH agent: the OpenSSH agent of Windows (its named pipe), the one of a Unix session (<c>SSH_AUTH_SOCK</c>) and password managers that
+	/// offer the same. The private key stays in the agent and nothing secret is stored. Pageant, which has its own protocol, is not supported.
+	/// </summary>
 	Agent = 2,
 
 	/// <summary>Keyboard-interactive prompts, answered at connection time; nothing is stored.</summary>
@@ -61,7 +64,11 @@ public sealed record SshEndpoint : ProfileEndpoint
 	/// <summary>The password, when <see cref="Authentication"/> is <see cref="SshAuthMethod.Password"/>. Empty: ask at connection time.</summary>
 	public SecretRef? Password { get; init; }
 
-	/// <summary>Path of the private key file. The key stays where the user keeps it; the profile stores the path only.</summary>
+	/// <summary>
+	/// Path of the private key file. The key stays where the user keeps it; the profile stores the path only. For <see cref="SshAuthMethod.Agent"/> it is optional and names the one key of
+	/// the agent to use, by a public key file (<c>.pub</c>) or by a private key file that has one next to it: an agent that holds many keys would otherwise use up the tries that a server
+	/// allows before the right key is reached. Empty offers every key of the agent.
+	/// </summary>
 	public string? PrivateKeyPath { get; init; }
 
 	/// <summary>The passphrase of the private key, when it has one and the user chose to keep it.</summary>

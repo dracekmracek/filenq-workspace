@@ -84,6 +84,22 @@ public sealed class RemoteConnectorLogicTests
 	}
 
 	[TestMethod]
+	[DataRow(SshConnectionFailureReason.AgentUnavailable, RemoteFailureReason.AgentUnavailable)]
+	[DataRow(SshConnectionFailureReason.TooManyAttempts, RemoteFailureReason.TooManyAttempts)]
+	public void The_failures_of_the_agent_and_of_the_limit_of_tries_keep_the_words_of_the_layer_below_because_the_words_say_which_it_was(SshConnectionFailureReason reason, RemoteFailureReason expected)
+	{
+		HostEndpoint endpoint = new("example.test", 2222);
+		SshConnectionFailedException cause = new(reason, "words of the layer below");
+
+		RemoteConnectionException mapped = RemoteConnector.Map(cause, endpoint);
+
+		Assert.AreEqual(expected, mapped.Reason);
+		Assert.AreEqual("words of the layer below", mapped.Message);
+		Assert.AreEqual(endpoint, mapped.Endpoint);
+		Assert.AreSame(cause, mapped.InnerException);
+	}
+
+	[TestMethod]
 	public void Every_failure_of_the_connection_has_a_mapping_in_the_test_above()
 	{
 		HostEndpoint endpoint = new("example.test", 22);
@@ -215,7 +231,6 @@ public sealed class RemoteConnectorLogicTests
 	}
 
 	[TestMethod]
-	[DataRow(SshAuthMethod.Agent, "agent")]
 	[DataRow(SshAuthMethod.KeyboardInteractive, "keyboard")]
 	public async Task What_this_version_cannot_do_is_said_before_anything_is_sent(SshAuthMethod method, string what)
 	{

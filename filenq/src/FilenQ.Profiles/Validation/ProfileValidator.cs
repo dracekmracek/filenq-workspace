@@ -225,7 +225,8 @@ public static partial class ProfileValidator
 		}
 		else
 		{
-			if (ssh.PrivateKeyPath is not null)
+			// An agent login may name the one key of the agent to use; no other method has a key file.
+			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent)
 				problems.Add(new($"{path}.PrivateKeyPath", "A key path is kept, but the endpoint does not use key authentication."));
 
 			if (ssh.KeyPassphrase is not null)

@@ -30,6 +30,24 @@ public static class ToolLocator
 		}
 	}
 
+	public static string SshAgent
+	{
+		get
+		{
+			EnsureFixturesSupportedOnThisOs();
+			return FindExecutable("ssh-agent", "FILENQ_TEST_SSH_AGENT", ["/usr/bin/ssh-agent", "/usr/local/bin/ssh-agent", "/opt/homebrew/bin/ssh-agent"]);
+		}
+	}
+
+	public static string SshAdd
+	{
+		get
+		{
+			EnsureFixturesSupportedOnThisOs();
+			return FindExecutable("ssh-add", "FILENQ_TEST_SSH_ADD", ["/usr/bin/ssh-add", "/usr/local/bin/ssh-add", "/opt/homebrew/bin/ssh-add"]);
+		}
+	}
+
 	/// <summary>Directory containing <c>initdb</c>, <c>pg_ctl</c> and <c>postgres</c>. Override with <c>FILENQ_TEST_PG_BIN</c>.</summary>
 	public static string PostgreSqlBinDirectory
 	{

@@ -301,7 +301,7 @@ public sealed class SshLoginEditorTests
 	[TestMethod]
 	[DataRow(SshAuthMethod.Agent)]
 	[DataRow(SshAuthMethod.KeyboardInteractive)]
-	public void A_method_that_the_form_does_not_offer_is_kept_when_none_is_chosen(SshAuthMethod method)
+	public void A_method_is_kept_when_none_is_chosen(SshAuthMethod method)
 	{
 		Guid hostId = Guid.NewGuid();
 		SshEndpoint login = Login(hostId, "main", method);
@@ -313,6 +313,46 @@ public sealed class SshLoginEditorTests
 		Assert.IsNull(plan.Login.PrivateKeyPath);
 		Assert.IsNull(plan.Login.KeyPassphrase);
 		Assert.IsEmpty(plan.Writes);
+	}
+
+	[TestMethod]
+	public void An_agent_login_keeps_the_file_that_names_its_key_and_stores_no_secret()
+	{
+		SshLoginPlan plan = SshLoginEditor.Plan(
+			Host(),
+			null,
+			new SshLoginInput
+			{
+				UserName = "root",
+				Method = SshAuthMethod.Agent,
+				PrivateKeyPath = "  /keys/id_work.pub ",
+				Password = new(true, Secret),
+				KeyPassphrase = new(true, Secret),
+			});
+
+		Assert.AreEqual(SshAuthMethod.Agent, plan.Login.Authentication);
+		Assert.AreEqual("/keys/id_work.pub", plan.Login.PrivateKeyPath, "the name of the file is trimmed like any other text");
+		Assert.IsNull(plan.Login.Password, "the agent holds the secret, so no password is kept");
+		Assert.IsNull(plan.Login.KeyPassphrase, "and no passphrase");
+		Assert.IsEmpty(plan.Writes);
+	}
+
+	[TestMethod]
+	public void An_agent_login_without_a_file_offers_every_key_of_the_agent()
+	{
+		SshLoginPlan plan = SshLoginEditor.Plan(Host(), null, new SshLoginInput { UserName = "root", Method = SshAuthMethod.Agent, PrivateKeyPath = "   " });
+
+		Assert.IsNull(plan.Login.PrivateKeyPath);
+	}
+
+	[TestMethod]
+	[DataRow(SshAuthMethod.Password)]
+	[DataRow(SshAuthMethod.KeyboardInteractive)]
+	public void Only_a_key_login_and_an_agent_login_keep_a_key_file(SshAuthMethod method)
+	{
+		SshLoginPlan plan = SshLoginEditor.Plan(Host(), null, new SshLoginInput { UserName = "root", Method = method, Password = new(false), PrivateKeyPath = "/keys/id.pub" });
+
+		Assert.IsNull(plan.Login.PrivateKeyPath);
 	}
 
 	[TestMethod]
@@ -1178,11 +1218,11 @@ public sealed class SshLoginEditorTests
 	[TestMethod]
 	[DataRow(SshAuthMethod.Password, false, SshLoginLimit.None)]
 	[DataRow(SshAuthMethod.PrivateKey, false, SshLoginLimit.None)]
-	[DataRow(SshAuthMethod.Agent, false, SshLoginLimit.Agent)]
+	[DataRow(SshAuthMethod.Agent, false, SshLoginLimit.None)]
 	[DataRow(SshAuthMethod.KeyboardInteractive, false, SshLoginLimit.KeyboardInteractive)]
 	[DataRow(SshAuthMethod.Password, true, SshLoginLimit.None)]
 	[DataRow(SshAuthMethod.PrivateKey, true, SshLoginLimit.None)]
-	[DataRow(SshAuthMethod.Agent, true, SshLoginLimit.Agent)]
+	[DataRow(SshAuthMethod.Agent, true, SshLoginLimit.None)]
 	[DataRow(SshAuthMethod.KeyboardInteractive, true, SshLoginLimit.KeyboardInteractive)]
 	public void What_keeps_a_login_from_being_opened_is_told_in_the_order_the_connection_checks_it(SshAuthMethod method, bool jumpHost, SshLoginLimit expected)
 	{
@@ -1203,6 +1243,8 @@ public sealed class SshLoginEditorTests
 	[TestMethod]
 	[DataRow(SshAuthMethod.Password, "")]
 	[DataRow(SshAuthMethod.PrivateKey, "/keys/id")]
+	[DataRow(SshAuthMethod.Agent, "")]
+	[DataRow(SshAuthMethod.Agent, "/keys/id.pub")]
 	public async Task A_login_without_a_limit_is_not_refused_by_the_connection_as_unsupported(SshAuthMethod method, string keyPath)
 	{
 		// The connection to a port that nobody listens on fails, but not for the reason that the login cannot be used.

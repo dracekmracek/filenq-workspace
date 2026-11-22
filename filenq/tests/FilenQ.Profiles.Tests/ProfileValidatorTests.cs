@@ -226,17 +226,32 @@ public sealed class ProfileValidatorTests
 	// ---- SSH ----
 
 	[TestMethod]
-	public void Key_authentication_needs_a_key_path_and_other_methods_do_not_keep_one()
+	public void Key_authentication_needs_a_key_path_and_only_an_agent_login_may_keep_one_besides()
 	{
 		Samples.AssertHasProblem(
 			Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Authentication = SshAuthMethod.PrivateKey })),
 			"Endpoints[0].PrivateKeyPath");
 
 		Samples.AssertHasProblem(
-			Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Authentication = SshAuthMethod.Agent, PrivateKeyPath = "/keys/id" })),
+			Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Authentication = SshAuthMethod.Password, PrivateKeyPath = "/keys/id" })),
 			"Endpoints[0].PrivateKeyPath");
 
+		Samples.AssertHasProblem(
+			Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Authentication = SshAuthMethod.KeyboardInteractive, PrivateKeyPath = "/keys/id" })),
+			"Endpoints[0].PrivateKeyPath");
+
+		// An agent login may name the one key of the agent to use, and needs none.
+		Samples.AssertNoProblemAt(
+			Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Authentication = SshAuthMethod.Agent, PrivateKeyPath = "/keys/id.pub" })),
+			"Endpoints[0].PrivateKeyPath");
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Authentication = SshAuthMethod.Agent })));
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Authentication = SshAuthMethod.Agent, PrivateKeyPath = "/keys/id.pub" })));
+
 		SshEndpoint ssh = Samples.Ssh(1);
+		Samples.AssertHasProblem(
+			Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ssh with { Authentication = SshAuthMethod.Agent, KeyPassphrase = new SecretRef(Samples.Id(1), ssh.Id, SecretPurpose.KeyPassphrase) })),
+			"Endpoints[0].KeyPassphrase");
+
 		Samples.AssertHasProblem(
 			Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ssh with { Authentication = SshAuthMethod.Password, KeyPassphrase = new SecretRef(Samples.Id(1), ssh.Id, SecretPurpose.KeyPassphrase) })),
 			"Endpoints[0].KeyPassphrase");

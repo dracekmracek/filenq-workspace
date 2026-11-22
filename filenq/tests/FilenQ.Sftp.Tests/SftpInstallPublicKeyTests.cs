@@ -115,7 +115,7 @@ public sealed class SftpInstallPublicKeyTests
 			() => SftpSession.ConnectAsync(setup.Server.Connection(privateKeyPath: saved.PrivateKeyPath), cancellationToken: TestContext.CancellationToken));
 
 		Assert.IsTrue(
-			refused.Reason is SshConnectionFailureReason.AuthenticationFailed or SshConnectionFailureReason.ConnectionFailed,
+			refused.Reason is SshConnectionFailureReason.AuthenticationFailed or SshConnectionFailureReason.TooManyAttempts or SshConnectionFailureReason.ConnectionFailed,
 			$"The key was refused for the wrong reason: {refused.Reason}.");
 		Assert.IsTrue(await setup.Server.Sshd.WaitForLogAsync("[preauth]", TimeSpan.FromSeconds(10)), "the server never logged the end of the connection. Log:" + Environment.NewLine + setup.Server.Sshd.Log);
 		Assert.DoesNotContain("Accepted publickey", setup.Server.Sshd.Log, StringComparison.Ordinal);

@@ -12,9 +12,9 @@ using System.Globalization;
 namespace Files.App.Workspace.Hosts
 {
 	/// <summary>
-	/// The dialog in which an SSH login of a host is added or changed: the account, the way to sign in, whether the password (or the passphrase of the
-	/// key file) is kept in the Windows Credential Manager, the folder to open first, the login to connect through first (a jump host) and the old
-	/// algorithms that a server may need.
+	/// The dialog in which an SSH login of a host is added or changed: the account, the way to sign in (a password, a private key file or an SSH agent),
+	/// whether the password (or the passphrase of the key file) is kept in the Windows Credential Manager, the folder to open first, the login to connect
+	/// through first (a jump host) and the old algorithms that a server may need.
 	/// </summary>
 	/// <remarks>
 	/// The dialog only collects entries; what they mean and what is checked is <see cref="SshLoginEditor"/>, which has tests. A secret that was typed is
@@ -25,7 +25,8 @@ namespace Files.App.Workspace.Hosts
 	{
 		private const int MethodPassword = 0;
 		private const int MethodKey = 1;
-		private const int MethodKept = 2;
+		private const int MethodAgent = 2;
+		private const int MethodKept = 3;
 
 		private const int SecretAsk = 0;
 		private const int SecretSave = 1;
@@ -94,17 +95,22 @@ namespace Files.App.Workspace.Hosts
 			};
 			methodBox.Items.Add(HostsText.LoginMethodPassword);
 			methodBox.Items.Add(HostsText.LoginMethodKey);
+			methodBox.Items.Add(HostsText.MethodAgent);
 
 			// A method that this version has no code for stays what it is unless the person chooses another one.
-			if (existing is not null && existing.Authentication is not (SshAuthMethod.Password or SshAuthMethod.PrivateKey))
+			if (existing is not null && existing.Authentication is not (SshAuthMethod.Password or SshAuthMethod.PrivateKey or SshAuthMethod.Agent))
 			{
-				var keptName = existing.Authentication == SshAuthMethod.Agent ? HostsText.MethodAgent : HostsText.MethodKeyboardInteractive;
-				methodBox.Items.Add(string.Format(CultureInfo.CurrentCulture, HostsText.LoginMethodKept, keptName));
+				methodBox.Items.Add(string.Format(CultureInfo.CurrentCulture, HostsText.LoginMethodKept, HostsText.MethodKeyboardInteractive));
 				methodBox.SelectedIndex = MethodKept;
 			}
 			else
 			{
-				methodBox.SelectedIndex = existing?.Authentication == SshAuthMethod.PrivateKey ? MethodKey : MethodPassword;
+				methodBox.SelectedIndex = existing?.Authentication switch
+				{
+					SshAuthMethod.PrivateKey => MethodKey,
+					SshAuthMethod.Agent => MethodAgent,
+					_ => MethodPassword,
+				};
 			}
 
 			var passwordMode = CreateSecretMode(start.Password.Save);
@@ -116,11 +122,14 @@ namespace Files.App.Workspace.Hosts
 			passwordPanel.Children.Add(passwordMode);
 			passwordPanel.Children.Add(passwordBox);
 
+			// The file of an agent login names the key of the agent to use; it is not the file of a private key, and each has its own box.
+			var startsWithAgent = start.Method == SshAuthMethod.Agent;
+
 			var keyPathBox = new TextBox
 			{
 				Header = HostsText.KeyFileHeader,
 				PlaceholderText = HostsText.KeyFilePlaceholder,
-				Text = start.PrivateKeyPath ?? string.Empty,
+				Text = startsWithAgent ? string.Empty : start.PrivateKeyPath ?? string.Empty,
 				IsSpellCheckEnabled = false,
 				MaxLength = ProfileLimits.MaxPathLength,
 				HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -150,10 +159,50 @@ namespace Files.App.Workspace.Hosts
 			keyPanel.Children.Add(passphraseMode);
 			keyPanel.Children.Add(passphraseBox);
 
+			var agentKeyBox = new TextBox
+			{
+				Header = HostsText.AgentKeyHeader,
+				PlaceholderText = HostsText.AgentKeyPlaceholder,
+				Text = startsWithAgent ? start.PrivateKeyPath ?? string.Empty : string.Empty,
+				IsSpellCheckEnabled = false,
+				MaxLength = ProfileLimits.MaxPathLength,
+				HorizontalAlignment = HorizontalAlignment.Stretch,
+			};
+
+			var agentBrowseButton = new Button
+			{
+				Content = HostsText.Browse,
+				VerticalAlignment = VerticalAlignment.Bottom,
+			};
+			agentBrowseButton.Click += (_, _) => BrowseForKey(agentKeyBox);
+
+			var agentKeyRow = new Grid { ColumnSpacing = 8 };
+			agentKeyRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+			agentKeyRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+			agentKeyRow.Children.Add(agentKeyBox);
+			agentKeyRow.Children.Add(agentBrowseButton);
+			Grid.SetColumn(agentBrowseButton, 1);
+
+			var agentPanel = new StackPanel { Spacing = 12 };
+			agentPanel.Children.Add(new TextBlock
+			{
+				Text = HostsText.AgentNote,
+				TextWrapping = TextWrapping.Wrap,
+				Opacity = 0.8,
+			});
+			agentPanel.Children.Add(agentKeyRow);
+			agentPanel.Children.Add(new TextBlock
+			{
+				Text = HostsText.AgentKeyNote,
+				TextWrapping = TextWrapping.Wrap,
+				Opacity = 0.8,
+			});
+
 			void ShowMethodPanels()
 			{
 				passwordPanel.Visibility = methodBox.SelectedIndex == MethodPassword ? Visibility.Visible : Visibility.Collapsed;
 				keyPanel.Visibility = methodBox.SelectedIndex == MethodKey ? Visibility.Visible : Visibility.Collapsed;
+				agentPanel.Visibility = methodBox.SelectedIndex == MethodAgent ? Visibility.Visible : Visibility.Collapsed;
 			}
 
 			methodBox.SelectionChanged += (_, _) => ShowMethodPanels();
@@ -232,6 +281,7 @@ namespace Files.App.Workspace.Hosts
 			form.Children.Add(methodBox);
 			form.Children.Add(passwordPanel);
 			form.Children.Add(keyPanel);
+			form.Children.Add(agentPanel);
 			form.Children.Add(folderBox);
 			form.Children.Add(jumpHostPanel);
 			form.Children.Add(nameBox);
@@ -322,10 +372,11 @@ namespace Files.App.Workspace.Hosts
 					{
 						MethodPassword => SshAuthMethod.Password,
 						MethodKey => SshAuthMethod.PrivateKey,
+						MethodAgent => SshAuthMethod.Agent,
 						_ => null,
 					},
 					Password = new SecretInput(passwordMode.SelectedIndex == SecretSave, passwordBox.Password),
-					PrivateKeyPath = keyPathBox.Text,
+					PrivateKeyPath = methodBox.SelectedIndex == MethodAgent ? agentKeyBox.Text : keyPathBox.Text,
 					KeyPassphrase = new SecretInput(passphraseMode.SelectedIndex == SecretSave, passphraseBox.Password),
 					LegacyAlgorithms = legacy,
 					DefaultRemoteFolder = folderBox.Text,

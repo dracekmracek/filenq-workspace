@@ -363,7 +363,6 @@ namespace Files.App.Workspace.Hosts
 		private static string Describe(SshLoginLimit limit)
 			=> limit switch
 			{
-				SshLoginLimit.Agent => HostsText.LimitAgent,
 				SshLoginLimit.KeyboardInteractive => HostsText.LimitKeyboardInteractive,
 				_ => throw new ArgumentOutOfRangeException(nameof(limit), limit, "Only a login that cannot be opened has a limit to describe."),
 			};

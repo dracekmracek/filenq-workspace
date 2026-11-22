@@ -11,7 +11,7 @@ public enum RemoteFailureReason
 	/// <summary>What was asked for cannot be connected as it is: the endpoint does not belong to the profile, there is no host, user name or key file to use, or a jump host cannot be found, goes round in a circle or makes the chain too long.</summary>
 	InvalidProfile,
 
-	/// <summary>The endpoint uses something this version does not do yet: an SSH agent or keyboard-interactive login, in the endpoint or in one of its jump hosts. Nothing was tried and nothing was sent.</summary>
+	/// <summary>The endpoint uses something this version does not do yet: keyboard-interactive login, in the endpoint or in one of its jump hosts. Nothing was tried and nothing was sent.</summary>
 	NotSupported,
 
 	/// <summary>The server is not known and the person did not trust its key.</summary>
@@ -41,6 +41,19 @@ public enum RemoteFailureReason
 
 	/// <summary>The private key file is missing, unreadable or malformed, or the passphrase did not open it.</summary>
 	KeyLoadFailed,
+
+	/// <summary>
+	/// The SSH agent of the login cannot be used: none is running, it did not answer, it is locked or holds no key that can be offered (or not the key that the login names), or it would
+	/// not sign, for instance because the person declined to let it. The message says which. Whether the agent can be used does not depend on the server, so it is found out before a
+	/// server is asked about or contacted; only a refusal to sign comes later, when the server has been reached.
+	/// </summary>
+	AgentUnavailable,
+
+	/// <summary>
+	/// The server hung up because too many credentials were refused: an SSH agent offers its keys one after the other, and a server allows only a few. Naming the one key to use in the
+	/// login (<see cref="FilenQ.Profiles.Endpoints.SshEndpoint.PrivateKeyPath"/>) is the remedy.
+	/// </summary>
+	TooManyAttempts,
 
 	/// <summary>The server could not be reached or the SSH handshake failed.</summary>
 	ConnectionFailed,

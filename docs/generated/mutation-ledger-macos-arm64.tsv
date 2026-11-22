@@ -8,6 +8,43 @@ AesCounterMode.cs	AC06-increment-inverted	killed			if (++counter[i] != 0) => if 
 AesCounterMode.cs	AC07-carry-stops-before-first-byte	killed			for (int i = counter.Length - 1; i >= 0; i--) => for (int i = counter.Length - 1; i > 0; i--)
 AesCounterMode.cs	AC08-no-keystream-zeroing	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(keystream); => _ = 0;
 AesCounterMode.cs	AC09-xor-assign	killed			data[offset + i] ^= keystream[i]; => data[offset + i] = keystream[i];
+AgentAuthentication.cs	A01-empty-choice-taken	killed			if (onlyKeys is { Count: 0 }) throw new ArgumentException("A choice of keys names at least one key; pass null to offer every key of the age… => (removed)
+AgentAuthentication.cs	A02-blank-file-taken	killed			if (keyFile is not null) ArgumentException.ThrowIfNullOrWhiteSpace(keyFile); => (removed)
+AgentAuthentication.cs	A03-both-choices-taken	killed			if (onlyKeys is not null && keyFile is not null) throw new ArgumentException("The keys to use are chosen by keys or by a file, not by both.… => (removed)
+AgentAuthentication.cs	A04-agent-failure-not-explained	killed			catch (SshAgentException ex) { throw new SshConnectionFailedException(SshConnectionFailureReason.AgentUnavailable, ex.Message, ex); => catch (SshAgentException ex) { throw new SshConnectionFailedException(SshConnectionFailureReason.AgentUnavailable, "The SSH agent cannot be…
+AgentAuthentication.cs	A05-security-keys-offered	killed			List<SshPublicKey> usable = [.. identities.Keys.Where(static key => !key.Algorithm.StartsWith("sk-", StringComparison.Ordinal))]; => List<SshPublicKey> usable = [.. identities.Keys];
+AgentAuthentication.cs	A06-chosen-key-among-all-keys	killed			List<SshPublicKey> chosen = [.. usable.Where(onlyKeys.Contains)]; => List<SshPublicKey> chosen = [.. identities.Keys.Where(onlyKeys.Contains)];
+AgentAuthentication.cs	A07-one-chosen-key-not-named	killed			problem = onlyKeys.Count is 1 => problem = onlyKeys.Count is 2
+AgentAuthentication.cs	A08-no-key-left-no-problem	killed			if (chosen.Count is 0) { => if (chosen.Count is 0 && usable.Count < 0) {
+AgentAuthentication.cs	A09-holds-nothing-wording	killed			(0, 0) => "The SSH agent holds no key. It may be locked, or no key was added to it.", => (0, 0) => "The SSH agent holds no key.",
+AgentAuthentication.cs	A10-only-security-keys-wording	killed			(_, 0) when securityKeys > 0 => => (_, 0) when securityKeys > 1 =>
+AgentAuthentication.cs	A11-all-keys-offered-no-problem-text	killed			if (usable.Count is 0) { problem = (identities.Keys.Count, identities.Skipped) switch => if (usable.Count is 0 && identities.Skipped < 0) { problem = (identities.Keys.Count, identities.Skipped) switch
+AgentAuthentication.cs	A12-not-offered-count	killed			identities.Keys.Count + identities.Skipped - offered.Count, => identities.Skipped,
+AgentAuthentication.cs	A13-offer-always-logged	killed			if (logOffer) { => if (logOffer || true) {
+AgentAuthentication.cs	A14-offer-never-logged	killed			if (logOffer) { => if (logOffer && !logOffer) {
+AgentAuthentication.cs	A15-no-empty-offer-check	killed			if (offered.Count is 0) throw new SshConnectionFailedException(SshConnectionFailureReason.AgentUnavailable, problem ?? "The SSH agent has n… => (removed)
+AgentAuthentication.cs	A16-only-first-key-offered	killed			AgentKeySource[] sources = [.. offered.Select(key => new AgentKeySource(client, key, cancellationToken))]; => AgentKeySource[] sources = [.. offered.Take(1).Select(key => new AgentKeySource(client, key, cancellationToken))];
+AgentAuthentication.cs	A17-private-file-has-no-neighbor	killed			string next = path + ".pub"; => string next = path;
+AgentAuthentication.cs	A18-neighbor-checked-inverted	killed			if (!File.Exists(next)) => if (File.Exists(next))
+AgentAuthentication.cs	A19-folder-in-message	killed			$"The file '{name}' that names the key of the SSH agent to use cannot be read." => $"The file '{path}' that names the key of the SSH agent to use cannot be read."
+AgentAuthentication.cs	A20-access-denied-not-explained	killed			ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException => ex is IOException or ArgumentException or NotSupportedException
+AgentAuthentication.cs	A21-io-failure-not-explained	killed			ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException => ex is UnauthorizedAccessException or ArgumentException or NotSupportedException
+AgentAuthentication.cs	A22-neighbor-problem-names-the-folder	killed			throw Unusable($"it is not a public key file ({content.Problem}) and there is no '{name}.pub' next to it.", name); => throw Unusable($"it is not a public key file ({content.Problem}) and there is no '{name}.pub' next to it.", path);
+AgentAuthentication.cs	A23-neighbor-not-read-as-key	killed			return beside.Key ?? throw Unusable($"it is not a public key file ({beside.Problem}).", name + ".pub"); => return content.Key ?? throw Unusable($"it is not a public key file ({beside.Problem}).", name + ".pub");
+AgentAuthentication.cs	A24-check-signs	killed			=> _ = await ResolveAsync(logOffer: false, cancellationToken).ConfigureAwait(false); => => _ = await PrepareAsync("check", cancellationToken).ConfigureAwait(false);
+AgentAuthentication.cs	A25-security-keys-wording-with-certificates	killed			(_, 0) when securityKeys > 0 => => (_, _) when securityKeys > 0 =>
+AgentKeySource.cs	S01-rsa-hashes-reversed	killed			[SshAgentSignatureHash.Sha512, SshAgentSignatureHash.Sha256] => [SshAgentSignatureHash.Sha256, SshAgentSignatureHash.Sha512]
+AgentKeySource.cs	S02-rsa-offered-with-sha1	killed			[SshAgentSignatureHash.Sha512, SshAgentSignatureHash.Sha256] => [SshAgentSignatureHash.Sha512, SshAgentSignatureHash.Sha256, SshAgentSignatureHash.Default]
+AgentKeySource.cs	S03-rsa-only-sha512	killed			[SshAgentSignatureHash.Sha512, SshAgentSignatureHash.Sha256] => [SshAgentSignatureHash.Sha512]
+AgentKeySource.cs	S04-no-null-check-of-client	killed			ArgumentNullException.ThrowIfNull(client); => (removed)
+AgentKeySource.cs	S05-no-null-check-of-key	killed			ArgumentNullException.ThrowIfNull(key); => (removed)
+AgentKeySource.cs	S06-dispose-does-nothing	killed			=> _disposed = true; => => _disposed = false;
+AgentKeySource.cs	S07-signing-after-dispose	killed			ObjectDisposedException.ThrowIf(_owner.IsDisposed, _owner); => (removed)
+AgentKeySource.cs	S08-data-not-checked	killed			ArgumentNullException.ThrowIfNull(data); ObjectDisposedException => ObjectDisposedException
+AgentKeySource.cs	S09-verify-accepts	killed			=> throw new NotSupportedException("A key of an SSH agent signs; it does not verify."); => => true;
+AgentKeySource.cs	S10-signs-with-default-hash	killed			return _client.SignAsync(_key, data, _hash, _cancellationToken) => return _client.SignAsync(_key, data, SshAgentSignatureHash.Default, _cancellationToken)
+AgentKeySource.cs	S11-token-ignored	killed			return _client.SignAsync(_key, data, _hash, _cancellationToken) => return _client.SignAsync(_key, data, _hash, CancellationToken.None)
+AgentKeySource.cs	S12-data-is-empty	killed			_data = key.AsSpan().ToArray(); => _data = [];
 AuthorizedKeys.cs	AK01-find-null-allowed	killed			ArgumentNullException.ThrowIfNull(key); byte[] algorithm => byte[] algorithm
 AuthorizedKeys.cs	AK02-last-line-without-break-ignored	killed			ReadOnlySpan<byte> line = end < 0 ? content : content[..end]; => ReadOnlySpan<byte> line = end < 0 ? default : content[..end];
 AuthorizedKeys.cs	AK03-next-line-loses-a-byte	killed			content = end < 0 ? default : content[(end + 1)..]; => content = end < 0 ? default : content[(end + 2)..];
@@ -350,6 +387,9 @@ LocalFileName.cs	unsafe-no-quote	killed			or ':' or '"' or => or ':' or
 LocalFileName.cs	unsafe-no-slash	survived	redundant	Map refuses a name that holds a slash (IsValidName) before it looks at single characters.	or ':' or '"' or '/' or '\\' => or ':' or '"' or '\\'
 LocalFileName.cs	unsafe-no-star	killed			or '?' or '*' => or '?'
 LocalFileName.cs	unsafe-no-surrogate	killed			|| char.IsSurrogate(c) => (removed)
+NamedPipeAgentTransport.cs	N01-default-pipe-message-for-every-pipe	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName.Length > 0 ? DefaultPipeNotFoundMessage :
+NamedPipeAgentTransport.cs	N02-default-pipe-message-never	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName.Length < 0 ? DefaultPipeNotFoundMessage :
+NamedPipeAgentTransport.cs	N03-default-pipe-message-for-the-other-pipes	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName != DefaultPipeName ? DefaultPipeNotFoundMessage :
 OpenSshPrivateKeyWriter.cs	OW01-line-length-64	killed			private const int LineLength = 70; => private const int LineLength = 64;
 OpenSshPrivateKeyWriter.cs	OW02-salt-32	killed			private const int SaltLength = 16; => private const int SaltLength = 32;
 OpenSshPrivateKeyWriter.cs	OW03-cipher-key-16	killed			private const int CipherKeyLength = 32; => private const int CipherKeyLength = 16;
@@ -529,13 +569,31 @@ PostgreSqlEndpoints.cs	pp012	killed			return string.IsNullOrWhiteSpace(endpoint.
 PostgreSqlEndpoints.cs	pp013	killed			return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}"; => return string.IsNullOrEmpty(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}";
 PostgreSqlEndpoints.cs	pp014	killed			return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}"; => return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database} @ {profile.Name}";
 PostgreSqlEndpoints.cs	pp015	killed			public const int DefaultPort = 5432; => public const int DefaultPort = 5433;
+ProfileValidator.cs	V01-agent-may-not-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null)
+ProfileValidator.cs	V02-everyone-may-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent && ssh.Authentication == SshAuthMethod.Agent)
+ProfileValidator.cs	V03-key-file-allowed-for-password	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication == SshAuthMethod.KeyboardInteractive)
+RemoteConnector.cs	R01-agent-refused-as-unsupported	killed			if (plan.Authentication is SshAuthMethod.KeyboardInteractive) throw Failure(RemoteFailureReason.NotSupported => if (plan.Authentication is SshAuthMethod.KeyboardInteractive or SshAuthMethod.Agent) throw Failure(RemoteFailureReason.NotSupported
+RemoteConnector.cs	R02-keyboard-interactive-taken	killed			if (plan.Authentication is SshAuthMethod.KeyboardInteractive) throw Failure(RemoteFailureReason.NotSupported => if (plan.Authentication is SshAuthMethod.Password && false) throw Failure(RemoteFailureReason.NotSupported
+RemoteConnector.cs	R03-agent-not-checked-first	killed			// The agent of a login is local: whether it can be used does not depend on any server, so it is found out before a server is asked about o… => (removed)
+RemoteConnector.cs	R04-only-the-last-login-checked	killed			for (Plan? step = plan; step is not null; step = step.Via) await CheckAgentAsync(step, cancellationToken).ConfigureAwait(false); => await CheckAgentAsync(plan, cancellationToken).ConfigureAwait(false);
+RemoteConnector.cs	R05-check-failure-not-mapped	killed			RemoteLog.Failed(_logger, mapped.Endpoint ?? plan.Address, mapped.Reason); throw mapped; } } /// <summary> /// Opens the jump hosts => RemoteLog.Failed(_logger, mapped.Endpoint ?? plan.Address, mapped.Reason); throw; } } /// <summary> /// Opens the jump hosts
+RemoteConnector.cs	R06-check-failure-not-logged	killed			RemoteConnectionException mapped = Map(ex, plan.Address); RemoteLog.Failed(_logger, mapped.Endpoint ?? plan.Address, mapped.Reason); throw … => RemoteConnectionException mapped = Map(ex, plan.Address); throw mapped; } } /// <summary> /// Opens the jump hosts
+RemoteConnector.cs	R07-check-for-every-login	killed			if (plan.Authentication is not SshAuthMethod.Agent) return; => if (plan.Authentication is SshAuthMethod.Password && false) return;
+RemoteConnector.cs	R08-no-check-at-all	killed			if (plan.Authentication is not SshAuthMethod.Agent) return; => if (plan.Authentication is not SshAuthMethod.Agent || true) return;
+RemoteConnector.cs	R09-key-file-ignored	killed			keyFile: string.IsNullOrWhiteSpace(plan.PrivateKeyPath) ? null : ExpandKeyPath(plan.PrivateKeyPath, Environment.GetFolderPath(Environment.S… => keyFile: null);
 RemoteConnector.cs	R1-route-not-in-options	killed			JumpRoute = route, => (removed)
 RemoteConnector.cs	R10-empty-reference-is-a-jump	killed			JumpReference = endpoint.JumpHost is { IsEmpty: false } jump ? jump : null, => JumpReference = endpoint.JumpHost is { } jump ? jump : null,
+RemoteConnector.cs	R10-key-file-not-expanded	killed			keyFile: string.IsNullOrWhiteSpace(plan.PrivateKeyPath) ? null : ExpandKeyPath(plan.PrivateKeyPath, Environment.GetFolderPath(Environment.S… => keyFile: string.IsNullOrWhiteSpace(plan.PrivateKeyPath) ? null : plan.PrivateKeyPath);
+RemoteConnector.cs	R11-agent-of-session-used-always	killed			_agent, logger: _logger, => null, logger: _logger,
 RemoteConnector.cs	R11-probe-goes-direct	killed			await EnsureHostKeyIsDecidedAsync(plan, route, cancellationToken).ConfigureAwait(false); => await EnsureHostKeyIsDecidedAsync(plan, null, cancellationToken).ConfigureAwait(false);
+RemoteConnector.cs	R12-agent-login-without-logger	killed			_agent, logger: _logger, => _agent, logger: null,
 RemoteConnector.cs	R12-failure-server-ignored	killed			endpoint = ex.Server ?? endpoint; => (removed)
+RemoteConnector.cs	R13-agent-login-is-a-password-login	killed			SshAuthMethod.Agent => owner.CreateAgentAuthentication(plan), => SshAuthMethod.Agent => new PasswordAuthentication(GetPasswordAsync),
 RemoteConnector.cs	R13-forward-failure-as-connection-failure	killed			(RemoteFailureReason.JumpHostFailed, ex.Message) => (RemoteFailureReason.ConnectionFailed, ex.Message)
+RemoteConnector.cs	R14-agent-failure-is-connection-failure	killed			SshConnectionFailureReason.AgentUnavailable => (RemoteFailureReason.AgentUnavailable, ex.Message), => SshConnectionFailureReason.AgentUnavailable => (RemoteFailureReason.ConnectionFailed, ex.Message),
 RemoteConnector.cs	R14-no-profile-source-ignored	killed			IReadOnlyList<HostProfile> saved = _profiles is null ? throw Failure(RemoteFailureReason.InvalidProfile, "The login goes through a jump hos… => IReadOnlyList<HostProfile> saved = _profiles is null ? [] : await _profiles(cancellationToken).ConfigureAwait(false);
 RemoteConnector.cs	R15-missing-hop-ignored	killed			if (jumpProfile is null || jumpEndpoint is null) throw Failure(RemoteFailureReason.InvalidProfile, "A jump host of the login is not among t… => if (jumpProfile is null || jumpEndpoint is null) break;
+RemoteConnector.cs	R15-too-many-is-authentication-failure	killed			SshConnectionFailureReason.TooManyAttempts => (RemoteFailureReason.TooManyAttempts, => SshConnectionFailureReason.TooManyAttempts => (RemoteFailureReason.AuthenticationFailed,
 RemoteConnector.cs	R16-hop-reference-not-kept	killed			hop.Reference = reference; => (removed)
 RemoteConnector.cs	R2-unsupported-hop-not-refused	killed			for (Plan? step = plan; step is not null; step = step.Via) => for (Plan? step = plan; step is not null; step = null)
 RemoteConnector.cs	R21-hop-chain-direction	killed			last.Via = hop; last = hop; => plan.Via = hop; last = hop;
@@ -1731,6 +1789,81 @@ SqlWorkbench.cs	sw095	killed			public bool CanCancel => State is SqlWorkbenchSta
 SqlWorkbench.cs	sw096	killed			ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxStatementChars, 1); => ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxStatementChars, 0);
 SqlWorkbench.cs	sw097	rejected	rejected	The build fails with MSTEST0025: a test asserts the value of the constant, so the analyzer refuses the changed constant before any test runs.	public const int DefaultMaxStatementChars = 1_000_000; => public const int DefaultMaxStatementChars = 999_999;
 SqlWorkbench.cs	sw098	killed			new() { CommandTimeout = TimeSpan.FromMinutes(5) } => new() { CommandTimeout = TimeSpan.FromMinutes(4) }
+SshAgentClient.cs	C01-transport-not-checked	killed			ArgumentNullException.ThrowIfNull(transport); _transport => _transport
+SshAgentClient.cs	C02-list-timeout-default	killed			DefaultListTimeout = TimeSpan.FromSeconds(10); => DefaultListTimeout = TimeSpan.FromSeconds(11);
+SshAgentClient.cs	C03-sign-timeout-default	killed			DefaultSignTimeout = TimeSpan.FromSeconds(120); => DefaultSignTimeout = TimeSpan.FromSeconds(121);
+SshAgentClient.cs	C04-zero-timeout-taken	killed			timeout > TimeSpan.Zero && timeout <= TimeSpan.FromHours(1) => timeout >= TimeSpan.Zero && timeout <= TimeSpan.FromHours(1)
+SshAgentClient.cs	C05-hour-timeout-refused	killed			timeout > TimeSpan.Zero && timeout <= TimeSpan.FromHours(1) => timeout > TimeSpan.Zero && timeout < TimeSpan.FromHours(1)
+SshAgentClient.cs	C06-day-timeout-taken	killed			timeout > TimeSpan.Zero && timeout <= TimeSpan.FromHours(1) => timeout > TimeSpan.Zero && timeout <= TimeSpan.FromHours(25)
+SshAgentClient.cs	C07-list-uses-sign-timeout	killed			SshAgentProtocol.RequestIdentities(), _listTimeout, => SshAgentProtocol.RequestIdentities(), _signTimeout,
+SshAgentClient.cs	C08-sign-uses-list-timeout	killed			await _transport.ExchangeAsync(request, _signTimeout, cancellationToken) => await _transport.ExchangeAsync(request, _listTimeout, cancellationToken)
+SshAgentClient.cs	C09-list-timeout-argument-ignored	killed			_listTimeout = ValidateTimeout(listTimeout ?? DefaultListTimeout, nameof(listTimeout)); => _listTimeout = ValidateTimeout(DefaultListTimeout, nameof(listTimeout));
+SshAgentClient.cs	C10-sign-timeout-argument-ignored	killed			_signTimeout = ValidateTimeout(signTimeout ?? DefaultSignTimeout, nameof(signTimeout)); => _signTimeout = ValidateTimeout(DefaultSignTimeout, nameof(signTimeout));
+SshAgentClient.cs	C11-security-key-signed-with	killed			if (key.Algorithm.StartsWith("sk-", StringComparison.Ordinal)) throw new ArgumentException("A key that lives in a security key is not signe… => (removed)
+SshAgentClient.cs	C12-empty-data-signed	killed			if (data.IsEmpty || data.Length > SshAgentProtocol.MaxSignedDataLength) => if (data.Length > SshAgentProtocol.MaxSignedDataLength)
+SshAgentClient.cs	C13-data-at-limit-refused	killed			data.Length > SshAgentProtocol.MaxSignedDataLength => data.Length >= SshAgentProtocol.MaxSignedDataLength
+SshAgentClient.cs	C14-huge-data-signed	killed			if (data.IsEmpty || data.Length > SshAgentProtocol.MaxSignedDataLength) => if (data.IsEmpty)
+SshAgentClient.cs	C15-answer-not-checked-for-the-hash	killed			return SshAgentProtocol.ParseSignature(answer, key, hash); => return SshAgentProtocol.ParseSignature(answer, key, SshAgentSignatureHash.Default);
+SshAgentClient.cs	C16-keys-not-logged	killed			foreach (SshPublicKey key in identities.Keys) SshAgentLog.Holds(_logger, key.Algorithm, key.FingerprintSha256); => (removed)
+SshAgentClient.cs	C17-list-failure-not-logged	killed			SshAgentLog.Failed(_logger, ex.Reason); throw; } } /// <summary>Asks the agent to sign => _ = ex; throw; } } /// <summary>Asks the agent to sign
+SshAgentClient.cs	C18-signing-not-logged	killed			SshAgentLog.Signing(_logger, key.Algorithm, key.FingerprintSha256, signatureAlgorithm); => (removed)
+SshAgentLocator.cs	L01-name-not-trimmed	killed			?.Trim(); => ;
+SshAgentLocator.cs	L02-blank-name-is-a-path	killed			if (string.IsNullOrEmpty(named)) => if (named is null)
+SshAgentLocator.cs	L03-pipe-prefix-case-sensitive	killed			named.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) => named.StartsWith(prefix, StringComparison.Ordinal)
+SshAgentLocator.cs	L04-pipe-name-with-prefix	killed			string pipeName = named[prefix.Length..]; => string pipeName = named;
+SshAgentLocator.cs	L05-empty-pipe-name-taken	killed			return pipeName.Length is 0 ? throw new SshAgentException(SshAgentFailureReason.Unreachable, "The address of the SSH agent that this sessio… => return new NamedPipeAgentTransport(pipeName);
+SshAgentLocator.cs	L06-slash-pipe-prefix-dropped	killed			private static readonly string[] PipePrefixes = [@"\\.\pipe\", "//./pipe/"]; => private static readonly string[] PipePrefixes = [@"\\.\pipe\"];
+SshAgentLocator.cs	L07-bad-path-not-explained	killed			catch (ArgumentException ex) => catch (InvalidCastException ex)
+SshAgentLocator.cs	L08-no-variable-on-unix-is-a-pipe	killed			: throw new SshAgentException(SshAgentFailureReason.NotFound, "No SSH agent is running for this session: the variable that names it (SSH_AU… => : new NamedPipeAgentTransport();
+SshAgentProtocol.cs	P01-failure-type	killed			internal const byte MessageFailure = 5; => internal const byte MessageFailure = 6;
+SshAgentProtocol.cs	P02-request-identities-type	killed			internal const byte MessageRequestIdentities = 11; => internal const byte MessageRequestIdentities = 12;
+SshAgentProtocol.cs	P03-identities-answer-type	killed			internal const byte MessageIdentitiesAnswer = 12; => internal const byte MessageIdentitiesAnswer = 13;
+SshAgentProtocol.cs	P04-sign-request-type	killed			internal const byte MessageSignRequest = 13; => internal const byte MessageSignRequest = 14;
+SshAgentProtocol.cs	P05-sign-response-type	killed			internal const byte MessageSignResponse = 14; => internal const byte MessageSignResponse = 15;
+SshAgentProtocol.cs	P06-max-message-plus-one	killed			internal const int MaxMessageLength = 256 * 1024; => internal const int MaxMessageLength = 256 * 1024 + 1;
+SshAgentProtocol.cs	P07-max-message-minus-one	killed			internal const int MaxMessageLength = 256 * 1024; => internal const int MaxMessageLength = 256 * 1024 - 1;
+SshAgentProtocol.cs	P08-max-identities-plus-one	killed			internal const int MaxIdentities = 2048; => internal const int MaxIdentities = 2049;
+SshAgentProtocol.cs	P09-max-identities-minus-one	killed			internal const int MaxIdentities = 2048; => internal const int MaxIdentities = 2047;
+SshAgentProtocol.cs	P10-max-signed-plus-one	killed			internal const int MaxSignedDataLength = 64 * 1024; => internal const int MaxSignedDataLength = 64 * 1024 + 1;
+SshAgentProtocol.cs	P11-max-signed-minus-one	killed			internal const int MaxSignedDataLength = 64 * 1024; => internal const int MaxSignedDataLength = 64 * 1024 - 1;
+SshAgentProtocol.cs	P12-max-signature-plus-one	killed			internal const int MaxSignatureLength = 8 * 1024; => internal const int MaxSignatureLength = 8 * 1024 + 1;
+SshAgentProtocol.cs	P13-max-signature-minus-one	killed			internal const int MaxSignatureLength = 8 * 1024; => internal const int MaxSignatureLength = 8 * 1024 - 1;
+SshAgentProtocol.cs	P14-hash-flags-zero	killed			.WriteUInt32((uint)hash) => .WriteUInt32(0)
+SshAgentProtocol.cs	P15-key-and-data-swapped	killed			.WriteString(keyBlob) .WriteString(data) => .WriteString(data) .WriteString(keyBlob)
+SshAgentProtocol.cs	P16-sha256-name	killed			SshAgentSignatureHash.Sha256 => "rsa-sha2-256", => SshAgentSignatureHash.Sha256 => "rsa-sha2-512",
+SshAgentProtocol.cs	P17-sha512-name	killed			SshAgentSignatureHash.Sha512 => "rsa-sha2-512", => SshAgentSignatureHash.Sha512 => "rsa-sha2-256",
+SshAgentProtocol.cs	P18-default-rsa-name	killed			SshAgentSignatureHash.Default => "ssh-rsa", => SshAgentSignatureHash.Default => "rsa-sha2-256",
+SshAgentProtocol.cs	P19-unknown-hash-taken	killed			_ => throw new ArgumentException("An RSA key signs with SHA-256 or SHA-512, or with the default, which is the old SHA-1 signature.", nameof… => _ => "ssh-rsa",
+SshAgentProtocol.cs	P20-other-key-chooses-hash	killed			: throw new ArgumentException("Only an RSA key has a choice of hash.", nameof(hash)); => : key.Algorithm;
+SshAgentProtocol.cs	P21-count-at-limit-refused	killed			count > MaxIdentities => count >= MaxIdentities
+SshAgentProtocol.cs	P22-trailing-bytes-of-list-accepted	killed			if (!reader.AtEnd) throw BadAnswer("The list of keys of the SSH agent holds more than it says."); => if (!reader.AtEnd && count == uint.MaxValue) throw BadAnswer("The list of keys of the SSH agent holds more than it says.");
+SshAgentProtocol.cs	P23-duplicates-repeated	killed			if (SshPublicKey.TryFromBlob(blob, comment, out SshPublicKey? key) && seen.Add(key)) => if (SshPublicKey.TryFromBlob(blob, comment, out SshPublicKey? key) && (seen.Add(key) || true))
+SshAgentProtocol.cs	P24-skipped-not-counted	killed			skipped++; => skipped += 0;
+SshAgentProtocol.cs	P25-one-entry-too-many	killed			for (uint entry = 0; entry < count; entry++) => for (uint entry = 0; entry <= count; entry++)
+SshAgentProtocol.cs	P26-trailing-bytes-of-signature-accepted	killed			if (!reader.TryReadString(out ReadOnlySpan<byte> signature) || !reader.AtEnd) => if (!reader.TryReadString(out ReadOnlySpan<byte> signature))
+SshAgentProtocol.cs	P27-trailing-bytes-inside-signature-accepted	killed			|| !parts.AtEnd => (removed)
+SshAgentProtocol.cs	P28-empty-signature-value-accepted	killed			|| value.IsEmpty || value.Length > MaxSignatureLength) => || value.Length > MaxSignatureLength)
+SshAgentProtocol.cs	P29-signature-at-limit-refused	killed			value.Length > MaxSignatureLength => value.Length >= MaxSignatureLength
+SshAgentProtocol.cs	P30-signature-kind-not-checked	killed			if (!name.SequenceEqual(Encoding.ASCII.GetBytes(SignatureAlgorithm(key, hash)))) => if (!name.SequenceEqual(Encoding.ASCII.GetBytes(SignatureAlgorithm(key, hash))) && name.Length == int.MaxValue)
+SshAgentProtocol.cs	P31-signature-value-only	killed			return signature.ToArray(); => return value.ToArray();
+SshAgentProtocol.cs	P32-refusal-not-recognised	killed			if (type is MessageFailure) => if (type is 255)
+SshAgentProtocol.cs	P33-wrong-answer-type-accepted	killed			if (type != expectedType) => if (type != expectedType && expectedType == 255)
+SshAgentProtocol.cs	P34-empty-answer-accepted	killed			if (!reader.TryReadByte(out byte type)) throw BadAnswer("The SSH agent sent an empty answer."); => reader.TryReadByte(out byte type);
+SshAgentStreamExchange.cs	X01-empty-request-sent	killed			if (request.IsEmpty || request.Length > SshAgentProtocol.MaxMessageLength) => if (request.Length > SshAgentProtocol.MaxMessageLength)
+SshAgentStreamExchange.cs	X02-request-at-limit-refused	killed			request.Length > SshAgentProtocol.MaxMessageLength => request.Length >= SshAgentProtocol.MaxMessageLength
+SshAgentStreamExchange.cs	X03-zero-timeout-taken	killed			ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero); => ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
+SshAgentStreamExchange.cs	X04-no-deadline	killed			deadline.CancelAfter(timeout); => _ = timeout;
+SshAgentStreamExchange.cs	X05-callers-cancel-is-a-timeout	killed			catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) => catch (OperationCanceledException)
+SshAgentStreamExchange.cs	X06-length-prefix-off-by-one	killed			BinaryPrimitives.WriteUInt32BigEndian(frame, (uint)request.Length); => BinaryPrimitives.WriteUInt32BigEndian(frame, (uint)request.Length + 1);
+SshAgentStreamExchange.cs	X07-length-little-endian	killed			BinaryPrimitives.WriteUInt32BigEndian(frame, (uint)request.Length); => BinaryPrimitives.WriteUInt32LittleEndian(frame, (uint)request.Length);
+SshAgentStreamExchange.cs	X08-answer-length-little-endian	killed			uint length = BinaryPrimitives.ReadUInt32BigEndian(header); => uint length = BinaryPrimitives.ReadUInt32LittleEndian(header);
+SshAgentStreamExchange.cs	X09-empty-answer-announced-taken	killed			if (length is 0 || length > SshAgentProtocol.MaxMessageLength) => if (length > SshAgentProtocol.MaxMessageLength)
+SshAgentStreamExchange.cs	X10-answer-at-limit-refused	killed			length > SshAgentProtocol.MaxMessageLength) => length >= SshAgentProtocol.MaxMessageLength)
+SshAgentStreamExchange.cs	X11-huge-answer-announced-taken	killed			if (length is 0 || length > SshAgentProtocol.MaxMessageLength) => if (length is 0)
+SshAgentStreamExchange.cs	X12-end-of-stream-not-a-disconnect	survived	equivalent	EndOfStreamException is an IOException, so the pattern that follows it in the condition covers it; naming it first changes nothing.	ex is EndOfStreamException or IOException or SocketException or ObjectDisposedException => ex is IOException or SocketException or ObjectDisposedException
+SshAgentStreamExchange.cs	X13-io-failure-not-a-disconnect	killed			ex is EndOfStreamException or IOException or SocketException or ObjectDisposedException => ex is EndOfStreamException or SocketException or ObjectDisposedException
+SshAgentStreamExchange.cs	X14-time-up-reported-as-disconnect	killed			cancellationToken.ThrowIfCancellationRequested(); throw new SshAgentException(SshAgentFailureReason.Disconnected => throw new SshAgentException(SshAgentFailureReason.Disconnected
+SshAgentStreamExchange.cs	X15-stream-not-disposed	killed			await using (stream.ConfigureAwait(false)) { return await ExchangeAsync(stream, request, deadline.Token).ConfigureAwait(false); } => return await ExchangeAsync(stream, request, deadline.Token).ConfigureAwait(false);
 SshAuthentication.cs	answer-dropped	killed			passphrase = answer; => passphrase = null;
 SshAuthentication.cs	any-failure-asks	killed			=> exception is SshPassPhraseNullOrEmptyException || (exception is SshException && !string.IsNullOrEmpty(passp => => true;
 SshAuthentication.cs	any-ssh-failure-asks	killed			|| (exception is SshException && !string.IsNullOrEmpty(passphrase)); => || exception is SshException;
@@ -1745,6 +1878,11 @@ SshAuthentication.cs	only-missing-passphrase-asks	killed			=> exception is SshPa
 SshAuthentication.cs	provider-result-ignored	killed			string? passphrase = _passphraseProvider is null ? null : await _passphraseProvider(cancellationToken).Configu => string? passphrase = null;
 SshAuthentication.cs	refused-flag-always-false	killed			await _passphraseRequester(!string.IsNullOrEmpty(passphrase), cancellationToken) => await _passphraseRequester(false, cancellationToken)
 SshAuthentication.cs	refused-flag-always-true	killed			await _passphraseRequester(!string.IsNullOrEmpty(passphrase), cancellationToken) => await _passphraseRequester(true, cancellationToken)
+SshBlobReader.cs	B01-byte-read-from-empty	killed			if (_remaining.IsEmpty) return false; value = _remaining[0]; => value = _remaining.IsEmpty ? (byte)0 : _remaining[0];
+SshBlobReader.cs	B02-byte-not-consumed	killed			value = _remaining[0]; _remaining = _remaining[1..]; => value = _remaining[0]; _remaining = _remaining[0..];
+SshBlobReader.cs	B03-uint-needs-five-bytes	killed			if (_remaining.Length < sizeof(uint)) return false; value = BinaryPrimitives.ReadUInt32BigEndian(_remaining); => if (_remaining.Length <= sizeof(uint)) return false; value = BinaryPrimitives.ReadUInt32BigEndian(_remaining);
+SshBlobReader.cs	B04-uint-little-endian	killed			value = BinaryPrimitives.ReadUInt32BigEndian(_remaining); => value = BinaryPrimitives.ReadUInt32LittleEndian(_remaining);
+SshBlobReader.cs	B05-uint-consumes-three	killed			_remaining = _remaining[sizeof(uint)..]; => _remaining = _remaining[(sizeof(uint) - 1)..];
 SshBlobReader.cs	BR01-atend-never	rejected	rejected	CA1822: the member no longer uses the instance and the analyzer asks for static; the same defect is made as BR01b.	=> _remaining.IsEmpty; => => false;
 SshBlobReader.cs	BR01b-atend-never	killed			=> _remaining.IsEmpty; => => _remaining.Length < 0;
 SshBlobReader.cs	BR02-atend-inverted	killed			=> _remaining.IsEmpty; => => !_remaining.IsEmpty;
@@ -1765,6 +1903,13 @@ SshConnector.cs	C2-connection-forward-not-released	killed			// After the client:
 SshConnector.cs	C3-abandoned-forward-not-released	killed			Release(failed, authentication); abandoned?.Dispose(); => Release(failed, authentication);
 SshConnector.cs	C4-forward-failure-not-classified	killed			_ when verdict is null && jumpHost is not null && IsClosedBeforeAnyAnswer(exception) => => _ when verdict is null && jumpHost is not null && IsClosedBeforeAnyAnswer(exception) && jumpHost.Port < 0 =>
 SshConnector.cs	C5-closed-socket-not-recognised	killed			=> exception is SshConnectionException { DisconnectReason: DisconnectReason.ConnectionLost } or SocketException => => exception is SshConnectionException { DisconnectReason: DisconnectReason.ByApplication } or SocketException
+SshConnector.cs	F01-agent-failure-while-signing-not-classified	killed			SshAgentException => new SshConnectionFailedException(SshConnectionFailureReason.AgentUnavailable, exception.Message, exception, endpoint), => (removed)
+SshConnector.cs	F02-hang-up-classified-for-an-untrusted-server	killed			SshConnectionException when verdict is { IsTrusted: true } && SaysTooManyAttempts(exception.Message) => => SshConnectionException when SaysTooManyAttempts(exception.Message) =>
+SshConnector.cs	F03-too-many-auth-wording	killed			message.Contains("too many auth", StringComparison.OrdinalIgnoreCase) => message.Contains("too many authx", StringComparison.OrdinalIgnoreCase)
+SshConnector.cs	F04-max-auth-tries-wording	killed			message.Contains("max auth tries", StringComparison.OrdinalIgnoreCase) => message.Contains("max auth triesx", StringComparison.OrdinalIgnoreCase)
+SshConnector.cs	F05-maximum-authentication-wording	killed			message.Contains("maximum authentication", StringComparison.OrdinalIgnoreCase) => message.Contains("maximum authenticationx", StringComparison.OrdinalIgnoreCase)
+SshConnector.cs	F06-wording-case-sensitive	killed			message.Contains("too many auth", StringComparison.OrdinalIgnoreCase) => message.Contains("too many auth", StringComparison.Ordinal)
+SshConnector.cs	F07-any-hang-up-is-too-many-tries	killed			SshConnectionException when verdict is { IsTrusted: true } && SaysTooManyAttempts(exception.Message) => => SshConnectionException when verdict is { IsTrusted: true } =>
 SshHostKeyProbe.cs	C6-probe-ignores-route	killed			forward = via?.OpenForward(endpoint); => forward = null;
 SshHostKeyProbe.cs	C7-probe-forward-not-released	killed			SshConnector.Release(client, null); forward?.Dispose(); => SshConnector.Release(client, null);
 SshHostKeyProbe.cs	probe-any-cancellation-is-ours	survived	unreachable	Nothing in the probe throws a cancellation that the caller's token did not ask for.	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) => catch (OperationCanceledException)
@@ -1904,6 +2049,10 @@ SshKeyGenerator.cs	KG28-ecdsa-d-not-zeroed	survived	not-observable	Zeroing of me
 SshKeyGenerator.cs	KG29-fields-not-cleared-ed25519	survived	not-observable	Zeroing of memory that nothing reads afterwards: the buffer is private and no test of the public behavior can see whether it was cleared.	CryptographicOperations.ZeroMemory(seed); fields.Clear(); => CryptographicOperations.ZeroMemory(seed);
 SshKeyGenerator.cs	KG30-ecdsa-curve-p384-is-p256	killed			ECCurve.NamedCurves.nistP384, "nistp384", 384 => ECCurve.NamedCurves.nistP256, "nistp384", 384
 SshKeyGenerator.cs	KG31-key-type-prefix	killed			"ecdsa-sha2-" + curveName => "ecdsa-sha2_" + curveName
+SshLoginEditor.cs	E01-only-key-logins-keep-a-file	killed			PrivateKeyPath = method is SshAuthMethod.PrivateKey or SshAuthMethod.Agent ? input.PrivateKeyPath : null, => PrivateKeyPath = method is SshAuthMethod.PrivateKey ? input.PrivateKeyPath : null,
+SshLoginEditor.cs	E02-agent-only-keeps-a-file	killed			PrivateKeyPath = method is SshAuthMethod.PrivateKey or SshAuthMethod.Agent ? input.PrivateKeyPath : null, => PrivateKeyPath = method is SshAuthMethod.Agent ? input.PrivateKeyPath : null,
+SshLoginEditor.cs	E03-every-login-keeps-a-file	killed			PrivateKeyPath = method is SshAuthMethod.PrivateKey or SshAuthMethod.Agent ? input.PrivateKeyPath : null, => PrivateKeyPath = input.PrivateKeyPath,
+SshLoginEditor.cs	E04-agent-never-keeps-a-file	killed			PrivateKeyPath = method is SshAuthMethod.PrivateKey or SshAuthMethod.Agent ? input.PrivateKeyPath : null, => PrivateKeyPath = method is SshAuthMethod.PrivateKey && method is SshAuthMethod.Agent ? input.PrivateKeyPath : null,
 SshLoginEditor.cs	P1-keep-clears	killed			case SshJumpHostKind.Keep: return existing?.JumpHost; => case SshJumpHostKind.Keep: return null;
 SshLoginEditor.cs	P2-none-keeps	killed			case SshJumpHostKind.None: return null; => case SshJumpHostKind.None: return existing?.JumpHost;
 SshLoginEditor.cs	P3-choice-ignored	killed			if (!input.Login.IsEmpty) return input.Login; => if (input.Login.IsEmpty) return input.Login;
@@ -2040,6 +2189,14 @@ SshLogins.cs	sl-limit-null	killed			ArgumentNullException.ThrowIfNull(login); if
 SshLogins.cs	sl-of-cast	killed			[.. profile.Endpoints.OfType<SshEndpoint>()] => [.. profile.Endpoints.Cast<SshEndpoint>()]
 SshLogins.cs	sl-of-isdefault	survived	equivalent	On this runtime `OfType` over a default (never initialized) immutable array yields nothing instead of throwing, so the explicit check changes no result; it states the intent and keeps the result right on a runtime that throws.	return profile.Endpoints.IsDefault ? [] : [.. profile.Endpoints.OfType<SshEndpoint>()]; => return [.. profile.Endpoints.OfType<SshEndpoint>()];
 SshLogins.cs	sl-of-null	killed			ArgumentNullException.ThrowIfNull(profile); return profile.Endpoints.IsDefault => return profile.Endpoints.IsDefault
+SshPublicKey.cs	K01-long-algorithm-name-taken	survived	redundant	A name longer than the limit is not the name of a supported key type, so the check of the type that follows refuses it all the same; the limit only spares building a long string.	name.Length is 0 or > MaxAlgorithmNameBytes => name.Length is 0
+SshPublicKey.cs	K02-name-at-limit-refused	survived	redundant	No supported key type has a name of the limit's length, so refusing a name of exactly that length is what the check of the type does anyway.	name.Length is 0 or > MaxAlgorithmNameBytes => name.Length is 0 or >= MaxAlgorithmNameBytes
+SshPublicKey.cs	K03-empty-name-taken	survived	redundant	An empty name is not the name of a supported key type, so the check of the type that follows refuses it all the same.	name.Length is 0 or > MaxAlgorithmNameBytes => name.Length > MaxAlgorithmNameBytes
+SshPublicKey.cs	K04-unsupported-type-taken	survived	redundant	The validation of the blob has no arm for a type that is not supported and refuses it, so the check of the type before it is a second guard for the same case.	if (!IsSupported(algorithm) || !TryValidate(algorithm, blob, out int bits, out string? typeLabel, out _)) => if (!TryValidate(algorithm, blob, out int bits, out string? typeLabel, out _))
+SshPublicKey.cs	K05-blob-not-validated	killed			if (!IsSupported(algorithm) || !TryValidate(algorithm, blob, out int bits, out string? typeLabel, out _)) => int bits = 0; string typeLabel = algorithm; if (!IsSupported(algorithm))
+SshPublicKey.cs	K06-comment-not-cut	killed			comment[..Math.Min(comment.Length, MaxCommentBytes)] => comment
+SshPublicKey.cs	K07-comment-limit-plus-one	killed			private const int MaxCommentBytes = 512; => private const int MaxCommentBytes = 513;
+SshPublicKey.cs	K08-comment-not-cleaned	killed			blob.ToArray(), CleanComment(text), bits, typeLabel); => blob.ToArray(), text, bits, typeLabel);
 SshPublicKey.cs	SK01-parse-null-allowed	killed			ArgumentNullException.ThrowIfNull(text); if (!TryParse(text, out SshPublicKey? key, out string? problem)) => if (!TryParse(text, out SshPublicKey? key, out string? problem))
 SshPublicKey.cs	SK02-blank-text-goes-on	killed			if (string.IsNullOrWhiteSpace(text)) => if (text is null)
 SshPublicKey.cs	SK03a-length-limit-refuses-the-limit	killed			if (text.Length > MaxTextLength) => if (text.Length >= MaxTextLength)
@@ -2214,6 +2371,11 @@ TransferGuard.cs	guard2-grace-wait-result-ignored	killed			if (await Task.WhenAn
 TransferGuard.cs	guard2-no-completed-check-grace	killed			// As above: the transfer may have ended while the clock was read. if (transfer.IsCompleted) { await transfer. => (removed)
 TransferGuard.cs	guard2-no-completed-check-stall	killed			// A transfer that has just ended is not stalled, whatever the clock says. Asked here, after the clock was rea => (removed)
 TransferGuard.cs	guard2-stall-boundary	killed			if (remaining <= TimeSpan.Zero) => if (remaining < TimeSpan.Zero)
+UnixSocketAgentTransport.cs	U01-blank-path-taken	killed			ArgumentException.ThrowIfNullOrWhiteSpace(path); try => try
+UnixSocketAgentTransport.cs	U02-long-path-not-explained	killed			catch (ArgumentOutOfRangeException ex) => catch (InvalidCastException ex)
+UnixSocketAgentTransport.cs	U03-missing-socket-not-found-is-unreachable	killed			SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported => new SshAgentException(SshAgentFailureReason.NotFound, => SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported => new SshAgentException(SshAgentFailureReason.Unreachable,
+UnixSocketAgentTransport.cs	U04-refused-connection-is-not-found	killed			_ => new SshAgentException(SshAgentFailureReason.Unreachable, "The SSH agent could not be reached.", ex), => _ => new SshAgentException(SshAgentFailureReason.NotFound, "The SSH agent could not be reached.", ex),
+UnixSocketAgentTransport.cs	U05-socket-outlives-stream	killed			new NetworkStream(socket, ownsSocket: true) => new NetworkStream(socket, ownsSocket: false)
 WorkArea.cs	dispose-not-recursive	killed			Directory.Delete(Path, recursive: true); => Directory.Delete(Path, recursive: false);
 WorkArea.cs	file-name-not-checked	killed			if (!string.Equals(System.IO.Path.GetFileName(fileName), fileName, StringComparison.Ordinal) || fileName is ". => if (fileName.Length == 0)
 WorkArea.cs	folder-not-private	killed			_ = Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute) => _ = Directory.CreateDirectory(path);
