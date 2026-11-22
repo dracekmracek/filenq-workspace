@@ -137,19 +137,22 @@ public sealed class TerminalHostInputTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
-	public async Task A_page_that_says_it_is_ready_a_second_time_is_not_believed()
+	[DataRow(BridgeLimits.ProtocolVersion)]
+	[DataRow(BridgeLimits.ProtocolVersion + 98)]
+	public async Task A_page_that_says_it_is_ready_a_second_time_is_not_believed_whatever_version_it_speaks_then(int version)
 	{
 		await using HostHarness harness = new(Token);
 
 		_ = harness.StartReady();
 
-		harness.Receive(Page.Ready(100, 30));
+		harness.Receive(Page.Ready(100, 30, version));
 		harness.Receive(Page.Input("x"));
 
 		await WaitUntilAsync(() => harness.Session.WrittenText == "x", Patience, "the text after the second ready", Token);
 
 		Assert.AreEqual(0, harness.Session.Resizes.Count, "the second size was not taken");
 		Assert.IsTrue(harness.LogMentions(nameof(ProtocolViolation.DuplicateReady)));
+		Assert.IsFalse(harness.LogMentions("speaks protocol version"), "a second ready is no first one whose version is looked at");
 	}
 
 	[TestMethod]
@@ -223,6 +226,46 @@ public sealed class TerminalHostInputTests
 
 		Assert.AreEqual(1, harness.Session.WritesStarted, "nothing is written after the first failure");
 		Assert.AreEqual(0, harness.Host.QueuedInputBytes);
+		Assert.IsFalse(run.IsCompleted, "the host goes on until the session ends");
+
+		harness.Session.End(new TerminalEnd(TerminalEndReason.ConnectionLost));
+
+		_ = await run.WaitAsync(Patience, Token);
+
+		Assert.AreEqual(0, harness.Pool.Outstanding, "every array is back");
+		harness.Pool.AssertNothingWentWrong();
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task What_waits_behind_a_write_that_fails_because_the_session_is_over_is_dropped_at_once_and_not_only_when_the_host_ends()
+	{
+		await using HostHarness harness = new(Token);
+		TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		harness.Session.OnWrite = async (_, cancellationToken) =>
+		{
+			await gate.Task.WaitAsync(cancellationToken);
+
+			throw new TerminalException(TerminalFailureReason.ConnectionLost, "The connection is gone.");
+		};
+
+		Task<TerminalHostEnd> run = harness.StartReady();
+
+		harness.Receive(Page.Input("first"));
+
+		await WaitUntilAsync(() => harness.Session.WritesStarted == 1, Patience, "the write that is held", Token);
+
+		harness.Receive(Page.Input("second"));
+		harness.Receive(Page.Binary(1, 2, 3));
+
+		Assert.AreEqual(5 + 6 + 3, harness.Host.QueuedInputBytes, "the text that is being written and what waits behind it");
+
+		gate.SetResult();
+
+		await WaitUntilAsync(() => harness.Host.QueuedInputBytes == 0, Patience, "what waited behind the failed write to be let go", Token);
+
+		Assert.AreEqual(1, harness.Session.WritesStarted, "nothing is written after the failure");
 		Assert.IsFalse(run.IsCompleted, "the host goes on until the session ends");
 
 		harness.Session.End(new TerminalEnd(TerminalEndReason.ConnectionLost));
@@ -335,11 +378,19 @@ public sealed class TerminalHostInputTests
 
 		await WaitUntilAsync(() => harness.Session.Resizes.Count == 1, Patience, "the first resize", Token);
 
+		// Each size is given time to be looked at: sizes that arrive together are one, and would hide a size that is sent twice.
 		harness.Receive(Page.Size(100, 30));
-		harness.Receive(Page.Size(80, 24));
+
+		await Task.Delay(Absence, Token);
+
+		Assert.AreEqual(1, harness.Session.Resizes.Count, "the size that the program has is not sent again");
+
 		harness.Receive(Page.Size(80, 24));
 
 		await WaitUntilAsync(() => harness.Session.Resizes.Count == 2, Patience, "the resize back to 80 by 24", Token);
+
+		harness.Receive(Page.Size(80, 24));
+
 		await Task.Delay(Absence, Token);
 
 		CollectionAssert.AreEqual(new[] { new TerminalSize(100, 30), new TerminalSize(80, 24) }, harness.Session.Resizes.ToArray());

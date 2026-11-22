@@ -222,6 +222,29 @@ public sealed class TerminalHostUiTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task The_links_that_wait_behind_one_that_is_open_when_the_host_stops_are_never_offered()
+	{
+		await using HostHarness harness = new(Token);
+
+		harness.Ui.OnOpenLink = static async (_, cancellationToken) => await Task.Delay(Timeout.Infinite, cancellationToken);
+
+		Task<TerminalHostEnd> run = harness.StartReady();
+
+		harness.Receive(Page.Link("https://first.example/"));
+		harness.Receive(Page.Link("https://second.example/"));
+		harness.Receive(Page.Link("https://third.example/"));
+
+		await WaitUntilAsync(() => harness.Ui.OpenCalls == 1, Patience, "the first link", Token);
+
+		await harness.Host.DisposeAsync();
+
+		_ = await run.WaitAsync(Patience, Token);
+
+		Assert.AreEqual(1, harness.Ui.OpenCalls, "the person never saw the others, and they were not offered with a token that is canceled");
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
 	public async Task Nothing_that_is_typed_pasted_titled_linked_or_printed_is_ever_logged_however_the_window_fails()
 	{
 		await using HostHarness harness = new(Token);

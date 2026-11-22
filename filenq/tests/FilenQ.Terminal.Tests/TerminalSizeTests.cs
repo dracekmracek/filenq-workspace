@@ -49,6 +49,18 @@ public sealed class TerminalSizeTests
 	}
 
 	[TestMethod]
+	[DataRow(TerminalSize.MinColumns, TerminalSize.MinRows)]
+	[DataRow(TerminalSize.MaxColumns, TerminalSize.MinRows)]
+	[DataRow(TerminalSize.MinColumns, TerminalSize.MaxRows)]
+	[DataRow(TerminalSize.MaxColumns, TerminalSize.MaxRows)]
+	public void TryCreate_accepts_every_corner_of_the_limits(int columns, int rows)
+	{
+		Assert.IsTrue(TerminalSize.TryCreate(columns, rows, out TerminalSize size));
+		Assert.AreEqual(columns, size.Columns);
+		Assert.AreEqual(rows, size.Rows);
+	}
+
+	[TestMethod]
 	public void The_default_value_of_the_type_is_not_a_size_and_is_refused_where_a_size_is_needed()
 	{
 		TerminalSize none = default;

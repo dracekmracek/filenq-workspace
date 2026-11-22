@@ -176,17 +176,20 @@ public sealed class TerminalHostPasteTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
-	public async Task A_paste_that_is_nothing_once_cleaned_is_dropped_without_a_question()
+	[DataRow(false)]
+	[DataRow(true)]
+	public async Task A_paste_that_is_nothing_once_cleaned_is_dropped_without_a_question_and_without_a_write(bool bracketed)
 	{
 		await using HostHarness harness = new(Token);
 
 		_ = harness.StartReady();
 
-		harness.Receive(Page.Paste("\u0007\u001b\u202e"));
+		harness.Receive(Page.Paste("\u0007\u001b\u202e", bracketed));
 
 		await WaitForMarkerAsync(harness, "z");
 
 		Assert.AreEqual("z", harness.Session.WrittenText);
+		Assert.AreEqual(1, harness.Session.Writes.Count, "the marker, and not an empty paste or the brackets of one");
 		Assert.AreEqual(0, harness.Ui.ConfirmCalls);
 	}
 

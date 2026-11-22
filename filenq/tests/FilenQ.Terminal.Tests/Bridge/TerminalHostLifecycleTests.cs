@@ -464,6 +464,53 @@ public sealed class TerminalHostLifecycleTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_paste_that_the_person_confirms_after_the_run_gave_up_waiting_for_a_window_that_does_not_answer_is_not_kept()
+	{
+		using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+		await using HostHarness harness = new(cancel.Token, disposeTimeout: TimeSpan.FromMilliseconds(400));
+		TaskCompletionSource stuck = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		TaskCompletionSource<bool> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		// Neither the write nor the question looks at its token, so the loops do not end with the run, and the run gives up waiting for them.
+		harness.Session.OnWrite = (_, _) => new ValueTask(stuck.Task);
+		harness.Ui.OnConfirmPaste = (_, _) => new ValueTask<bool>(answer.Task);
+
+		Task<TerminalHostEnd> run = harness.StartReady();
+
+		try
+		{
+			harness.Receive(Page.Input("one"));
+
+			await WaitUntilAsync(() => harness.Session.WritesStarted == 1, Patience, "the write that does not end", Token);
+
+			harness.Receive(Page.Paste("two\nlines"));
+
+			await WaitUntilAsync(() => harness.Ui.ConfirmCalls == 1, Patience, "the question that is not answered", Token);
+
+			await cancel.CancelAsync();
+
+			_ = await Assert.ThrowsAsync<OperationCanceledException>(() => run);
+
+			Assert.AreEqual(1, TimesLogged(harness, "takes long"), "the run gave up waiting for the loops, and said so");
+			Assert.AreEqual(3, harness.Host.QueuedInputBytes, "only what the program holds is left");
+
+			answer.SetResult(true);
+
+			await Task.Delay(Absence, Token);
+
+			Assert.AreEqual(3, harness.Host.QueuedInputBytes, "what was confirmed after the end is not kept, and nobody will ever send or clear it");
+		}
+		finally
+		{
+			stuck.SetResult();
+		}
+
+		await WaitUntilAsync(() => harness.Host.QueuedInputBytes == 0 && harness.Pool.Outstanding == 0, Patience, "the write that ended", Token);
+		harness.Pool.AssertNothingWentWrong();
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
 	public async Task Input_that_waits_for_a_program_that_does_not_read_is_dropped_cleared_and_returned_when_the_host_is_disposed()
 	{
 		await using HostHarness harness = new(Token);

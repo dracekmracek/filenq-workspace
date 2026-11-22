@@ -230,9 +230,6 @@ public sealed class TerminalHost : IAsyncDisposable
 		}
 		catch (TimeoutException)
 		{
-			// Whatever the page says after this is too late.
-			Volatile.Write(ref _state, Stopped);
-
 			TerminalLog.PageNotReady(_logger, _options.ReadyTimeout);
 
 			return null;
@@ -241,9 +238,6 @@ public sealed class TerminalHost : IAsyncDisposable
 
 	private async Task StopAsync(Task[] loops)
 	{
-		if (loops.Length is 0)
-			return;
-
 		try
 		{
 			await Task.WhenAll(loops).WaitAsync(_options.DisposeTimeout).ConfigureAwait(false);
