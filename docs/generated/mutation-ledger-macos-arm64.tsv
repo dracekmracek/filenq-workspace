@@ -446,6 +446,59 @@ PermissionEditor.cs	PE55-access-bits-nine-to-eight	killed			private const int Ac
 PermissionEditor.cs	PE56-octal-is-symbolic	killed			=> UnixPermissions.ToOctal(Mode); => => UnixPermissions.ToOctal(OriginalMode);
 PermissionEditor.cs	PE57-symbolic-without-kind	killed			=> UnixPermissions.ToSymbolic(Mode, Kind); => => UnixPermissions.ToSymbolic(Mode, SftpEntryKind.File);
 PermissionEditor.cs	PE58-original-is-current	killed			OriginalMode = mode; Mode = mode; => OriginalMode = 0; Mode = mode;
+PostgreSqlEndpointEditor.cs	pe001	killed			ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints.IsDefault ? [] : profile.Endpoints; int index => ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints; int index
+PostgreSqlEndpointEditor.cs	pe002	killed			int index = endpointId is { } id ? IndexOf(endpoints, id) : endpoints.Length; => int index = endpointId is { } id ? IndexOf(endpoints, id) : 0;
+PostgreSqlEndpointEditor.cs	pe003	killed			PostgreSqlEndpoint? existing = endpointId is null ? null : (PostgreSqlEndpoint)endpoints[index]; => PostgreSqlEndpoint? existing = null;
+PostgreSqlEndpointEditor.cs	pe004	killed			string path = $"Endpoints[{index}]"; => string path = "Endpoints[0]";
+PostgreSqlEndpointEditor.cs	pe005	killed			if (string.IsNullOrWhiteSpace(input.UserName)) problems.Add => if (input.UserName is null) problems.Add
+PostgreSqlEndpointEditor.cs	pe006	killed			problems.Add(new($"{path}.UserName" => problems.Add(new($"{path}.User"
+PostgreSqlEndpointEditor.cs	pe007	killed			Id = HostProfile.NewId(), Database = string.Empty }) with => Id = Guid.Empty, Database = string.Empty }) with
+PostgreSqlEndpointEditor.cs	pe008	killed			Name = input.Name, Host = input.Host, => Name = existing?.Name ?? input.Name, Host = input.Host,
+PostgreSqlEndpointEditor.cs	pe009	killed			Host = input.Host, Port = input.Port, => Host = existing?.Host ?? input.Host, Port = input.Port,
+PostgreSqlEndpointEditor.cs	pe010	killed			Port = input.Port, UserName = input.UserName, => Port = existing?.Port ?? input.Port, UserName = input.UserName,
+PostgreSqlEndpointEditor.cs	pe011	killed			UserName = input.UserName, Database = input.Database ?? string.Empty, => UserName = existing?.UserName ?? input.UserName, Database = input.Database ?? string.Empty,
+PostgreSqlEndpointEditor.cs	pe012	killed			Database = input.Database ?? string.Empty, ServerName => Database = existing?.Database ?? input.Database ?? string.Empty, ServerName
+PostgreSqlEndpointEditor.cs	pe013	killed			ServerName = input.ServerName, RootCertificatePath => ServerName = existing?.ServerName ?? input.ServerName, RootCertificatePath
+PostgreSqlEndpointEditor.cs	pe014	killed			RootCertificatePath = input.RootCertificatePath, Tunnel = tunnel, => RootCertificatePath = existing?.RootCertificatePath ?? input.RootCertificatePath, Tunnel = tunnel,
+PostgreSqlEndpointEditor.cs	pe015	killed			RootCertificatePath = input.RootCertificatePath, Tunnel = tunnel, }; => RootCertificatePath = input.RootCertificatePath, Tunnel = existing?.Tunnel, };
+PostgreSqlEndpointEditor.cs	pe016	killed			existing is null ? endpoints.Add(endpoint) : endpoints.SetItem(index, endpoint) => existing is null ? endpoints.Insert(0, endpoint) : endpoints.SetItem(index, endpoint)
+PostgreSqlEndpointEditor.cs	pe017	killed			HostProfile candidate = ProfileValidator.Normalize(profile with { Endpoints = existing is null ? endpoints.Add(endpoint) : endpoints.SetIte… => HostProfile candidate = profile with { Endpoints = existing is null ? endpoints.Add(endpoint) : endpoints.SetItem(index, endpoint) };
+PostgreSqlEndpointEditor.cs	pe018	killed			problems.AddRange(ProfileValidator.Validate(candidate)); => _ = 0;
+PostgreSqlEndpointEditor.cs	pe019	killed			if (problems.Count > 0) throw => if (problems.Count > 1) throw
+PostgreSqlEndpointEditor.cs	pe020	killed			return new PostgreSqlEndpointPlan(candidate, (PostgreSqlEndpoint)candidate.Endpoints[index]); => return new PostgreSqlEndpointPlan(candidate, (PostgreSqlEndpoint)candidate.Endpoints[0]);
+PostgreSqlEndpointEditor.cs	pe021	killed			HostProfile saved = await store.UpdateAsync(plan.Profile, cancellationToken).ConfigureAwait(false); => HostProfile saved = await store.UpdateAsync(profile, cancellationToken).ConfigureAwait(false);
+PostgreSqlEndpointEditor.cs	pe022	killed			saved.Endpoints.OfType<PostgreSqlEndpoint>().First(candidate => candidate.Id == plan.Endpoint.Id) => saved.Endpoints.OfType<PostgreSqlEndpoint>().First()
+PostgreSqlEndpointEditor.cs	pe023	killed			endpoints.RemoveAt(IndexOf(endpoints, endpointId)) => endpoints.RemoveAt(0)
+PostgreSqlEndpointEditor.cs	pe024	killed			case PostgreSqlTunnelKind.Keep: return existing?.Tunnel; => case PostgreSqlTunnelKind.Keep: return null;
+PostgreSqlEndpointEditor.cs	pe025	killed			case PostgreSqlTunnelKind.None: return null; => case PostgreSqlTunnelKind.None: return existing?.Tunnel;
+PostgreSqlEndpointEditor.cs	pe026	killed			endpoints.OfType<SshEndpoint>().Any(login => login.Id == input.LoginId) => endpoints.Any(login => login.Id == input.LoginId)
+PostgreSqlEndpointEditor.cs	pe027	killed			return new EndpointRef(profile.Id, input.LoginId); => return new EndpointRef(Guid.Empty, input.LoginId);
+PostgreSqlEndpointEditor.cs	pe028	killed			if (endpoints[index] is PostgreSqlEndpoint endpoint && endpoint.Id == endpointId) => if (endpoints[index].Id == endpointId)
+PostgreSqlEndpointEditor.cs	pe029	killed			if (endpoints[index] is PostgreSqlEndpoint endpoint && endpoint.Id == endpointId) => if (endpoints[index] is PostgreSqlEndpoint endpoint)
+PostgreSqlEndpointEditor.cs	pe030	killed			null => PostgreSqlTunnelInput.None, => null => PostgreSqlTunnelInput.Keep,
+PostgreSqlEndpointEditor.cs	pe031	killed			{ IsEmpty: false } reference when reference.ProfileId == profile.Id => PostgreSqlTunnelInput.Through(reference.EndpointId), => { IsEmpty: false } reference => PostgreSqlTunnelInput.Through(reference.EndpointId),
+PostgreSqlEndpointEditor.cs	pe032	killed			{ IsEmpty: false } reference when reference.ProfileId == profile.Id => PostgreSqlTunnelInput.Through(reference.EndpointId), => { IsEmpty: false } reference when reference.ProfileId == profile.Id => PostgreSqlTunnelInput.Through(reference.ProfileId),
+PostgreSqlEndpointEditor.cs	pe033	rejected	rejected	The build fails with CA1805 (a member initialized to its default value); the analyzer refuses the mutant.	public int Port { get; init; } = PostgreSqlEndpoints.DefaultPort; => public int Port { get; init; } = 0;
+PostgreSqlEndpointEditor.cs	pe034	killed			Name = endpoint.Name, Host = endpoint.Host, => Name = endpoint.Host, Host = endpoint.Host,
+PostgreSqlEndpointEditor.cs	pe035	killed			ServerName = endpoint.ServerName, RootCertificatePath = endpoint.RootCertificatePath, Tunnel = tunnel, }; => ServerName = endpoint.ServerName, RootCertificatePath = endpoint.RootCertificatePath, Tunnel = PostgreSqlTunnelInput.Keep, };
+PostgreSqlEndpointEditor.cs	pe036	killed			endpointId is { } id ? IndexOf(endpoints, id) => endpointId is { } id && id != Guid.Empty ? IndexOf(endpoints, id)
+PostgreSqlEndpointEditor.cs	pe037	killed			ArgumentNullException.ThrowIfNull(input); ImmutableArray => ImmutableArray
+PostgreSqlEndpointEditor.cs	pe038	killed			throw new ArgumentException("The host has no PostgreSQL endpoint with this identity.", nameof(endpointId)); => throw new ArgumentException("The host has no PostgreSQL endpoint with this identity.", nameof(endpoints));
+PostgreSqlEndpoints.cs	pp001	survived	equivalent	OfType on a default ImmutableArray yields nothing, so the guard is not what makes the list empty.	return profile.Endpoints.IsDefault ? [] : [.. profile.Endpoints.OfType<PostgreSqlEndpoint>()]; => return [.. profile.Endpoints.OfType<PostgreSqlEndpoint>()];
+PostgreSqlEndpoints.cs	pp002	killed			string host = endpoint.Host ?? profile.Address; => string host = profile.Address;
+PostgreSqlEndpoints.cs	pp003	killed			string host = endpoint.Host ?? profile.Address; => string host = endpoint.Host ?? string.Empty;
+PostgreSqlEndpoints.cs	pp004	killed			host.Contains(':', StringComparison.Ordinal) ? $"[{host}]" : host; => host.Contains(':', StringComparison.Ordinal) ? host : $"[{host}]";
+PostgreSqlEndpoints.cs	pp005	killed			if (endpoint.Port != DefaultPort) => if (endpoint.Port == DefaultPort)
+PostgreSqlEndpoints.cs	pp006	killed			$"{text}:{endpoint.Port}" => $"{text}{endpoint.Port}"
+PostgreSqlEndpoints.cs	pp007	killed			if (!string.IsNullOrWhiteSpace(endpoint.Database)) text => if (endpoint.Database is not null) text
+PostgreSqlEndpoints.cs	pp008	killed			text = $"{text}/{endpoint.Database.Trim()}"; => text = $"{text}/{endpoint.Database}";
+PostgreSqlEndpoints.cs	pp009	killed			return string.IsNullOrWhiteSpace(endpoint.UserName) ? text : $"{endpoint.UserName.Trim()}@{text}"; => return string.IsNullOrEmpty(endpoint.UserName) ? text : $"{endpoint.UserName.Trim()}@{text}";
+PostgreSqlEndpoints.cs	pp010	killed			return string.IsNullOrWhiteSpace(endpoint.UserName) ? text : $"{endpoint.UserName.Trim()}@{text}"; => return string.IsNullOrWhiteSpace(endpoint.UserName) ? text : $"{endpoint.UserName}@{text}";
+PostgreSqlEndpoints.cs	pp011	killed			return string.IsNullOrWhiteSpace(endpoint.Name) ? address : $"{endpoint.Name.Trim()} ({address})"; => return string.IsNullOrEmpty(endpoint.Name) ? address : $"{endpoint.Name.Trim()} ({address})";
+PostgreSqlEndpoints.cs	pp012	killed			return string.IsNullOrWhiteSpace(endpoint.Name) ? address : $"{endpoint.Name.Trim()} ({address})"; => return string.IsNullOrWhiteSpace(endpoint.Name) ? address : $"{endpoint.Name} ({address})";
+PostgreSqlEndpoints.cs	pp013	killed			return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}"; => return string.IsNullOrEmpty(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}";
+PostgreSqlEndpoints.cs	pp014	killed			return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}"; => return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database} @ {profile.Name}";
+PostgreSqlEndpoints.cs	pp015	killed			public const int DefaultPort = 5432; => public const int DefaultPort = 5433;
 RemoteConnector.cs	absolute-folder-not-normalized	killed			return SftpPath.Normalize(folder); => return folder;
 RemoteConnector.cs	accepted-key-not-saved	killed			await _hostKeys.AddAsync(new TrustedHostKey(endpoint, key, _time.GetUtcNow()), cancellationToken).ConfigureAwa => await Task.CompletedTask;
 RemoteConnector.cs	address-not-normalized	killed			return new HostEndpoint(normalized, port); => return new HostEndpoint(host, port);
@@ -1549,6 +1602,84 @@ SftpUrl.cs	strict-empty-path-is-root	killed			if (literalPath && rawPath.IsEmpty
 SftpUrl.cs	strict-path-literal	killed			else if (!TryDecode(rawPath, refuseEncodedSlash: true, out decodedPath, out problem)) { return false; } => else if (rawPath.Length == 0 && !TryDecode(rawPath, refuseEncodedSlash: true, out decodedPath, out problem)) {
 SftpUrl.cs	strict-query-in-path-allowed	killed			(!literalPath && rawPath.IndexOfAny('?', '#') >= 0) => (literalPath && rawPath.IndexOfAny('?', '#') >= 0)
 SftpUrl.cs	strict-trims-start-only	killed			literalPath ? text.AsSpan().TrimStart() : text.AsSpan().Trim() => text.AsSpan().TrimStart()
+SqlTargetLookup.cs	pl001	killed			problem = SqlTargetProblem.ProfileGone; HostProfile? profile => problem = SqlTargetProblem.EndpointGone; HostProfile? profile
+SqlTargetLookup.cs	pl002	killed			candidate.Id == target.ProfileId => candidate.Id == target.EndpointId
+SqlTargetLookup.cs	pl003	killed			candidate.Id == target.EndpointId); => candidate.Id == target.ProfileId);
+SqlTargetLookup.cs	pl004	killed			problem = SqlTargetProblem.EndpointGone; return false; => problem = SqlTargetProblem.ProfileGone; return false;
+SqlWorkbench.cs	sw001	killed			if (writeConsent is not null && writeConsent.ProfileId != _profile.Id) => if (writeConsent is not null && writeConsent.ProfileId == _profile.Id)
+SqlWorkbench.cs	sw002	killed			bool allowWrites = writeConsent is not null; => bool allowWrites = true;
+SqlWorkbench.cs	sw003	killed			if (Volatile.Read(ref _disposed) is 1) return SqlConnectOutcome.Canceled; => if (Volatile.Read(ref _disposed) is 2) return SqlConnectOutcome.Canceled;
+SqlWorkbench.cs	sw004	killed			if (_snapshot.State is SqlWorkbenchState.Connecting or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling) throw => if (_snapshot.State is SqlWorkbenchState.Connecting or SqlWorkbenchState.Running) throw
+SqlWorkbench.cs	sw005	killed			if (_snapshot.State is SqlWorkbenchState.Connecting or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling) throw => if (_snapshot.State is SqlWorkbenchState.Connecting or SqlWorkbenchState.Canceling) throw
+SqlWorkbench.cs	sw006	killed			if (_snapshot.State is SqlWorkbenchState.Connecting or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling) throw => if (_snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling) throw
+SqlWorkbench.cs	sw007	killed			previous.Lost -= OnLost; await CloseAsync(previous) => _ = 0; await CloseAsync(previous)
+SqlWorkbench.cs	sw008	killed			State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false, ConnectionFailure = null => State = SqlWorkbenchState.Connecting, Server = null, AllowsWrites = false, ConnectionFailure = null
+SqlWorkbench.cs	sw009	killed			State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false, ConnectionFailure = null => State = SqlWorkbenchState.Connecting, Target = null, AllowsWrites = false, ConnectionFailure = null
+SqlWorkbench.cs	sw010	killed			State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false, ConnectionFailure = null => State = SqlWorkbenchState.Connecting, Target = null, Server = null, ConnectionFailure = null
+SqlWorkbench.cs	sw011	killed			State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false, ConnectionFailure = null => State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false
+SqlWorkbench.cs	sw012	killed			AllowWrites = allowWrites, => AllowWrites = true,
+SqlWorkbench.cs	sw013	killed			ConnectTimeout = _options.ConnectTimeout, => ConnectTimeout = TimeSpan.FromSeconds(7),
+SqlWorkbench.cs	sw014	killed			MaxConnections = _options.MaxConnections, => MaxConnections = 1,
+SqlWorkbench.cs	sw015	killed			catch (OperationCanceledException) { // The caller's token => catch (OperationCanceledException) when (operation.IsCancellationRequested) { // The caller's token
+SqlWorkbench.cs	sw016	killed			// The caller's token, Cancel(), a question that the person canceled, or the disposal: none of them is an error. outcome = SqlConnectOutcom… => // The caller's token, Cancel(), a question that the person canceled, or the disposal: none of them is an error. outcome = SqlConnectOutcom…
+SqlWorkbench.cs	sw017	killed			failure = DatabaseFailureDescription.Describe(ex); => failure = null;
+SqlWorkbench.cs	sw018	killed			if (ex is not DatabaseConnectionException) SqlWorkbenchLog.Unexpected(_logger, "Connecting" => if (ex is DatabaseConnectionException) SqlWorkbenchLog.Unexpected(_logger, "Connecting"
+SqlWorkbench.cs	sw019	killed			if (Volatile.Read(ref _disposed) is 1) { discarded = connection; => if (Volatile.Read(ref _disposed) is 2) { discarded = connection;
+SqlWorkbench.cs	sw020	killed			connected.Lost += OnLost; => _ = 0;
+SqlWorkbench.cs	sw021	killed			AllowsWrites = connected.AllowsWrites, => AllowsWrites = allowWrites,
+SqlWorkbench.cs	sw022	killed			Server = connected.Server, => Server = null,
+SqlWorkbench.cs	sw023	killed			Target = connected.Target, => Target = null,
+SqlWorkbench.cs	sw024	killed			State = SqlWorkbenchState.Disconnected, ConnectionFailure = failure => State = SqlWorkbenchState.Disconnected, ConnectionFailure = null
+SqlWorkbench.cs	sw025	killed			State = SqlWorkbenchState.Disconnected, ConnectionFailure = failure => State = SqlWorkbenchState.Lost, ConnectionFailure = failure
+SqlWorkbench.cs	sw026	survived	equivalent	A failed or canceled attempt never carries a connection (it is assigned only after the connector returned one), so 'not canceled' and 'connected' select the same attempts.	else if (outcome is SqlConnectOutcome.Connected && connection is { } connected) => else if (outcome is not SqlConnectOutcome.Canceled && connection is { } connected)
+SqlWorkbench.cs	sw030	withdrawn	withdrawn	Does not compile (CS8600: nullable). Replaced by sw030b, which makes the same change and compiles.	if (_snapshot.State is not SqlWorkbenchState.Ready || _connection is null) => if (_snapshot.State is not SqlWorkbenchState.Ready && _connection is null)
+SqlWorkbench.cs	sw030b	killed			if (_snapshot.State is not SqlWorkbenchState.Ready || _connection is null) return Reject(SqlRejection.NotReady); if (string.IsNullOrWhiteSp… => if (_snapshot.State is not SqlWorkbenchState.Ready && _connection is null) return Reject(SqlRejection.NotReady); if (string.IsNullOrWhiteSp…
+SqlWorkbench.cs	sw031	killed			if (string.IsNullOrWhiteSpace(sql)) => if (string.IsNullOrEmpty(sql))
+SqlWorkbench.cs	sw032	killed			if (sql.Length > _options.MaxStatementChars) => if (sql.Length >= _options.MaxStatementChars)
+SqlWorkbench.cs	sw033	killed			number = ++_runNumber; => number = _runNumber++;
+SqlWorkbench.cs	sw034	killed			started = Change(snapshot => snapshot with { State = SqlWorkbenchState.Running }); => started = Change(snapshot => snapshot with { State = SqlWorkbenchState.Ready });
+SqlWorkbench.cs	sw035	killed			connection.ExecuteAsync(sql, _options.Limits, operation.Token) => connection.ExecuteAsync(sql, null, operation.Token)
+SqlWorkbench.cs	sw036	killed			when (operation.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (ex is OperationCanceledException or ObjectDisposedException)
+SqlWorkbench.cs	sw037	killed			when (operation.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (operation.IsCancellationRequested && ex is OperationCanceledException)
+SqlWorkbench.cs	sw038	killed			failure = DatabaseFailureDescription.DescribeStatement(ex); => failure = null;
+SqlWorkbench.cs	sw039	killed			if (ex is not PostgreSqlException) SqlWorkbenchLog.Unexpected(_logger, "Running a statement" => if (ex is PostgreSqlException) SqlWorkbenchLog.Unexpected(_logger, "Running a statement"
+SqlWorkbench.cs	sw040	killed			if (_snapshot.State is SqlWorkbenchState.Lost && outcome is SqlRunOutcome.Canceled) => if (_snapshot.State is SqlWorkbenchState.Lost)
+SqlWorkbench.cs	sw041	killed			DatabaseFailureDescription.DescribeLostDuringStatement(_lostDetail); outcome = SqlRunOutcome.Failed; => DatabaseFailureDescription.DescribeLost(_lostDetail); outcome = SqlRunOutcome.Failed;
+SqlWorkbench.cs	sw042	killed			DatabaseFailureDescription.DescribeLostDuringStatement(_lostDetail); outcome = SqlRunOutcome.Failed; => DatabaseFailureDescription.DescribeLostDuringStatement(_lostDetail); outcome = SqlRunOutcome.Canceled;
+SqlWorkbench.cs	sw043	killed			if (Volatile.Read(ref _disposed) is 0) { ended = Change => if (Volatile.Read(ref _disposed) is 1) { ended = Change
+SqlWorkbench.cs	sw044	killed			State = snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? SqlWorkbenchState.Ready : snapshot.State, => State = snapshot.State is SqlWorkbenchState.Running ? SqlWorkbenchState.Ready : snapshot.State,
+SqlWorkbench.cs	sw045	killed			State = snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? SqlWorkbenchState.Ready : snapshot.State, => State = snapshot.State is SqlWorkbenchState.Canceling ? SqlWorkbenchState.Ready : snapshot.State,
+SqlWorkbench.cs	sw046	killed			State = snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? SqlWorkbenchState.Ready : snapshot.State, => State = SqlWorkbenchState.Ready,
+SqlWorkbench.cs	sw047	killed			State = snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? SqlWorkbenchState.Ready : snapshot.State, LastRun = ru… => State = snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? SqlWorkbenchState.Ready : snapshot.State,
+SqlWorkbench.cs	sw048	killed			SqlRun run = new(number, outcome, result, failure, null, elapsed); => SqlRun run = new(number, outcome, result, failure, null, TimeSpan.Zero);
+SqlWorkbench.cs	sw050	killed			canceling = Change(snapshot => snapshot with { State = SqlWorkbenchState.Canceling }); => canceling = Change(snapshot => snapshot with { State = SqlWorkbenchState.Running });
+SqlWorkbench.cs	sw051	killed			case SqlWorkbenchState.Connecting: operation = _operation; break; => case SqlWorkbenchState.Connecting: operation = null; break;
+SqlWorkbench.cs	sw052	killed			Raise(canceling); TryCancel(operation); => Raise(canceling);
+SqlWorkbench.cs	sw053	killed			case SqlWorkbenchState.Running: operation = _operation; => case SqlWorkbenchState.Running: operation = null;
+SqlWorkbench.cs	sw060	killed			if (Interlocked.Exchange(ref _disposed, 1) is 1) => if (Interlocked.Exchange(ref _disposed, 1) is 2)
+SqlWorkbench.cs	sw061	killed			State = SqlWorkbenchState.Disposed }; => State = SqlWorkbenchState.Disconnected };
+SqlWorkbench.cs	sw062	killed			TryCancel(operation); if (connection is not null) => if (connection is not null)
+SqlWorkbench.cs	sw063	killed			connection.Lost -= OnLost; await CloseAsync(connection) => _ = 0; await CloseAsync(connection)
+SqlWorkbench.cs	sw064	survived	redundant	After disposal every entry point refuses by the disposed flag, so whether the connection field is cleared is not observable; the clearing only lets the object be collected.	connection = _connection; _connection = null; operation = _operation; => connection = _connection; operation = _operation;
+SqlWorkbench.cs	sw070	killed			if (Volatile.Read(ref _disposed) is 1 || !ReferenceEquals(sender, _connection)) => if (Volatile.Read(ref _disposed) is 1)
+SqlWorkbench.cs	sw071	survived	redundant	Disposal clears the connection field, so the sender check alone already ignores a loss told after disposal; the disposed flag is a second guard.	if (Volatile.Read(ref _disposed) is 1 || !ReferenceEquals(sender, _connection)) => if (!ReferenceEquals(sender, _connection))
+SqlWorkbench.cs	sw072	survived	redundant	Cancel() has already canceled the operation of a statement that is being stopped, so asking again for the state 'canceling' changes nothing.	if (_snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling) operation = _operation; => if (_snapshot.State is SqlWorkbenchState.Running) operation = _operation;
+SqlWorkbench.cs	sw073	killed			_lostDetail = e.Message; => _lostDetail = string.Empty;
+SqlWorkbench.cs	sw074	killed			State = SqlWorkbenchState.Lost, ConnectionFailure = DatabaseFailureDescription.DescribeLost(e.Message) => State = SqlWorkbenchState.Lost, ConnectionFailure = null
+SqlWorkbench.cs	sw075	killed			// A statement that runs on a connection that is gone ends by itself at some point; asking it to stop makes that now. TryCancel(operation); => // A statement that runs on a connection that is gone ends by itself at some point; asking it to stop makes that now.
+SqlWorkbench.cs	sw080	survived	unreachable	The guard covers a disposal that happens between the end of the lock and the raising of the event on another thread; no fixture can place a disposal in that gap without a hook in the code.	if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 1) => if (snapshot is null || handlers is null)
+SqlWorkbench.cs	sw081	killed			catch (Exception ex) { SqlWorkbenchLog.Unexpected(_logger, "A handler of the changed event" => catch (InvalidCastException ex) { SqlWorkbenchLog.Unexpected(_logger, "A handler of the changed event"
+SqlWorkbench.cs	sw082	killed			_snapshot = change(_snapshot) with { Revision = ++_revision }; => _snapshot = change(_snapshot) with { Revision = _revision++ };
+SqlWorkbench.cs	sw083	killed			catch (Exception ex) { SqlWorkbenchLog.Unexpected(_logger, "Closing the connection" => catch (InvalidCastException ex) { SqlWorkbenchLog.Unexpected(_logger, "Closing the connection"
+SqlWorkbench.cs	sw090	killed			public bool CanConnect => State is SqlWorkbenchState.Disconnected or SqlWorkbenchState.Ready or SqlWorkbenchState.Lost; => public bool CanConnect => State is SqlWorkbenchState.Disconnected or SqlWorkbenchState.Ready;
+SqlWorkbench.cs	sw091	killed			public bool CanConnect => State is SqlWorkbenchState.Disconnected or SqlWorkbenchState.Ready or SqlWorkbenchState.Lost; => public bool CanConnect => State is SqlWorkbenchState.Disconnected or SqlWorkbenchState.Lost;
+SqlWorkbench.cs	sw092	killed			public bool CanConnect => State is SqlWorkbenchState.Disconnected or SqlWorkbenchState.Ready or SqlWorkbenchState.Lost; => public bool CanConnect => State is SqlWorkbenchState.Ready or SqlWorkbenchState.Lost;
+SqlWorkbench.cs	sw093	killed			public bool CanRun => State is SqlWorkbenchState.Ready; => public bool CanRun => State is SqlWorkbenchState.Ready or SqlWorkbenchState.Running;
+SqlWorkbench.cs	sw094	killed			public bool CanCancel => State is SqlWorkbenchState.Running or SqlWorkbenchState.Connecting; => public bool CanCancel => State is SqlWorkbenchState.Running;
+SqlWorkbench.cs	sw095	killed			public bool CanCancel => State is SqlWorkbenchState.Running or SqlWorkbenchState.Connecting; => public bool CanCancel => State is SqlWorkbenchState.Connecting;
+SqlWorkbench.cs	sw096	killed			ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxStatementChars, 1); => ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxStatementChars, 0);
+SqlWorkbench.cs	sw097	rejected	rejected	The build fails with MSTEST0025: a test asserts the value of the constant, so the analyzer refuses the changed constant before any test runs.	public const int DefaultMaxStatementChars = 1_000_000; => public const int DefaultMaxStatementChars = 999_999;
+SqlWorkbench.cs	sw098	killed			new() { CommandTimeout = TimeSpan.FromMinutes(5) } => new() { CommandTimeout = TimeSpan.FromMinutes(4) }
 SshAuthentication.cs	answer-dropped	killed			passphrase = answer; => passphrase = null;
 SshAuthentication.cs	any-failure-asks	killed			=> exception is SshPassPhraseNullOrEmptyException || (exception is SshException && !string.IsNullOrEmpty(passp => => true;
 SshAuthentication.cs	any-ssh-failure-asks	killed			|| (exception is SshException && !string.IsNullOrEmpty(passphrase)); => || exception is SshException;

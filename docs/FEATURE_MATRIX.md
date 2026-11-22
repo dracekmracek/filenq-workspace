@@ -1,6 +1,6 @@
 # Feature matrix
 
-Last updated: 2026-11-21 (milestone M0, in progress).
+Last updated: 2026-11-22 (milestone M0, in progress).
 
 One row per capability of the master prompt (features F1 to F8) and of the owner's kickoff message. **Upstream** says what the adopted Files code has, where the audit established it (`docs/ARCHITECTURE.md`);
 "not audited" means nobody has looked. **FilenQ state** uses the project vocabulary: `NOT STARTED`, `IN PROGRESS`, `BUILT UNTESTED`, `TESTED ON WINDOWS`, `VERIFIED`, `BLOCKED`. No row is `BUILT UNTESTED` or higher,
@@ -41,18 +41,23 @@ because **nothing has been built or tested on Windows**. "Library, macOS tests" 
 
 | Capability | Upstream | FilenQ state | Milestone |
 | :--- | :--- | :--- | :-: |
-| Embedded local terminals (PowerShell, CMD, WSL) | absent: "open terminal" starts an external terminal | NOT STARTED | M3 |
-| Embedded SSH shell | absent | NOT STARTED | M3 |
-| Tabs, panes, scrollback, search, process-tree cleanup | absent | NOT STARTED | M3 |
+| Embedded local terminals (PowerShell, CMD, WSL) | absent: "open terminal" starts an external terminal | IN PROGRESS: the session `ConPtySession` and the fixed catalog of shells (PowerShell 7, Windows PowerShell, CMD, WSL, Git Bash) are tested on macOS against a fake console; the Windows calls (`FilenQ.Terminal.Windows`: ConPTY, a job object for the process tree, built through CsWin32) were **built on macOS and never run**; the **Local terminal** button of the Hosts tab and the tab that shows the shell are **UNCOMPILED on Windows, UNTESTED**. No "open a terminal here" from the explorer, no profiles, no WSL distribution choice (`docs/KNOWN_LIMITATIONS.md`, K23 to K26) | M3 |
+| Embedded SSH shell | absent | IN PROGRESS: the **session library** `FilenQ.Terminal` (a shell with a pseudo-terminal on a connection of its own, bytes in and out, a bounded output queue with flow control, resize, end and loss detection, cancel that never holds the caller) and `RemoteConnector.ConnectTerminalAsync` (host key and secrets asked as for SFTP) were tested on macOS against a real `sshd`; the **Open terminal** button of a host and the tab are **UNCOMPILED on Windows, UNTESTED**, and the page has never been loaded in a WebView2 (`docs/KNOWN_LIMITATIONS.md`, sections K and K10 to K22) | M3 |
+| The renderer: xterm.js in a WebView2, paste, title and link rules, scrollback, search | absent | IN PROGRESS: chosen provisionally in ADR-003. Written: the bridge (the host side tested on macOS, the page side tested in Node against a fake of xterm.js), the vendored xterm.js 6.0.0 with three addons (`docs/LICENSING.md`, 7.1) and the WebView2 surface (**UNCOMPILED, UNTESTED**). **Nothing was measured** and the page never ran in a browser. No search, no themes beyond light and dark, no settings | M3 |
+| Tabs, panes, process-tree cleanup | absent | IN PROGRESS: a terminal tab kind with the connection, the questions, the end of a session and the closing written (**UNCOMPILED on Windows, UNTESTED**); the process tree of a local shell is held by a job object that was never run; no panes or tiles (the workspace tile host is not written) | M3 |
 
 ## F4 Databases
 
 | Capability | Upstream | FilenQ state | Milestone |
 | :--- | :--- | :--- | :-: |
-| PostgreSQL session: certificate and name verified, bounded results, cancel reaches the server, read-only by default, usable through the SSH tunnel | absent | IN PROGRESS: library, macOS tests; no UI | M4 |
+| PostgreSQL session: certificate and name verified, bounded results, cancel reaches the server, read-only by default, usable through the SSH tunnel | absent | IN PROGRESS: the library `FilenQ.Sql.PostgreSql` (57 results on macOS against a real PostgreSQL 17 with TLS, also through a real tunnel) and, on top of it, `FilenQ.Databases`: a saved host's database is connected directly or through an SSH server with the host-key rules of every other SSH connection, the certificate always checked against a name, and the password asked for only when the server asks (392 results on macOS against a real PostgreSQL and a real `sshd`). **Never built or run on Windows** | M4 |
+| The databases of a host in the Hosts tab: add, edit, remove, open a SQL window | absent | IN PROGRESS, **UNCOMPILED on Windows, UNTESTED**: the editor's logic is `PostgreSqlEndpointEditor` (34 results against a real profile store); the dialog and the buttons were compiled only by the semantic check (`docs/ARCHITECTURE.md`, 2.4.6; `docs/KNOWN_LIMITATIONS.md`, L1) | M4 |
+| SQL editor and result grid | absent | IN PROGRESS, **UNCOMPILED on Windows, UNTESTED**: a plain monospaced editor (no highlighting, no completion), run the selection or all of the text, stop, a grid of at most 1,000 rows, 16 results and 4,096 characters of a cell, the details of a cell and copy as tab-separated text. What it decides is in `SqlWorkbench` and its helpers, tested on macOS; the page only draws it (L1, L6, L11) | M4 |
+| Production indicator and the question before changes | absent | IN PROGRESS: a connection is read-only until the person agrees; a click for most hosts, the name of the host typed for a production host; a badge for production. The logic is tested on macOS, the dialog is UNCOMPILED. Read-only is a convenience, not a boundary, and a statement is **not analyzed** (L5) | M4 |
+| Confirmation of destructive statements (a `DROP`, a `DELETE` without `WHERE`) | absent | NOT STARTED: only the change of mode is asked about | M4 |
+| Saved database passwords | absent | NOT STARTED: the password is asked for at every connection (L2) | M4 |
 | SQL Server | absent | NOT STARTED | M4 |
-| Object explorer, SQL editor, result grid, transactions, history, export | absent | NOT STARTED | M4 |
-| Production indicator and confirmation of destructive statements | absent | NOT STARTED | M4 |
+| Object explorer, transactions across runs, history and saved scripts, export to a file, editing in the grid | absent | NOT STARTED (L3, L4, L6) | M4 |
 
 ## F5 Remote Desktop
 

@@ -74,10 +74,42 @@
 - [ ] Tlačítko „Stop“ během instalace (zpomalit síť): po zastavení hlášení říká, že soubor na serveru je buď původní, nebo už s klíčem; na serveru se nikdy nesmí objevit napůl zapsaný `authorized_keys` ani zbylý dočasný soubor vedle něj. Zavřít panel Details **během** instalace: instalace doběhne (záměr), nic nespadne a nezeptá se. Server zastavit nebo odpojit uprostřed: chyba o ztraceném spojení v rozumné době a panel je zase použitelný.
 - [ ] Zapsat dobu generování pro RSA 4096 a pro klíč s frází, zda se při výběru `.pub` souboru nebo při psaní do polí nezpomaluje okno a zda se v logu aplikace po těchto krocích neobjevily cesty, jména souborů ani fráze.
 
+## Terminál (M3; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; stránka s xterm.js nikdy nebyla načtena do WebView2; jen testovací server a neškodné příkazy)
+- [ ] **Místní shell:** v záložce Hosts stisknout „Local terminal“. S jedním nainstalovaným shellem se záložka otevře hned, s více shelly se nabídne menu. Očekává se záložka pojmenovaná podle shellu s promptem ve složce profilu. Hledat: hlášení „its files are missing from the installation“ (`docs/KNOWN_LIMITATIONS.md`, K21), hlášení WebView2, prázdnou záložku.
+- [ ] **Psaní a velikost:** napsat příkaz a Enter; měnit velikost okna i dělicí lištu záložek; v PowerShellu `[Console]::WindowWidth`, v CMD `mode con`: odpověď musí odpovídat tomu, co záložka ukazuje, při každé velikosti.
+- [ ] **Celoobrazovkové programy** (ve WSL nebo v SSH terminálu na testovacím hostu): `vim`, `tmux`, `htop` se vykreslí správně, klávesy a změna velikosti k nim dojdou a Ctrl+C ukončí běžící program.
+- [ ] **Záplava výstupu:** `Get-ChildItem C:\Windows -Recurse` nebo `type` velkého souboru: okno zůstane responzivní, záložka nezamrzne po přepnutí na jinou a zpět a výstup skončí tam, kde skončil program. Zapsat, co se stalo, když ne.
+- [ ] **Konec programu:** `exit 3` ukáže oznámení „The program in the terminal ended with exit code 3.“ a tlačítko „Start again“, které spustí nový shell. `exit` nebo `exit 0`: „The program in the terminal ended.“
+- [ ] **Zavření ukončí všechno:** ve shellu spustit `ping -t 127.0.0.1` (nebo jiný dlouhý program), záložku zavřít bez zastavení programu a podívat se do Správce úloh: žádný `ping.exe`, žádný `powershell.exe` ani `cmd.exe` této záložky a žádný `conhost.exe` či `OpenConsole.exe`, který by po ní zbyl. Totéž při zavření celé aplikace.
+- [ ] **Obnova relace:** se dvěma záložkami terminálu restartovat aplikaci. Záložky se vrátí jako „This terminal is not started“ (u SSH „not connected“) s tlačítkem a nic se samo nespustí ani nezeptá na heslo (K18); tlačítko funguje.
+- [ ] **SSH terminál:** na testovacím hostu „Open terminal“ na jeho řádku: dotaz na klíč serveru **dřív** než jakékoli heslo, shell, změna velikosti a oznámení „The connection to … was lost.“ po zastavení testovacího serveru (K2: server, který jen zamrzl, se nepozná).
+- [ ] **Vložení, odkazy a názvy:** vložit tři řádky (musí se objevit dotaz s textem), vložit jedno slovo (bez dotazu); kliknout s Ctrl na odkaz vypsaný příkazem `echo http://example.com` (dotaz s adresou); nastavit název (`$Host.UI.RawUI.WindowTitle = 'x'`): záložka a titulek okna ho následují.
+- [ ] **Klávesnice:** se zaměřením v terminálu: fungují zkratky aplikace (nová a zavřít záložku), dá se zaměření klávesnicí z terminálu odnést a vrátit a k programu dojdou Tab, šipky, kombinace s Alt a vstupní metoda (K20).
+- [ ] **Počítač bez WebView2** (čistý virtuální stroj): hlášení v záložce a žádný pád.
+- [ ] **Cena:** s jedním a pak se čtyřmi nečinnými terminály zapsat paměť a počet procesů aplikace ve Správci úloh (nic z toho nebylo měřeno: `docs/DECISIONS/ADR-003-terminal-rendering.md`).
+- [ ] Zapsat, zda v logu aplikace po těchto krocích nejsou příkazy, výstup, názvy záložek ani hesla.
+
+## SQL záložka a databáze hosta (S5; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; jen testovací PostgreSQL, který smí tester měnit, **nikdy produkční databáze**: kroky o změně dat do ní zapisují)
+- [ ] **Přidání databáze:** v záložce Hosts na řádku hosta „Databases“ → „Add PostgreSQL database...“, vyplnit databázi, uživatele, adresu serveru (prázdná znamená adresu hosta) a port; zvolit „Directly“ nebo „Through the SSH login …“ (databáze za SSH testovacím hostem). Dialog říká, že se heslo ptá při každém připojení a že se certifikát vždy kontroluje; chybějící uživatel nebo databáze se odmítne a dialog zůstane otevřený; záznam se objeví v menu „Databases“.
+- [ ] **Připojení:** tlačítko „SQL“ na řádku. Záložka „databáze na hostu“, stav „Connecting to ...“, dotaz na heslo (a před ním na klíč serveru, je-li databáze za SSH hostem), pak „Ready.“ se štítkem READ-ONLY a verzí serveru. Špatné heslo: zeptá se znovu, nejvýše třikrát, pak hlášení, že server odmítl přihlášení. Server s nedůvěryhodným certifikátem: hlášení, kam patří soubor autority; nic se neodešle.
+- [ ] **Spuštění:** `select generate_series(1, 5000) as n, repeat('x', 100) as short_text` a F5: mřížka o 1 000 řádcích s poznámkou, že se ukazuje prvních 1 000, plynulé rolování, sloupce vhodné šířky a dostupný svislý posuvník (L1: u široké mřížky může ležet mimo viditelnou část, dokud se mřížka neposune do strany). `select repeat('x', 10000) as long_text`: jeden řádek, buňka useknutá na 4 096 znaků s poznámkou a náhled 200 znaků na jednom řádku. Označit text jednoho příkazu z několika a spustit: spustí se jen výběr. Ctrl+Enter dělá totéž co F5.
+- [ ] **Zastavení:** `select pg_sleep(60)` a „Stop“: příkaz se hned zastaví, stav to řekne a další příkaz běží.
+- [ ] **Více výsledků:** `select 1; select 2, 3;` ukáže výběr dvou výsledků a mřížka ho následuje. Se zakázanými změnami `create table filenq_probe (id int)`: server odmítne (SQLSTATE 25006) a záložka to řekne slovy serveru.
+- [ ] **Povolení změn:** „Allow changes“ se zeptá a otázka jmenuje host; u hostu označeného Production se musí přesně napsat jeho název a tlačítko je do té doby nedostupné; „Keep read-only“ (výchozí tlačítko) nechá spojení beze změny. Po „Allow changes“: štítek CAN CHANGE DATA a `insert` do tabulky testovací databáze funguje. Transakce otevřená příkazem `begin` v jednom spuštění je v dalším **pryč** (L4).
+- [ ] **Kopírování:** Ctrl+A v mřížce, Ctrl+C a vložit do textového editoru: řádky oddělené tabulátory. Historie schránky Windows (Win+V) je nesmí obsahovat (L13).
+- [ ] **Detail buňky:** klepnout na buňku s dlouhou hodnotou a na buňku s NULL: hodnota se ukáže v poli pod mřížkou; NULL je slabě vykreslený a nezaměnitelný s textem „NULL“.
+- [ ] **Ztráta spojení:** u databáze za SSH testovacím hostem zastavit SSH server, když je záložka Ready: „The connection was lost.“ a cesta k novému připojení; běžící příkaz řekne, že mohl být proveden, ale nemusel. U přímého spojení zastavit databázi a spustit příkaz: neúspěch slovy a okno zůstane použitelné (L10).
+- [ ] **Obnova relace:** s otevřenou SQL záložkou restartovat aplikaci: záložka se vrátí jako „This SQL window is not connected“ s tlačítkem a nic se samo nezeptá na heslo; text editoru je pryč (L3).
+- [ ] **Zavření:** zavřít SQL záložku za běhu příkazu: bez otázky, spojení skončí; v `select * from pg_stat_activity` session zmizí.
+- [ ] **Úprava a odebrání:** „Databases“ → záznam → „Edit...“ a „Remove...“ (záznam zmizí, databáze se nedotkne). Upravený záznam použije další připojení i už otevřené záložky.
+- [ ] **Klávesnice a čtečka obrazovky:** Tab projde záhlaví, editor, mřížku a tlačítka; každý ovládací prvek má název; mřížka je použitelná bez myši (L1).
+- [ ] **Cena:** s jednou a pak se čtyřmi SQL záložkami s tabulkou o 1 000 řádcích zapsat paměť aplikace a dobu, za kterou se mřížka objeví (nic nebylo měřeno).
+- [ ] Zapsat, zda v logu aplikace po těchto krocích nejsou příkazy SQL, hodnoty z výsledků ani hesla.
+
 ## Admin moduly
 - [ ] SFTP lokal↔server, upload/download, progress, cancel/retry, disconnect, edited file conflict.
-- [ ] PowerShell/CMD/WSL pokud dostupný, SSH terminal, escape sequences, resize.
-- [ ] PostgreSQL i MSSQL: test connection, browser, SELECT, transaction rollback, timeout, cancel, export.
+- [ ] PowerShell/CMD/WSL pokud dostupný, SSH terminal, escape sequences, resize (první napsaný kus je v sekci „Terminál“ výše; escape sekvence s nepřátelským výstupem a vlastnosti WebView2 jsou ještě bez kroků).
+- [ ] PostgreSQL i MSSQL: test connection, browser, SELECT, transaction rollback, timeout, cancel, export (PostgreSQL: první napsaný kus je v sekci „SQL záložka“ výše; MSSQL, prohlížeč objektů, transakce přes více spuštění a export nejsou napsány).
 - [ ] RDP: skutečné embedded okno, klávesnice, resize, více sessions, reconnect a clipboard policy.
 - [ ] Monitoring Windows/Linux 30 min, ztráta a návrat spojení.
 - [ ] HTTP/API, TCP, DNS, TLS, SSH tunnels, VPN management pokud daný milník dodán.

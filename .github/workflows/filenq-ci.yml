@@ -161,7 +161,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_REMOTE_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Remote.Tests.trx --results-directory "$RESULTS_DIR/remote"
 
-      - name: Test - FilenQ.Databases (real PostgreSQL with TLS, directly and through a forward of a real sshd - questions, certificates, lost connections)
+      - name: Test - FilenQ.Databases (real PostgreSQL with TLS, directly and through a forward of a real sshd - questions, certificates, lost connections, the SQL window on a real server)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_DATABASES_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Databases.Tests.trx --results-directory "$RESULTS_DIR/databases"
 
@@ -286,7 +286,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_REMOTE_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Remote.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'remote')
 
-      - name: Test - FilenQ.Databases (server-free tests; tests that need PostgreSQL or sshd are not executed on Windows yet)
+      - name: Test - FilenQ.Databases (server-free tests, among them the SQL window against fake connections; tests that need PostgreSQL or sshd are not executed on Windows yet)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_DATABASES_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Databases.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'databases')
 
@@ -368,7 +368,7 @@ jobs:
       - name: Gate - the database connection tests that ran must pass, and what was not executed is stated
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          $explanation = 'Every database connection test that needs a server (connecting with and without an SSH forward, passwords, certificates, lost connections) is not executed here: the PostgreSQL and sshd fixtures have not been ported to Windows. What runs is the logic that needs no server (the plan of a connection from a profile, the file of certificate authorities, failure descriptions). It does not show the behavior of a database connection against any server on Windows.'
+          $explanation = 'Every database connection test that needs a server (connecting with and without an SSH forward, passwords, certificates, lost connections) is not executed here: the PostgreSQL and sshd fixtures have not been ported to Windows. What runs is the logic that needs no server (the plan of a connection from a profile, the file of certificate authorities, failure descriptions, the SQL window against fake connections: its states, the consent for changes, the previews and widths of cells, the identity of a SQL tab, and the editor of a database endpoint of a host). It does not show the behavior of a database connection or of a statement against any server on Windows.'
           ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'databases') -Title 'FilenQ.Databases on Windows' -NotExecutedExplanation $explanation
 
       - name: Gate - the terminal session tests that ran must pass, and what was not executed is stated

@@ -145,7 +145,9 @@ pwsh -NoProfile -File scripts/ci/Assert-NoAotWarnings.ps1 -LogPath artifacts/aot
 dotnet test --project filenq/tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj --no-build --configuration Release -- --filter "TestCategory!=WindowsOnly"
 dotnet test --project filenq/tests/FilenQ.Sftp.Tests/FilenQ.Sftp.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj --no-build --configuration Release
+dotnet test --project filenq/tests/FilenQ.Terminal.Tests/FilenQ.Terminal.Tests.csproj --no-build --configuration Release -- --filter "TestCategory!=WindowsOnly"
 dotnet test --project filenq/tests/FilenQ.Sql.PostgreSql.Tests/FilenQ.Sql.PostgreSql.Tests.csproj --no-build --configuration Release
+dotnet test --project filenq/tests/FilenQ.Databases.Tests/FilenQ.Databases.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.Secrets.Windows.Tests/FilenQ.Secrets.Windows.Tests.csproj --no-build --configuration Release
@@ -239,3 +241,43 @@ These prove syntax, the cross-platform logic of the scripts and the behavior of 
 | C++ toolset | `v145` (needs ATL) | upstream vcxproj files |
 | GitHub Actions | pinned to commit SHAs with the tag in a comment | `.github/workflows/windows-build.yml` |
 | Appium / driver | `appium@3`, `appium-windows-driver@6` (floating within the major) | same as upstream |
+
+## 9. What a person should try on a Windows device: the terminal
+
+Written 2026-11-22. **Nothing below has been done by anybody**: the terminal tab was never compiled on Windows, and the local shell never ran there (`docs/KNOWN_LIMITATIONS.md`, K10 and K20 to K26). CI can show that the solution builds and that the 7 tests of the real pseudo-console pass (the Windows job of `filenq-ci.yml`, step "Test - FilenQ.Terminal (the real pseudo-console ...)" and its strict gate); it cannot show that the tab draws a terminal. Use only synthetic hosts and your own computer (`docs/SECURITY_MODEL.md`); never a production host.
+
+1. **Start.** Open the Hosts tab and press **Local terminal**. With one shell installed a tab opens at once, with several a menu lists them. Expected: a tab named after the shell with a prompt in the folder of your profile. Look for: the message "its files are missing from the installation" (K21), a WebView2 message, an empty tab.
+2. **Typing and size.** Type a command and press Enter; resize the window and the splitter of the tab strip; run `[Console]::WindowWidth` in PowerShell, or `mode con` in Command Prompt. Expected: the answer matches what the tab shows, at every size.
+3. **A full-screen program.** In WSL (or an SSH terminal on a test host): `vim`, `tmux` and `htop`. Expected: they draw correctly, keys and resizes reach them, and Ctrl+C ends what runs.
+4. **A flood.** `Get-ChildItem C:\Windows -Recurse` or `type` of a large file. Expected: the window stays responsive, the tab does not freeze when you switch to another tab and back, and the output ends where the program ends. Write down what you saw if it did not.
+5. **The end of the program.** Run `exit 3`. Expected: a notice "The program in the terminal ended with exit code 3." and a button **Start again** that starts a new shell. Run `exit` or `exit 0`: "The program in the terminal ended."
+6. **Closing ends everything.** Start `ping -t 127.0.0.1` (or any long program) in the shell, close the tab without stopping it, and look in Task Manager. Expected: no `ping.exe`, no `powershell.exe` or `cmd.exe` of that terminal and no `conhost.exe` or `OpenConsole.exe` that it left behind. Do the same by closing the application.
+7. **Restoring.** With two terminal tabs open, restart the application. Expected: the tabs come back as "This terminal is not started" (or "not connected" for SSH) with a button, and nothing starts or asks for a password by itself (K18); the button works.
+8. **SSH.** Open a terminal on a synthetic test host (**Open terminal** on its row). Expected: the question about the host key before any password, the shell, a resize, and the notice "The connection to ... was lost." when the test server is stopped (K2: a server that is only frozen is not noticed).
+9. **Paste, links and titles.** Paste three lines (a question with the text must appear), paste one word (no question), click a link printed by `echo http://example.com` with Ctrl held (a question with the address), set a title (`$Host.UI.RawUI.WindowTitle = 'x'`; the tab and the window title follow).
+10. **The keyboard.** With the focus in the terminal: do the shortcuts of the application (new tab, close tab) work, can the focus be moved out of the terminal and back by keyboard, do Tab, the arrow keys, Alt combinations and an input method reach the program (K20).
+11. **A computer without WebView2** (a clean virtual machine): expected: a message in the tab and no crash.
+12. **Cost.** With one and then four terminals open and idle, write down the memory and the number of processes of the application in Task Manager (nothing about this was measured: ADR-003).
+
+Report each step as done or failed, with what you saw. A step that fails is a bug to fix before the terminal is called anything above `BUILT UNTESTED`; what each status requires is in `docs/TEST_MATRIX.md`, section 3.
+
+## 10. What a person should try on a Windows device: the SQL tab
+
+Written 2026-11-22. **Nothing below has been done by anybody**: the SQL tab, the dialog of a database and the buttons of the Hosts tab were never compiled by the XAML compiler and nobody has seen them (`docs/KNOWN_LIMITATIONS.md`, L1). Use a **synthetic PostgreSQL server that you may use** (a local one, or a container on a test machine), never a production database: the steps change data in step 6. CI can show only that the solution builds and that the library tests that need no server pass.
+
+1. **Add a database.** In the Hosts tab press **Databases** on a host row, then **Add PostgreSQL database...** and fill in the database, the user name, the address (empty is the host's own) and the port; choose **Directly** (or **Through the SSH login ...** for a server behind an SSH test host). Expected: the dialog says that the password is asked for each time and that the certificate is always checked; a missing user name or database is refused without closing the dialog; the entry appears in the menu of **Databases**.
+2. **Connect.** Press **SQL** on the row. Expected: a tab "database on host", the status "Connecting to ...", a question for the password (and first for the host key when the database is behind an SSH test host), then "Ready." with READ-ONLY and the server version. A wrong password: asked again, up to three times, then a message that the server refused the login. A server whose certificate is not trusted: a message that says where to put the authority file, and nothing is sent.
+3. **Run.** Type `select generate_series(1, 5000) as n, repeat('x', 100) as short_text` and press F5. Expected: a grid of 1,000 rows with a note that only the first 1,000 are shown, scrolling that stays smooth, columns that fit, a vertical scroll bar that can be reached (L1: it may sit out of sight at the right edge of a wide grid until the grid is scrolled sideways). Run `select repeat('x', 10000) as long_text`: one row, the cell cut at 4,096 characters with a note, and a preview of 200 characters on one line. Select the text of one statement of several and run it: only the selection runs. Press Ctrl+Enter: the same as F5.
+4. **Stop.** Run `select pg_sleep(60)` and press **Stop**. Expected: the statement is stopped at once, the status says so, and the next statement runs.
+5. **Several results.** Run `select 1; select 2, 3;`. Expected: a selector with two results; the grid follows the choice. With changes forbidden, run `create table filenq_probe (id int)`: the server refuses it (SQLSTATE 25006, read-only transaction) and the tab says so in the server's words.
+6. **Allow changes.** Press **Allow changes**. Expected: a question that names the host; for a host marked Production you must type its name exactly and the button stays disabled until you do; **Keep read-only** (the default button) leaves the connection as it was. After **Allow changes**: the badge reads CAN CHANGE DATA and an `insert` into a table of your test database works. Note that a transaction opened by `begin` in one run is **gone** in the next (L4).
+7. **Copy.** Select rows with Ctrl+A, press Ctrl+C and paste into a text editor: tab-separated text of the selected rows. Expected: Windows clipboard history (Win+V) does not list it (L13).
+8. **Cell details.** Tap a cell with a long value and one with NULL. Expected: the value in the box below; the NULL drawn faint and not mistaken for the text "NULL".
+9. **Lost connection.** With the database behind an SSH test host, stop the SSH server while the tab is Ready. Expected: "The connection was lost." and a way to connect again; a statement that was running says it may or may not have been carried out. With a direct connection, stop the database server and run a statement: a failure in words, and the window stays usable (L10).
+10. **Restoring.** With a SQL tab open, restart the application. Expected: the tab returns as "This SQL window is not connected" with a button, and nothing asks for a password by itself; the text of the editor is gone (L3).
+11. **Closing.** Close a SQL tab while a statement runs. Expected: no question, the connection ends; look at the server's activity (`select * from pg_stat_activity`) to see that the session is gone.
+12. **Edit and remove.** **Databases**, then the entry, then **Edit...** and **Remove...** (the entry goes, the database itself is not touched). Expected: an edited entry is used by the next connection of a tab that was already open (a tab connects from the host as it is saved when it connects).
+13. **The keyboard and the screen reader.** Tab through the header, the editor, the grid and the buttons; every control should have a name; the grid should be usable without a mouse (L1).
+14. **Cost.** With one and then four SQL tabs open on a table of 1,000 rows, write down the memory of the application and how long the grid takes to appear (nothing was measured).
+
+Report each step as done or failed, with what you saw. A step that fails is a bug to fix before the SQL tab is called anything above `BUILT UNTESTED`; what each status requires is in `docs/TEST_MATRIX.md`, section 3.

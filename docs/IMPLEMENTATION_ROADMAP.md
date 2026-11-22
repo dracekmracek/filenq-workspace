@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Last updated: 2026-11-13 (milestone M0, in progress).
+Last updated: 2026-11-22 (milestone M0, in progress).
 
 This roadmap follows `CURSOR_MASTER_PROMPT.md` (sections 9 to 12). It lists what each milestone is for, what has to be true before it starts, the smallest first vertical slice, the evidence that closes it,
 and how it is rolled back. Current state per module: `docs/IMPLEMENTATION_STATUS.md`. The next task: `docs/NEXT_TASK.md`.
@@ -79,16 +79,20 @@ Each row describes the plan, not the state: all are `NOT STARTED`.
 ### M3 Terminal
 
 * **Goal:** local and SSH terminals in tabs, resizing, Unicode, working directory awareness.
-* **Starts when:** M1 closed; the decision on the terminal rendering component is written down (open).
-* **First slice:** one local shell through ConPTY in a tab, with resize and a proven clean-up of the process tree when the tab closes.
+* **Starts when:** M1 closed; the decision on the terminal rendering component is written down (**written 2026-11-21 as a provisional ADR: `docs/DECISIONS/ADR-003-terminal-rendering.md`; the owner has not confirmed it**). Work began before M1 closed, under the owner's instruction to build the application code now (`docs/NEXT_TASK.md`, "Owner decisions").
+* **Order of slices (changed 2026-11-21):** the SSH session library first, because it can be tested here against a real `sshd` (T-a1, done: `FilenQ.Terminal`, macOS only); then the bridge between a session and a page (T-a2, done), the connection logic of `RemoteConnector` made generic so that a terminal asks like SFTP does (T-b, done), the vendored page and the tab with the "Open terminal" action of a host (T-c, done, UNCOMPILED on Windows and UNTESTED), and the ConPTY session with the catalog of shells and the "Local terminal" button (T-d, done, UNCOMPILED on Windows and UNTESTED).
+* **Progress (2026-11-22, started before M1 closed, under the owner's override of the order):** the libraries are written and tested on macOS (`FilenQ.Terminal`: the SSH session against a real `sshd`, the bridge host against fakes, `ConPtySession` against a fake console; counts and mutation checks: `docs/TEST_MATRIX.md`, section 2); the page's scripts are tested in Node against a fake of xterm.js; xterm.js 6.0.0 and three addons are vendored with recorded hashes (`docs/LICENSING.md`, 7.1). **Nothing was built on Windows, and the page never ran in a browser**: the tab, the WebView2 surface and the hooks in upstream-owned files are UNCOMPILED (`UPSTREAM.md`), and the Windows calls of the pseudo-console (`FilenQ.Terminal.Windows`) compiled on macOS and never ran. The measurements that ADR-003 asks for (a flood of 100 MB, `vim`/`tmux`/`htop`, key latency with one and four terminals, memory, a screen reader, a computer without WebView2) have not been made. The tests that start a real shell are written (`ConPtyWindowsTests`) and wait for Windows (`docs/KNOWN_LIMITATIONS.md`, K23).
+* **First slice (original wording, still the goal for local shells):** one local shell through ConPTY in a tab, with resize and a proven clean-up of the process tree when the tab closes.
 * **Closes when:** automated process-tree and disposal tests on Windows CI; interactive test of rapid open/close, resizing, paste of large text, Unicode.
 * **Rollback:** the terminal tab type is removed from the tab allow-list.
 
 ### M4 Databases
 
 * **Goal:** PostgreSQL and MSSQL: object tree, editor, results, transactions, read-only mode, SSH forwarding.
-* **Starts when:** M1 closed; M2's SSH site and credential handling exist if forwarding is used.
+* **Starts when:** M1 closed; M2's SSH site and credential handling exist if forwarding is used. **Work began before M1 closed, under the owner's instruction to build the application code now** (`docs/NEXT_TASK.md`, "Owner decisions").
 * **First slice:** connect through the existing tunnel and library, run a bounded read-only query, show the result in a virtualized grid. MSSQL needs its own library with the same TLS rules (no `TrustServerCertificate=true`).
+* **Order of slices (as done, 2026-11-22):** S5a, the libraries prepared for a database behind an SSH server (a tunnel made from the options of a connection, the TLS name of an endpoint, a forward through `RemoteConnector`); S5b, `FilenQ.Databases` (a saved host's database connected directly or through an SSH server, with the questions and the failures in words); S5c, the logic of a SQL window (`SqlWorkbench`: states, one request at a time, consent before changes, bounded views of a result, the tab target); S5d, the editor of a PostgreSQL endpoint in the Hosts tab and the SQL tab. All four are done for PostgreSQL; the tab and the dialog are **UNCOMPILED on Windows and UNTESTED**.
+* **Progress (2026-11-22):** the libraries are written and tested on macOS against a real PostgreSQL 17 with TLS and a real `sshd` (`FilenQ.Databases` 392 results; `FilenQ.Sql.PostgreSql` 57; mutation checks of `SqlWorkbench` and of the endpoint editor, 131 rows in the ledger; counts and what was not mutation-checked: `docs/TEST_MATRIX.md`, section 2). **Nothing was built on Windows** and the tab has never been seen: the first Windows build is where its XAML is compiled for the first time (`docs/KNOWN_LIMITATIONS.md`, L1). Not started: SQL Server, an object tree, a table viewer, transactions that span runs (a connection per tab is the next design step: L4), saved database passwords (L2), history and saved scripts (L3), paging and export of results (L6), highlighting and completion.
 * **Closes when:** library tests on Windows CI; interactive test of cancel, network loss, bounded results and the production indicator.
 * **Rollback:** the database tab type is removed from the tab allow-list.
 
