@@ -21,6 +21,12 @@ public interface IDatabaseConnection : IAsyncDisposable
 	/// <summary>What the server said about itself when the connection was made.</summary>
 	PostgreSqlServerInfo Server { get; }
 
+	/// <summary>Where the transaction of a connection with a session of its own stands; always <see cref="PostgreSqlTransactionState.Idle"/> otherwise. See <see cref="PostgreSqlSession.TransactionState"/>.</summary>
+	PostgreSqlTransactionState TransactionState { get; }
+
+	/// <summary>Whether the server connection of the session was lost, and with it any open transaction. See <see cref="PostgreSqlSession.IsBroken"/>.</summary>
+	bool IsBroken { get; }
+
 	/// <summary>Raised at most once, when the SSH connection that carries this one is lost; see <see cref="DatabaseConnection.Lost"/>.</summary>
 	event EventHandler<DatabaseConnectionLostEventArgs>? Lost;
 

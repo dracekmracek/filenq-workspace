@@ -10,6 +10,8 @@ namespace FilenQ.Databases.Tests;
 [TestClass]
 public sealed class DatabaseFailureDescriptionTests
 {
+	private const string ServerEndedIt = "The server closed the connection: terminating connection due to administrator command";
+
 	private static readonly HostEndpoint Jump = new("jump.example.test", 22);
 
 	[TestMethod]
@@ -137,7 +139,8 @@ public sealed class DatabaseFailureDescriptionTests
 	[TestMethod]
 	public void Every_failure_of_the_postgresql_library_has_words_for_a_statement_and_none_repeats_the_libraries_message_but_the_servers_own()
 	{
-		foreach (PostgreSqlFailureReason reason in Enum.GetValues<PostgreSqlFailureReason>().Where(static reason => reason is not PostgreSqlFailureReason.ServerError))
+		// A lost connection carries what the server said when it ended it, as a server error does; that description is tested on its own in SqlWorkbenchTransactionTests.
+		foreach (PostgreSqlFailureReason reason in Enum.GetValues<PostgreSqlFailureReason>().Where(static reason => reason is not (PostgreSqlFailureReason.ServerError or PostgreSqlFailureReason.ConnectionLost)))
 		{
 			DatabaseFailureDescription description = DatabaseFailureDescription.DescribeStatement(new PostgreSqlException(reason, "WORDS-OF-THE-LIBRARY"));
 
@@ -176,6 +179,26 @@ public sealed class DatabaseFailureDescriptionTests
 			"The SSH connection to jump.example.test was lost. The statement may or may not have been carried out. Before it is run again, look at the data if it changes any. Connect again to go on.",
 			description.Message);
 		Assert.IsNull(description.Tunnel);
+	}
+
+	[TestMethod]
+	public void The_descriptions_of_a_loss_tell_of_a_transaction_only_when_one_was_open()
+	{
+		Assert.DoesNotContain("transaction", DatabaseFailureDescription.DescribeLost("Gone.").Message, StringComparison.OrdinalIgnoreCase);
+		Assert.Contains("transaction that was open is gone", DatabaseFailureDescription.DescribeLost("Gone.", transactionWasOpen: true).Message, StringComparison.Ordinal);
+		Assert.DoesNotContain("transaction", DatabaseFailureDescription.DescribeLostDuringStatement("Gone.").Message, StringComparison.OrdinalIgnoreCase);
+		Assert.Contains("transaction that was open is gone", DatabaseFailureDescription.DescribeLostDuringStatement("Gone.", transactionWasOpen: true).Message, StringComparison.Ordinal);
+		Assert.EndsWith("Connect again to go on.", DatabaseFailureDescription.DescribeLost("Gone.", transactionWasOpen: true).Message, StringComparison.Ordinal);
+		Assert.EndsWith("Connect again to go on.", DatabaseFailureDescription.DescribeLostDuringStatement("Gone.", transactionWasOpen: true).Message, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	public void A_lost_session_is_described_as_a_lost_connection_during_a_statement_with_what_the_server_said()
+	{
+		DatabaseFailureDescription described = DatabaseFailureDescription.DescribeStatement(new PostgreSqlException(PostgreSqlFailureReason.ConnectionLost, ServerEndedIt, "57P01"));
+
+		Assert.AreEqual(DatabaseFailureDescription.DescribeLostDuringStatement(ServerEndedIt), described);
+		Assert.Contains("administrator command", described.Message, StringComparison.Ordinal);
 	}
 
 	[TestMethod]

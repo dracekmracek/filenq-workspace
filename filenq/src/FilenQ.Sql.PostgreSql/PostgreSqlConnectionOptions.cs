@@ -62,6 +62,15 @@ public sealed class PostgreSqlConnectionOptions
 	/// <summary>Upper bound on simultaneous physical connections for this session.</summary>
 	public int MaxConnections { get; init; } = DefaultMaxConnections;
 
+	/// <summary>
+	/// Whether the session keeps one connection of its own for as long as it lives, instead of taking one from the pool for each request and giving it back. What a person
+	/// does in a SQL window lives in one server session: a transaction that spans several requests, a <c>SET</c>, a temporary table. A pooled request forgets all of it,
+	/// because the next request may run on another connection, and a connection that is given back is reset. Requests of a dedicated session run one at a time, in the
+	/// order they come. The cost is a connection that is held while the session is idle, and a session that cannot repair itself: when the connection is lost, so is
+	/// the transaction, and <see cref="PostgreSqlSession.IsBroken"/> says so instead of the session quietly connecting again and running the next request outside it.
+	/// </summary>
+	public bool DedicatedConnection { get; init; }
+
 	public string ApplicationName { get; init; } = "FilenQ";
 
 	public ILogger? Logger { get; init; }

@@ -47,9 +47,15 @@ public sealed class DatabaseConnection : IDatabaseConnection
 	/// <summary>What the server said about itself when the connection was made: its version and the TLS that protects it.</summary>
 	public PostgreSqlServerInfo Server { get; }
 
+	/// <summary>Where the transaction of this connection stands, as far as the session knows after the last statement; see <see cref="PostgreSqlSession.TransactionState"/>.</summary>
+	public PostgreSqlTransactionState TransactionState => _session.TransactionState;
+
+	/// <summary>Whether the server connection of the session was lost, and with it any open transaction; see <see cref="PostgreSqlSession.IsBroken"/>.</summary>
+	public bool IsBroken => _session.IsBroken;
+
 	/// <summary>
 	/// Raised at most once, when the SSH connection that carries this one is lost. It is raised on a thread of the SSH library; a handler that touches a window moves to
-	/// the window's thread first. A direct connection never raises it: a lost server shows when the next query fails.
+	/// the window's thread first. A direct connection never raises it: a lost server shows when the next query fails, and in <see cref="IsBroken"/>.
 	/// </summary>
 	public event EventHandler<DatabaseConnectionLostEventArgs>? Lost;
 

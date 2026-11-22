@@ -10,21 +10,27 @@ using Npgsql.PostgresTypes;
 namespace FilenQ.Sql.PostgreSql;
 
 /// <summary>
-/// A bounded, cancellable, TLS-verified PostgreSQL session. It owns a small connection pool. Every connection verifies
+/// A bounded, cancellable, TLS-verified PostgreSQL session. It owns a small connection pool, or, with
+/// <see cref="PostgreSqlConnectionOptions.DedicatedConnection"/>, one connection of its own. Every connection verifies
 /// the server certificate chain and name (<c>SslMode.VerifyFull</c>), there is no weaker mode, and the password is
 /// requested on demand instead of living in a connection string.
 /// </summary>
 /// <remarks>
 /// Results are bounded by <see cref="QueryLimits"/>. When a limit is reached the remainder of the query is canceled
 /// on the server instead of being downloaded and discarded. Disposing the session cancels queries that are still running.
+/// A request on a pooled session is a transaction of its own and leaves nothing behind. On a dedicated session what a request does to the
+/// server session stays: <see cref="TransactionState"/> says whether a transaction block is open.
 /// </remarks>
-public sealed class PostgreSqlSession : IAsyncDisposable
+public sealed partial class PostgreSqlSession : IAsyncDisposable
 {
 	private readonly PostgreSqlConnectionOptions _options;
 	private readonly NpgsqlDataSource _dataSource;
 	private readonly ILogger _logger;
 	private readonly CancellationTokenSource _shutdown = new();
 	private int _disposed;
+
+	/// <summary>How long a connection that a session keeps for itself may be silent before the operating system probes it.</summary>
+	private const int DedicatedKeepAliveSeconds = 60;
 
 	private PostgreSqlSession(PostgreSqlConnectionOptions options, NpgsqlDataSource dataSource)
 	{
@@ -45,8 +51,11 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 		return session;
 	}
 
-	/// <summary>Opens one connection, verifies the server and reports what it found. Use it for a "test connection" action.</summary>
-	/// <exception cref="PostgreSqlException">The connection or the TLS verification failed, or the credentials were rejected.</exception>
+	/// <summary>
+	/// Opens one connection, verifies the server and reports what it found. Use it for a "test connection" action. A pooled session gives the connection back; a dedicated one
+	/// keeps it for its requests, and a second call reports what the first found.
+	/// </summary>
+	/// <exception cref="PostgreSqlException">The connection or the TLS verification failed, or the credentials were rejected; <see cref="PostgreSqlFailureReason.ConnectionLost"/> for a dedicated session whose connection was lost.</exception>
 	public async Task<PostgreSqlServerInfo> ConnectAsync(CancellationToken cancellationToken = default)
 	{
 		ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) is not 0, this);
@@ -54,6 +63,9 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 		using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
 		try
 		{
+			if (_options.DedicatedConnection)
+				return await ConnectDedicatedAsync(linked.Token).ConfigureAwait(false);
+
 			NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(linked.Token).ConfigureAwait(false);
 			await using (connection.ConfigureAwait(false))
 			{
@@ -86,9 +98,11 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 	/// Every cell is the server's own text for the value, so any column type can be shown. All statements of one call run in one
 	/// implicit transaction and stop at the first error: if a statement fails, the changes of the statements before it are discarded
 	/// too. A call that is canceled after a limit (<see cref="QueryExecutionResult.CanceledAfterLimit"/>) may discard its changes as well.
+	/// On a dedicated session inside a transaction block the call runs in a savepoint of its own, so what is undone is the call and not the block;
+	/// a call that itself controls the block (<c>BEGIN</c>, <c>COMMIT</c>, <c>ROLLBACK</c>, <c>SAVEPOINT</c>) runs as written.
 	/// </remarks>
 	/// <exception cref="ArgumentException">The SQL is empty or contains a NUL character, which PostgreSQL cannot receive.</exception>
-	/// <exception cref="PostgreSqlException">The connection, TLS verification, authentication or the statement itself failed, or a timeout elapsed.</exception>
+	/// <exception cref="PostgreSqlException">The connection, TLS verification, authentication or the statement itself failed, or a timeout elapsed; <see cref="PostgreSqlFailureReason.ConnectionLost"/> when the connection of a dedicated session was lost.</exception>
 	/// <exception cref="OperationCanceledException">The caller canceled, or the session was disposed while the query ran. The server-side query is canceled.</exception>
 	public async Task<QueryExecutionResult> ExecuteAsync(string sql, QueryLimits? limits = null, CancellationToken cancellationToken = default)
 	{
@@ -130,6 +144,7 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 
 		// Cancel what is running first so that disposing the pool does not wait for long queries.
 		await _shutdown.CancelAsync().ConfigureAwait(false);
+		await CloseDedicatedAsync().ConfigureAwait(false);
 		await _dataSource.DisposeAsync().ConfigureAwait(false);
 		_shutdown.Dispose();
 
@@ -138,101 +153,108 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 
 	private async Task<QueryExecutionResult> ExecuteCoreAsync(string sql, QueryLimits limits, Stopwatch stopwatch, CancellationToken cancellationToken)
 	{
+		if (_options.DedicatedConnection)
+			return await ExecuteDedicatedAsync(sql, limits, stopwatch, cancellationToken).ConfigureAwait(false);
+
 		NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
 		await using (connection.ConfigureAwait(false))
+			return await RunOnConnectionAsync(connection, sql, limits, stopwatch, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>Runs the request on the connection and reads its result within the limits. Whether the connection is given back afterwards is for the caller to decide.</summary>
+	private async Task<QueryExecutionResult> RunOnConnectionAsync(NpgsqlConnection connection, string sql, QueryLimits limits, Stopwatch stopwatch, CancellationToken cancellationToken)
+	{
+		NpgsqlCommand command = new(sql, connection)
 		{
-			NpgsqlCommand command = new(sql, connection)
+			CommandTimeout = (int)Math.Ceiling(limits.CommandTimeout.TotalSeconds),
+
+			// The server's own text for every column. Reading typed values as .NET objects fails on ordinary data
+			// (intervals with months, arrays containing NULL, enums, composites, dates before year 1, NaN) and materializes
+			// whole arrays before they could be bounded. Text is streamed, so every cell is bounded, whatever its type.
+			AllResultTypesAreUnknown = true,
+		};
+
+		await using (command.ConfigureAwait(false))
+		{
+			// Sequential access streams each column, which is what makes cell limits effective.
+			NpgsqlDataReader reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken).ConfigureAwait(false);
+
+			// True once we canceled on purpose or an exception is on its way out. Disposing a reader in that state can
+			// rethrow the cancellation, which must not hide the first failure.
+			bool abandoned = false;
+			QueryExecutionResult result;
+			try
 			{
-				CommandTimeout = (int)Math.Ceiling(limits.CommandTimeout.TotalSeconds),
+				List<QueryResultSet> resultSets = [];
+				bool resultSetsTruncated = false;
+				Budget budget = new(limits.MaxTotalCellCharacters);
 
-				// The server's own text for every column. Reading typed values as .NET objects fails on ordinary data
-				// (intervals with months, arrays containing NULL, enums, composites, dates before year 1, NaN) and materializes
-				// whole arrays before they could be bounded. Text is streamed, so every cell is bounded, whatever its type.
-				AllResultTypesAreUnknown = true,
-			};
+				do
+				{
+					if (resultSets.Count >= limits.MaxResultSets)
+					{
+						resultSetsTruncated = true;
+						abandoned = true;
+						await CancelQueryAsync(command).ConfigureAwait(false);
+						break;
+					}
 
-			await using (command.ConfigureAwait(false))
+					PostgreSqlLog.ReadingResultSet(_logger, resultSets.Count);
+					QueryResultSet resultSet = await ReadResultSetAsync(reader, limits, budget, cancellationToken).ConfigureAwait(false);
+
+					// The driver skips the statements that return no columns, unless none of the request does: then the reader stays on one empty result, which is no result. A result
+					// that was cut stays whatever its columns, because the cut canceled the request and the caller has to be able to tell.
+					if (resultSet.Columns.Count > 0 || resultSet.RowsTruncated)
+						resultSets.Add(resultSet);
+
+					if (resultSet.RowsTruncated)
+					{
+						abandoned = true;
+						PostgreSqlLog.TruncatedAndCanceled(_logger);
+						await CancelQueryAsync(command).ConfigureAwait(false);
+						break;
+					}
+				}
+				while (await reader.NextResultAsync(cancellationToken).ConfigureAwait(false));
+
+				// Counts of a request that was canceled halfway would describe an aborted transaction.
+				long? rowsAffected = abandoned ? null : RowsAffectedOf(reader);
+
+				long rows = resultSets.Sum(static set => (long)set.Rows.Count);
+				bool truncated = resultSetsTruncated || resultSets.Any(static set => set.RowsTruncated);
+				PostgreSqlLog.QueryFinished(_logger, resultSets.Count, rows, truncated, stopwatch.ElapsedMilliseconds);
+
+				result = new QueryExecutionResult(resultSets, resultSetsTruncated, stopwatch.Elapsed) { RowsAffected = rowsAffected };
+			}
+			catch
 			{
-				// Sequential access streams each column, which is what makes cell limits effective.
-				NpgsqlDataReader reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken).ConfigureAwait(false);
+				abandoned = true;
 
-				// True once we canceled on purpose or an exception is on its way out. Disposing a reader in that state can
-				// rethrow the cancellation, which must not hide the first failure.
-				bool abandoned = false;
-				QueryExecutionResult result;
+				// Disposing a reader reads whatever the server still sends, so an unbounded result would be downloaded to the end.
+				// The driver cancels the statement when a token fires while a read waits for the network, but not when it fires
+				// between reads (the next read just returns a buffered row), and a cancellation thrown by this class's own checks
+				// never reaches the driver at all. Stop the statement explicitly. It is a no-op when the statement is already
+				// over, which is the case after a server or network error.
+				await CancelQueryAsync(command).ConfigureAwait(false);
+				throw;
+			}
+			finally
+			{
 				try
 				{
-					List<QueryResultSet> resultSets = [];
-					bool resultSetsTruncated = false;
-					Budget budget = new(limits.MaxTotalCellCharacters);
-
-					do
-					{
-						if (resultSets.Count >= limits.MaxResultSets)
-						{
-							resultSetsTruncated = true;
-							abandoned = true;
-							await CancelQueryAsync(command).ConfigureAwait(false);
-							break;
-						}
-
-						PostgreSqlLog.ReadingResultSet(_logger, resultSets.Count);
-						QueryResultSet resultSet = await ReadResultSetAsync(reader, limits, budget, cancellationToken).ConfigureAwait(false);
-
-						// The driver skips the statements that return no columns, unless none of the request does: then the reader stays on one empty result, which is no result. A result
-						// that was cut stays whatever its columns, because the cut canceled the request and the caller has to be able to tell.
-						if (resultSet.Columns.Count > 0 || resultSet.RowsTruncated)
-							resultSets.Add(resultSet);
-
-						if (resultSet.RowsTruncated)
-						{
-							abandoned = true;
-							PostgreSqlLog.TruncatedAndCanceled(_logger);
-							await CancelQueryAsync(command).ConfigureAwait(false);
-							break;
-						}
-					}
-					while (await reader.NextResultAsync(cancellationToken).ConfigureAwait(false));
-
-					// Counts of a request that was canceled halfway would describe an aborted transaction.
-					long? rowsAffected = abandoned ? null : RowsAffectedOf(reader);
-
-					long rows = resultSets.Sum(static set => (long)set.Rows.Count);
-					bool truncated = resultSetsTruncated || resultSets.Any(static set => set.RowsTruncated);
-					PostgreSqlLog.QueryFinished(_logger, resultSets.Count, rows, truncated, stopwatch.ElapsedMilliseconds);
-
-					result = new QueryExecutionResult(resultSets, resultSetsTruncated, stopwatch.Elapsed) { RowsAffected = rowsAffected };
+					await reader.DisposeAsync().ConfigureAwait(false);
 				}
-				catch
+				catch (Exception) when (abandoned)
 				{
-					abandoned = true;
-
-					// Disposing a reader reads whatever the server still sends, so an unbounded result would be downloaded to the end.
-					// The driver cancels the statement when a token fires while a read waits for the network, but not when it fires
-					// between reads (the next read just returns a buffered row), and a cancellation thrown by this class's own checks
-					// never reaches the driver at all. Stop the statement explicitly. It is a no-op when the statement is already
-					// over, which is the case after a server or network error.
-					await CancelQueryAsync(command).ConfigureAwait(false);
-					throw;
+					// Expected after a deliberate cancel (SQLSTATE 57014) and irrelevant after another failure.
 				}
-				finally
-				{
-					try
-					{
-						await reader.DisposeAsync().ConfigureAwait(false);
-					}
-					catch (Exception) when (abandoned)
-					{
-						// Expected after a deliberate cancel (SQLSTATE 57014) and irrelevant after another failure.
-					}
-				}
-
-				// The reader is closed, so the connection can be used again.
-				if (HasUnknownTypes(result))
-					await ReloadTypeCatalogAsync(connection, cancellationToken).ConfigureAwait(false);
-
-				return result;
 			}
+
+			// The reader is closed, so the connection can be used again.
+			if (HasUnknownTypes(result))
+				await ReloadTypeCatalogAsync(connection, cancellationToken).ConfigureAwait(false);
+
+			return result;
 		}
 	}
 
@@ -374,7 +396,7 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 		}
 	}
 
-	private static NpgsqlDataSource BuildDataSource(PostgreSqlConnectionOptions options)
+	internal static NpgsqlDataSource BuildDataSource(PostgreSqlConnectionOptions options)
 	{
 		NpgsqlDataSourceBuilder builder = new();
 		NpgsqlConnectionStringBuilder settings = builder.ConnectionStringBuilder;
@@ -408,7 +430,7 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 		settings.MinPoolSize = 0;
 		settings.MaxPoolSize = options.MaxConnections;
 		settings.ConnectionIdleLifetime = 30;
-		settings.TcpKeepAlive = true;
+		ConfigureKeepAlive(settings, options.DedicatedConnection);
 
 		// Server error "Detail" can quote row data; do not attach it to exceptions.
 		settings.IncludeErrorDetail = false;
@@ -432,6 +454,21 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 			passwordProviderAsync: (_, cancellationToken) => passwordProvider(cancellationToken));
 
 		return builder.Build();
+	}
+
+	/// <summary>
+	/// TCP keep-alive on every connection. A connection that is kept for a person's session sits idle for minutes, and a firewall or a NAT drops a flow that says nothing for long.
+	/// The operating system's own interval for the probes is hours; a minute keeps the flow alive and tells a dead one soon.
+	/// </summary>
+	private static void ConfigureKeepAlive(NpgsqlConnectionStringBuilder settings, bool dedicated)
+	{
+		settings.TcpKeepAlive = true;
+
+		if (dedicated)
+		{
+			settings.TcpKeepAliveTime = DedicatedKeepAliveSeconds;
+			settings.TcpKeepAliveInterval = DedicatedKeepAliveSeconds / 4;
+		}
 	}
 
 	/// <summary>Mutable character budget shared by the result sets of one request.</summary>

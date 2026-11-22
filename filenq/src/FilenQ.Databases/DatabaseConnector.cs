@@ -228,6 +228,7 @@ public sealed class DatabaseConnector : IDatabaseConnector
 					AllowWrites = connect.AllowWrites,
 					ConnectTimeout = connect.ConnectTimeout,
 					MaxConnections = connect.MaxConnections,
+					DedicatedConnection = connect.DedicatedConnection,
 					Logger = _logger,
 				});
 

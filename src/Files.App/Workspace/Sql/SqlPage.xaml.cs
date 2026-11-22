@@ -206,6 +206,13 @@ namespace Files.App.Workspace.Sql
 			if (_disposed || _connecting || _target is null)
 				return;
 
+			// A new connection ends the old one, and with it a transaction that is open. The buttons that lead here are off while one is; this is for any way that is not.
+			if (_workbench is { Snapshot.Transaction: not PostgreSqlTransactionState.Idle })
+			{
+				ShowNotice(string.Empty, SqlTabText.NoticeTransactionOpen, InfoBarSeverity.Informational, canConnect: false);
+				return;
+			}
+
 			_connecting = true;
 
 			var attempt = new CancellationTokenSource();
@@ -381,6 +388,34 @@ namespace Files.App.Workspace.Sql
 		private void Cancel_Click(object sender, RoutedEventArgs e)
 			=> _workbench?.Cancel();
 
+		private async void Begin_Click(object sender, RoutedEventArgs e)
+			=> await SafetyExtensions.IgnoreExceptions(() => ControlTransactionAsync(static (workbench, token) => workbench.BeginAsync(token)), App.Logger);
+
+		private async void Commit_Click(object sender, RoutedEventArgs e)
+			=> await SafetyExtensions.IgnoreExceptions(() => ControlTransactionAsync(static (workbench, token) => workbench.CommitAsync(token)), App.Logger);
+
+		private async void Rollback_Click(object sender, RoutedEventArgs e)
+			=> await SafetyExtensions.IgnoreExceptions(() => ControlTransactionAsync(static (workbench, token) => workbench.RollbackAsync(token)), App.Logger);
+
+		/// <summary>Begins, commits or rolls back the transaction of the window. A statement that was not sent changes nothing in the workbench, so only this call knows about it, as in <see cref="RunAsync"/>.</summary>
+		private async Task ControlTransactionAsync(Func<SqlWorkbench, CancellationToken, Task<SqlRun>> control)
+		{
+			var workbench = _workbench;
+
+			if (_disposed || workbench is null)
+				return;
+
+			var run = await control(workbench, _lifetime.Token);
+
+			if (_disposed || !ReferenceEquals(workbench, _workbench))
+				return;
+
+			if (run.Outcome == SqlRunOutcome.Rejected)
+				ShowRunNotice(run, workbench.Snapshot);
+			else
+				Render(workbench.Snapshot);
+		}
+
 		/// <summary>Runs the selected text, or all of it when nothing is selected. A statement that is already running, or a connection that is not ready, is not sent: the window says so.</summary>
 		private async Task RunAsync()
 		{
@@ -459,15 +494,18 @@ namespace Files.App.Workspace.Sql
 			ShowMode(snapshot);
 		}
 
-		/// <summary>Shows whether the connection can change data, on the badge and on the button that turns that on.</summary>
+		/// <summary>Shows whether the connection can change data, on the badge and on the button that turns that on, and whether a transaction is open.</summary>
 		private void ShowMode(SqlWorkbenchSnapshot? snapshot)
 		{
 			var connected = snapshot is { State: SqlWorkbenchState.Ready or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling };
 			var writes = connected && snapshot!.AllowsWrites;
+			var transaction = connected ? snapshot!.Transaction : PostgreSqlTransactionState.Idle;
 
 			ReadOnlyBadge.Visibility = connected && !writes ? Visibility.Visible : Visibility.Collapsed;
 			WriteBadge.Visibility = writes ? Visibility.Visible : Visibility.Collapsed;
 			WriteToggle.IsChecked = writes;
+			TransactionBadge.Visibility = transaction == PostgreSqlTransactionState.InTransaction ? Visibility.Visible : Visibility.Collapsed;
+			FailedTransactionBadge.Visibility = transaction == PostgreSqlTransactionState.InFailedTransaction ? Visibility.Visible : Visibility.Collapsed;
 		}
 
 		private static string DescribeServer(PostgreSqlServerInfo server)
@@ -489,7 +527,12 @@ namespace Files.App.Workspace.Sql
 			CancelButton.IsEnabled = snapshot.State == SqlWorkbenchState.Running;
 			CancelButton.Content = snapshot.State == SqlWorkbenchState.Canceling ? SqlTabText.Stopping : SqlTabText.Stop;
 
-			WriteToggle.IsEnabled = snapshot.State == SqlWorkbenchState.Ready;
+			BeginButton.IsEnabled = snapshot.CanBegin;
+			CommitButton.IsEnabled = snapshot.CanCommit;
+			RollbackButton.IsEnabled = snapshot.CanRollback;
+
+			// A new connection takes an open transaction with it, so the mode cannot be changed before the transaction has ended.
+			WriteToggle.IsEnabled = snapshot.State == SqlWorkbenchState.Ready && snapshot.CanConnect;
 		}
 
 		/// <summary>Draws what the state asks for besides the buttons: the panel of a connection that is not there, the notices, and the result of a statement that ended.</summary>
@@ -563,6 +606,9 @@ namespace Files.App.Workspace.Sql
 
 			switch (run.Outcome)
 			{
+				case SqlRunOutcome.Succeeded when run.IsTransactionControl:
+					return string.Format(CultureInfo.CurrentCulture, SqlTabText.StatusRan, run.Number, elapsed);
+
 				case SqlRunOutcome.Succeeded when run.Result is { } result:
 					var ran = string.Format(CultureInfo.CurrentCulture, SqlTabText.StatusRan, run.Number, elapsed);
 
@@ -616,6 +662,9 @@ namespace Files.App.Workspace.Sql
 					{
 						SqlRejection.NothingToRun => SqlTabText.NoticeNothingToRun,
 						SqlRejection.TooLong => string.Format(CultureInfo.CurrentCulture, SqlTabText.NoticeTooLong, _options.MaxStatementChars),
+						SqlRejection.AlreadyInTransaction => SqlTabText.NoticeAlreadyInTransaction,
+						SqlRejection.NoTransaction => SqlTabText.NoticeNoTransaction,
+						SqlRejection.TransactionFailed => SqlTabText.NoticeTransactionFailed,
 						_ => SqlTabText.NoticeNotReady,
 					};
 					ShowNotice(string.Empty, message, InfoBarSeverity.Informational, canConnect: false);
@@ -631,12 +680,8 @@ namespace Files.App.Workspace.Sql
 		private void ShowLostNotice(SqlWorkbenchSnapshot snapshot, SqlRun? run)
 		{
 			var title = snapshot.ConnectionFailure?.Title ?? SqlTabText.StatusLost;
-			var message = snapshot.ConnectionFailure?.Message ?? string.Empty;
 
-			if (run is { Outcome: SqlRunOutcome.Failed, Failure: { } failure } && !string.Equals(failure.Message, message, StringComparison.Ordinal))
-				message = string.IsNullOrEmpty(message) ? failure.Message : $"{message}{Environment.NewLine}{failure.Message}";
-
-			ShowNotice(title, message, InfoBarSeverity.Warning, canConnect: true);
+			ShowNotice(title, SqlLostNotice.MessageFor(snapshot, run), InfoBarSeverity.Warning, canConnect: true);
 		}
 
 		private void ShowNotice(string title, string message, InfoBarSeverity severity, bool canConnect)
@@ -695,9 +740,15 @@ namespace Files.App.Workspace.Sql
 
 		// ---- The result ----
 
-		/// <summary>Draws a statement that ended: the result sets of one that ran, nothing for one that failed or was stopped (the notice says why), the old result for one that was not sent.</summary>
+		/// <summary>
+		/// Draws a statement that ended: the result sets of one that ran, nothing for one that failed or was stopped (the notice says why), the old result for one that was not sent.
+		/// A begin, a commit or a rollback that a button made leaves what is shown as it is: it returned nothing that could replace it.
+		/// </summary>
 		private void ShowRun(SqlRun run, SqlWorkbenchSnapshot snapshot)
 		{
+			if (run.IsTransactionControl)
+				return;
+
 			switch (run.Outcome)
 			{
 				case SqlRunOutcome.Succeeded when run.Result is { } result:

@@ -14,7 +14,7 @@
 			<RowDefinition Height="Auto" />
 		</Grid.RowDefinitions>
 
-		<!--  Which database this window is connected to, how it is marked, and the three things that can be done with the connection  -->
+		<!--  Which database this window is connected to, how it is marked, and what can be done with the connection: the transaction, the mode, and the statements  -->
 		<Grid
 			Grid.Row="0"
 			Margin="12,12,12,8"
@@ -74,6 +74,40 @@
 							Text="{x:Bind local:SqlTabText.CanChangeData}" />
 					</Border>
 
+					<!--  A transaction that is open is visible all the time: what it holds is not kept until it is committed  -->
+					<Border
+						x:Name="TransactionBadge"
+						Padding="6,1"
+						VerticalAlignment="Center"
+						Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+						BorderBrush="{ThemeResource SystemFillColorCautionBrush}"
+						BorderThickness="1"
+						CornerRadius="4"
+						ToolTipService.ToolTip="{x:Bind local:SqlTabText.InTransactionTip}"
+						Visibility="Collapsed">
+						<TextBlock
+							FontSize="11"
+							FontWeight="SemiBold"
+							Foreground="{ThemeResource SystemFillColorCautionBrush}"
+							Text="{x:Bind local:SqlTabText.InTransaction}" />
+					</Border>
+					<Border
+						x:Name="FailedTransactionBadge"
+						Padding="6,1"
+						VerticalAlignment="Center"
+						Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}"
+						BorderBrush="{ThemeResource SystemFillColorCriticalBrush}"
+						BorderThickness="1"
+						CornerRadius="4"
+						ToolTipService.ToolTip="{x:Bind local:SqlTabText.TransactionFailedTip}"
+						Visibility="Collapsed">
+						<TextBlock
+							FontSize="11"
+							FontWeight="SemiBold"
+							Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+							Text="{x:Bind local:SqlTabText.TransactionFailed}" />
+					</Border>
+
 					<TextBlock
 						x:Name="TargetText"
 						VerticalAlignment="Center"
@@ -93,6 +127,24 @@
 				VerticalAlignment="Center"
 				Orientation="Horizontal"
 				Spacing="8">
+				<Button
+					x:Name="BeginButton"
+					Click="Begin_Click"
+					Content="{x:Bind local:SqlTabText.Begin}"
+					IsEnabled="False"
+					ToolTipService.ToolTip="{x:Bind local:SqlTabText.BeginTip}" />
+				<Button
+					x:Name="CommitButton"
+					Click="Commit_Click"
+					Content="{x:Bind local:SqlTabText.Commit}"
+					IsEnabled="False"
+					ToolTipService.ToolTip="{x:Bind local:SqlTabText.CommitTip}" />
+				<Button
+					x:Name="RollbackButton"
+					Click="Rollback_Click"
+					Content="{x:Bind local:SqlTabText.Rollback}"
+					IsEnabled="False"
+					ToolTipService.ToolTip="{x:Bind local:SqlTabText.RollbackTip}" />
 				<ToggleButton
 					x:Name="WriteToggle"
 					Click="WriteToggle_Click"

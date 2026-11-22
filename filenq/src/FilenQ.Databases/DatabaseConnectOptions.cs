@@ -19,6 +19,12 @@ public sealed record DatabaseConnectOptions
 
 	public int MaxConnections { get; init; } = DefaultMaxConnections;
 
+	/// <summary>
+	/// Whether the session keeps one connection of its own, so that what one statement does to the server session (a transaction, a <c>SET</c>, a temporary table) is there for
+	/// the next. A SQL window needs it; a caller that only asks one question and goes away does not. See <see cref="Sql.PostgreSql.PostgreSqlConnectionOptions.DedicatedConnection"/>.
+	/// </summary>
+	public bool DedicatedConnection { get; init; }
+
 	/// <summary>A value that the driver would refuse is a mistake of the caller, found before anything is asked or connected.</summary>
 	internal void Validate()
 	{

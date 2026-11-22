@@ -62,12 +62,28 @@ internal sealed class FakeDatabaseConnection(DatabaseTarget target, bool allowsW
 	private readonly List<EventHandler<DatabaseConnectionLostEventArgs>> _everSubscribed = [];
 	private EventHandler<DatabaseConnectionLostEventArgs>? _lost;
 	private int _disposals;
+	private int _transaction;
+	private int _broken;
 
 	public DatabaseTarget Target { get; } = target;
 
 	public bool AllowsWrites { get; } = allowsWrites;
 
 	public PostgreSqlServerInfo Server { get; } = new("PostgreSQL 17.0 (synthetic)", "TLSv1.3", "TLS_AES_256_GCM_SHA384");
+
+	/// <summary>What the connection says about its transaction; a test sets it, as the real connection would after a statement.</summary>
+	public PostgreSqlTransactionState TransactionState
+	{
+		get => (PostgreSqlTransactionState)Volatile.Read(ref _transaction);
+		set => Volatile.Write(ref _transaction, (int)value);
+	}
+
+	/// <summary>Whether the connection says that its server connection was lost; a test sets it.</summary>
+	public bool IsBroken
+	{
+		get => Volatile.Read(ref _broken) is not 0;
+		set => Volatile.Write(ref _broken, value ? 1 : 0);
+	}
 
 	public event EventHandler<DatabaseConnectionLostEventArgs>? Lost
 	{

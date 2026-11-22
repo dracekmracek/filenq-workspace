@@ -34,7 +34,9 @@ internal static class PgTest
 		ILogger? logger = null,
 		Action? onPasswordRequested = null,
 		int? maxConnections = null,
-		string? connectHost = null)
+		string? connectHost = null,
+		bool dedicated = false,
+		string? applicationName = null)
 	{
 		return new PostgreSqlConnectionOptions
 		{
@@ -54,6 +56,8 @@ internal static class PgTest
 			ConnectTimeout = TimeSpan.FromSeconds(10),
 			Logger = logger,
 			MaxConnections = maxConnections ?? PostgreSqlConnectionOptions.DefaultMaxConnections,
+			DedicatedConnection = dedicated,
+			ApplicationName = applicationName ?? "FilenQ",
 		};
 	}
 
@@ -81,6 +85,20 @@ internal static class ServerActivity
 		string output = await pg.RunPsqlAsync(
 			$"select count(*) from pg_stat_activity where state = 'active' and pid <> pg_backend_pid() and query like '%{escaped}%'");
 		return int.Parse(output.Trim(), CultureInfo.InvariantCulture);
+	}
+
+	/// <summary>How many connections of the server carry this application name: the connections of one session, since each test gives its own session a name of its own.</summary>
+	public static async Task<int> CountBackendsAsync(PostgreSqlFixture pg, string applicationName)
+	{
+		string output = await pg.RunPsqlAsync($"select count(*) from pg_stat_activity where backend_type = 'client backend' and application_name = '{applicationName}'");
+		return int.Parse(output.Trim(), CultureInfo.InvariantCulture);
+	}
+
+	/// <summary>Ends a connection of the server, as an administrator does.</summary>
+	public static async Task TerminateAsync(PostgreSqlFixture pg, int backendPid)
+	{
+		string output = await pg.RunPsqlAsync($"select pg_terminate_backend({backendPid.ToString(CultureInfo.InvariantCulture)})");
+		Assert.AreEqual("t", output.Trim(), "the server accepted the termination");
 	}
 
 	public static Task<bool> BecomesActiveAsync(PostgreSqlFixture pg, string queryFragment, TimeSpan timeout)

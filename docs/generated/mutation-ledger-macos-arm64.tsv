@@ -147,6 +147,9 @@ BlowfishState.cs	BF19-no-s-table-copy	killed			BlowfishTables.S.CopyTo(_s, 0); =
 BlowfishState.cs	BF20-no-p-table-copy	killed			BlowfishTables.P.CopyTo(_p, 0); => (removed)
 BlowfishState.cs	BF21-xr-without-p	killed			xr ^= Round(xl) ^ _p[i]; => xr ^= Round(xl);
 BlowfishState.cs	BF22-xl-p-index	killed			xl ^= Round(xr) ^ _p[i + 1]; => xl ^= Round(xr) ^ _p[i];
+DatabaseConnection.cs	dc001	killed			public PostgreSqlTransactionState TransactionState => _session.TransactionState; => public PostgreSqlTransactionState TransactionState => PostgreSqlTransactionState.Idle;
+DatabaseConnection.cs	dc002	killed			public bool IsBroken => _session.IsBroken; => public bool IsBroken => false;
+DatabaseConnector.cs	co001	killed			DedicatedConnection = connect.DedicatedConnection, => DedicatedConnection = false,
 DatabaseConnector.cs	dc001	killed			previousWasSaved = passwords.UsedSaved; => previousWasSaved = true;
 DatabaseConnector.cs	dc002	killed			previousWasSaved = passwords.UsedSaved; => _ = passwords.UsedSaved;
 DatabaseConnector.cs	dc003	killed			_password = stored; UsedSaved = true; => _password = stored;
@@ -155,6 +158,13 @@ DatabaseConnector.cs	dc005	killed			new(this, plan, attempt, previousWasSaved); 
 DatabaseConnector.cs	dc006	killed			bool previousWasSaved = false; => bool previousWasSaved = true;
 DatabaseConnector.cs	dc007	killed			PreviousWasRefused: attempt > 1, => PreviousWasRefused: attempt >= 1,
 DatabaseConnector.cs	dc008	killed			PreviousWasSaved: previousWasSaved) => PreviousWasSaved: previousWasSaved && attempt < 0)
+DatabaseFailureDescription.cs	fd001	killed			The transaction that was open is gone with it: the server rolls back what was not committed as soon as it notices that the connection has e… => ";
+DatabaseFailureDescription.cs	fd002	killed			$"{detail}{(transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on." => $"{detail}{(!transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on."
+DatabaseFailureDescription.cs	fd003	killed			$"{detail}{(transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on." => $"{detail} Connect again to go on."
+DatabaseFailureDescription.cs	fd004	killed			look at the data if it changes any.{(transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on." => look at the data if it changes any.{(!transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on."
+DatabaseFailureDescription.cs	fd005	killed			look at the data if it changes any.{(transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on." => look at the data if it changes any. Connect again to go on."
+DatabaseFailureDescription.cs	fd006	killed			PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } lost => DescribeLostDuringStatement(lost.Message), => PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } lost => DescribeLost(lost.Message),
+DatabaseFailureDescription.cs	fd007	killed			PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } lost => DescribeLostDuringStatement(lost.Message), => PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } => DescribeLostDuringStatement("The connection was lost."),
 EditJournal.cs	ej-avoid-always	killed			=> IsOwnName(name) ? "_" + name : name; => => "_" + name;
 EditJournal.cs	ej-avoid-noop	killed			=> IsOwnName(name) ? "_" + name : name; => => name;
 EditJournal.cs	ej-check-context-len	killed			if (stored.Context.Length > MaxContextLength || stored.Context.Any(char.IsControl)) => if (stored.Context.Length > MaxContextLength + 1 || stored.Context.Any(char.IsControl))
@@ -629,6 +639,73 @@ PostgreSqlEndpoints.cs	pp012	killed			return string.IsNullOrWhiteSpace(endpoint.
 PostgreSqlEndpoints.cs	pp013	killed			return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}"; => return string.IsNullOrEmpty(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}";
 PostgreSqlEndpoints.cs	pp014	killed			return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}"; => return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database} @ {profile.Name}";
 PostgreSqlEndpoints.cs	pp015	killed			public const int DefaultPort = 5432; => public const int DefaultPort = 5433;
+PostgreSqlSession.Dedicated.cs	dd001	killed			private readonly SemaphoreSlim _requests = new(1, 1); => private readonly SemaphoreSlim _requests = new(2, 2);
+PostgreSqlSession.Dedicated.cs	dd002	killed			=> Volatile.Read(ref _broken) is not 0; => => Volatile.Read(ref _broken) is 0;
+PostgreSqlSession.Dedicated.cs	dd003	killed			(await EnsureDedicatedAsync(cancellationToken).ConfigureAwait(false)).Server; } finally { _ = _requests.Release(); => (await EnsureDedicatedAsync(cancellationToken).ConfigureAwait(false)).Server; } finally { _ = 0;
+PostgreSqlSession.Dedicated.cs	dd004	killed			if (existing.Connection.State is ConnectionState.Open) return existing; => if (existing.Connection.State is not ConnectionState.Open) return existing;
+PostgreSqlSession.Dedicated.cs	dd005	survived	unreachable	A connection that is not open at the start of a request, though nothing failed before it, would have to close by itself between two requests; Npgsql reads nothing in the background here, so a lost connection is found by the request that fails and the session is marked broken then.	await MarkBrokenAsync(existing.Connection).ConfigureAwait(false); } if (IsBroken) => _ = existing; } if (IsBroken)
+PostgreSqlSession.Dedicated.cs	dd006	killed			if (IsBroken) throw new PostgreSqlException(PostgreSqlFailureReason.ConnectionLost, "The connection of this session => if (IsBroken && _dedicated is not null) throw new PostgreSqlException(PostgreSqlFailureReason.ConnectionLost, "The connection of this sessi…
+PostgreSqlSession.Dedicated.cs	dd007	killed			_dedicated = opened; => _ = opened;
+PostgreSqlSession.Dedicated.cs	dd008	survived	not-observable	Between opening the connection and the end of the report of the TLS the only failures are a cancellation or a broken connection within milliseconds (the server refusing the view is swallowed); no test can place one there, and the line only gives the connection back.	await connection.DisposeAsync().ConfigureAwait(false); throw; => throw;
+PostgreSqlSession.Dedicated.cs	dd009	survived	equivalent	In a failed transaction the server refuses every request but a rollback with the same error whether or not the savepoint comes first, and the session ends on the same state: a round trip more.	bool wrapped = before is PostgreSqlTransactionState.InTransaction && !words.ControlsTransaction; => bool wrapped = before is not PostgreSqlTransactionState.Idle && !words.ControlsTransaction;
+PostgreSqlSession.Dedicated.cs	dd010	killed			bool wrapped = before is PostgreSqlTransactionState.InTransaction && !words.ControlsTransaction; => bool wrapped = before is PostgreSqlTransactionState.InTransaction;
+PostgreSqlSession.Dedicated.cs	dd011	killed			bool wrapped = before is PostgreSqlTransactionState.InTransaction && !words.ControlsTransaction; => bool wrapped = before is PostgreSqlTransactionState.InTransaction && !words.ControlsTransaction && sql.Length < 0;
+PostgreSqlSession.Dedicated.cs	dd012	killed			wrapped ? Wrap(sql) : sql => sql
+PostgreSqlSession.Dedicated.cs	dd013	killed			await SettleAsync(connection, before, words, wrapped, succeeded: false) => await SettleAsync(connection, before, words, wrapped, succeeded: true)
+PostgreSqlSession.Dedicated.cs	dd014	survived	not-observable	It matters only when the person's stop and the loss of the connection coincide; a test cannot make them coincide, because the stop reaches the server over a connection of its own.	if (IsBroken && ex is not OperationCanceledException) => if (IsBroken)
+PostgreSqlSession.Dedicated.cs	dd015	killed			if (IsBroken && ex is not OperationCanceledException) => if (ex is not OperationCanceledException)
+PostgreSqlSession.Dedicated.cs	dd016	killed			throw LostException(ex); => throw;
+PostgreSqlSession.Dedicated.cs	dd017	killed			succeeded: !result.CanceledAfterLimit => succeeded: true
+PostgreSqlSession.Dedicated.cs	dd018	killed			\n{sql}\n;RELEASE SAVEPOINT => \n{sql};RELEASE SAVEPOINT
+PostgreSqlSession.Dedicated.cs	dd019	survived	equivalent	After a semicolon the next statement begins whatever character follows, so the line break after the savepoint changes nothing for the server.	SAVEPOINT {RequestSavepoint};\n{sql} => SAVEPOINT {RequestSavepoint};{sql}
+PostgreSqlSession.Dedicated.cs	dd020	killed			\n;RELEASE SAVEPOINT {RequestSavepoint}" => \n;ROLLBACK TO SAVEPOINT {RequestSavepoint}"
+PostgreSqlSession.Dedicated.cs	dd021	killed			if (connection.State is not ConnectionState.Open) { await MarkBrokenAsync(connection).ConfigureAwait(false); return; } if (Predict( => if (connection.State is not ConnectionState.Open) { return; } if (Predict(
+PostgreSqlSession.Dedicated.cs	dd022	killed			if (Predict(before, words, wrapped, succeeded) is { } known) => if (Predict(before, words, wrapped, succeeded) is { } known && false)
+PostgreSqlSession.Dedicated.cs	dd023	killed			SetTransaction(known); => _ = known;
+PostgreSqlSession.Dedicated.cs	dd024	survived	not-observable	The limit of 30 seconds applies to a server that stops answering after the statement; no fixture freezes a server for 30 seconds and the limit cannot be set from a test.	settling.CancelAfter(s_settleTimeout); => _ = settling;
+PostgreSqlSession.Dedicated.cs	dd025	survived	equivalent	A rollback to the savepoint of a request that made none fails with no such savepoint and the session asks the server again, so the answer is the same; it differs only for a person who named a savepoint of their own like the session's, which is reserved.	if (wrapped && actual is PostgreSqlTransactionState.InFailedTransaction) => if (actual is PostgreSqlTransactionState.InFailedTransaction)
+PostgreSqlSession.Dedicated.cs	dd026	killed			if (wrapped && actual is PostgreSqlTransactionState.InFailedTransaction) => if (wrapped)
+PostgreSqlSession.Dedicated.cs	dd027	survived	unreachable	The question to the server can fail with the connection open only by a timeout or by the cancellation of the session while it settles; no fixture makes either, and the assumption in the catch is the careful one (a failed transaction).	PostgreSqlLog.TransactionUnknown(_logger, ex.GetType()); SetTransaction(PostgreSqlTransactionState.InFailedTransaction); => PostgreSqlLog.TransactionUnknown(_logger, ex.GetType()); SetTransaction(PostgreSqlTransactionState.Idle);
+PostgreSqlSession.Dedicated.cs	dd028	killed			return succeeded ? PostgreSqlTransactionState.InTransaction : null; => return PostgreSqlTransactionState.InTransaction;
+PostgreSqlSession.Dedicated.cs	dd029	killed			return succeeded ? PostgreSqlTransactionState.InTransaction : null; => return succeeded ? null : PostgreSqlTransactionState.InTransaction;
+PostgreSqlSession.Dedicated.cs	dd030	killed			if (!words.ControlsTransaction) return before; => if (!words.ControlsTransaction) return PostgreSqlTransactionState.Idle;
+PostgreSqlSession.Dedicated.cs	dd031	killed			if (!words.ControlsTransaction) return before; => if (!words.ControlsTransaction) return PostgreSqlTransactionState.InTransaction;
+PostgreSqlSession.Dedicated.cs	dd032	killed			return succeeded ? words.StateAfterSuccess : null; => return words.StateAfterSuccess;
+PostgreSqlSession.Dedicated.cs	dd033	killed			return succeeded ? words.StateAfterSuccess : null; => return succeeded ? words.StateAfterSuccess : before;
+PostgreSqlSession.Dedicated.cs	dd034	killed			"SET LOCAL filenq.probe = 'on'" => "SET filenq.probe = 'on'"
+PostgreSqlSession.Dedicated.cs	dd035	killed			value is "on" ? PostgreSqlTransactionState.InTransaction : PostgreSqlTransactionState.Idle => value is not null ? PostgreSqlTransactionState.InTransaction : PostgreSqlTransactionState.Idle
+PostgreSqlSession.Dedicated.cs	dd036	survived	unreachable	SET LOCAL of a setting in the application's own namespace fails with no error but the one of a failed transaction; no fixture makes another.	when (ex.SqlState is PostgresErrorCodes.InFailedSqlTransaction) => when (ex.SqlState is not null)
+PostgreSqlSession.Dedicated.cs	dd037	killed			return PostgreSqlTransactionState.InFailedTransaction; } NpgsqlCommand read => return PostgreSqlTransactionState.Idle; } NpgsqlCommand read
+PostgreSqlSession.Dedicated.cs	dd038	killed			ROLLBACK TO SAVEPOINT {RequestSavepoint};\nRELEASE SAVEPOINT {RequestSavepoint}" => ROLLBACK TO SAVEPOINT {RequestSavepoint}"
+PostgreSqlSession.Dedicated.cs	dd039	killed			return PostgreSqlTransactionState.InTransaction; } catch (PostgresException) => return PostgreSqlTransactionState.Idle; } catch (PostgresException)
+PostgreSqlSession.Dedicated.cs	dd040	survived	unreachable	The savepoint of a request that ended in a failed block is always there (a request that could end the block is not run in a savepoint), so the rollback to it does not fail.	catch (PostgresException) { return await ProbeAsync(connection, cancellationToken).ConfigureAwait(false); => catch (PostgresException) { return PostgreSqlTransactionState.InFailedTransaction;
+PostgreSqlSession.Dedicated.cs	dd041	killed			!= state) PostgreSqlLog.TransactionChanged => == state) PostgreSqlLog.TransactionChanged
+PostgreSqlSession.Dedicated.cs	dd042	rejected	rejected	The compiler refuses a field that is never assigned (CS0649); dd042b is the same defect in a form that compiles.	Volatile.Write(ref _broken, 1); => _ = 0;
+PostgreSqlSession.Dedicated.cs	dd042b	killed			Volatile.Write(ref _broken, 1); => Volatile.Write(ref _broken, 0);
+PostgreSqlSession.Dedicated.cs	dd043	killed			Volatile.Write(ref _transaction, (int)PostgreSqlTransactionState.Idle); => _ = 0;
+PostgreSqlSession.Dedicated.cs	dd044	killed			bool hadTransaction = TransactionState is not PostgreSqlTransactionState.Idle; => bool hadTransaction = false;
+PostgreSqlSession.Dedicated.cs	dd046	killed			server is null ? "The connection to the database was lost." : $"The server closed the connection: {server.MessageText}" => server is null ? $"The server closed the connection: " : "The connection to the database was lost."
+PostgreSqlSession.Dedicated.cs	dd047	killed			server?.SqlState, => null,
+PostgreSqlSession.Dedicated.cs	dd048	survived	equivalent	For a session with a pool there is no connection of its own, so closing does nothing after waiting for its place in the line, which is free.	if (!_options.DedicatedConnection || !await _requests.WaitAsync(s_closeWait).ConfigureAwait(false)) => if (!await _requests.WaitAsync(s_closeWait).ConfigureAwait(false))
+PostgreSqlSession.Dedicated.cs	dd049	survived	equivalent	Closing is part of disposing, and a request on a disposed session is refused before it reaches the connection.	_dedicated = null; if (TransactionState is not PostgreSqlTransactionState.Idle) => if (TransactionState is not PostgreSqlTransactionState.Idle)
+PostgreSqlSession.Dedicated.cs	dd050	killed			if (TransactionState is not PostgreSqlTransactionState.Idle) PostgreSqlLog.ClosedInTransaction(_logger); => PostgreSqlLog.ClosedInTransaction(_logger);
+PostgreSqlSession.Dedicated.cs	dd051	killed			await dedicated.Connection.DisposeAsync().ConfigureAwait(false); => _ = dedicated;
+PostgreSqlSession.Dedicated.cs	dd052	killed			TimeSpan s_closeWait = TimeSpan.FromSeconds(10); => TimeSpan s_closeWait = TimeSpan.Zero;
+PostgreSqlSession.Dedicated.cs	dd053	killed			PostgreSqlTransactionState before = TransactionState; => PostgreSqlTransactionState before = PostgreSqlTransactionState.Idle;
+PostgreSqlSession.Dedicated.cs	dd054	killed			SqlTransactionWords words = SqlStatements.Scan(sql); => SqlTransactionWords words = new(false, null);
+PostgreSqlSession.Dedicated.cs	dd055	survived	equivalent	A connection that was kept after a loss is closed, so the next request finds that, marks the session broken again and refuses with the same words; only a line of the log twice.	_dedicated = null; Volatile.Write(ref _broken, 1); => Volatile.Write(ref _broken, 1);
+PostgreSqlSession.Dedicated.cs	dd056	killed			PostgreSqlLog.ConnectionLost(_logger, hadTransaction); => _ = hadTransaction;
+PostgreSqlSession.Dedicated.cs	dd057	survived	unreachable	See dd027: the question to the server cannot be made to fail with the connection open, so the line that says so is never reached.	PostgreSqlLog.TransactionUnknown(_logger, ex.GetType()); => _ = ex;
+PostgreSqlSession.Dedicated.cs	dd058	killed			PostgreSqlLog.Connected(_logger, _options, opened.Server.ServerVersion, protocol); => _ = opened;
+PostgreSqlSession.cs	ps001	killed			if (_options.DedicatedConnection) return await ConnectDedicatedAsync(linked.Token).ConfigureAwait(false); => if (_options.DedicatedConnection && false) return await ConnectDedicatedAsync(linked.Token).ConfigureAwait(false);
+PostgreSqlSession.cs	ps002	killed			await CloseDedicatedAsync().ConfigureAwait(false); => _ = 0;
+PostgreSqlSession.cs	ps003	killed			if (_options.DedicatedConnection) return await ExecuteDedicatedAsync( => if (_options.DedicatedConnection && false) return await ExecuteDedicatedAsync(
+PostgreSqlSession.cs	ps004	killed			settings.TcpKeepAliveTime = DedicatedKeepAliveSeconds; => _ = settings;
+PostgreSqlSession.cs	ps005	killed			settings.TcpKeepAliveInterval = DedicatedKeepAliveSeconds / 4; => settings.TcpKeepAliveInterval = DedicatedKeepAliveSeconds;
+PostgreSqlSession.cs	ps006	killed			if (dedicated) { => if (!dedicated) {
+PostgreSqlSession.cs	ps007	killed			settings.TcpKeepAlive = true; if (dedicated) => settings.TcpKeepAlive = dedicated; if (dedicated)
+PostgreSqlSession.cs	ps008	killed			ConfigureKeepAlive(settings, options.DedicatedConnection); => _ = settings;
+PostgreSqlSession.cs	ps009	killed			private const int DedicatedKeepAliveSeconds = 60; => private const int DedicatedKeepAliveSeconds = 600;
 ProfileValidator.cs	V01-agent-may-not-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null)
 ProfileValidator.cs	V02-everyone-may-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent && ssh.Authentication == SshAuthMethod.Agent)
 ProfileValidator.cs	V03-key-file-allowed-for-password	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication == SshAuthMethod.KeyboardInteractive)
@@ -1771,6 +1848,78 @@ SftpUrl.cs	strict-empty-path-is-root	killed			if (literalPath && rawPath.IsEmpty
 SftpUrl.cs	strict-path-literal	killed			else if (!TryDecode(rawPath, refuseEncodedSlash: true, out decodedPath, out problem)) { return false; } => else if (rawPath.Length == 0 && !TryDecode(rawPath, refuseEncodedSlash: true, out decodedPath, out problem)) {
 SftpUrl.cs	strict-query-in-path-allowed	killed			(!literalPath && rawPath.IndexOfAny('?', '#') >= 0) => (literalPath && rawPath.IndexOfAny('?', '#') >= 0)
 SftpUrl.cs	strict-trims-start-only	killed			literalPath ? text.AsSpan().TrimStart() : text.AsSpan().Trim() => text.AsSpan().TrimStart()
+SqlLostNotice.cs	ln001	survived	equivalent	A run has a failure only when its outcome is Failed (the window never makes another), so asking for the outcome too changes nothing.	endedRun is { Outcome: SqlRunOutcome.Failed } ? endedRun.Failure : null => endedRun?.Failure
+SqlLostNotice.cs	ln002	killed			|| string.IsNullOrEmpty(connection.Message) => (removed)
+SqlLostNotice.cs	ln003	killed			|| string.Equals(failure.Title, connection.Title, StringComparison.Ordinal) => (removed)
+SqlLostNotice.cs	ln004	killed			|| string.Equals(failure.Message, connection.Message, StringComparison.Ordinal)) => )
+SqlLostNotice.cs	ln006	killed			return $"{connection.Message}{Environment.NewLine}{failure.Message}"; => return $"{failure.Message}{Environment.NewLine}{connection.Message}";
+SqlLostNotice.cs	ln007	killed			return connection?.Message ?? string.Empty; => return string.Empty;
+SqlLostNotice.cs	ln008	killed			return failure.Message; } return $ => return string.Empty; } return $
+SqlStatements.cs	st001	killed			if (tokens is 0) continue; => if (tokens is 0) _ = 0;
+SqlStatements.cs	st002	killed			controls |= Classify(words, tokens, out stateAfterSuccess); => controls = Classify(words, tokens, out stateAfterSuccess);
+SqlStatements.cs	st003	killed			statements is 1 ? stateAfterSuccess : null => statements >= 1 ? stateAfterSuccess : null
+SqlStatements.cs	st004	killed			statements is 1 ? stateAfterSuccess : null => stateAfterSuccess
+SqlStatements.cs	st005	killed			statements++; => _ = 0;
+SqlStatements.cs	st006	killed			char.IsWhiteSpace(current) => current is ' '
+SqlStatements.cs	st007	killed			current is '-' && Peek(sql, position + 1) is '-' => current is '-'
+SqlStatements.cs	st008	killed			current is '-' && Peek(sql, position + 1) is '-' => current is '-' && Peek(sql, position + 1) is '*'
+SqlStatements.cs	st009	killed			current is '/' && Peek(sql, position + 1) is '*' => current is '/'
+SqlStatements.cs	st010	killed			tokens++; => _ = 0;
+SqlStatements.cs	st011	killed			backslashEscapes: IsEscapeStringStart(sql, position) => backslashEscapes: false
+SqlStatements.cs	st012	killed			backslashEscapes: IsEscapeStringStart(sql, position) => backslashEscapes: true
+SqlStatements.cs	st013	killed			SkipQuoted(sql, ref position, '"', backslashEscapes: false) => SkipQuoted(sql, ref position, '"', backslashEscapes: true)
+SqlStatements.cs	st014	killed			else if (current is '"') => else if (current is '`')
+SqlStatements.cs	st015	killed			else if (current is '$' && TryReadDollarDelimiter(sql, position, out string delimiter)) SkipDollarQuoted(sql, ref position, delimiter); => (removed)
+SqlStatements.cs	st016	killed			else if (IsWordStart(current)) => else if (char.IsAsciiLetter(current))
+SqlStatements.cs	st017	killed			else if (IsWordStart(current)) => else if (char.IsLetter(current))
+SqlStatements.cs	st020	killed			Is(first, "begin") || Is(first, "start") => Is(first, "begin")
+SqlStatements.cs	st021	killed			Is(first, "begin") || Is(first, "start") => Is(first, "start")
+SqlStatements.cs	st022	killed			stateAfterSuccess = PostgreSqlTransactionState.InTransaction; => stateAfterSuccess = PostgreSqlTransactionState.Idle;
+SqlStatements.cs	st023	killed			Is(first, "commit") || Is(first, "end") || Is(first, "rollback") || Is(first, "abort") => Is(first, "end") || Is(first, "rollback") || Is(first, "abort")
+SqlStatements.cs	st024	killed			Is(first, "commit") || Is(first, "end") || Is(first, "rollback") || Is(first, "abort") => Is(first, "commit") || Is(first, "rollback") || Is(first, "abort")
+SqlStatements.cs	st025	killed			Is(first, "commit") || Is(first, "end") || Is(first, "rollback") || Is(first, "abort") => Is(first, "commit") || Is(first, "end") || Is(first, "abort")
+SqlStatements.cs	st026	killed			Is(first, "commit") || Is(first, "end") || Is(first, "rollback") || Is(first, "abort") => Is(first, "commit") || Is(first, "end") || Is(first, "rollback")
+SqlStatements.cs	st027	killed			if (tokens is 1 || (tokens is 2 && (Is(words[1], "work") || Is(words[1], "transaction")))) => if (tokens is 1)
+SqlStatements.cs	st028	killed			if (tokens is 1 || (tokens is 2 && (Is(words[1], "work") || Is(words[1], "transaction")))) => if (tokens is 1 || tokens is 2)
+SqlStatements.cs	st029	killed			if (tokens is 1 || (tokens is 2 && (Is(words[1], "work") || Is(words[1], "transaction")))) => if (tokens is 1 || (tokens is 2 && Is(words[1], "transaction")))
+SqlStatements.cs	st030	killed			if (tokens is 1 || (tokens is 2 && (Is(words[1], "work") || Is(words[1], "transaction")))) => if (tokens is 1 || (tokens is 2 && Is(words[1], "work")))
+SqlStatements.cs	st031	killed			if (tokens is 1 || (tokens is 2 && (Is(words[1], "work") || Is(words[1], "transaction")))) => if (tokens is 2 && (Is(words[1], "work") || Is(words[1], "transaction")))
+SqlStatements.cs	st032	killed			stateAfterSuccess = PostgreSqlTransactionState.Idle; => stateAfterSuccess = PostgreSqlTransactionState.InTransaction;
+SqlStatements.cs	st033	killed			if (Is(first, "savepoint") || Is(first, "release")) => if (Is(first, "release"))
+SqlStatements.cs	st034	killed			if (Is(first, "savepoint") || Is(first, "release")) => if (Is(first, "savepoint"))
+SqlStatements.cs	st035	killed			return words.Count > 1 && (Is(first, "prepare") || Is(first, "set")) && Is(words[1], "transaction"); => return false;
+SqlStatements.cs	st036	killed			return words.Count > 1 && (Is(first, "prepare") || Is(first, "set")) && Is(words[1], "transaction"); => return (Is(first, "prepare") || Is(first, "set")) && Is(words[1], "transaction");
+SqlStatements.cs	st037	killed			return words.Count > 1 && (Is(first, "prepare") || Is(first, "set")) && Is(words[1], "transaction"); => return words.Count > 1 && Is(first, "set") && Is(words[1], "transaction");
+SqlStatements.cs	st038	killed			return words.Count > 1 && (Is(first, "prepare") || Is(first, "set")) && Is(words[1], "transaction"); => return words.Count > 1 && Is(first, "prepare") && Is(words[1], "transaction");
+SqlStatements.cs	st039	killed			if (words.Count is 0) return false; => (removed)
+SqlStatements.cs	st040	killed			word.Equals(keyword, StringComparison.OrdinalIgnoreCase) => word.Equals(keyword, StringComparison.Ordinal)
+SqlStatements.cs	st041	killed			value is '_' || char.IsLetter(value) || value > '\u007f' => char.IsLetter(value) || value > '\u007f'
+SqlStatements.cs	st042	killed			value is '_' || char.IsLetter(value) || value > '\u007f' => value is '_' || char.IsLetter(value)
+SqlStatements.cs	st043	killed			IsWordStart(value) || char.IsAsciiDigit(value) || value is '$' => IsWordStart(value) || value is '$'
+SqlStatements.cs	st044	killed			IsWordStart(value) || char.IsAsciiDigit(value) || value is '$' => IsWordStart(value) || char.IsAsciiDigit(value)
+SqlStatements.cs	st045	survived	equivalent	Only the first two words of a statement are ever read (MaxWords is 2); keeping a third changes nothing that is looked at.	if (words.Count < MaxWords) => if (words.Count <= MaxWords)
+SqlStatements.cs	st046	killed			if (words.Count < MaxWords) => if (words.Count < 1)
+SqlStatements.cs	st047	killed			quote > 0 && sql[quote - 1] is 'e' or 'E' => quote >= 0 && sql[quote - 1] is 'e' or 'E'
+SqlStatements.cs	st048	killed			sql[quote - 1] is 'e' or 'E' => sql[quote - 1] is 'e'
+SqlStatements.cs	st049	killed			&& (quote < 2 || !IsWordPart(sql[quote - 2])) => (removed)
+SqlStatements.cs	st050	killed			(quote < 2 || !IsWordPart(sql[quote - 2])) => (quote < 1 || !IsWordPart(sql[quote - 2]))
+SqlStatements.cs	st051	killed			sql[position] is not ('\n' or '\r') => sql[position] is not '\n'
+SqlStatements.cs	st052	killed			int depth = 1; => int depth = 0;
+SqlStatements.cs	st053	killed			depth++; => _ = 0;
+SqlStatements.cs	st054	killed			depth--; => depth = 0;
+SqlStatements.cs	st055	killed			else if (sql[position] is '*' && Peek(sql, position + 1) is '/') => else if (sql[position] is '*')
+SqlStatements.cs	st056	killed			if (backslashEscapes && current is '\\') => if (current is '\\')
+SqlStatements.cs	st057	killed			position = Math.Min(position + 2, sql.Length); => position++;
+SqlStatements.cs	st058	killed			else if (current == quote && Peek(sql, position + 1) == quote) => else if (current == quote)
+SqlStatements.cs	st059	killed			position += 2; } else { position++; if (current == quote) => position += 1; } else { position++; if (current == quote)
+SqlStatements.cs	st060	killed			if (index < sql.Length && IsWordStart(sql[index])) => if (index < sql.Length && IsWordPart(sql[index]))
+SqlStatements.cs	st061	killed			IsWordPart(sql[index]) && sql[index] is not '$' => IsWordPart(sql[index])
+SqlStatements.cs	st062	killed			if (index >= sql.Length || sql[index] is not '$') => if (index >= sql.Length)
+SqlStatements.cs	st063	killed			delimiter = sql[position..(index + 1)]; => delimiter = "$$";
+SqlStatements.cs	st064	killed			sql.IndexOf(delimiter, position + delimiter.Length, StringComparison.Ordinal) => sql.IndexOf(delimiter, position, StringComparison.Ordinal)
+SqlStatements.cs	st065	survived	equivalent	The characters of the closing delimiter that are then read as text can only add words that begin with the tag and end with a dollar sign, which no check of the words matches, and tokens after a string, which no statement the lexer cares about has.	position = end < 0 ? sql.Length : end + delimiter.Length; => position = end < 0 ? sql.Length : end + 1;
+SqlStatements.cs	st066	survived	equivalent	Only the first two words of a statement are ever read; a limit of three keeps one word more that nothing looks at.	private const int MaxWords = 2; => private const int MaxWords = 3;
+SqlStatements.cs	st067	killed			private const int MaxWords = 2; => private const int MaxWords = 1;
 SqlTargetLookup.cs	pl001	killed			problem = SqlTargetProblem.ProfileGone; HostProfile? profile => problem = SqlTargetProblem.EndpointGone; HostProfile? profile
 SqlTargetLookup.cs	pl002	killed			candidate.Id == target.ProfileId => candidate.Id == target.EndpointId
 SqlTargetLookup.cs	pl003	killed			candidate.Id == target.EndpointId); => candidate.Id == target.ProfileId);
@@ -1849,6 +1998,49 @@ SqlWorkbench.cs	sw095	killed			public bool CanCancel => State is SqlWorkbenchSta
 SqlWorkbench.cs	sw096	killed			ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxStatementChars, 1); => ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxStatementChars, 0);
 SqlWorkbench.cs	sw097	rejected	rejected	The build fails with MSTEST0025: a test asserts the value of the constant, so the analyzer refuses the changed constant before any test runs.	public const int DefaultMaxStatementChars = 1_000_000; => public const int DefaultMaxStatementChars = 999_999;
 SqlWorkbench.cs	sw098	killed			new() { CommandTimeout = TimeSpan.FromMinutes(5) } => new() { CommandTimeout = TimeSpan.FromMinutes(4) }
+SqlWorkbench.cs	wb001	killed			(State is SqlWorkbenchState.Ready && Transaction is PostgreSqlTransactionState.Idle); /// <summary>A statement can be run. => State is SqlWorkbenchState.Ready; /// <summary>A statement can be run.
+SqlWorkbench.cs	wb002	killed			State is SqlWorkbenchState.Disconnected or SqlWorkbenchState.Lost || => State is SqlWorkbenchState.Disconnected ||
+SqlWorkbench.cs	wb003	killed			public bool CanBegin => State is SqlWorkbenchState.Ready && Transaction is PostgreSqlTransactionState.Idle; => public bool CanBegin => State is SqlWorkbenchState.Ready;
+SqlWorkbench.cs	wb004	killed			public bool CanCommit => State is SqlWorkbenchState.Ready && Transaction is PostgreSqlTransactionState.InTransaction; => public bool CanCommit => State is SqlWorkbenchState.Ready && Transaction is not PostgreSqlTransactionState.Idle;
+SqlWorkbench.cs	wb005	killed			public bool CanRollback => State is SqlWorkbenchState.Ready && Transaction is not PostgreSqlTransactionState.Idle; => public bool CanRollback => State is SqlWorkbenchState.Ready && Transaction is PostgreSqlTransactionState.InTransaction;
+SqlWorkbench.cs	wb006	killed			if (_snapshot.Transaction is not PostgreSqlTransactionState.Idle) throw new InvalidOperationException("A connection cannot be made while a … => if (_snapshot.Transaction is PostgreSqlTransactionState.InTransaction) throw new InvalidOperationException("A connection cannot be made whi…
+SqlWorkbench.cs	wb007	killed			if (_snapshot.Transaction is not PostgreSqlTransactionState.Idle) throw new InvalidOperationException("A connection cannot be made while a … => if (_snapshot.Transaction is not PostgreSqlTransactionState.Idle && false) throw new InvalidOperationException("A connection cannot be made…
+SqlWorkbench.cs	wb008	killed			DedicatedConnection = true, => DedicatedConnection = false,
+SqlWorkbench.cs	wb009	killed			Transaction = connected.TransactionState, => Transaction = PostgreSqlTransactionState.Idle,
+SqlWorkbench.cs	wb010	killed			before = _snapshot.Transaction; => before = PostgreSqlTransactionState.Idle;
+SqlWorkbench.cs	wb011	killed			PostgreSqlTransactionState transaction = connection.TransactionState; => PostgreSqlTransactionState transaction = before;
+SqlWorkbench.cs	wb012	killed			bool broken = connection.IsBroken; => bool broken = false;
+SqlWorkbench.cs	wb013	killed			becameLost = broken && _snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling; => becameLost = broken;
+SqlWorkbench.cs	wb014	killed			_lostDetail = lostDetail ?? DefaultLostDetail; => _lostDetail = DefaultLostDetail;
+SqlWorkbench.cs	wb015	killed			_lostHadTransaction = before is not PostgreSqlTransactionState.Idle; => _lostHadTransaction = false;
+SqlWorkbench.cs	wb016	killed			_lostHadTransaction = before is not PostgreSqlTransactionState.Idle; => _lostHadTransaction = transaction is not PostgreSqlTransactionState.Idle;
+SqlWorkbench.cs	wb017	killed			if (outcome is not SqlRunOutcome.Succeeded) { => if (outcome is SqlRunOutcome.Failed) {
+SqlWorkbench.cs	wb018	killed			outcome = SqlRunOutcome.Failed; } } else if (_snapshot.State is SqlWorkbenchState.Lost => _ = outcome; } } else if (_snapshot.State is SqlWorkbenchState.Lost
+SqlWorkbench.cs	wb019	killed			State = becameLost ? SqlWorkbenchState.Lost : snapshot.State is => State = false ? SqlWorkbenchState.Lost : snapshot.State is
+SqlWorkbench.cs	wb020	killed			ConnectionFailure = becameLost ? DatabaseFailureDescription.DescribeLost(_lostDetail, _lostHadTransaction) : snapshot.ConnectionFailure, => ConnectionFailure = becameLost ? DatabaseFailureDescription.DescribeLost(_lostDetail) : snapshot.ConnectionFailure,
+SqlWorkbench.cs	wb021	killed			ConnectionFailure = becameLost ? DatabaseFailureDescription.DescribeLost(_lostDetail, _lostHadTransaction) : snapshot.ConnectionFailure, => ConnectionFailure = snapshot.ConnectionFailure,
+SqlWorkbench.cs	wb022	killed			Transaction = becameLost || snapshot.State is SqlWorkbenchState.Lost ? PostgreSqlTransactionState.Idle : transaction, => Transaction = transaction,
+SqlWorkbench.cs	wb023	killed			Transaction = becameLost || snapshot.State is SqlWorkbenchState.Lost ? PostgreSqlTransactionState.Idle : transaction, => Transaction = becameLost ? PostgreSqlTransactionState.Idle : transaction,
+SqlWorkbench.cs	wb024	killed			Transaction = becameLost || snapshot.State is SqlWorkbenchState.Lost ? PostgreSqlTransactionState.Idle : transaction, => Transaction = snapshot.State is SqlWorkbenchState.Lost ? PostgreSqlTransactionState.Idle : transaction,
+SqlWorkbench.cs	wb025	killed			if (ended is not null && ended.Transaction != before) => if (ended is not null && ended.Transaction == before)
+SqlWorkbench.cs	wb026	killed			SqlRun run = new(number, outcome, result, failure, null, elapsed, isTransactionControl); => SqlRun run = new(number, outcome, result, failure, null, elapsed);
+SqlWorkbench.cs	wb027	killed			_lostHadTransaction = _snapshot.Transaction is not PostgreSqlTransactionState.Idle; => _lostHadTransaction = false;
+SqlWorkbench.cs	wb028	killed			ConnectionFailure = DatabaseFailureDescription.DescribeLost(e.Message, _lostHadTransaction), Transaction = PostgreSqlTransactionState.Idle, => ConnectionFailure = DatabaseFailureDescription.DescribeLost(e.Message, _lostHadTransaction), Transaction = snapshot.Transaction,
+SqlWorkbench.cs	wb029	killed			ConnectionFailure = DatabaseFailureDescription.DescribeLost(e.Message, _lostHadTransaction), => ConnectionFailure = DatabaseFailureDescription.DescribeLost(e.Message),
+SqlWorkbench.cs	wb030	killed			snapshot.Transaction is PostgreSqlTransactionState.Idle ? null : SqlRejection.AlreadyInTransaction => snapshot.Transaction is PostgreSqlTransactionState.Idle ? SqlRejection.AlreadyInTransaction : null
+SqlWorkbench.cs	wb031	killed			snapshot.Transaction is PostgreSqlTransactionState.Idle ? null : SqlRejection.AlreadyInTransaction => null
+SqlWorkbench.cs	wb032	killed			PostgreSqlTransactionState.InFailedTransaction => SqlRejection.TransactionFailed, => PostgreSqlTransactionState.InFailedTransaction => null,
+SqlWorkbench.cs	wb033	killed			_ => SqlRejection.NoTransaction, => _ => null,
+SqlWorkbench.cs	wb034	killed			PostgreSqlTransactionState.InTransaction => null, => PostgreSqlTransactionState.InTransaction => SqlRejection.NoTransaction,
+SqlWorkbench.cs	wb035	killed			snapshot.Transaction is PostgreSqlTransactionState.Idle ? SqlRejection.NoTransaction : null => snapshot.Transaction is not PostgreSqlTransactionState.InTransaction ? SqlRejection.NoTransaction : null
+SqlWorkbench.cs	wb036	killed			RunCoreAsync("ROLLBACK", => RunCoreAsync("COMMIT",
+SqlWorkbench.cs	wb037	killed			RunCoreAsync("BEGIN", => RunCoreAsync("START TRANSACTION READ WRITE",
+SqlWorkbench.cs	wb038	killed			RunCoreAsync(sql, isTransactionControl: false, null, cancellationToken) => RunCoreAsync(sql, isTransactionControl: true, null, cancellationToken)
+SqlWorkbench.cs	wb039	killed			"COMMIT", isTransactionControl: true, => "END", isTransactionControl: true,
+SqlWorkbench.cs	wb040	killed			RunCoreAsync("BEGIN", isTransactionControl: true, => RunCoreAsync("BEGIN", isTransactionControl: false,
+SqlWorkbench.cs	wb041	killed			RunCoreAsync("ROLLBACK", isTransactionControl: true, => RunCoreAsync("ROLLBACK", isTransactionControl: false,
+SqlWorkbench.cs	wb042	killed			"COMMIT", isTransactionControl: true, => "COMMIT", isTransactionControl: false,
+SqlWorkbench.cs	wb043	killed			ArgumentNullException.ThrowIfNull(sql); return await RunCoreAsync( => return await RunCoreAsync(
 SshAgentClient.cs	C01-transport-not-checked	killed			ArgumentNullException.ThrowIfNull(transport); _transport => _transport
 SshAgentClient.cs	C02-list-timeout-default	killed			DefaultListTimeout = TimeSpan.FromSeconds(10); => DefaultListTimeout = TimeSpan.FromSeconds(11);
 SshAgentClient.cs	C03-sign-timeout-default	killed			DefaultSignTimeout = TimeSpan.FromSeconds(120); => DefaultSignTimeout = TimeSpan.FromSeconds(121);

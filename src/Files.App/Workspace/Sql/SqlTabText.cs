@@ -27,7 +27,27 @@ namespace Files.App.Workspace.Sql
 
 		public static string AllowChanges => "Allow changes";
 
-		public static string AllowChangesTip => "The connection is read-only until you allow changes: the server refuses statements that change data. Allowing or forbidding changes closes the connection and opens it again, so what the session holds (an open transaction, temporary tables) is gone. This is a safety net, not a security boundary: what the account may do is decided by its permissions on the server.";
+		public static string AllowChangesTip => "The connection is read-only until you allow changes: the server refuses statements that change data. Allowing or forbidding changes closes the connection and opens it again, so what the session holds (temporary tables, settings) is gone; it cannot be done while a transaction is open, so commit it or roll it back first. This is a safety net, not a security boundary: what the account may do is decided by its permissions on the server.";
+
+		public static string Begin => "Begin";
+
+		public static string BeginTip => "Open a transaction. What you run from now on is kept only when you commit it, and nobody else sees it before that.";
+
+		public static string Commit => "Commit";
+
+		public static string CommitTip => "Keep everything the transaction did.";
+
+		public static string Rollback => "Roll back";
+
+		public static string RollbackTip => "Take back everything the transaction did.";
+
+		public static string InTransaction => "IN A TRANSACTION";
+
+		public static string InTransactionTip => "A transaction is open and not committed. Closing this tab, or losing the connection, rolls it back.";
+
+		public static string TransactionFailed => "TRANSACTION FAILED";
+
+		public static string TransactionFailedTip => "A statement in the transaction failed, so the server refuses everything but a rollback. Roll it back to go on.";
 
 		public static string ReadOnly => "READ-ONLY";
 
@@ -40,7 +60,7 @@ namespace Files.App.Workspace.Sql
 		public static string ConsentTitleProduction => "Allow changes on a production host?";
 
 		/// <summary>A format: {0} is the name of the host.</summary>
-		public static string ConsentMessage => "Statements in this window will be able to change data and structure on {0}: INSERT, UPDATE, DELETE, DROP and whatever else the account may do. The connection is closed and opened again, so what the session holds, such as an open transaction or temporary tables, is gone. This is agreed for this connection only: the next one is read-only again.";
+		public static string ConsentMessage => "Statements in this window will be able to change data and structure on {0}: INSERT, UPDATE, DELETE, DROP and whatever else the account may do. The connection is closed and opened again, so what the session holds, such as temporary tables, is gone. This is agreed for this connection only: the next one is read-only again.";
 
 		/// <summary>A format: {0} is the name of the host.</summary>
 		public static string ConsentTypeName => "{0} is marked as a production host. To go on, type its name.";
@@ -140,6 +160,14 @@ namespace Files.App.Workspace.Sql
 		public static string NoticeTooLong => "The text is longer than {0:N0} characters, which is the most that is sent at once. Run part of it.";
 
 		public static string NoticeNotReady => "The window is not ready to run a statement.";
+
+		public static string NoticeAlreadyInTransaction => "A transaction is open already. Commit it or roll it back first.";
+
+		public static string NoticeNoTransaction => "No transaction is open.";
+
+		public static string NoticeTransactionFailed => "The transaction failed, so it cannot be committed. Roll it back.";
+
+		public static string NoticeTransactionOpen => "A transaction is open. Commit it or roll it back before you connect again.";
 
 		/// <summary>A format: {0} is the number of the rows that are shown.</summary>
 		public static string NoteRowsCut => "Only the first {0:N0} rows are shown; the rest was not downloaded. Narrow the statement (WHERE, LIMIT) to see what is missing.";

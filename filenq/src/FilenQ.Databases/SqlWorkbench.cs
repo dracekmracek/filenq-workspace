@@ -61,6 +61,15 @@ public enum SqlRejection
 
 	/// <summary>The window is not <see cref="SqlWorkbenchState.Ready"/>: not connected, or busy.</summary>
 	NotReady,
+
+	/// <summary>A transaction is open and <see cref="SqlWorkbench.BeginAsync"/> was asked: a transaction does not nest.</summary>
+	AlreadyInTransaction,
+
+	/// <summary>No transaction is open and a commit or a rollback was asked: there is nothing to keep or to take back.</summary>
+	NoTransaction,
+
+	/// <summary>The transaction failed and a commit was asked: the server would roll it back and report it in the words of a commit, which would mislead. A rollback ends it.</summary>
+	TransactionFailed,
 }
 
 /// <summary>How an attempt to connect ended.</summary>
@@ -83,7 +92,8 @@ public enum SqlConnectOutcome
 /// <param name="Failure">What to tell the person; only for <see cref="SqlRunOutcome.Failed"/>.</param>
 /// <param name="Rejection">Why it was not sent; only for <see cref="SqlRunOutcome.Rejected"/>.</param>
 /// <param name="Elapsed">How long it ran, as the window measured it (zero for a rejection).</param>
-public sealed record SqlRun(long Number, SqlRunOutcome Outcome, QueryExecutionResult? Result, DatabaseFailureDescription? Failure, SqlRejection? Rejection, TimeSpan Elapsed);
+/// <param name="IsTransactionControl">It was made by <see cref="SqlWorkbench.BeginAsync"/>, <see cref="SqlWorkbench.CommitAsync"/> or <see cref="SqlWorkbench.RollbackAsync"/>, not typed by the person: what the window shows of the last statement that returned rows is not replaced by it.</param>
+public sealed record SqlRun(long Number, SqlRunOutcome Outcome, QueryExecutionResult? Result, DatabaseFailureDescription? Failure, SqlRejection? Rejection, TimeSpan Elapsed, bool IsTransactionControl = false);
 
 /// <summary>Everything a window needs to draw itself, as one immutable value.</summary>
 /// <param name="Revision">Grows with every change. Changes are announced from whichever thread made them, so two announcements can arrive in the wrong order; the one with the higher revision is the newer.</param>
@@ -93,6 +103,7 @@ public sealed record SqlRun(long Number, SqlRunOutcome Outcome, QueryExecutionRe
 /// <param name="AllowsWrites">Whether the connection can change data.</param>
 /// <param name="ConnectionFailure">Why the last attempt to connect failed, or why the connection was lost; <see langword="null"/> otherwise.</param>
 /// <param name="LastRun">The statement that ended last; <see langword="null"/> before the first.</param>
+/// <param name="Transaction">Where the transaction of the connection stands after the last statement: open, failed, or none. A connection that is gone has none.</param>
 public sealed record SqlWorkbenchSnapshot(
 	long Revision,
 	SqlWorkbenchState State,
@@ -100,13 +111,26 @@ public sealed record SqlWorkbenchSnapshot(
 	PostgreSqlServerInfo? Server,
 	bool AllowsWrites,
 	DatabaseFailureDescription? ConnectionFailure,
-	SqlRun? LastRun)
+	SqlRun? LastRun,
+	PostgreSqlTransactionState Transaction = PostgreSqlTransactionState.Idle)
 {
-	/// <summary>A connection can be made (again): none is being made, nothing runs, and the window is not disposed.</summary>
-	public bool CanConnect => State is SqlWorkbenchState.Disconnected or SqlWorkbenchState.Ready or SqlWorkbenchState.Lost;
+	/// <summary>
+	/// A connection can be made (again): none is being made, nothing runs, and the window is not disposed. Not while a transaction is open: a new connection would end it, and
+	/// what it did would be lost; <see cref="CanRollback"/> says when it can be ended.
+	/// </summary>
+	public bool CanConnect => State is SqlWorkbenchState.Disconnected or SqlWorkbenchState.Lost || (State is SqlWorkbenchState.Ready && Transaction is PostgreSqlTransactionState.Idle);
 
 	/// <summary>A statement can be run.</summary>
 	public bool CanRun => State is SqlWorkbenchState.Ready;
+
+	/// <summary>A transaction can be opened: the window is ready and none is open.</summary>
+	public bool CanBegin => State is SqlWorkbenchState.Ready && Transaction is PostgreSqlTransactionState.Idle;
+
+	/// <summary>An open transaction can be committed: the window is ready and the transaction has not failed.</summary>
+	public bool CanCommit => State is SqlWorkbenchState.Ready && Transaction is PostgreSqlTransactionState.InTransaction;
+
+	/// <summary>An open transaction can be rolled back, whether it failed or not: the window is ready and a transaction is open.</summary>
+	public bool CanRollback => State is SqlWorkbenchState.Ready && Transaction is not PostgreSqlTransactionState.Idle;
 
 	/// <summary>There is something to stop: a statement runs, or a connection is being made.</summary>
 	public bool CanCancel => State is SqlWorkbenchState.Running or SqlWorkbenchState.Connecting;
@@ -141,9 +165,10 @@ public sealed record SqlWorkbenchOptions
 }
 
 /// <summary>
-/// The logic of a SQL window for one PostgreSQL endpoint of a host profile, with nothing of the window in it: it connects, runs one statement at a time, cancels, notices that
-/// the SSH server that carries the connection is gone, and keeps all of it in one immutable <see cref="SqlWorkbenchSnapshot"/> that a window draws. The window asks and
-/// listens; it never has to work out whether a button may be pressed, because the snapshot says.
+/// The logic of a SQL window for one PostgreSQL endpoint of a host profile, with nothing of the window in it: it connects, runs one statement at a time, cancels, keeps a
+/// transaction open from one statement to the next (<see cref="BeginAsync"/>, <see cref="CommitAsync"/>, <see cref="RollbackAsync"/>), notices that the connection or the SSH server
+/// that carries it is gone, and keeps all of it in one immutable <see cref="SqlWorkbenchSnapshot"/> that a window draws. The window asks and listens; it never has to work out
+/// whether a button may be pressed, because the snapshot says.
 /// </summary>
 /// <remarks>
 /// Every call is safe from any thread. Nothing here throws for what the server, the network or the person did: a failure is a value (<see cref="SqlConnectOutcome"/>,
@@ -153,6 +178,9 @@ public sealed record SqlWorkbenchOptions
 /// </remarks>
 public sealed class SqlWorkbench : IAsyncDisposable
 {
+	/// <summary>What a person is told about a lost connection when it said nothing of its own.</summary>
+	private const string DefaultLostDetail = "The connection to the database was lost.";
+
 	private readonly IDatabaseConnector _connector;
 	private readonly HostProfile _profile;
 	private readonly PostgreSqlEndpoint _endpoint;
@@ -168,6 +196,9 @@ public sealed class SqlWorkbench : IAsyncDisposable
 
 	/// <summary>What the connection said about its loss; kept for the statement that was running when it came.</summary>
 	private string _lostDetail = string.Empty;
+
+	/// <summary>Whether a transaction was open when the connection was lost; kept for the same statement.</summary>
+	private bool _lostHadTransaction;
 
 	private long _revision;
 	private long _runNumber;
@@ -238,11 +269,14 @@ public sealed class SqlWorkbench : IAsyncDisposable
 			if (_snapshot.State is SqlWorkbenchState.Connecting or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling)
 				throw new InvalidOperationException($"A connection cannot be made while the window is {_snapshot.State}.");
 
+			if (_snapshot.Transaction is not PostgreSqlTransactionState.Idle)
+				throw new InvalidOperationException("A connection cannot be made while a transaction is open: commit it or roll it back first.");
+
 			previous = _connection;
 			_connection = null;
 			operation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 			_operation = operation;
-			connecting = Change(snapshot => snapshot with { State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false, ConnectionFailure = null });
+			connecting = Change(snapshot => snapshot with { State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false, ConnectionFailure = null, Transaction = PostgreSqlTransactionState.Idle });
 		}
 
 		Raise(connecting);
@@ -265,6 +299,9 @@ public sealed class SqlWorkbench : IAsyncDisposable
 				AllowWrites = allowWrites,
 				ConnectTimeout = _options.ConnectTimeout,
 				MaxConnections = _options.MaxConnections,
+
+				// A person's window is one session: its transaction, its settings and its temporary tables last from one statement to the next.
+				DedicatedConnection = true,
 			};
 
 			connection = await _connector.ConnectPostgreSqlAsync(_profile, _endpoint, connectOptions, operation.Token).ConfigureAwait(false);
@@ -310,6 +347,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 					Target = connected.Target,
 					Server = connected.Server,
 					AllowsWrites = connected.AllowsWrites,
+					Transaction = connected.TransactionState,
 				});
 			}
 			else
@@ -331,7 +369,8 @@ public sealed class SqlWorkbench : IAsyncDisposable
 
 	/// <summary>
 	/// Runs SQL on the connection, one request at a time. What the server returns is kept within <see cref="SqlWorkbenchOptions.Limits"/>. Never throws for what the statement or the
-	/// server did: the result says whether it succeeded, failed, was canceled, or was not sent.
+	/// server did: the result says whether it succeeded, failed, was canceled, or was not sent. The connection is the person's own for as long as it lasts, so a transaction that
+	/// one statement opens is open for the next (<see cref="SqlWorkbenchSnapshot.Transaction"/>), and a statement that fails inside it undoes only itself.
 	/// </summary>
 	/// <param name="sql">The text; several statements are one request, and their result sets come in order.</param>
 	/// <param name="cancellationToken">Stops the statement on the server; the same as <see cref="Cancel"/>.</param>
@@ -339,16 +378,56 @@ public sealed class SqlWorkbench : IAsyncDisposable
 	{
 		ArgumentNullException.ThrowIfNull(sql);
 
+		return await RunCoreAsync(sql, isTransactionControl: false, null, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>Opens a transaction: what is run from now on is kept only when <see cref="CommitAsync"/> says so. Not sent when one is open already (<see cref="SqlRejection.AlreadyInTransaction"/>).</summary>
+	/// <param name="cancellationToken">Stops the statement; the same as <see cref="Cancel"/>.</param>
+	public Task<SqlRun> BeginAsync(CancellationToken cancellationToken = default)
+		=> RunCoreAsync("BEGIN", isTransactionControl: true, static snapshot => snapshot.Transaction is PostgreSqlTransactionState.Idle ? null : SqlRejection.AlreadyInTransaction, cancellationToken);
+
+	/// <summary>
+	/// Keeps what the open transaction did. Not sent when none is open (<see cref="SqlRejection.NoTransaction"/>), nor when it failed (<see cref="SqlRejection.TransactionFailed"/>): the server
+	/// would roll a failed transaction back and report it in the words of a commit.
+	/// </summary>
+	/// <param name="cancellationToken">Stops the statement; the same as <see cref="Cancel"/>.</param>
+	public Task<SqlRun> CommitAsync(CancellationToken cancellationToken = default)
+		=> RunCoreAsync(
+			"COMMIT",
+			isTransactionControl: true,
+			static snapshot => snapshot.Transaction switch
+			{
+				PostgreSqlTransactionState.InTransaction => null,
+				PostgreSqlTransactionState.InFailedTransaction => SqlRejection.TransactionFailed,
+				_ => SqlRejection.NoTransaction,
+			},
+			cancellationToken);
+
+	/// <summary>Takes back everything the open transaction did, a failed one included. Not sent when none is open (<see cref="SqlRejection.NoTransaction"/>).</summary>
+	/// <param name="cancellationToken">Stops the statement; the same as <see cref="Cancel"/>.</param>
+	public Task<SqlRun> RollbackAsync(CancellationToken cancellationToken = default)
+		=> RunCoreAsync("ROLLBACK", isTransactionControl: true, static snapshot => snapshot.Transaction is PostgreSqlTransactionState.Idle ? SqlRejection.NoTransaction : null, cancellationToken);
+
+	/// <param name="sql">What to run.</param>
+	/// <param name="isTransactionControl">The statement is a begin, a commit or a rollback that the window made (<see cref="SqlRun.IsTransactionControl"/>).</param>
+	/// <param name="precondition">Asked with the lock held, after the window is known to be ready; the reason why the statement may not be sent, or <see langword="null"/>.</param>
+	/// <param name="cancellationToken">Stops the statement on the server.</param>
+	private async Task<SqlRun> RunCoreAsync(string sql, bool isTransactionControl, Func<SqlWorkbenchSnapshot, SqlRejection?>? precondition, CancellationToken cancellationToken)
+	{
 		IDatabaseConnection connection;
 		CancellationTokenSource operation;
 		SqlWorkbenchSnapshot started;
 		long number;
 		bool writable;
+		PostgreSqlTransactionState before;
 
 		lock (_gate)
 		{
 			if (_snapshot.State is not SqlWorkbenchState.Ready || _connection is null)
 				return Reject(SqlRejection.NotReady);
+
+			if (precondition?.Invoke(_snapshot) is { } refused)
+				return Reject(refused);
 
 			if (string.IsNullOrWhiteSpace(sql))
 				return Reject(SqlRejection.NothingToRun);
@@ -359,6 +438,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 			number = ++_runNumber;
 			connection = _connection;
 			writable = _snapshot.AllowsWrites;
+			before = _snapshot.Transaction;
 			operation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 			_operation = operation;
 			started = Change(snapshot => snapshot with { State = SqlWorkbenchState.Running });
@@ -370,6 +450,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 		long begin = Stopwatch.GetTimestamp();
 		QueryExecutionResult? result = null;
 		DatabaseFailureDescription? failure = null;
+		string? lostDetail = null;
 		SqlRunOutcome outcome;
 
 		try
@@ -387,43 +468,74 @@ public sealed class SqlWorkbench : IAsyncDisposable
 			failure = DatabaseFailureDescription.DescribeStatement(ex);
 			outcome = SqlRunOutcome.Failed;
 
-			if (ex is not PostgreSqlException)
+			if (ex is PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } lost)
+				lostDetail = lost.Message;
+			else if (ex is not PostgreSqlException)
 				SqlWorkbenchLog.Unexpected(_logger, "Running a statement", ex.GetType());
 		}
 #pragma warning restore CA1031
 
 		TimeSpan elapsed = Stopwatch.GetElapsedTime(begin);
+
+		// Asked after the statement ended and before the lock: where the transaction stands, and whether the server connection is still there, are the connection's to say.
+		PostgreSqlTransactionState transaction = connection.TransactionState;
+		bool broken = connection.IsBroken;
 		SqlWorkbenchSnapshot? ended = null;
+		bool becameLost = false;
 
 		lock (_gate)
 		{
 			_operation = null;
 
-			// The connection was lost while the statement ran: the statement did not end because the person asked, and the person must be told why, and that the server may
-			// have carried it out.
-			if (_snapshot.State is SqlWorkbenchState.Lost && outcome is SqlRunOutcome.Canceled)
+			// The connection of the session was lost while the statement ran, or just after it: the window cannot be used before it is connected again, the open transaction is
+			// gone, and a statement that did not end because the person asked must be told so, and that the server may have carried it out.
+			becameLost = broken && _snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling;
+
+			if (becameLost)
 			{
-				failure = DatabaseFailureDescription.DescribeLostDuringStatement(_lostDetail);
+				_lostDetail = lostDetail ?? DefaultLostDetail;
+				_lostHadTransaction = before is not PostgreSqlTransactionState.Idle;
+
+				if (outcome is not SqlRunOutcome.Succeeded)
+				{
+					failure = DatabaseFailureDescription.DescribeLostDuringStatement(_lostDetail, _lostHadTransaction);
+					outcome = SqlRunOutcome.Failed;
+				}
+			}
+			else if (_snapshot.State is SqlWorkbenchState.Lost && outcome is SqlRunOutcome.Canceled)
+			{
+				// The SSH connection that carries the database connection went away while the statement ran.
+				failure = DatabaseFailureDescription.DescribeLostDuringStatement(_lostDetail, _lostHadTransaction);
 				outcome = SqlRunOutcome.Failed;
 			}
 
-			SqlRun run = new(number, outcome, result, failure, null, elapsed);
+			SqlRun run = new(number, outcome, result, failure, null, elapsed, isTransactionControl);
 
 			if (Volatile.Read(ref _disposed) is 0)
 			{
 				ended = Change(snapshot => snapshot with
 				{
-					State = snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? SqlWorkbenchState.Ready : snapshot.State,
+					State = becameLost
+						? SqlWorkbenchState.Lost
+						: snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? SqlWorkbenchState.Ready : snapshot.State,
 					LastRun = run,
+					ConnectionFailure = becameLost ? DatabaseFailureDescription.DescribeLost(_lostDetail, _lostHadTransaction) : snapshot.ConnectionFailure,
+
+					// A connection that is gone has no transaction.
+					Transaction = becameLost || snapshot.State is SqlWorkbenchState.Lost ? PostgreSqlTransactionState.Idle : transaction,
 				});
 			}
 
 			operation.Dispose();
 		}
 
-		SqlRun finished = ended?.LastRun ?? new SqlRun(number, outcome, result, failure, null, elapsed);
+		SqlRun finished = ended?.LastRun ?? new SqlRun(number, outcome, result, failure, null, elapsed, isTransactionControl);
 
 		SqlWorkbenchLog.RunFinished(_logger, number, outcome, result?.ResultSets.Count ?? 0, (long)elapsed.TotalMilliseconds);
+
+		if (ended is not null && ended.Transaction != before)
+			SqlWorkbenchLog.TransactionChanged(_logger, ended.Transaction);
+
 		Raise(ended);
 
 		return finished;
@@ -523,7 +635,15 @@ public sealed class SqlWorkbench : IAsyncDisposable
 				operation = _operation;
 
 			_lostDetail = e.Message;
-			lost = Change(snapshot => snapshot with { State = SqlWorkbenchState.Lost, ConnectionFailure = DatabaseFailureDescription.DescribeLost(e.Message) });
+			_lostHadTransaction = _snapshot.Transaction is not PostgreSqlTransactionState.Idle;
+
+			// The transaction went with the connection: the server rolls it back, and the window must not offer to commit or roll back what is not there.
+			lost = Change(snapshot => snapshot with
+			{
+				State = SqlWorkbenchState.Lost,
+				ConnectionFailure = DatabaseFailureDescription.DescribeLost(e.Message, _lostHadTransaction),
+				Transaction = PostgreSqlTransactionState.Idle,
+			});
 		}
 
 		Raise(lost);

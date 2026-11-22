@@ -32,4 +32,15 @@ internal static partial class PostgreSqlLog
 	[LoggerMessage(EventId = 7, Level = LogLevel.Debug, Message = "Reading result set {Index}")]
 	public static partial void ReadingResultSet(ILogger logger, int index);
 
+	[LoggerMessage(EventId = 8, Level = LogLevel.Debug, Message = "The transaction of the session is now {State}")]
+	public static partial void TransactionChanged(ILogger logger, PostgreSqlTransactionState state);
+
+	[LoggerMessage(EventId = 9, Level = LogLevel.Warning, Message = "The connection of the session was lost (a transaction was open: {HadTransaction}); the session refuses every request from now on")]
+	public static partial void ConnectionLost(ILogger logger, bool hadTransaction);
+
+	[LoggerMessage(EventId = 10, Level = LogLevel.Warning, Message = "The server could not be asked where the transaction stands ({ErrorType}); it is taken to be failed, so that a rollback is what is offered")]
+	public static partial void TransactionUnknown(ILogger logger, Type errorType);
+
+	[LoggerMessage(EventId = 11, Level = LogLevel.Information, Message = "The session was closed while a transaction was open; the server rolls it back")]
+	public static partial void ClosedInTransaction(ILogger logger);
 }

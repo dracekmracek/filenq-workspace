@@ -15,6 +15,9 @@ namespace FilenQ.Databases;
 /// <param name="Tunnel">For a failure of the SSH connection that the database is reached through: what the person is told about it, including the keys when the server's key was the matter.</param>
 public sealed record DatabaseFailureDescription(string Title, string Message, RemoteFailureDescription? Tunnel = null)
 {
+	/// <summary>What a person is told about a transaction that was open when its connection was lost: it is gone, and nothing of it was kept.</summary>
+	private const string TransactionGone = " The transaction that was open is gone with it: the server rolls back what was not committed as soon as it notices that the connection has ended.";
+
 	/// <summary>Describes why a database could not be connected.</summary>
 	public static DatabaseFailureDescription Describe(Exception failure)
 	{
@@ -47,21 +50,25 @@ public sealed record DatabaseFailureDescription(string Title, string Message, Re
 	}
 
 	/// <summary>Describes a connection that was lost for good, with what the connection said about it.</summary>
-	public static DatabaseFailureDescription DescribeLost(string detail)
+	/// <param name="detail">What the connection said about its loss.</param>
+	/// <param name="transactionWasOpen">A transaction was open: the person is told that it is gone.</param>
+	public static DatabaseFailureDescription DescribeLost(string detail, bool transactionWasOpen = false)
 	{
 		ArgumentNullException.ThrowIfNull(detail);
 
-		return new DatabaseFailureDescription("The connection was lost", $"{detail} Connect again to go on.");
+		return new DatabaseFailureDescription("The connection was lost", $"{detail}{(transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on.");
 	}
 
 	/// <summary>Describes a connection that was lost while a statement ran: the statement may or may not have been carried out, and the person must not assume either.</summary>
-	public static DatabaseFailureDescription DescribeLostDuringStatement(string detail)
+	/// <param name="detail">What the connection said about its loss.</param>
+	/// <param name="transactionWasOpen">A transaction was open: the person is told that it is gone.</param>
+	public static DatabaseFailureDescription DescribeLostDuringStatement(string detail, bool transactionWasOpen = false)
 	{
 		ArgumentNullException.ThrowIfNull(detail);
 
 		return new DatabaseFailureDescription(
 			"The connection was lost",
-			$"{detail} The statement may or may not have been carried out. Before it is run again, look at the data if it changes any. Connect again to go on.");
+			$"{detail} The statement may or may not have been carried out. Before it is run again, look at the data if it changes any.{(transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on.");
 	}
 
 	/// <summary>
@@ -86,6 +93,7 @@ public sealed record DatabaseFailureDescription(string Title, string Message, Re
 			PostgreSqlException { Reason: PostgreSqlFailureReason.TlsVerificationFailed } => new DatabaseFailureDescription(
 				"The server could not prove who it is",
 				"The connection to the database was closed and the certificate of the server was not accepted when it was opened again. Nothing was sent. Connect again."),
+			PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } lost => DescribeLostDuringStatement(lost.Message),
 			PostgreSqlException => new DatabaseFailureDescription(
 				"The connection to the database was lost",
 				"The statement may or may not have been carried out. Before it is run again, look at the data if it changes any."),
