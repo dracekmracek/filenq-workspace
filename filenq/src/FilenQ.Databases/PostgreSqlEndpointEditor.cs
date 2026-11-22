@@ -3,7 +3,10 @@
 using System.Collections.Immutable;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
+using FilenQ.Profiles.Secrets;
 using FilenQ.Profiles.Storage;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FilenQ.Databases;
 
@@ -38,8 +41,7 @@ public readonly record struct PostgreSqlTunnelInput(PostgreSqlTunnelKind Kind, G
 
 /// <summary>
 /// The entries of the form in which a PostgreSQL endpoint of a host is added or changed. Text is as it was typed: the profile store trims it and writes an address in its
-/// canonical form. The password is no entry of the form: it is asked for at every connection, and a password that an endpoint already refers to (a profile that was written
-/// by hand) is kept as it is.
+/// canonical form. The password is asked for at every connection unless the person chooses to have it kept in the secret store (<see cref="Password"/>).
 /// </summary>
 public sealed record PostgreSqlEndpointInput
 {
@@ -51,7 +53,7 @@ public sealed record PostgreSqlEndpointInput
 
 	public int Port { get; init; } = PostgreSqlEndpoints.DefaultPort;
 
-	/// <summary>The account to log in as. Required: a connection names the account, and only the password is asked for when it is made.</summary>
+	/// <summary>The account to log in as. Required: a connection names the account, and only the password may be left to be asked for when it is made.</summary>
 	public string? UserName { get; init; }
 
 	/// <summary>The database to open. Required.</summary>
@@ -67,6 +69,12 @@ public sealed record PostgreSqlEndpointInput
 	public string? RootCertificatePath { get; init; }
 
 	public PostgreSqlTunnelInput Tunnel { get; init; }
+
+	/// <summary>
+	/// What to do with the password of the account: to be asked for it at every connection (the default, and what a form that has no entry for it means), or to have it kept in the
+	/// secret store, with the password that was typed (empty keeps the one that is stored).
+	/// </summary>
+	public SecretInput Password { get; init; }
 
 	/// <summary>The entries that describe an endpoint as it is, for a form to start from.</summary>
 	public static PostgreSqlEndpointInput From(HostProfile profile, PostgreSqlEndpoint endpoint)
@@ -91,6 +99,7 @@ public sealed record PostgreSqlEndpointInput
 			ServerName = endpoint.ServerName,
 			RootCertificatePath = endpoint.RootCertificatePath,
 			Tunnel = tunnel,
+			Password = new(endpoint.Password is not null),
 		};
 	}
 }
@@ -98,19 +107,26 @@ public sealed record PostgreSqlEndpointInput
 /// <summary>What saving a PostgreSQL endpoint will do, worked out before anything is written.</summary>
 /// <param name="Profile">The host as it will be stored: normalized, with the endpoint in place.</param>
 /// <param name="Endpoint">The endpoint as it will be stored.</param>
-public sealed record PostgreSqlEndpointPlan(HostProfile Profile, PostgreSqlEndpoint Endpoint);
+/// <param name="Writes">The secrets to store before the host is.</param>
+public sealed record PostgreSqlEndpointPlan(HostProfile Profile, PostgreSqlEndpoint Endpoint, ImmutableArray<SecretWrite> Writes);
 
 /// <summary>An endpoint that was saved: the host as the store has it now, and the endpoint.</summary>
 public sealed record PostgreSqlEndpointSaved(HostProfile Profile, PostgreSqlEndpoint Endpoint);
 
 /// <summary>
 /// Adds, changes and removes the PostgreSQL endpoints of a host. Everything a form needs that is not the form itself is here, so that it can be tested without a window: what
-/// a person typed becomes an endpoint that passes the rules of the profile store, and every problem is told, not only the first.
+/// a person typed becomes an endpoint that passes the rules of the profile store, every problem is told, not only the first, and a password that is to be kept reaches the secret
+/// store and no other place.
 /// </summary>
+/// <remarks>
+/// The password is stored in the secret store, never in the profile file, which holds a reference only (<see cref="EndpointSecrets"/>). The store that is given to
+/// <see cref="SaveAsync"/> must be the one the profile store was given too: the profile store deletes the password of an endpoint that was removed, and the one that a changed
+/// endpoint does not keep.
+/// </remarks>
 public static class PostgreSqlEndpointEditor
 {
 	/// <summary>
-	/// Works out the host as it would be stored with the endpoint of <paramref name="input"/>. Nothing is written.
+	/// Works out the host as it would be stored with the endpoint of <paramref name="input"/>, and the password to store. Nothing is written.
 	/// </summary>
 	/// <param name="profile">The host, as it was last read from the store.</param>
 	/// <param name="endpointId">The endpoint to change, or <see langword="null"/> to add one.</param>
@@ -127,19 +143,33 @@ public static class PostgreSqlEndpointEditor
 		string path = $"Endpoints[{index}]";
 
 		List<ProfileProblem> problems = [];
+		List<SecretWrite> writes = [];
 		EndpointRef? tunnel = PlanTunnel(profile, endpoints, existing, input.Tunnel, path, problems);
+
+		Guid identity = existing?.Id ?? HostProfile.NewId();
+
+		SecretRef? password = EndpointSecrets.Plan(
+			new(profile.Id, identity, SecretPurpose.Password),
+			true,
+			existing?.Password,
+			input.Password,
+			$"{path}.Password",
+			"password",
+			problems,
+			writes);
 
 		// The connector refuses an endpoint without an account, so an endpoint that is saved without one could never be opened.
 		if (string.IsNullOrWhiteSpace(input.UserName))
-			problems.Add(new($"{path}.UserName", "Enter the user to log in as. The password is asked for when the connection is made."));
+			problems.Add(new($"{path}.UserName", "Enter the user to log in as."));
 
-		PostgreSqlEndpoint endpoint = (existing ?? new PostgreSqlEndpoint { Id = HostProfile.NewId(), Database = string.Empty }) with
+		PostgreSqlEndpoint endpoint = (existing ?? new PostgreSqlEndpoint { Id = identity, Database = string.Empty }) with
 		{
 			Name = input.Name,
 			Host = input.Host,
 			Port = input.Port,
 			UserName = input.UserName,
 			Database = input.Database ?? string.Empty,
+			Password = password,
 			ServerName = input.ServerName,
 			RootCertificatePath = input.RootCertificatePath,
 			Tunnel = tunnel,
@@ -152,21 +182,34 @@ public static class PostgreSqlEndpointEditor
 		if (problems.Count > 0)
 			throw new ProfileValidationException([.. problems]);
 
-		return new PostgreSqlEndpointPlan(candidate, (PostgreSqlEndpoint)candidate.Endpoints[index]);
+		return new PostgreSqlEndpointPlan(candidate, (PostgreSqlEndpoint)candidate.Endpoints[index], [.. writes]);
 	}
 
-	/// <summary>Saves an endpoint: the host is written with it in place.</summary>
+	/// <summary>
+	/// Saves an endpoint: the password that was typed is stored first, then the host is written with the endpoint in place. When the host is not saved, for whatever reason, the
+	/// password is put back as it was, so that a failed save changes nothing a person can see.
+	/// </summary>
 	/// <param name="store">Where the hosts are kept.</param>
+	/// <param name="secrets">Where the passwords are kept; the one that <paramref name="store"/> was given.</param>
 	/// <param name="profile">The host, as it was last read from the store.</param>
 	/// <param name="endpointId">The endpoint to change, or <see langword="null"/> to add one.</param>
 	/// <exception cref="ProfileValidationException">The entries are not acceptable. Nothing was written.</exception>
 	/// <exception cref="ProfileConflictException">The host was changed since <paramref name="profile"/> was read. Nothing was changed.</exception>
-	public static async ValueTask<PostgreSqlEndpointSaved> SaveAsync(ProfileStore store, HostProfile profile, Guid? endpointId, PostgreSqlEndpointInput input, CancellationToken cancellationToken = default)
+	/// <exception cref="SecretStoreException">The password could not be stored. Nothing was changed.</exception>
+	public static async ValueTask<PostgreSqlEndpointSaved> SaveAsync(
+		ProfileStore store,
+		ISecretStore secrets,
+		HostProfile profile,
+		Guid? endpointId,
+		PostgreSqlEndpointInput input,
+		ILogger? logger = null,
+		CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(store);
+		ArgumentNullException.ThrowIfNull(secrets);
 
 		PostgreSqlEndpointPlan plan = Plan(profile, endpointId, input);
-		HostProfile saved = await store.UpdateAsync(plan.Profile, cancellationToken).ConfigureAwait(false);
+		HostProfile saved = await EndpointSecrets.CommitAsync(store, secrets, plan.Profile, plan.Writes, logger ?? NullLogger.Instance, cancellationToken).ConfigureAwait(false);
 
 		return new PostgreSqlEndpointSaved(saved, saved.Endpoints.OfType<PostgreSqlEndpoint>().First(candidate => candidate.Id == plan.Endpoint.Id));
 	}

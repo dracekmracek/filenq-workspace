@@ -3,6 +3,7 @@
 using FilenQ.Databases;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
+using FilenQ.Profiles.Secrets;
 using FilenQ.Remote;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
@@ -16,8 +17,9 @@ namespace Files.App.Workspace.Hosts
 	/// connection goes through an SSH login of the host, and the two optional entries about the certificate of the server.
 	/// </summary>
 	/// <remarks>
-	/// The dialog only collects entries; what they mean and what is checked is <see cref="PostgreSqlEndpointEditor"/>, which has tests. There is no entry for a password: it is
-	/// asked for when a connection is made and is not saved (the dialog says so), so that nothing about it can be left in the boxes of a window or in a file.
+	/// The dialog only collects entries; what they mean and what is checked is <see cref="PostgreSqlEndpointEditor"/>, which has tests. The password is either asked for when a
+	/// connection is made (the default) or kept in the Windows Credential Manager. A password that was typed is read from its box once, when the person confirms, and the box
+	/// is emptied when the dialog closes. The box has no button to reveal what was typed: a screen that is shared must not show a password.
 	/// </remarks>
 	internal static class PostgreSqlEndpointDialog
 	{
@@ -49,6 +51,11 @@ namespace Files.App.Workspace.Hosts
 				IsSpellCheckEnabled = false,
 				MaxLength = ProfileLimits.MaxUserNameLength,
 			};
+
+			var passwordMode = HostSecretControls.CreateMode(start.Password.Save);
+			var passwordBox = HostSecretControls.CreateBox(HostsText.PasswordHeader, start.Password.Save ? HostsText.PasswordSavedPlaceholder : HostsText.PasswordPlaceholder);
+			passwordMode.SelectionChanged += (_, _) => passwordBox.IsEnabled = passwordMode.SelectedIndex == HostSecretControls.Save;
+			passwordBox.IsEnabled = passwordMode.SelectedIndex == HostSecretControls.Save;
 
 			var tunnelChoices = new List<PostgreSqlTunnelInput> { PostgreSqlTunnelInput.None };
 			var tunnelBox = new ComboBox
@@ -164,12 +171,14 @@ namespace Files.App.Workspace.Hosts
 			form.Children.Add(errorBar);
 			form.Children.Add(databaseBox);
 			form.Children.Add(userBox);
+			form.Children.Add(passwordMode);
+			form.Children.Add(passwordBox);
 			form.Children.Add(tunnelBox);
 			form.Children.Add(hostBox);
 			form.Children.Add(portBox);
 			form.Children.Add(new TextBlock
 			{
-				Text = $"{HostsText.DatabaseTunnelNote} {HostsText.DatabasePasswordNote}",
+				Text = HostsText.DatabaseTunnelNote,
 				TextWrapping = TextWrapping.Wrap,
 				Opacity = 0.8,
 			});
@@ -186,6 +195,9 @@ namespace Files.App.Workspace.Hosts
 			};
 
 			dialog.Opened += (_, _) => databaseBox.Focus(FocusState.Programmatic);
+
+			// Whatever was typed for the password does not stay in the box of a window that is closed.
+			dialog.Closed += (_, _) => passwordBox.Password = string.Empty;
 
 			var saved = false;
 			var saving = false;
@@ -243,6 +255,7 @@ namespace Files.App.Workspace.Hosts
 					Port = double.IsNaN(portBox.Value) ? 0 : (int)portBox.Value,
 					UserName = userBox.Text,
 					Database = databaseBox.Text,
+					Password = new SecretInput(passwordMode.SelectedIndex == HostSecretControls.Save, passwordBox.Password),
 					ServerName = serverNameBox.Text,
 					RootCertificatePath = rootBox.Text,
 					Tunnel = tunnelBox.SelectedIndex >= 0 && tunnelBox.SelectedIndex < tunnelChoices.Count ? tunnelChoices[tunnelBox.SelectedIndex] : PostgreSqlTunnelInput.Keep,

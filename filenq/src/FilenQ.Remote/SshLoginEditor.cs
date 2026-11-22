@@ -11,24 +11,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FilenQ.Remote;
 
-/// <summary>A secret that saving a login stores. Its text cannot be read from outside this library and is not part of <see cref="ToString"/>.</summary>
-public sealed class SecretWrite
-{
-	internal SecretWrite(SecretRef reference, string secret)
-	{
-		Reference = reference;
-		Secret = secret;
-	}
-
-	/// <summary>Where the secret is stored.</summary>
-	public SecretRef Reference { get; }
-
-	internal string Secret { get; }
-
-	public override string ToString()
-		=> $"A {Reference.Purpose} to store";
-}
-
 /// <summary>What saving a login will do, worked out before anything is written.</summary>
 /// <param name="Profile">The host as it will be stored: normalized, with the login in place.</param>
 /// <param name="Login">The login as it will be stored.</param>
@@ -79,7 +61,7 @@ public static class SshLoginEditor
 		List<ProfileProblem> problems = [];
 		List<SecretWrite> writes = [];
 
-		SecretRef? password = PlanSecret(
+		SecretRef? password = EndpointSecrets.Plan(
 			new(profile.Id, identity, SecretPurpose.Password),
 			method == SshAuthMethod.Password,
 			existing?.Password,
@@ -89,7 +71,7 @@ public static class SshLoginEditor
 			problems,
 			writes);
 
-		SecretRef? passphrase = PlanSecret(
+		SecretRef? passphrase = EndpointSecrets.Plan(
 			new(profile.Id, identity, SecretPurpose.KeyPassphrase),
 			method == SshAuthMethod.PrivateKey,
 			existing?.KeyPassphrase,
@@ -160,31 +142,12 @@ public static class SshLoginEditor
 		return await CommitAsync(store, secrets, Plan(profile, loginId, input), logger ?? NullLogger.Instance, cancellationToken).ConfigureAwait(false);
 	}
 
-	/// <summary>Stores the secrets of a plan, then the host. Whatever fails after a secret was stored takes the secrets that were stored back.</summary>
+	/// <summary>Stores the secrets of a plan, then the host. Whatever fails after a secret was stored takes the secrets that were stored back (<see cref="EndpointSecrets.CommitAsync"/>).</summary>
 	internal static async ValueTask<SshLoginSaved> CommitAsync(ProfileStore store, ISecretStore secrets, SshLoginPlan plan, ILogger logger, CancellationToken cancellationToken)
 	{
-		List<(SecretRef Reference, string? Previous)> written = [];
+		HostProfile saved = await EndpointSecrets.CommitAsync(store, secrets, plan.Profile, plan.Writes, logger, cancellationToken).ConfigureAwait(false);
 
-		try
-		{
-			foreach (SecretWrite write in plan.Writes)
-			{
-				// Listed before the write, so that a write that fails half way is put back as well.
-				written.Add((write.Reference, await ReadPreviousAsync(secrets, write.Reference, cancellationToken).ConfigureAwait(false)));
-
-				await secrets.SetAsync(write.Reference, write.Secret, cancellationToken).ConfigureAwait(false);
-			}
-
-			HostProfile saved = await store.UpdateAsync(plan.Profile, cancellationToken).ConfigureAwait(false);
-
-			return new SshLoginSaved(saved, plan.Login);
-		}
-		catch
-		{
-			await RestoreAsync(secrets, written, logger).ConfigureAwait(false);
-
-			throw;
-		}
+		return new SshLoginSaved(saved, plan.Login);
 	}
 
 	/// <summary>Removes a login. The secrets that it kept are deleted by the store.</summary>
@@ -210,45 +173,6 @@ public static class SshLoginEditor
 		}
 
 		throw new ArgumentException("The host has no SSH login with this identity.", nameof(loginId));
-	}
-
-	/// <summary>
-	/// The reference that the login keeps for one secret: none when the secret is not used by the method or is asked for every time, otherwise the
-	/// reference, with the typed secret queued for storing, or the stored one kept.
-	/// </summary>
-	private static SecretRef? PlanSecret(
-		SecretRef reference,
-		bool usedByMethod,
-		SecretRef? stored,
-		SecretInput input,
-		string path,
-		string name,
-		List<ProfileProblem> problems,
-		List<SecretWrite> writes)
-	{
-		if (!usedByMethod || !input.Save)
-			return null;
-
-		if (!string.IsNullOrEmpty(input.Typed))
-		{
-			if (input.Typed.Length > SecretLimits.GuaranteedLength)
-			{
-				problems.Add(new(path, string.Create(CultureInfo.CurrentCulture, $"The {name} is longer than {SecretLimits.GuaranteedLength:N0} characters, which is the most that can be kept.")));
-
-				return null;
-			}
-
-			writes.Add(new SecretWrite(reference, input.Typed));
-
-			return reference;
-		}
-
-		if (stored == reference)
-			return reference;
-
-		problems.Add(new(path, $"Type the {name} to keep it, or choose to be asked for it at every connection."));
-
-		return null;
 	}
 
 	/// <summary>
@@ -308,42 +232,6 @@ public static class SshLoginEditor
 				problems.Add(problem);
 
 			return null;
-		}
-	}
-
-	private static async ValueTask<string?> ReadPreviousAsync(ISecretStore secrets, SecretRef reference, CancellationToken cancellationToken)
-	{
-		try
-		{
-			return await secrets.GetAsync(reference, cancellationToken).ConfigureAwait(false);
-		}
-		catch (SecretStoreException ex) when (ex.Failure == SecretStoreFailure.InvalidData)
-		{
-			// What cannot be read cannot be put back. It is being replaced, so a person who wants a new secret is not stopped by an old one that is damaged.
-			return null;
-		}
-	}
-
-	private static async ValueTask RestoreAsync(ISecretStore secrets, List<(SecretRef Reference, string? Previous)> written, ILogger logger)
-	{
-		for (int index = written.Count - 1; index >= 0; index--)
-		{
-			(SecretRef reference, string? previous) = written[index];
-
-			try
-			{
-				// Not the caller's token: a save that was canceled must not leave a secret that the host does not refer to.
-				if (previous is null)
-					await secrets.DeleteAsync(reference, CancellationToken.None).ConfigureAwait(false);
-				else
-					await secrets.SetAsync(reference, previous, CancellationToken.None).ConfigureAwait(false);
-			}
-#pragma warning disable CA1031 // The caller has a failure to report; one that cannot be put back is logged and must not hide it.
-			catch (Exception ex)
-#pragma warning restore CA1031
-			{
-				RemoteLog.SecretNotRestored(logger, reference.Purpose, ex.GetType());
-			}
 		}
 	}
 }

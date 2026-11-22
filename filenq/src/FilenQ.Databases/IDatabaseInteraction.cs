@@ -9,7 +9,11 @@ namespace FilenQ.Databases;
 /// <param name="UserName">The user that logs in.</param>
 /// <param name="ProfileName">The name of the profile that is being connected.</param>
 /// <param name="PreviousWasRefused">True when the server refused a password a moment ago, so the dialog can say that it was wrong.</param>
-public sealed record DatabasePasswordPrompt(string Host, int Port, string Database, string UserName, string ProfileName, bool PreviousWasRefused);
+/// <param name="PreviousWasSaved">
+/// True when the password that the server refused was the one that is saved for the endpoint, so the dialog can say that it stays saved until it is replaced in the form of the endpoint. False when no
+/// password was refused, or the one that was refused had been typed.
+/// </param>
+public sealed record DatabasePasswordPrompt(string Host, int Port, string Database, string UserName, string ProfileName, bool PreviousWasRefused, bool PreviousWasSaved = false);
 
 /// <summary>
 /// What a connection to a database needs from the person at the keyboard, besides what the SSH side asks (<c>FilenQ.Remote.IRemoteInteraction</c>). The

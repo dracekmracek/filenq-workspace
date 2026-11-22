@@ -117,18 +117,22 @@ namespace Files.App.Workspace.Remote
 		}
 
 		/// <summary>
-		/// Asks for the password of the account of a database. Declining returns <see langword="null"/>: the connection is then given up without an error message. The password is
-		/// not kept anywhere.
+		/// Asks for the password of the account of a database. Declining returns <see langword="null"/>: the connection is then given up without an error message. What is typed
+		/// here is not kept anywhere; a password that is kept is chosen in the form of the database. A saved password that the server refused says so, because it stays saved
+		/// until it is replaced there.
 		/// </summary>
 		public async ValueTask<string?> RequestDatabasePasswordAsync(DatabasePasswordPrompt prompt, CancellationToken cancellationToken)
 		{
 			var database = string.Format(CultureInfo.CurrentCulture, RemoteText.DatabaseName, prompt.Database, prompt.ProfileName, prompt.Host, prompt.Port);
+			var refused = prompt.PreviousWasSaved
+				? RemoteText.DatabaseSavedPasswordRefused
+				: prompt.PreviousWasRefused ? RemoteText.DatabasePasswordRefused : null;
 
 			var (result, answer) = await AskAsync(() => BuildSecret(
 				RemoteText.DatabasePasswordTitle,
 				string.Format(CultureInfo.CurrentCulture, RemoteText.DatabasePasswordIntro, prompt.UserName, database),
 				RemoteText.PasswordHeader,
-				prompt.PreviousWasRefused ? RemoteText.DatabasePasswordRefused : null), cancellationToken);
+				refused), cancellationToken);
 
 			return result == ContentDialogResult.Primary ? answer : null;
 		}

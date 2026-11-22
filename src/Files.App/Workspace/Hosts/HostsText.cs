@@ -317,8 +317,6 @@ namespace Files.App.Workspace.Hosts
 
 		public static string DatabaseTunnelNote => "Through an SSH login, the server address is the one that the SSH server sees, often 127.0.0.1.";
 
-		public static string DatabasePasswordNote => "The password is asked for each time you connect and is not saved.";
-
 		public static string DatabaseCertificateHeader => "Certificate";
 
 		public static string DatabaseCertificateNote => "The connection is always encrypted and the certificate of the server is always checked. Fill in the name only when the certificate carries another name than the server address, and choose a file only when your own authority signed it.";

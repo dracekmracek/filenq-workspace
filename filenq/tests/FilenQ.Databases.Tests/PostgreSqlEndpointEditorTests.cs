@@ -7,6 +7,7 @@ using FilenQ.Profiles.Endpoints;
 using FilenQ.Profiles.Secrets;
 using FilenQ.Profiles.Storage;
 using FilenQ.TestSupport;
+using FilenQ.TestSupport.Secrets;
 
 namespace FilenQ.Databases.Tests;
 
@@ -370,7 +371,7 @@ public sealed class PostgreSqlEndpointEditorTests
 
 		Assert.AreEqual("profile", Assert.Throws<ArgumentNullException>(() => PostgreSqlEndpointEditor.Plan(null!, null, Valid())).ParamName);
 		Assert.AreEqual("input", Assert.Throws<ArgumentNullException>(() => PostgreSqlEndpointEditor.Plan(fixture.Host, null, null!)).ParamName);
-		Assert.AreEqual("store", (await Assert.ThrowsAsync<ArgumentNullException>(async () => await PostgreSqlEndpointEditor.SaveAsync(null!, fixture.Host, null, Valid(), Token))).ParamName);
+		Assert.AreEqual("store", (await Assert.ThrowsAsync<ArgumentNullException>(async () => await PostgreSqlEndpointEditor.SaveAsync(null!, fixture.Secrets, fixture.Host, null, Valid(), cancellationToken: Token))).ParamName);
 		Assert.AreEqual("store", (await Assert.ThrowsAsync<ArgumentNullException>(async () => await PostgreSqlEndpointEditor.RemoveAsync(null!, fixture.Host, Guid.NewGuid(), Token))).ParamName);
 		Assert.AreEqual("profile", (await Assert.ThrowsAsync<ArgumentNullException>(async () => await PostgreSqlEndpointEditor.RemoveAsync(fixture.Store, null!, Guid.NewGuid(), Token))).ParamName);
 		Assert.AreEqual("profile", Assert.Throws<ArgumentNullException>(() => PostgreSqlEndpointInput.From(null!, new PostgreSqlEndpoint { Id = HostProfile.NewId(), Database = "x" })).ParamName);
@@ -403,7 +404,7 @@ public sealed class PostgreSqlEndpointEditorTests
 	{
 		using Fixture fixture = await Fixture.CreateAsync(Token);
 
-		PostgreSqlEndpointSaved saved = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Host, null, Valid() with { Name = "reports", Host = "DB.Internal" }, Token);
+		PostgreSqlEndpointSaved saved = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Name = "reports", Host = "DB.Internal" }, cancellationToken: Token);
 
 		Assert.AreEqual(2, saved.Profile.Version);
 		Assert.AreEqual("db.internal", saved.Endpoint.Host);
@@ -418,7 +419,7 @@ public sealed class PostgreSqlEndpointEditorTests
 	{
 		using Fixture fixture = await Fixture.CreateAsync(Token);
 
-		_ = await Assert.ThrowsAsync<ProfileValidationException>(async () => await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Host, null, Valid() with { Database = null }, Token));
+		_ = await Assert.ThrowsAsync<ProfileValidationException>(async () => await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Database = null }, cancellationToken: Token));
 
 		HostProfile stored = Assert.ContainsSingle((await fixture.Store.LoadAsync(Token)).Profiles);
 		Assert.AreEqual(fixture.Host.Version, stored.Version);
@@ -429,9 +430,9 @@ public sealed class PostgreSqlEndpointEditorTests
 	public async Task A_save_of_a_host_that_was_changed_in_the_meantime_is_a_conflict_and_changes_nothing()
 	{
 		using Fixture fixture = await Fixture.CreateAsync(Token);
-		_ = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Host, null, Valid() with { Name = "first" }, Token);
+		_ = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Name = "first" }, cancellationToken: Token);
 
-		_ = await Assert.ThrowsAsync<ProfileConflictException>(async () => await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Host, null, Valid() with { Name = "second", Database = "other" }, Token));
+		_ = await Assert.ThrowsAsync<ProfileConflictException>(async () => await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Name = "second", Database = "other" }, cancellationToken: Token));
 
 		HostProfile stored = Assert.ContainsSingle((await fixture.Store.LoadAsync(Token)).Profiles);
 		Assert.ContainsSingle(PostgreSqlEndpoints.Of(stored));
@@ -443,19 +444,19 @@ public sealed class PostgreSqlEndpointEditorTests
 		using Fixture fixture = await Fixture.CreateAsync(Token);
 		_ = await fixture.Store.RemoveAsync(fixture.Host.Id, Token);
 
-		_ = await Assert.ThrowsAsync<ProfileNotFoundException>(async () => await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Host, null, Valid(), Token));
+		_ = await Assert.ThrowsAsync<ProfileNotFoundException>(async () => await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid(), cancellationToken: Token));
 	}
 
 	[TestMethod]
 	public async Task A_changed_endpoint_keeps_the_password_that_the_secret_store_holds_for_it()
 	{
 		using Fixture fixture = await Fixture.CreateAsync(Token);
-		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Host, null, Valid(), Token);
+		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid(), cancellationToken: Token);
 		SecretRef reference = new(first.Profile.Id, first.Endpoint.Id, SecretPurpose.Password);
 		await fixture.Secrets.SetAsync(reference, "kept", Token);
 		HostProfile withPassword = await fixture.Store.UpdateAsync(first.Profile with { Endpoints = [first.Endpoint with { Password = reference }] }, Token);
 
-		PostgreSqlEndpointSaved changed = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, withPassword, first.Endpoint.Id, PostgreSqlEndpointInput.From(withPassword, (PostgreSqlEndpoint)withPassword.Endpoints[0]) with { Database = "changed" }, Token);
+		PostgreSqlEndpointSaved changed = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, withPassword, first.Endpoint.Id, PostgreSqlEndpointInput.From(withPassword, (PostgreSqlEndpoint)withPassword.Endpoints[0]) with { Database = "changed" }, cancellationToken: Token);
 
 		Assert.AreEqual(reference, changed.Endpoint.Password);
 		Assert.AreEqual("kept", await fixture.Secrets.GetAsync(reference, Token));
@@ -465,8 +466,8 @@ public sealed class PostgreSqlEndpointEditorTests
 	public async Task A_removed_endpoint_is_gone_and_takes_its_password_with_it_and_leaves_the_others()
 	{
 		using Fixture fixture = await Fixture.CreateAsync(Token);
-		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Host, null, Valid() with { Name = "first" }, Token);
-		PostgreSqlEndpointSaved second = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, first.Profile, null, Valid() with { Name = "second", Database = "other" }, Token);
+		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Name = "first" }, cancellationToken: Token);
+		PostgreSqlEndpointSaved second = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, first.Profile, null, Valid() with { Name = "second", Database = "other" }, cancellationToken: Token);
 		SecretRef reference = new(second.Profile.Id, first.Endpoint.Id, SecretPurpose.Password);
 		await fixture.Secrets.SetAsync(reference, "to be deleted", Token);
 		HostProfile withPassword = await fixture.Store.UpdateAsync(second.Profile with { Endpoints = [first.Endpoint with { Password = reference }, second.Endpoint] }, Token);
@@ -482,8 +483,8 @@ public sealed class PostgreSqlEndpointEditorTests
 	public async Task Removing_the_second_of_two_databases_removes_that_one_and_leaves_the_first()
 	{
 		using Fixture fixture = await Fixture.CreateAsync(Token);
-		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Host, null, Valid() with { Name = "first" }, Token);
-		PostgreSqlEndpointSaved second = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, first.Profile, null, Valid() with { Name = "second", Database = "other" }, Token);
+		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Name = "first" }, cancellationToken: Token);
+		PostgreSqlEndpointSaved second = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, first.Profile, null, Valid() with { Name = "second", Database = "other" }, cancellationToken: Token);
 
 		HostProfile removed = await PostgreSqlEndpointEditor.RemoveAsync(fixture.Store, second.Profile, second.Endpoint.Id, Token);
 
@@ -501,7 +502,315 @@ public sealed class PostgreSqlEndpointEditorTests
 		Assert.AreEqual(fixture.Host.Version, Assert.ContainsSingle((await fixture.Store.LoadAsync(Token)).Profiles).Version);
 	}
 
+	// ---- Passwords ----
+
+	[TestMethod]
+	public void An_endpoint_is_asked_for_its_password_at_every_connection_unless_the_form_says_otherwise()
+	{
+		PostgreSqlEndpointPlan plan = PostgreSqlEndpointEditor.Plan(Host(), null, Valid());
+
+		Assert.IsNull(plan.Endpoint.Password);
+		Assert.IsEmpty(plan.Writes);
+		Assert.IsFalse(new PostgreSqlEndpointInput().Password.Save, "a form that has no entry for the password asks for it every time");
+	}
+
+	[TestMethod]
+	public void A_password_that_is_typed_and_kept_is_queued_under_the_reference_of_the_new_endpoint()
+	{
+		HostProfile host = Host();
+
+		PostgreSqlEndpointPlan plan = PostgreSqlEndpointEditor.Plan(host, null, Valid() with { Password = new(true, Secret) });
+
+		SecretRef expected = new(host.Id, plan.Endpoint.Id, SecretPurpose.Password);
+		Assert.AreEqual(expected, plan.Endpoint.Password);
+		SecretWrite write = Assert.ContainsSingle(plan.Writes);
+		Assert.AreEqual(expected, write.Reference);
+		Assert.AreEqual(Secret, write.Secret);
+		Assert.AreEqual(plan.Endpoint, plan.Profile.Endpoints[0], "the endpoint of the plan is the one that is in the host of the plan");
+	}
+
+	[TestMethod]
+	public void A_password_that_is_not_kept_leaves_no_reference_and_nothing_to_store_whatever_was_typed()
+	{
+		PostgreSqlEndpointPlan plan = PostgreSqlEndpointEditor.Plan(Host(), null, Valid() with { Password = new(false, Secret) });
+
+		Assert.IsNull(plan.Endpoint.Password);
+		Assert.IsEmpty(plan.Writes);
+	}
+
+	[TestMethod]
+	public void A_changed_endpoint_that_keeps_its_password_without_one_being_typed_keeps_the_reference_and_queues_nothing()
+	{
+		HostProfile host = WithPassword(Host(), out PostgreSqlEndpoint endpoint);
+
+		PostgreSqlEndpointPlan plan = PostgreSqlEndpointEditor.Plan(host, endpoint.Id, PostgreSqlEndpointInput.From(host, endpoint) with { Database = "changed" });
+
+		Assert.AreEqual(endpoint.Password, plan.Endpoint.Password);
+		Assert.IsEmpty(plan.Writes);
+	}
+
+	[TestMethod]
+	public void A_password_that_is_typed_for_a_changed_endpoint_is_queued_again_under_the_same_reference()
+	{
+		HostProfile host = WithPassword(Host(), out PostgreSqlEndpoint endpoint);
+
+		PostgreSqlEndpointPlan plan = PostgreSqlEndpointEditor.Plan(host, endpoint.Id, PostgreSqlEndpointInput.From(host, endpoint) with { Password = new(true, Secret) });
+
+		Assert.AreEqual(endpoint.Password, plan.Endpoint.Password);
+		SecretWrite write = Assert.ContainsSingle(plan.Writes);
+		Assert.AreEqual(endpoint.Password, write.Reference);
+		Assert.AreEqual(Secret, write.Secret);
+	}
+
+	[TestMethod]
+	public void An_endpoint_that_is_told_to_ask_again_forgets_its_reference_and_the_other_entries_stay()
+	{
+		HostProfile host = WithPassword(Host(), out PostgreSqlEndpoint endpoint);
+
+		PostgreSqlEndpointPlan plan = PostgreSqlEndpointEditor.Plan(host, endpoint.Id, PostgreSqlEndpointInput.From(host, endpoint) with { Password = new(false), Port = 6543 });
+
+		Assert.IsNull(plan.Endpoint.Password);
+		Assert.IsEmpty(plan.Writes);
+		Assert.AreEqual(6543, plan.Endpoint.Port);
+	}
+
+	[TestMethod]
+	public void A_form_that_has_no_entry_for_the_password_does_not_keep_the_one_that_the_endpoint_had()
+	{
+		HostProfile host = WithPassword(Host(), out PostgreSqlEndpoint endpoint);
+
+		PostgreSqlEndpointPlan plan = PostgreSqlEndpointEditor.Plan(host, endpoint.Id, PostgreSqlEndpointInput.From(host, endpoint) with { Password = default });
+
+		Assert.IsNull(plan.Endpoint.Password, "the choice is the form's, and a default choice is to ask");
+	}
+
+	[TestMethod]
+	public void The_form_of_an_endpoint_reads_back_whether_it_keeps_a_password()
+	{
+		HostProfile host = WithPassword(Host(), out PostgreSqlEndpoint keeping);
+		PostgreSqlEndpoint asking = PostgreSqlEndpointEditor.Plan(host, null, Valid() with { Name = "asking", Database = "other" }).Endpoint;
+
+		Assert.AreEqual(new SecretInput(true), PostgreSqlEndpointInput.From(host, keeping).Password);
+		Assert.AreEqual(new SecretInput(false), PostgreSqlEndpointInput.From(host, asking).Password);
+		Assert.AreEqual(Json(keeping), Json(PostgreSqlEndpointEditor.Plan(host, keeping.Id, PostgreSqlEndpointInput.From(host, keeping)).Endpoint), "it saves as the same endpoint");
+	}
+
+	[TestMethod]
+	public void A_password_to_keep_has_to_be_typed_when_the_endpoint_has_none()
+	{
+		ProfileValidationException refused = Assert.Throws<ProfileValidationException>(() => PostgreSqlEndpointEditor.Plan(Host(), null, Valid() with { Password = new(true) }));
+
+		ProfileProblem problem = Assert.ContainsSingle(refused.Problems);
+		Assert.AreEqual("Endpoints[0].Password", problem.Path);
+		Assert.Contains("password", problem.Message, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	public void A_password_that_is_too_long_to_be_kept_is_refused_without_being_repeated()
+	{
+		string tooLong = new('y', SecretLimits.GuaranteedLength + 1);
+
+		ProfileValidationException refused = Assert.Throws<ProfileValidationException>(() => PostgreSqlEndpointEditor.Plan(Host(), null, Valid() with { Password = new(true, tooLong) }));
+
+		Assert.AreEqual("Endpoints[0].Password", Assert.ContainsSingle(refused.Problems).Path);
+		Assert.DoesNotContain("yyyy", refused.Message, StringComparison.Ordinal);
+		Assert.AreEqual(new string('x', SecretLimits.GuaranteedLength), Assert.ContainsSingle(PostgreSqlEndpointEditor.Plan(Host(), null, Valid() with { Password = new(true, new string('x', SecretLimits.GuaranteedLength)) }).Writes).Secret);
+	}
+
+	[TestMethod]
+	public void The_problem_with_the_password_is_told_with_the_others()
+	{
+		ProfileValidationException refused = Assert.Throws<ProfileValidationException>(() => PostgreSqlEndpointEditor.Plan(Host(), null, new PostgreSqlEndpointInput { Port = 0, Password = new(true) }));
+
+		string[] paths = [.. refused.Problems.Select(problem => problem.Path)];
+		CollectionAssert.IsSubsetOf(new[] { "Endpoints[0].UserName", "Endpoints[0].Database", "Endpoints[0].Port", "Endpoints[0].Password" }, paths);
+	}
+
+	[TestMethod]
+	public void What_is_typed_is_not_shown_by_the_text_of_the_input_the_plan_or_the_secret_to_store()
+	{
+		PostgreSqlEndpointInput input = Valid() with { Password = new(true, Secret) };
+		PostgreSqlEndpointPlan plan = PostgreSqlEndpointEditor.Plan(Host(), null, input);
+
+		foreach (string text in new[] { input.ToString(), plan.ToString(), plan.Writes[0].ToString(), plan.Endpoint.ToString() })
+			Assert.DoesNotContain("horse", text, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	public async Task A_saved_endpoint_has_its_password_in_the_secret_store_and_only_a_reference_in_the_file()
+	{
+		using Fixture fixture = await Fixture.CreateAsync(Token);
+
+		PostgreSqlEndpointSaved saved = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Password = new(true, Secret) }, cancellationToken: Token);
+
+		SecretRef reference = new(saved.Profile.Id, saved.Endpoint.Id, SecretPurpose.Password);
+		Assert.AreEqual(reference, saved.Endpoint.Password);
+		Assert.AreEqual(Secret, await fixture.Secrets.GetAsync(reference, Token));
+		string file = await File.ReadAllTextAsync(fixture.ProfilePath, Token);
+		Assert.DoesNotContain("horse", file, StringComparison.Ordinal);
+		Assert.Contains(reference.Key, file, StringComparison.Ordinal);
+		Assert.AreEqual(reference, Assert.ContainsSingle(PostgreSqlEndpoints.Of(Assert.ContainsSingle((await fixture.Store.LoadAsync(Token)).Profiles))).Password);
+	}
+
+	[TestMethod]
+	public async Task A_new_password_replaces_the_stored_one_and_one_that_is_not_typed_keeps_it()
+	{
+		using Fixture fixture = await Fixture.CreateAsync(Token);
+		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Password = new(true, "first") }, cancellationToken: Token);
+		SecretRef reference = first.Endpoint.Password!.Value;
+
+		PostgreSqlEndpointSaved kept = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, first.Profile, first.Endpoint.Id, PostgreSqlEndpointInput.From(first.Profile, first.Endpoint) with { Database = "changed" }, cancellationToken: Token);
+
+		Assert.AreEqual("first", await fixture.Secrets.GetAsync(reference, Token));
+		Assert.AreEqual(reference, kept.Endpoint.Password);
+
+		PostgreSqlEndpointSaved replaced = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, kept.Profile, kept.Endpoint.Id, PostgreSqlEndpointInput.From(kept.Profile, kept.Endpoint) with { Password = new(true, "second") }, cancellationToken: Token);
+
+		Assert.AreEqual("second", await fixture.Secrets.GetAsync(reference, Token));
+		Assert.AreEqual(reference, replaced.Endpoint.Password);
+		Assert.AreEqual(1, fixture.Secrets.Count);
+	}
+
+	[TestMethod]
+	public async Task An_endpoint_that_is_told_to_ask_again_loses_the_password_that_was_stored_for_it()
+	{
+		using Fixture fixture = await Fixture.CreateAsync(Token);
+		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Password = new(true, Secret) }, cancellationToken: Token);
+		SecretRef reference = first.Endpoint.Password!.Value;
+
+		PostgreSqlEndpointSaved asking = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, first.Profile, first.Endpoint.Id, PostgreSqlEndpointInput.From(first.Profile, first.Endpoint) with { Password = new(false) }, cancellationToken: Token);
+
+		Assert.IsNull(asking.Endpoint.Password);
+		Assert.IsNull(await fixture.Secrets.GetAsync(reference, Token), "the store deletes what the endpoint no longer refers to");
+		Assert.AreEqual(0, fixture.Secrets.Count);
+	}
+
+	[TestMethod]
+	public async Task Two_databases_of_a_host_keep_their_own_passwords_and_changing_one_leaves_the_other()
+	{
+		using Fixture fixture = await Fixture.CreateAsync(Token);
+		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Name = "first", Password = new(true, "first password") }, cancellationToken: Token);
+		PostgreSqlEndpointSaved second = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, first.Profile, null, Valid() with { Name = "second", Database = "other", Password = new(true, "second password") }, cancellationToken: Token);
+
+		Assert.AreNotEqual(first.Endpoint.Password, second.Endpoint.Password);
+
+		PostgreSqlEndpointSaved changed = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, second.Profile, second.Endpoint.Id, PostgreSqlEndpointInput.From(second.Profile, second.Endpoint) with { Password = new(true, "changed") }, cancellationToken: Token);
+
+		Assert.AreEqual("first password", await fixture.Secrets.GetAsync(first.Endpoint.Password!.Value, Token));
+		Assert.AreEqual("changed", await fixture.Secrets.GetAsync(changed.Endpoint.Password!.Value, Token));
+		Assert.AreEqual(2, fixture.Secrets.Count);
+	}
+
+	[TestMethod]
+	public async Task A_password_that_cannot_be_stored_stops_the_save_and_leaves_the_host_and_the_old_password_as_they_were()
+	{
+		using Fixture fixture = await Fixture.CreateAsync(Token);
+		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Password = new(true, "old") }, cancellationToken: Token);
+		fixture.Secrets.Fault = (operation, _) => operation == "set" ? new SecretStoreException(SecretStoreFailure.Unavailable, "The vault is locked.") : null;
+
+		SecretStoreException failure = await Assert.ThrowsAsync<SecretStoreException>(async () => await PostgreSqlEndpointEditor.SaveAsync(
+			fixture.Store,
+			fixture.Secrets,
+			first.Profile,
+			first.Endpoint.Id,
+			PostgreSqlEndpointInput.From(first.Profile, first.Endpoint) with { Password = new(true, "new"), Port = 6543 },
+			cancellationToken: Token));
+
+		Assert.AreEqual(SecretStoreFailure.Unavailable, failure.Failure);
+		fixture.Secrets.Fault = null;
+		Assert.AreEqual("old", await fixture.Secrets.GetAsync(first.Endpoint.Password!.Value, Token));
+		Assert.AreEqual(5432, Assert.ContainsSingle(PostgreSqlEndpoints.Of(Assert.ContainsSingle((await fixture.Store.LoadAsync(Token)).Profiles))).Port, "the host was not written");
+	}
+
+	[TestMethod]
+	public async Task A_host_that_was_changed_in_the_meantime_refuses_the_save_and_the_password_goes_back_to_what_it_was()
+	{
+		using Fixture fixture = await Fixture.CreateAsync(Token);
+		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Password = new(true, "old") }, cancellationToken: Token);
+		_ = await fixture.Store.UpdateAsync(first.Profile with { Notes = "changed elsewhere" }, Token);
+
+		_ = await Assert.ThrowsAsync<ProfileConflictException>(async () => await PostgreSqlEndpointEditor.SaveAsync(
+			fixture.Store,
+			fixture.Secrets,
+			first.Profile,
+			first.Endpoint.Id,
+			PostgreSqlEndpointInput.From(first.Profile, first.Endpoint) with { Password = new(true, "new") },
+			cancellationToken: Token));
+
+		Assert.AreEqual("old", await fixture.Secrets.GetAsync(first.Endpoint.Password!.Value, Token));
+		Assert.AreEqual(1, fixture.Secrets.Count);
+	}
+
+	[TestMethod]
+	public async Task A_new_endpoint_that_is_not_saved_leaves_no_password_behind()
+	{
+		using Fixture fixture = await Fixture.CreateAsync(Token);
+		_ = await fixture.Store.UpdateAsync(fixture.Host with { Notes = "changed elsewhere" }, Token);
+
+		_ = await Assert.ThrowsAsync<ProfileConflictException>(async () => await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Password = new(true, Secret) }, cancellationToken: Token));
+
+		Assert.AreEqual(0, fixture.Secrets.Count);
+	}
+
+	[TestMethod]
+	public async Task A_password_that_cannot_be_put_back_is_logged_through_the_logger_that_the_save_was_given_and_without_the_password()
+	{
+		using Fixture fixture = await Fixture.CreateAsync(Token);
+		PostgreSqlEndpointSaved first = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Password = new(true, "old-hunter2") }, cancellationToken: Token);
+		_ = await fixture.Store.UpdateAsync(first.Profile with { Notes = "changed elsewhere" }, Token);
+		CapturingLogger logger = new();
+		int writes = 0;
+
+		// The first write is the new password; the second is the old one being put back, and it fails.
+		fixture.Secrets.Fault = (operation, _) => operation == "set" && ++writes == 2 ? new IOException("The vault cannot write.") : null;
+
+		_ = await Assert.ThrowsAsync<ProfileConflictException>(async () => await PostgreSqlEndpointEditor.SaveAsync(
+			fixture.Store,
+			fixture.Secrets,
+			first.Profile,
+			first.Endpoint.Id,
+			PostgreSqlEndpointInput.From(first.Profile, first.Endpoint) with { Password = new(true, "new-hunter2") },
+			logger,
+			Token));
+
+		Assert.Contains("could not be put back", logger.AllText, StringComparison.Ordinal);
+		Assert.Contains(nameof(IOException), logger.AllText, StringComparison.Ordinal);
+		Assert.DoesNotContain("hunter2", logger.AllText, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	public async Task A_removed_endpoint_takes_the_password_that_the_editor_saved_with_it()
+	{
+		using Fixture fixture = await Fixture.CreateAsync(Token);
+		PostgreSqlEndpointSaved saved = await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, fixture.Secrets, fixture.Host, null, Valid() with { Password = new(true, Secret) }, cancellationToken: Token);
+
+		_ = await PostgreSqlEndpointEditor.RemoveAsync(fixture.Store, saved.Profile, saved.Endpoint.Id, Token);
+
+		Assert.AreEqual(0, fixture.Secrets.Count);
+	}
+
+	[TestMethod]
+	public async Task A_missing_store_of_secrets_is_refused_and_says_so()
+	{
+		using Fixture fixture = await Fixture.CreateAsync(Token);
+
+		Assert.AreEqual("secrets", (await Assert.ThrowsAsync<ArgumentNullException>(async () => await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, null!, fixture.Host, null, Valid(), cancellationToken: Token))).ParamName);
+
+		// Entries that are not acceptable do not hide that the call itself is wrong.
+		Assert.AreEqual("secrets", (await Assert.ThrowsAsync<ArgumentNullException>(async () => await PostgreSqlEndpointEditor.SaveAsync(fixture.Store, null!, fixture.Host, null, new PostgreSqlEndpointInput(), cancellationToken: Token))).ParamName);
+	}
+
 	// ---- helpers ----
+
+	private const string Secret = "correct horse battery staple";
+
+	/// <summary>The host with an endpoint that keeps a password, the way the editor writes it.</summary>
+	private static HostProfile WithPassword(HostProfile host, out PostgreSqlEndpoint endpoint)
+	{
+		endpoint = PostgreSqlEndpointEditor.Plan(host, null, Valid() with { Password = new(true, Secret) }).Endpoint;
+
+		return host with { Endpoints = host.Endpoints.Add(endpoint) };
+	}
 
 	private static HostProfile Host(params ProfileEndpoint[] endpoints)
 		=> new() { Id = HostProfile.NewId(), Name = "db-host", Address = "db.example.test", Endpoints = [.. endpoints] };
@@ -526,17 +835,20 @@ public sealed class PostgreSqlEndpointEditorTests
 	{
 		private readonly TempDirectory _directory;
 
-		private Fixture(TempDirectory directory, ProfileStore store, InMemorySecretStore secrets, HostProfile host)
+		private Fixture(TempDirectory directory, ProfileStore store, ScriptedSecretStore secrets, HostProfile host)
 		{
 			_directory = directory;
+			ProfilePath = directory.Combine("hosts.json");
 			Store = store;
 			Secrets = secrets;
 			Host = host;
 		}
 
+		public string ProfilePath { get; }
+
 		public ProfileStore Store { get; }
 
-		public InMemorySecretStore Secrets { get; }
+		public ScriptedSecretStore Secrets { get; }
 
 		/// <summary>The host as the store returned it when it was added.</summary>
 		public HostProfile Host { get; }
@@ -544,7 +856,7 @@ public sealed class PostgreSqlEndpointEditorTests
 		public static async Task<Fixture> CreateAsync(CancellationToken cancellationToken)
 		{
 			TempDirectory directory = new("filenq-endpoint-editor");
-			InMemorySecretStore secrets = new();
+			ScriptedSecretStore secrets = new();
 			ProfileStore store = new(directory.Combine("hosts.json"), secrets);
 			HostProfile host = await store.AddAsync(PostgreSqlEndpointEditorTests.Host(), cancellationToken);
 

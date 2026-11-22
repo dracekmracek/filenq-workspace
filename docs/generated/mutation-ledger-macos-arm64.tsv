@@ -147,6 +147,14 @@ BlowfishState.cs	BF19-no-s-table-copy	killed			BlowfishTables.S.CopyTo(_s, 0); =
 BlowfishState.cs	BF20-no-p-table-copy	killed			BlowfishTables.P.CopyTo(_p, 0); => (removed)
 BlowfishState.cs	BF21-xr-without-p	killed			xr ^= Round(xl) ^ _p[i]; => xr ^= Round(xl);
 BlowfishState.cs	BF22-xl-p-index	killed			xl ^= Round(xr) ^ _p[i + 1]; => xl ^= Round(xr) ^ _p[i];
+DatabaseConnector.cs	dc001	killed			previousWasSaved = passwords.UsedSaved; => previousWasSaved = true;
+DatabaseConnector.cs	dc002	killed			previousWasSaved = passwords.UsedSaved; => _ = passwords.UsedSaved;
+DatabaseConnector.cs	dc003	killed			_password = stored; UsedSaved = true; => _password = stored;
+DatabaseConnector.cs	dc004	killed			PreviousWasSaved: previousWasSaved) => PreviousWasSaved: previousWasSaved && attempt > 1 || attempt > 1)
+DatabaseConnector.cs	dc005	killed			new(this, plan, attempt, previousWasSaved); => new(this, plan, attempt, false);
+DatabaseConnector.cs	dc006	killed			bool previousWasSaved = false; => bool previousWasSaved = true;
+DatabaseConnector.cs	dc007	killed			PreviousWasRefused: attempt > 1, => PreviousWasRefused: attempt >= 1,
+DatabaseConnector.cs	dc008	killed			PreviousWasSaved: previousWasSaved) => PreviousWasSaved: previousWasSaved && attempt < 0)
 EditJournal.cs	ej-avoid-always	killed			=> IsOwnName(name) ? "_" + name : name; => => "_" + name;
 EditJournal.cs	ej-avoid-noop	killed			=> IsOwnName(name) ? "_" + name : name; => => name;
 EditJournal.cs	ej-check-context-len	killed			if (stored.Context.Length > MaxContextLength || stored.Context.Any(char.IsControl)) => if (stored.Context.Length > MaxContextLength + 1 || stored.Context.Any(char.IsControl))
@@ -204,6 +212,42 @@ EndingStream.cs	ending-read-without-token	killed			return await source.ReadAsync
 EndingStream.cs	ending-silent-end	killed			if (_ended) throw new OperationCanceledException(stop); => (removed)
 EndingStream.cs	ending2-ignores-stop	killed			if (_ended || stop.IsCancellationRequested) => if (_ended)
 EndingStream.cs	ending2-no-failure-capture	killed			_failure = ExceptionDispatchInfo.Capture(ex); => _failure = null; _ = ex;
+EndpointSecrets.cs	ec001	killed			ArgumentNullException.ThrowIfNull(store); => _ = 0;
+EndpointSecrets.cs	ec002	killed			ArgumentNullException.ThrowIfNull(secrets); => _ = 0;
+EndpointSecrets.cs	ec003	killed			ArgumentNullException.ThrowIfNull(profile); => _ = 0;
+EndpointSecrets.cs	ec004	killed			ArgumentNullException.ThrowIfNull(writes); ArgumentNullException.ThrowIfNull(logger); => ArgumentNullException.ThrowIfNull(logger);
+EndpointSecrets.cs	ec005	killed			ArgumentNullException.ThrowIfNull(logger); => _ = 0;
+EndpointSecrets.cs	ec006	killed			written.Add((write.Reference, await ReadPreviousAsync(secrets, write.Reference, cancellationToken).ConfigureAwait(false))); await secrets.S… => await secrets.SetAsync(write.Reference, write.Secret, cancellationToken).ConfigureAwait(false); written.Add((write.Reference, await ReadPre…
+EndpointSecrets.cs	ec007	killed			return await store.UpdateAsync(profile, cancellationToken).ConfigureAwait(false); => return profile;
+EndpointSecrets.cs	ec008	killed			await RestoreAsync(secrets, written, logger).ConfigureAwait(false); throw; => throw;
+EndpointSecrets.cs	ec009	killed			await RestoreAsync(secrets, written, logger).ConfigureAwait(false); throw; => await RestoreAsync(secrets, written, logger).ConfigureAwait(false); return profile;
+EndpointSecrets.cs	ec010	killed			for (int index = written.Count - 1; index >= 0; index--) => for (int index = 0; index < written.Count; index++)
+EndpointSecrets.cs	ec011	killed			if (previous is null) await secrets.DeleteAsync(reference, CancellationToken.None).ConfigureAwait(false); else await secrets.SetAsync(refer… => if (previous is not null) await secrets.DeleteAsync(reference, CancellationToken.None).ConfigureAwait(false); else await secrets.SetAsync(r…
+EndpointSecrets.cs	ec012	killed			await secrets.DeleteAsync(reference, CancellationToken.None) => await secrets.DeleteAsync(reference, new CancellationToken(true))
+EndpointSecrets.cs	ec013	killed			await secrets.SetAsync(reference, previous, CancellationToken.None) => await secrets.SetAsync(reference, previous, new CancellationToken(true))
+EndpointSecrets.cs	ec014	killed			when (ex.Failure == SecretStoreFailure.InvalidData) => when (ex.Failure != SecretStoreFailure.InvalidData)
+EndpointSecrets.cs	ec015	killed			when (ex.Failure == SecretStoreFailure.InvalidData) => when (ex is not null)
+EndpointSecrets.cs	ec017	killed			ProfileStoreLog.SecretNotRestored(logger, reference.Purpose, ex.GetType()); => _ = ex;
+EndpointSecrets.cs	ec018	killed			catch (Exception ex) #pragma warning restore CA1031 => catch (SecretStoreException ex) #pragma warning restore CA1031
+EndpointSecrets.cs	ec019	killed			ProfileStoreLog.SecretNotRestored(logger, reference.Purpose, ex.GetType()); => ProfileStoreLog.SecretNotRestored(logger, reference.Purpose, typeof(Exception)); _ = ex;
+EndpointSecrets.cs	ec020	killed			ProfileStoreLog.SecretNotRestored(logger, reference.Purpose, ex.GetType()); => ProfileStoreLog.SecretNotRestored(logger, SecretPurpose.Password, ex.GetType());
+EndpointSecrets.cs	es001	killed			if (!usedByMethod || !input.Save) => if (!input.Save)
+EndpointSecrets.cs	es002	killed			if (!usedByMethod || !input.Save) => if (!usedByMethod)
+EndpointSecrets.cs	es003	killed			if (!string.IsNullOrEmpty(input.Typed)) => if (input.Typed is not null)
+EndpointSecrets.cs	es004	killed			input.Typed.Length > SecretLimits.GuaranteedLength => input.Typed.Length >= SecretLimits.GuaranteedLength
+EndpointSecrets.cs	es005	killed			input.Typed.Length > SecretLimits.GuaranteedLength => input.Typed.Length > SecretLimits.GuaranteedLength + 1
+EndpointSecrets.cs	es006	killed			problems.Add(new(path, string.Create( => problems.Add(new(string.Empty, string.Create(
+EndpointSecrets.cs	es007	killed			which is the most that can be kept."))); return null; => which is the most that can be kept."))); _ = 0;
+EndpointSecrets.cs	es008	killed			writes.Add(new SecretWrite(reference, input.Typed)); => _ = 0;
+EndpointSecrets.cs	es009	killed			writes.Add(new SecretWrite(reference, input.Typed)); return reference; => writes.Add(new SecretWrite(reference, input.Typed)); return stored;
+EndpointSecrets.cs	es010	killed			if (stored == reference) => if (stored is not null)
+EndpointSecrets.cs	es011	killed			if (stored == reference) => if (stored == reference || stored is null)
+EndpointSecrets.cs	es012	killed			$"Type the {name} to keep it, or choose => $"Type the secret to keep it, or choose
+EndpointSecrets.cs	es013	killed			problems.Add(new(path, $"Type the => problems.Add(new(string.Empty, $"Type the
+EndpointSecrets.cs	es014	killed			at every connection.")); return null; => at every connection.")); return stored;
+EndpointSecrets.cs	es015	killed			ArgumentNullException.ThrowIfNull(problems); ArgumentNullException.ThrowIfNull(writes); if (!usedByMethod => ArgumentNullException.ThrowIfNull(writes); if (!usedByMethod
+EndpointSecrets.cs	es016	killed			ArgumentNullException.ThrowIfNull(problems); ArgumentNullException.ThrowIfNull(writes); if (!usedByMethod => ArgumentNullException.ThrowIfNull(problems); if (!usedByMethod
+EndpointSecrets.cs	es017	killed			{SecretLimits.GuaranteedLength:N0} characters => {input.Typed.Length:N0} characters
 FileHostKeyStore.cs	add-conflict-ignored	killed			if (sameType is not null) throw new HostKeyConflictException(key.Host, sameType.Key, key.Key); => (removed)
 FileHostKeyStore.cs	add-dedupe-ignored	killed			if (trusted.Exists(existing => existing.Key.Equals(key.Key))) return false; => (removed)
 FileHostKeyStore.cs	backup-not-kept	killed			KeepBackup(); => (removed)
@@ -554,6 +598,22 @@ PostgreSqlEndpointEditor.cs	pe035	killed			ServerName = endpoint.ServerName, Roo
 PostgreSqlEndpointEditor.cs	pe036	killed			endpointId is { } id ? IndexOf(endpoints, id) => endpointId is { } id && id != Guid.Empty ? IndexOf(endpoints, id)
 PostgreSqlEndpointEditor.cs	pe037	killed			ArgumentNullException.ThrowIfNull(input); ImmutableArray => ImmutableArray
 PostgreSqlEndpointEditor.cs	pe038	killed			throw new ArgumentException("The host has no PostgreSQL endpoint with this identity.", nameof(endpointId)); => throw new ArgumentException("The host has no PostgreSQL endpoint with this identity.", nameof(endpoints));
+PostgreSqlEndpointEditor.cs	pw001	killed			Guid identity = existing?.Id ?? HostProfile.NewId(); => Guid identity = HostProfile.NewId();
+PostgreSqlEndpointEditor.cs	pw002	killed			new(profile.Id, identity, SecretPurpose.Password), => new(profile.Id, identity, SecretPurpose.KeyPassphrase),
+PostgreSqlEndpointEditor.cs	pw003	killed			new(profile.Id, identity, SecretPurpose.Password), true, => new(profile.Id, identity, SecretPurpose.Password), false,
+PostgreSqlEndpointEditor.cs	pw004	killed			existing?.Password, input.Password, => null, input.Password,
+PostgreSqlEndpointEditor.cs	pw005	killed			input.Password, $"{path}.Password", => default, $"{path}.Password",
+PostgreSqlEndpointEditor.cs	pw006	killed			$"{path}.Password", => $"{path}.Pass",
+PostgreSqlEndpointEditor.cs	pw007	killed			"password", => "secret",
+PostgreSqlEndpointEditor.cs	pw008	killed			new PostgreSqlEndpoint { Id = identity, Database = string.Empty } => new PostgreSqlEndpoint { Id = HostProfile.NewId(), Database = string.Empty }
+PostgreSqlEndpointEditor.cs	pw009	killed			Password = password, => Password = existing?.Password,
+PostgreSqlEndpointEditor.cs	pw010	killed			(PostgreSqlEndpoint)candidate.Endpoints[index], [.. writes]); => (PostgreSqlEndpoint)candidate.Endpoints[index], []);
+PostgreSqlEndpointEditor.cs	pw011	killed			Password = new(endpoint.Password is not null), => Password = new(false),
+PostgreSqlEndpointEditor.cs	pw012	killed			Password = new(endpoint.Password is not null), => Password = new(true),
+PostgreSqlEndpointEditor.cs	pw013	killed			ArgumentNullException.ThrowIfNull(secrets); => _ = 0;
+PostgreSqlEndpointEditor.cs	pw014	killed			logger ?? NullLogger.Instance => NullLogger.Instance
+PostgreSqlEndpointEditor.cs	pw015	killed			EndpointSecrets.CommitAsync(store, secrets, plan.Profile, plan.Writes, logger ?? NullLogger.Instance, cancellationToken) => EndpointSecrets.CommitAsync(store, secrets, plan.Profile, [], logger ?? NullLogger.Instance, cancellationToken)
+PostgreSqlEndpointEditor.cs	pw016	killed			HostProfile saved = await EndpointSecrets.CommitAsync( => HostProfile saved = plan.Profile; _ = await EndpointSecrets.CommitAsync(
 PostgreSqlEndpoints.cs	pp001	survived	equivalent	OfType on a default ImmutableArray yields nothing, so the guard is not what makes the list empty.	return profile.Endpoints.IsDefault ? [] : [.. profile.Endpoints.OfType<PostgreSqlEndpoint>()]; => return [.. profile.Endpoints.OfType<PostgreSqlEndpoint>()];
 PostgreSqlEndpoints.cs	pp002	killed			string host = endpoint.Host ?? profile.Address; => string host = profile.Address;
 PostgreSqlEndpoints.cs	pp003	killed			string host = endpoint.Host ?? profile.Address; => string host = endpoint.Host ?? string.Empty;
@@ -2145,6 +2205,24 @@ SshLoginEditor.cs	se-typed-returns-null	killed			writes.Add(new SecretWrite(refe
 SshLoginEditor.cs	se-used-ignored	killed			if (!usedByMethod || !input.Save) => if (!input.Save)
 SshLoginEditor.cs	se-user-unchecked	killed			if (login.UserName is { } user) _ = TryCreate( => if (login.UserName is { } user && user.Length < 0) _ = TryCreate(
 SshLoginEditor.cs	se-write-missing	killed			writes.Add(new SecretWrite(reference, input.Typed)); => (removed)
+SshLoginEditor.cs	sl001	killed			method == SshAuthMethod.Password, => true,
+SshLoginEditor.cs	sl002	killed			method == SshAuthMethod.PrivateKey, existing?.KeyPassphrase, => true, existing?.KeyPassphrase,
+SshLoginEditor.cs	sl003	killed			new(profile.Id, identity, SecretPurpose.Password), => new(profile.Id, identity, SecretPurpose.KeyPassphrase),
+SshLoginEditor.cs	sl004	killed			new(profile.Id, identity, SecretPurpose.KeyPassphrase), => new(profile.Id, identity, SecretPurpose.Password),
+SshLoginEditor.cs	sl005	killed			existing?.Password, input.Password, => null, input.Password,
+SshLoginEditor.cs	sl006	killed			existing?.KeyPassphrase, input.KeyPassphrase, => null, input.KeyPassphrase,
+SshLoginEditor.cs	sl007	killed			input.Password, $"{path}.Password", => default, $"{path}.Password",
+SshLoginEditor.cs	sl008	killed			input.KeyPassphrase, $"{path}.KeyPassphrase", => default, $"{path}.KeyPassphrase",
+SshLoginEditor.cs	sl009	killed			$"{path}.Password", => $"{path}.Pass",
+SshLoginEditor.cs	sl010	killed			$"{path}.KeyPassphrase", => $"{path}.Passphrase",
+SshLoginEditor.cs	sl011	killed			"password", => "secret",
+SshLoginEditor.cs	sl012	killed			"passphrase", => "secret",
+SshLoginEditor.cs	sl013	killed			Password = password, => Password = existing?.Password,
+SshLoginEditor.cs	sl014	killed			KeyPassphrase = passphrase, => KeyPassphrase = existing?.KeyPassphrase,
+SshLoginEditor.cs	sl015	killed			return new SshLoginSaved(saved, plan.Login); => return new SshLoginSaved(plan.Profile, plan.Login);
+SshLoginEditor.cs	sl016	killed			plan.Profile, plan.Writes, logger, cancellationToken) => plan.Profile, [], logger, cancellationToken)
+SshLoginEditor.cs	sl017	killed			logger ?? NullLogger.Instance => NullLogger.Instance
+SshLoginEditor.cs	sl018	killed			return new SshLoginSaved(saved, plan.Login); => return new SshLoginSaved(saved, saved.Endpoints.OfType<SshEndpoint>().First());
 SshLoginInput.cs	I1-no-jump-host-is-keep	killed			null => SshJumpHostInput.None, => null => SshJumpHostInput.Keep,
 SshLoginInput.cs	I2-reference-is-keep	killed			{ IsEmpty: false } reference => SshJumpHostInput.Through(reference), => { IsEmpty: false } reference => SshJumpHostInput.Keep,
 SshLoginInput.cs	I3-empty-reference-is-none	killed			_ => SshJumpHostInput.Keep, => _ => SshJumpHostInput.None,

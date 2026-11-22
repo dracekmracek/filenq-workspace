@@ -28,9 +28,6 @@ namespace Files.App.Workspace.Hosts
 		private const int MethodAgent = 2;
 		private const int MethodKept = 3;
 
-		private const int SecretAsk = 0;
-		private const int SecretSave = 1;
-
 		private static readonly (LegacySshAlgorithms Flag, Func<string> Text)[] LegacyFlags =
 		[
 			(LegacySshAlgorithms.DiffieHellmanSha1, () => HostsText.LegacyKeyExchange),
@@ -113,10 +110,10 @@ namespace Files.App.Workspace.Hosts
 				};
 			}
 
-			var passwordMode = CreateSecretMode(start.Password.Save);
-			var passwordBox = CreateSecretBox(HostsText.PasswordHeader, start.Password.Save ? HostsText.PasswordSavedPlaceholder : HostsText.PasswordPlaceholder);
-			passwordMode.SelectionChanged += (_, _) => passwordBox.IsEnabled = passwordMode.SelectedIndex == SecretSave;
-			passwordBox.IsEnabled = passwordMode.SelectedIndex == SecretSave;
+			var passwordMode = HostSecretControls.CreateMode(start.Password.Save);
+			var passwordBox = HostSecretControls.CreateBox(HostsText.PasswordHeader, start.Password.Save ? HostsText.PasswordSavedPlaceholder : HostsText.PasswordPlaceholder);
+			passwordMode.SelectionChanged += (_, _) => passwordBox.IsEnabled = passwordMode.SelectedIndex == HostSecretControls.Save;
+			passwordBox.IsEnabled = passwordMode.SelectedIndex == HostSecretControls.Save;
 
 			var passwordPanel = new StackPanel { Spacing = 12 };
 			passwordPanel.Children.Add(passwordMode);
@@ -149,10 +146,10 @@ namespace Files.App.Workspace.Hosts
 			keyRow.Children.Add(browseButton);
 			Grid.SetColumn(browseButton, 1);
 
-			var passphraseMode = CreateSecretMode(start.KeyPassphrase.Save);
-			var passphraseBox = CreateSecretBox(HostsText.PassphraseHeader, start.KeyPassphrase.Save ? HostsText.PassphraseSavedPlaceholder : HostsText.PassphrasePlaceholder);
-			passphraseMode.SelectionChanged += (_, _) => passphraseBox.IsEnabled = passphraseMode.SelectedIndex == SecretSave;
-			passphraseBox.IsEnabled = passphraseMode.SelectedIndex == SecretSave;
+			var passphraseMode = HostSecretControls.CreateMode(start.KeyPassphrase.Save);
+			var passphraseBox = HostSecretControls.CreateBox(HostsText.PassphraseHeader, start.KeyPassphrase.Save ? HostsText.PassphraseSavedPlaceholder : HostsText.PassphrasePlaceholder);
+			passphraseMode.SelectionChanged += (_, _) => passphraseBox.IsEnabled = passphraseMode.SelectedIndex == HostSecretControls.Save;
+			passphraseBox.IsEnabled = passphraseMode.SelectedIndex == HostSecretControls.Save;
 
 			var keyPanel = new StackPanel { Spacing = 12 };
 			keyPanel.Children.Add(keyRow);
@@ -375,9 +372,9 @@ namespace Files.App.Workspace.Hosts
 						MethodAgent => SshAuthMethod.Agent,
 						_ => null,
 					},
-					Password = new SecretInput(passwordMode.SelectedIndex == SecretSave, passwordBox.Password),
+					Password = new SecretInput(passwordMode.SelectedIndex == HostSecretControls.Save, passwordBox.Password),
 					PrivateKeyPath = methodBox.SelectedIndex == MethodAgent ? agentKeyBox.Text : keyPathBox.Text,
-					KeyPassphrase = new SecretInput(passphraseMode.SelectedIndex == SecretSave, passphraseBox.Password),
+					KeyPassphrase = new SecretInput(passphraseMode.SelectedIndex == HostSecretControls.Save, passphraseBox.Password),
 					LegacyAlgorithms = legacy,
 					DefaultRemoteFolder = folderBox.Text,
 					JumpHost = jumpHostBox.SelectedIndex >= 0 && jumpHostBox.SelectedIndex < jumpHosts.Items.Length
@@ -393,25 +390,6 @@ namespace Files.App.Workspace.Hosts
 				JumpHostItemKind.Direct => HostsText.LoginJumpHostDirect,
 				JumpHostItemKind.Kept => string.Format(CultureInfo.CurrentCulture, HostsText.LoginJumpHostKept, item.Label ?? HostsText.LoginJumpHostUnsaved),
 				_ => item.Label ?? string.Empty,
-			};
-
-		private static RadioButtons CreateSecretMode(bool saved)
-		{
-			var mode = new RadioButtons();
-			mode.Items.Add(HostsText.SecretAsk);
-			mode.Items.Add(HostsText.SecretSave);
-			mode.SelectedIndex = saved ? SecretSave : SecretAsk;
-
-			return mode;
-		}
-
-		private static PasswordBox CreateSecretBox(string header, string placeholder)
-			=> new()
-			{
-				Header = header,
-				PlaceholderText = placeholder,
-				PasswordRevealMode = PasswordRevealMode.Hidden,
-				MaxLength = SecretLimits.GuaranteedLength,
 			};
 
 		private static void BrowseForKey(TextBox keyPathBox)

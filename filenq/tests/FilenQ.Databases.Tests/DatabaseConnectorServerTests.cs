@@ -65,7 +65,7 @@ public sealed class DatabaseConnectorServerTests
 
 		Assert.HasCount(1, harness.Interaction.Prompts);
 		Assert.AreEqual(
-			new DatabasePasswordPrompt("127.0.0.1", pg.Port, PostgreSqlFixture.DatabaseName, PostgreSqlFixture.AppUser, TestDatabases.ProfileName, PreviousWasRefused: false),
+			new DatabasePasswordPrompt("127.0.0.1", pg.Port, PostgreSqlFixture.DatabaseName, PostgreSqlFixture.AppUser, TestDatabases.ProfileName, PreviousWasRefused: false, PreviousWasSaved: false),
 			harness.Interaction.Prompts[0]);
 		Assert.AreEqual(0, harness.CountingSecrets.Reads, "there is nothing saved to read");
 		Assert.AreEqual(0, harness.CountingSecrets.Writes, "what the person typed is not saved");
@@ -96,6 +96,7 @@ public sealed class DatabaseConnectorServerTests
 		Assert.AreEqual(1, harness.CountingSecrets.Reads, "the saved password is tried once");
 		Assert.HasCount(1, harness.Interaction.Prompts);
 		Assert.IsTrue(harness.Interaction.Prompts[0].PreviousWasRefused, "the person is told that the password that was tried was refused");
+		Assert.IsTrue(harness.Interaction.Prompts[0].PreviousWasSaved, "and that it was the saved one, which stays saved until it is replaced in the form of the endpoint");
 		Assert.AreEqual(1, pg.CountInLog("password authentication failed", mark), "the server refused the saved password, and only that");
 		Assert.AreEqual("1", Only(await connection.ExecuteAsync("select 1", cancellationToken: Token)));
 	}
@@ -117,6 +118,7 @@ public sealed class DatabaseConnectorServerTests
 		Assert.AreEqual(DatabaseFailureReason.AuthenticationFailed, failure.Reason);
 		Assert.AreEqual("28P01", failure.SqlState, "invalid_password, the server's own word");
 		CollectionAssert.AreEqual(new[] { false, true, true }, harness.Interaction.Prompts.Select(static prompt => prompt.PreviousWasRefused).ToArray(), "only the first question is not about a refusal");
+		Assert.IsTrue(harness.Interaction.Prompts.All(static prompt => !prompt.PreviousWasSaved), "what was refused had been typed, and nothing was saved");
 		Assert.AreEqual(3, pg.CountInLog("password authentication failed", mark), "each of the three attempts reached the server");
 
 		foreach (string password in wrong)
@@ -146,7 +148,26 @@ public sealed class DatabaseConnectorServerTests
 		Assert.AreEqual(1, harness.CountingSecrets.Reads);
 		Assert.HasCount(2, harness.Interaction.Prompts, "the saved password and two typed ones make three");
 		Assert.IsTrue(harness.Interaction.Prompts.All(static prompt => prompt.PreviousWasRefused));
+		CollectionAssert.AreEqual(new[] { true, false }, harness.Interaction.Prompts.Select(static prompt => prompt.PreviousWasSaved).ToArray(), "only the first refusal was of the saved password");
 		Assert.AreEqual(3, pg.CountInLog("password authentication failed", mark));
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_reference_that_has_no_secret_behind_it_asks_and_a_refusal_of_what_was_typed_is_not_about_a_saved_password()
+	{
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		using AuthorityFile authority = new(pg.Pki.RootCertificatePem);
+		DbHarness harness = new();
+		(HostProfile profile, PostgreSqlEndpoint endpoint) = TestDatabases.Direct(pg, authority.Path, withSavedPassword: true);
+		harness.Interaction.Answer("Synthetic-Wrong-1", pg.AppPassword);
+
+		await using DatabaseConnection connection = await harness.Connector.ConnectPostgreSqlAsync(profile, endpoint, cancellationToken: Token);
+
+		Assert.AreEqual(1, harness.CountingSecrets.Reads, "the reference was looked up, and nothing was there");
+		CollectionAssert.AreEqual(new[] { false, true }, harness.Interaction.Prompts.Select(static prompt => prompt.PreviousWasRefused).ToArray());
+		Assert.IsTrue(harness.Interaction.Prompts.All(static prompt => !prompt.PreviousWasSaved), "nothing saved was ever tried");
+		Assert.AreEqual("1", Only(await connection.ExecuteAsync("select 1", cancellationToken: Token)));
 	}
 
 	[TestMethod]

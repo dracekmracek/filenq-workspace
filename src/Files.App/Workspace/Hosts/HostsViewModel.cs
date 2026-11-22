@@ -432,7 +432,7 @@ namespace Files.App.Workspace.Hosts
 		{
 			try
 			{
-				return new DatabaseSaveOutcome(null, await PostgreSqlEndpointEditor.SaveAsync(_store, profile, endpointId, input, _lifetime.Token));
+				return new DatabaseSaveOutcome(null, await PostgreSqlEndpointEditor.SaveAsync(_store, _secrets, profile, endpointId, input, App.Logger, _lifetime.Token));
 			}
 			catch (ProfileValidationException ex)
 			{
@@ -449,6 +449,12 @@ namespace Files.App.Workspace.Hosts
 			catch (OperationCanceledException)
 			{
 				return default;
+			}
+			catch (SecretStoreException ex)
+			{
+				// The message names the operation and the kind of failure and never contains a secret (ISecretStore), so it can be shown and logged.
+				App.Logger.LogWarning(ex, "The password of a PostgreSQL database could not be saved.");
+				return new DatabaseSaveOutcome(string.Format(CultureInfo.CurrentCulture, HostsText.SecretNotSaved, ex.Message), null);
 			}
 			catch (Exception ex) when (TryDescribeStoreFailure(ex, out var text))
 			{
@@ -733,6 +739,7 @@ namespace Files.App.Workspace.Hosts
 				"Port" => HostsText.DatabasePortHeader,
 				"UserName" => HostsText.DatabaseUserHeader,
 				"Database" => HostsText.DatabaseHeader,
+				"Password" => HostsText.PasswordHeader,
 				"ServerName" => HostsText.DatabaseServerNameHeader,
 				"RootCertificatePath" => HostsText.DatabaseRootCertificateHeader,
 				"Tunnel" => HostsText.DatabaseTunnelHeader,

@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.Profiles.Secrets;
 using Microsoft.Extensions.Logging;
 
 namespace FilenQ.Profiles.Storage;
@@ -33,4 +34,7 @@ internal static partial class ProfileStoreLog
 
 	[LoggerMessage(EventId = 8, Level = LogLevel.Warning, Message = "A handler of the Changed event threw an exception; the change was written")]
 	public static partial void ChangedHandlerFailed(ILogger logger, Exception exception);
+
+	[LoggerMessage(EventId = 9, Level = LogLevel.Warning, Message = "The {Purpose} that a failed save had stored could not be put back ({ErrorType}); it stays in the secret store.")]
+	public static partial void SecretNotRestored(ILogger logger, SecretPurpose purpose, Type errorType);
 }

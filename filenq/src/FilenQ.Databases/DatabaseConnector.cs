@@ -201,11 +201,13 @@ public sealed class DatabaseConnector : IDatabaseConnector
 		IPEndPoint? forward,
 		CancellationToken cancellationToken)
 	{
+		bool previousWasSaved = false;
+
 		for (int attempt = 1; ; attempt++)
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 
-			PasswordSource passwords = new(this, plan, attempt);
+			PasswordSource passwords = new(this, plan, attempt, previousWasSaved);
 			PostgreSqlSession? session = null;
 
 			try
@@ -257,6 +259,7 @@ public sealed class DatabaseConnector : IDatabaseConnector
 			{
 				// A password was given and the server refused it: the next attempt asks again. A server that refused without asking for one has nothing to ask about.
 				DatabaseLog.PasswordRefused(_logger, plan.Host, plan.Port, attempt);
+				previousWasSaved = passwords.UsedSaved;
 			}
 			catch (PostgreSqlException ex)
 			{
@@ -350,7 +353,7 @@ public sealed class DatabaseConnector : IDatabaseConnector
 	/// resolved is kept for as long as the attempt's session lives, because the session asks again whenever it opens another connection. It does not serialize
 	/// concurrent calls: that happens only when a server starts to ask for a password after the connection was made, and the interaction queues its questions.
 	/// </summary>
-	private sealed class PasswordSource(DatabaseConnector owner, Plan plan, int attempt)
+	private sealed class PasswordSource(DatabaseConnector owner, Plan plan, int attempt, bool previousWasSaved)
 	{
 		private volatile string? _password;
 
@@ -359,6 +362,9 @@ public sealed class DatabaseConnector : IDatabaseConnector
 
 		/// <summary>The person declined to give one.</summary>
 		public bool Declined { get; private set; }
+
+		/// <summary>The password that was given to the server in this attempt was the saved one, and not one that was typed.</summary>
+		public bool UsedSaved { get; private set; }
 
 		/// <summary>The secret store could not be read.</summary>
 		public SecretStoreException? SecretStoreFailure { get; private set; }
@@ -388,13 +394,14 @@ public sealed class DatabaseConnector : IDatabaseConnector
 				if (stored is not null)
 				{
 					_password = stored;
+					UsedSaved = true;
 
 					return stored;
 				}
 			}
 
 			string? typed = await owner._interaction.RequestPasswordAsync(
-				new DatabasePasswordPrompt(plan.Host, plan.Port, plan.Database, plan.UserName, plan.Target.ProfileName, PreviousWasRefused: attempt > 1),
+				new DatabasePasswordPrompt(plan.Host, plan.Port, plan.Database, plan.UserName, plan.Target.ProfileName, PreviousWasRefused: attempt > 1, PreviousWasSaved: previousWasSaved),
 				cancellationToken).ConfigureAwait(false);
 
 			if (typed is null)

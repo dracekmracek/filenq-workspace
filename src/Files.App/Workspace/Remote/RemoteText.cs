@@ -51,6 +51,8 @@ namespace Files.App.Workspace.Remote
 
 		public static string DatabasePasswordRefused => "The database refused the password. Try again.";
 
+		public static string DatabaseSavedPasswordRefused => "The database refused the saved password. Type the right one to connect now; it is not saved. To replace the saved one, choose Edit... for this database in the Databases menu of the host.";
+
 		/// <summary>A format: {0} is the database, {1} the name of the host, {2} the server and {3} its port.</summary>
 		public static string DatabaseName => "{0} on {1} ({2}:{3})";
 

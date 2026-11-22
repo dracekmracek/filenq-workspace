@@ -12,6 +12,8 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="FilenQ.Profiles.Tests" />
+		<InternalsVisibleTo Include="FilenQ.Remote.Tests" />
+		<InternalsVisibleTo Include="FilenQ.Databases.Tests" />
 	</ItemGroup>
 
 </Project>
