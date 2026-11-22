@@ -24,7 +24,7 @@ namespace FilenQ.Databases;
 /// all, the saved one included); what was typed is not remembered for another connection. A question that the person cancels ends the connection with an
 /// <see cref="OperationCanceledException"/>, not with an error.
 /// </remarks>
-public sealed class DatabaseConnector
+public sealed class DatabaseConnector : IDatabaseConnector
 {
 	/// <summary>How many passwords the server may refuse (the saved one counts) before the connection is given up.</summary>
 	public const int MaxPasswordAttempts = 3;
@@ -53,6 +53,10 @@ public sealed class DatabaseConnector
 		_findProfile = findProfile;
 		_logger = logger ?? NullLogger.Instance;
 	}
+
+	/// <inheritdoc/>
+	async Task<IDatabaseConnection> IDatabaseConnector.ConnectPostgreSqlAsync(HostProfile profile, PostgreSqlEndpoint endpoint, DatabaseConnectOptions? options, CancellationToken cancellationToken)
+		=> await ConnectPostgreSqlAsync(profile, endpoint, options, cancellationToken).ConfigureAwait(false);
 
 	/// <summary>Opens a connection to a PostgreSQL endpoint of a profile. The caller owns it and disposes it.</summary>
 	/// <exception cref="DatabaseConnectionException">The connection could not be made; see <see cref="DatabaseFailureReason"/>.</exception>

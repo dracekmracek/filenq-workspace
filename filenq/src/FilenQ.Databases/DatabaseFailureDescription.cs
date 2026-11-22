@@ -46,6 +46,24 @@ public sealed record DatabaseFailureDescription(string Title, string Message, Re
 		return new DatabaseFailureDescription(title, connection.Message);
 	}
 
+	/// <summary>Describes a connection that was lost for good, with what the connection said about it.</summary>
+	public static DatabaseFailureDescription DescribeLost(string detail)
+	{
+		ArgumentNullException.ThrowIfNull(detail);
+
+		return new DatabaseFailureDescription("The connection was lost", $"{detail} Connect again to go on.");
+	}
+
+	/// <summary>Describes a connection that was lost while a statement ran: the statement may or may not have been carried out, and the person must not assume either.</summary>
+	public static DatabaseFailureDescription DescribeLostDuringStatement(string detail)
+	{
+		ArgumentNullException.ThrowIfNull(detail);
+
+		return new DatabaseFailureDescription(
+			"The connection was lost",
+			$"{detail} The statement may or may not have been carried out. Before it is run again, look at the data if it changes any. Connect again to go on.");
+	}
+
 	/// <summary>
 	/// Describes why a statement failed. A failure of the server is its own text, because it is about the person's statement and the person needs it; a lost connection says
 	/// that a statement that changes data may or may not have been applied, because that is the one thing the person must not assume.

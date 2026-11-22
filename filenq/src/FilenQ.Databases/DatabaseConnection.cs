@@ -18,7 +18,7 @@ public sealed class DatabaseConnectionLostEventArgs(string message) : EventArgs
 /// the forward through an SSH server when there is one. The connection owns both and closes them together, the session first, so that a query that runs is stopped
 /// on the server before the forward goes away.
 /// </summary>
-public sealed class DatabaseConnection : IAsyncDisposable
+public sealed class DatabaseConnection : IDatabaseConnection
 {
 	private readonly PostgreSqlSession _session;
 	private readonly SshTunnel? _tunnel;

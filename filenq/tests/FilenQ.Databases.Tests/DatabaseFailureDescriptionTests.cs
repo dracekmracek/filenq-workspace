@@ -157,6 +157,35 @@ public sealed class DatabaseFailureDescriptionTests
 	}
 
 	[TestMethod]
+	public void A_connection_that_was_lost_says_what_the_connection_said_and_that_connecting_again_is_the_way_on()
+	{
+		DatabaseFailureDescription description = DatabaseFailureDescription.DescribeLost("The SSH connection to jump.example.test was lost.");
+
+		Assert.AreEqual("The connection was lost", description.Title);
+		Assert.AreEqual("The SSH connection to jump.example.test was lost. Connect again to go on.", description.Message);
+		Assert.IsNull(description.Tunnel);
+	}
+
+	[TestMethod]
+	public void A_connection_that_was_lost_while_a_statement_ran_says_in_addition_that_the_statement_may_or_may_not_have_been_carried_out_and_what_to_do_about_it()
+	{
+		DatabaseFailureDescription description = DatabaseFailureDescription.DescribeLostDuringStatement("The SSH connection to jump.example.test was lost.");
+
+		Assert.AreEqual("The connection was lost", description.Title);
+		Assert.AreEqual(
+			"The SSH connection to jump.example.test was lost. The statement may or may not have been carried out. Before it is run again, look at the data if it changes any. Connect again to go on.",
+			description.Message);
+		Assert.IsNull(description.Tunnel);
+	}
+
+	[TestMethod]
+	public void The_descriptions_of_a_lost_connection_need_what_the_connection_said()
+	{
+		Assert.Throws<ArgumentNullException>(() => DatabaseFailureDescription.DescribeLost(null!));
+		Assert.Throws<ArgumentNullException>(() => DatabaseFailureDescription.DescribeLostDuringStatement(null!));
+	}
+
+	[TestMethod]
 	public void A_connection_failure_gives_the_state_the_server_reported_and_the_reason()
 	{
 		DatabaseConnectionException failure = new(DatabaseFailureReason.ServerError, "database \"x\" does not exist", "3D000");
