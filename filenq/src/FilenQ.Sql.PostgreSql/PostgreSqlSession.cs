@@ -178,7 +178,11 @@ public sealed class PostgreSqlSession : IAsyncDisposable
 
 						PostgreSqlLog.ReadingResultSet(_logger, resultSets.Count);
 						QueryResultSet resultSet = await ReadResultSetAsync(reader, limits, budget, cancellationToken).ConfigureAwait(false);
-						resultSets.Add(resultSet);
+
+						// The driver skips the statements that return no columns, unless none of the request does: then the reader stays on one empty result, which is no result. A result
+						// that was cut stays whatever its columns, because the cut canceled the request and the caller has to be able to tell.
+						if (resultSet.Columns.Count > 0 || resultSet.RowsTruncated)
+							resultSets.Add(resultSet);
 
 						if (resultSet.RowsTruncated)
 						{

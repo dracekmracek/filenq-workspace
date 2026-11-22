@@ -318,6 +318,71 @@ public sealed class PostgreSqlQueryTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_request_in_which_no_statement_returns_columns_has_no_result_set_but_the_count_of_the_changed_rows()
+	{
+		// The driver leaves its reader on one empty result when nothing returns columns; that is not a result of the request, and a window would show it as a grid with nothing in it.
+		string table = PgTest.UniqueName("nocolumns");
+
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(pg, allowWrites: true));
+
+		QueryExecutionResult created = await session.ExecuteAsync($"create table {table} (id int)", cancellationToken: TestContext.CancellationToken);
+
+		Assert.IsEmpty(created.ResultSets);
+		Assert.IsNull(created.RowsAffected, "CREATE TABLE changes no rows");
+
+		QueryExecutionResult inserted = await session.ExecuteAsync($"insert into {table} values (1), (2), (3)", cancellationToken: TestContext.CancellationToken);
+
+		Assert.IsEmpty(inserted.ResultSets);
+		Assert.AreEqual(3L, inserted.RowsAffected);
+		Assert.IsFalse(inserted.CanceledAfterLimit);
+
+		QueryExecutionResult both = await session.ExecuteAsync($"insert into {table} values (4); delete from {table} where id < 3", cancellationToken: TestContext.CancellationToken);
+
+		Assert.IsEmpty(both.ResultSets);
+		Assert.AreEqual(3L, both.RowsAffected, "1 inserted + 2 deleted");
+
+		QueryExecutionResult returning = await session.ExecuteAsync($"insert into {table} values (5) returning id", cancellationToken: TestContext.CancellationToken);
+
+		Assert.AreEqual("5", returning.ResultSets.Single().Rows.Single().Single().Text, "a statement that returns columns is still a result set");
+		Assert.AreEqual(1L, returning.RowsAffected);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_select_without_columns_has_nothing_to_show_and_is_no_result_set()
+	{
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(pg));
+
+		QueryExecutionResult result = await session.ExecuteAsync("select from generate_series(1, 3)", cancellationToken: TestContext.CancellationToken);
+
+		Assert.IsEmpty(result.ResultSets, "three rows without a value are nothing that a grid can show");
+		Assert.IsFalse(result.CanceledAfterLimit);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_select_without_columns_that_is_cut_stays_a_result_because_the_cut_canceled_the_request()
+	{
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(pg));
+
+		QueryExecutionResult result = await session.ExecuteAsync(
+			"select from generate_series(1, 1000000)",
+			new QueryLimits { MaxRows = 5 },
+			TestContext.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+
+		QueryResultSet set = result.ResultSets.Single();
+
+		Assert.IsEmpty(set.Columns);
+		Assert.IsTrue(set.RowsTruncated);
+		Assert.IsTrue(result.CanceledAfterLimit, "a caller that allows writes warns about a cancel that may have discarded changes, whatever the cut result looked like");
+		Assert.IsNull(result.RowsAffected);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
 	public async Task A_failing_statement_discards_the_earlier_statements_of_the_same_call()
 	{
 		string kept = PgTest.UniqueName("kept");
