@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/FilenQ.Connections/FilenQ.Connections.csproj" />
+    <Project Path="src/FilenQ.Databases/FilenQ.Databases.csproj" />
     <Project Path="src/FilenQ.Profiles/FilenQ.Profiles.csproj" />
     <Project Path="src/FilenQ.Remote/FilenQ.Remote.csproj" />
     <Project Path="src/FilenQ.Secrets.Windows/FilenQ.Secrets.Windows.csproj" />
@@ -15,6 +16,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj" />
+    <Project Path="tests/FilenQ.Databases.Tests/FilenQ.Databases.Tests.csproj" />
     <Project Path="tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj" />
     <Project Path="tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj" />
     <Project Path="tests/FilenQ.Secrets.Windows.Tests/FilenQ.Secrets.Windows.Tests.csproj" />

@@ -1,0 +1,109 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using FilenQ.Connections.Ssh;
+using FilenQ.Sql.PostgreSql;
+using Microsoft.Extensions.Logging;
+
+namespace FilenQ.Databases;
+
+/// <summary>The connection was lost for good: the SSH server that carried it went away. A new connection is the only way on.</summary>
+public sealed class DatabaseConnectionLostEventArgs(string message) : EventArgs
+{
+	/// <summary>What happened, in words that are safe to show.</summary>
+	public string Message { get; } = message;
+}
+
+/// <summary>
+/// An open connection to a PostgreSQL database: the session, which keeps up to <see cref="DatabaseConnectOptions.MaxConnections"/> connections to the server, and
+/// the forward through an SSH server when there is one. The connection owns both and closes them together, the session first, so that a query that runs is stopped
+/// on the server before the forward goes away.
+/// </summary>
+public sealed class DatabaseConnection : IAsyncDisposable
+{
+	private readonly PostgreSqlSession _session;
+	private readonly SshTunnel? _tunnel;
+	private readonly ILogger _logger;
+	private int _disposed;
+	private int _lostRaised;
+
+	internal DatabaseConnection(DatabaseTarget target, bool allowsWrites, PostgreSqlServerInfo server, PostgreSqlSession session, SshTunnel? tunnel, ILogger logger)
+	{
+		Target = target;
+		AllowsWrites = allowsWrites;
+		Server = server;
+		_session = session;
+		_tunnel = tunnel;
+		_logger = logger;
+
+		if (tunnel is not null)
+			tunnel.Faulted += OnTunnelFaulted;
+	}
+
+	public DatabaseTarget Target { get; }
+
+	/// <summary>Whether the connections of this session may change data. Read-only otherwise (a convenience, not a security boundary).</summary>
+	public bool AllowsWrites { get; }
+
+	/// <summary>What the server said about itself when the connection was made: its version and the TLS that protects it.</summary>
+	public PostgreSqlServerInfo Server { get; }
+
+	/// <summary>
+	/// Raised at most once, when the SSH connection that carries this one is lost. It is raised on a thread of the SSH library; a handler that touches a window moves to
+	/// the window's thread first. A direct connection never raises it: a lost server shows when the next query fails.
+	/// </summary>
+	public event EventHandler<DatabaseConnectionLostEventArgs>? Lost;
+
+	/// <summary>Runs SQL within <paramref name="limits"/>; see <see cref="PostgreSqlSession.ExecuteAsync"/> for what the call does and throws.</summary>
+	public Task<QueryExecutionResult> ExecuteAsync(string sql, QueryLimits? limits = null, CancellationToken cancellationToken = default)
+		=> _session.ExecuteAsync(sql, limits, cancellationToken);
+
+	public async ValueTask DisposeAsync()
+	{
+		if (Interlocked.Exchange(ref _disposed, 1) is 1)
+			return;
+
+		if (_tunnel is not null)
+			_tunnel.Faulted -= OnTunnelFaulted;
+
+		try
+		{
+			// What runs is canceled on the server first; the forward must still be there for that.
+			await _session.DisposeAsync().ConfigureAwait(false);
+		}
+		finally
+		{
+			if (_tunnel is not null)
+				await _tunnel.DisposeAsync().ConfigureAwait(false);
+
+			DatabaseLog.Closed(_logger, Target.Host, Target.Port, Target.Database);
+		}
+	}
+
+	private void OnTunnelFaulted(object? sender, SshTunnelFaultedEventArgs e)
+	{
+		if (Volatile.Read(ref _disposed) is 1 || Interlocked.Exchange(ref _lostRaised, 1) is 1)
+			return;
+
+		DatabaseLog.TunnelLost(_logger, Target.Host, Target.Port);
+
+		EventHandler<DatabaseConnectionLostEventArgs>? handlers = Lost;
+
+		if (handlers is null)
+			return;
+
+		DatabaseConnectionLostEventArgs args = new($"The SSH connection to {Target.SshHost} that carried the database connection was lost.");
+
+		// Each handler on its own: one that throws (a window that is gone) does not keep the others from being told.
+		foreach (EventHandler<DatabaseConnectionLostEventArgs> handler in handlers.GetInvocationList())
+		{
+			try
+			{
+				handler(this, args);
+			}
+			catch (Exception ex) when (ex is not OutOfMemoryException)
+			{
+				DatabaseLog.LostHandlerFailed(_logger, Target.Host, Target.Port, ex.GetType());
+			}
+		}
+	}
+}

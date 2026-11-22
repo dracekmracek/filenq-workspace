@@ -1,0 +1,31 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		The layer between a saved database endpoint and an open database session: it finds the SSH login that the endpoint is forwarded through, opens the
+		forward, asks the person for what is missing (a password) through an interface, loads the certificate authority that the endpoint names, and hands
+		back a connection that owns both the session and the forward. It has no user interface and nothing that is specific to an operating system. The
+		session itself, with its verified TLS and its bounded results, is FilenQ.Sql.PostgreSql.
+	-->
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.Databases</RootNamespace>
+		<IsAotCompatible>true</IsAotCompatible>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\FilenQ.Connections\FilenQ.Connections.csproj" />
+		<ProjectReference Include="..\FilenQ.Profiles\FilenQ.Profiles.csproj" />
+		<ProjectReference Include="..\FilenQ.Remote\FilenQ.Remote.csproj" />
+		<ProjectReference Include="..\FilenQ.Sql.PostgreSql\FilenQ.Sql.PostgreSql.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="FilenQ.Databases.Tests" />
+	</ItemGroup>
+
+</Project>
