@@ -3,6 +3,8 @@
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.Remote;
+using FilenQ.Terminal;
+using Files.App.Workspace.Terminal;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System.Globalization;
@@ -76,6 +78,40 @@ namespace Files.App.Workspace.Hosts
 			await SafetyExtensions.IgnoreExceptions(() => EditAsync(null), App.Logger);
 		}
 
+		private async void LocalTerminal_Click(object sender, RoutedEventArgs e)
+		{
+			await SafetyExtensions.IgnoreExceptions(() => OpenLocalTerminalAsync(LocalTerminalButton), App.Logger);
+		}
+
+		/// <summary>Opens a shell of this computer in a terminal tab: the only one that is installed, or the one that is picked from a menu.</summary>
+		private static async Task OpenLocalTerminalAsync(FrameworkElement anchor)
+		{
+			// The catalog looks at a few files in their usual places, so it is not asked on the UI thread.
+			var shells = await Task.Run(LocalShellCatalog.Discover);
+
+			switch (shells.Length)
+			{
+				case 0:
+					await DialogDisplayHelper.ShowDialogAsync(HostsText.NoLocalShellTitle, HostsText.NoLocalShellMessage);
+					break;
+				case 1:
+					TerminalTabs.OpenLocal(shells[0]);
+					break;
+				default:
+					var menu = new MenuFlyout();
+					foreach (var shell in shells)
+						menu.Items.Add(CreateItem(shell.Name, () =>
+						{
+							TerminalTabs.OpenLocal(shell);
+
+							return Task.CompletedTask;
+						}));
+
+					menu.ShowAt(anchor);
+					break;
+			}
+		}
+
 		private async void ViewModel_EditRequested(object? sender, HostProfile profile)
 		{
 			await SafetyExtensions.IgnoreExceptions(() => EditAsync(profile), App.Logger);
@@ -103,7 +139,13 @@ namespace Files.App.Workspace.Hosts
 		private async void OpenFiles_Click(object sender, RoutedEventArgs e)
 		{
 			if (sender is FrameworkElement { Tag: HostProfile profile } anchor)
-				await SafetyExtensions.IgnoreExceptions(() => OpenFilesAsync(profile, anchor), App.Logger);
+				await SafetyExtensions.IgnoreExceptions(() => ChooseLoginAsync(profile, anchor, OpenAsync), App.Logger);
+		}
+
+		private async void OpenTerminal_Click(object sender, RoutedEventArgs e)
+		{
+			if (sender is FrameworkElement { Tag: HostProfile profile } anchor)
+				await SafetyExtensions.IgnoreExceptions(() => ChooseLoginAsync(profile, anchor, OpenTerminal), App.Logger);
 		}
 
 		private void Logins_Click(object sender, RoutedEventArgs e)
@@ -112,16 +154,20 @@ namespace Files.App.Workspace.Hosts
 				ShowLoginsMenu(profile, anchor);
 		}
 
-		private async Task OpenFilesAsync(HostProfile profile, FrameworkElement anchor)
+		/// <summary>
+		/// Opens something on a login of a host (its files, a terminal): the only login that can be used, or the one that is picked from a menu. A host without a login gets
+		/// one made first, and what was asked for is opened on it when it was saved.
+		/// </summary>
+		private async Task ChooseLoginAsync(HostProfile profile, FrameworkElement anchor, Func<HostProfile, SshEndpoint, Task> open)
 		{
 			var logins = SshLogins.Of(profile);
 
 			if (logins.IsEmpty)
 			{
-				// There is nothing to open yet: the login is made first, and its files are opened when it was saved.
+				// There is nothing to open yet: the login is made first, and what was asked for is opened when it was saved.
 				var added = await EditLoginAsync(profile, existing: null);
 				if (added is not null)
-					await OpenAsync(added.Profile, added.Login);
+					await open(added.Profile, added.Login);
 
 				return;
 			}
@@ -134,16 +180,23 @@ namespace Files.App.Workspace.Hosts
 					await DialogDisplayHelper.ShowDialogAsync(HostsText.NoUsableLoginTitle, HostsText.NoUsableLoginMessage);
 					break;
 				case 1:
-					await OpenAsync(profile, openable[0]);
+					await open(profile, openable[0]);
 					break;
 				default:
 					var menu = new MenuFlyout();
 					foreach (var login in openable)
-						menu.Items.Add(CreateItem(SshLogins.Label(profile, login), () => OpenAsync(profile, login)));
+						menu.Items.Add(CreateItem(SshLogins.Label(profile, login), () => open(profile, login)));
 
 					menu.ShowAt(anchor);
 					break;
 			}
+		}
+
+		private static Task OpenTerminal(HostProfile profile, SshEndpoint login)
+		{
+			TerminalTabs.Open(profile, login);
+
+			return Task.CompletedTask;
 		}
 
 		private async Task OpenAsync(HostProfile profile, SshEndpoint login)
@@ -166,7 +219,10 @@ namespace Files.App.Workspace.Hosts
 				var limit = SshLogins.LimitOf(login);
 
 				if (limit == SshLoginLimit.None)
+				{
 					item.Items.Add(CreateItem(HostsText.OpenFiles, () => OpenAsync(profile, login)));
+					item.Items.Add(CreateItem(HostsText.OpenTerminal, () => OpenTerminal(profile, login)));
+				}
 				else
 					item.Items.Add(new MenuFlyoutItem { Text = string.Format(CultureInfo.CurrentCulture, HostsText.CannotOpen, Describe(limit)), IsEnabled = false });
 

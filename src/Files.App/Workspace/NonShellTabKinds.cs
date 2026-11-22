@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using Files.App.Workspace.Hosts;
+using Files.App.Workspace.Terminal;
 using Microsoft.UI.Xaml.Controls;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
@@ -14,7 +15,11 @@ namespace Files.App.Workspace
 	/// <param name="PageType">The page that is the tab's content. It must implement <see cref="ITabBarItemContent"/>.</param>
 	/// <param name="Header">The title of the tab and of the window while the tab is selected.</param>
 	/// <param name="Glyph">A glyph of the symbol font for the tab icon.</param>
-	internal sealed record NonShellTabKind(Type PageType, string Header, string Glyph);
+	/// <param name="HeaderOf">
+	/// Names a tab from its navigation parameter, for a kind of which there are many tabs (a terminal for each login); null, or a null result, gives <paramref name="Header"/>.
+	/// It is called for tabs that are restored, duplicated or moved, which are made before their page has run.
+	/// </param>
+	internal sealed record NonShellTabKind(Type PageType, string Header, string Glyph, Func<object?, string?>? HeaderOf = null);
 
 	/// <summary>
 	/// The tab kinds besides the explorer. Upstream code that creates, restores, duplicates or moves tabs asks this class before it
@@ -26,6 +31,7 @@ namespace Files.App.Workspace
 		private static readonly NonShellTabKind[] Kinds =
 		[
 			new(typeof(HostsPage), HostsText.TabHeader, "\uE839"),
+			new(typeof(TerminalPage), TerminalTabText.TabHeader, "\uE756", TerminalTabs.HeaderOf),
 		];
 
 		/// <summary>Finds the kind whose content page is <paramref name="pageType"/>.</summary>
@@ -86,12 +92,14 @@ namespace Files.App.Workspace
 		/// </summary>
 		public static void AddTab(NonShellTabKind kind, object? navigationParameter, int atIndex, bool switchToNewTab)
 		{
+			var header = HeaderOf(kind, navigationParameter);
+
 			var tabItem = new TabBarItem()
 			{
-				Header = kind.Header,
+				Header = header,
 				IconSource = new FontIconSource { Glyph = kind.Glyph },
-				Description = kind.Header,
-				ToolTipText = kind.Header,
+				Description = header,
+				ToolTipText = header,
 				AllowStorageItemDrop = false,
 			};
 
@@ -107,6 +115,10 @@ namespace Files.App.Workspace
 			if (switchToNewTab)
 				App.AppModel.TabStripSelectedIndex = index;
 		}
+
+		/// <summary>The title of a tab of <paramref name="kind"/> that has <paramref name="navigationParameter"/>: its own name when the kind gives one, else the kind's header.</summary>
+		public static string HeaderOf(NonShellTabKind kind, object? navigationParameter)
+			=> kind.HeaderOf?.Invoke(navigationParameter) ?? kind.Header;
 
 		/// <summary>
 		/// Selects the first open tab of <paramref name="kind"/> and returns true, or returns false when there is none.

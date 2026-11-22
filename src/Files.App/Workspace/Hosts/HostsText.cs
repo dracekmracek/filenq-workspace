@@ -120,6 +120,18 @@ namespace Files.App.Workspace.Hosts
 
 		public static string OpenFilesTip => "Browse the files of this host over SFTP";
 
+		public static string OpenTerminal => "Open terminal";
+
+		public static string OpenTerminalTip => "Open a terminal on this host over SSH";
+
+		public static string LocalTerminal => "Local terminal";
+
+		public static string LocalTerminalTip => "Open a shell of this computer (PowerShell, Command Prompt, WSL) in a terminal tab";
+
+		public static string NoLocalShellTitle => "No shell was found";
+
+		public static string NoLocalShellMessage => "Neither PowerShell, Command Prompt, WSL nor Git Bash was found in its usual place on this computer.";
+
 		public static string Logins => "SSH logins";
 
 		public static string AddLogin => "Add SSH login...";

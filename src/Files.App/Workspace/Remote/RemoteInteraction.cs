@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using Files.App.Workspace.Terminal;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Remote;
 using FilenQ.Sftp;
@@ -51,6 +52,9 @@ namespace Files.App.Workspace.Remote
 
 		/// <summary>How long after a notice was closed the same notice is not shown again.</summary>
 		private static readonly TimeSpan NoticeWindow = TimeSpan.FromSeconds(5);
+
+		/// <summary>The most characters of a paste that its question shows; the whole text is sent when the person agrees, and the question says when it shows only the start.</summary>
+		private const int MaxShownPasteChars = 100_000;
 
 		private readonly SemaphoreSlim gate = new(1, 1);
 
@@ -233,6 +237,25 @@ namespace Files.App.Workspace.Remote
 				CloseButtonText = RemoteText.Cancel,
 				DefaultButton = ContentDialogButton.Close,
 			}), cancellationToken);
+
+			return result == ContentDialogResult.Primary;
+		}
+
+		/// <summary>
+		/// Shows a paste that holds line breaks and asks whether to send it to the program of a terminal: a program that reads lines runs each of them as it arrives. Only an
+		/// explicit answer says yes: Enter and closing the dialog drop the paste.
+		/// </summary>
+		public async Task<bool> ConfirmPasteAsync(string text, int lineBreaks, CancellationToken cancellationToken)
+		{
+			var (result, _) = await AskAsync(() => BuildPaste(text, lineBreaks), cancellationToken);
+
+			return result == ContentDialogResult.Primary;
+		}
+
+		/// <summary>Shows the whole address of a link that was clicked in a terminal and asks whether to open it in the web browser. Only an explicit answer says yes.</summary>
+		public async Task<bool> ConfirmOpenLinkAsync(string address, CancellationToken cancellationToken)
+		{
+			var (result, _) = await AskAsync(() => BuildLink(address), cancellationToken);
 
 			return result == ContentDialogResult.Primary;
 		}
@@ -482,6 +505,67 @@ namespace Files.App.Workspace.Remote
 			dialog.Opened += (_, _) => box.Focus(FocusState.Programmatic);
 
 			return new Question(dialog, () => box.Password);
+		}
+
+		private static Question BuildPaste(string text, int lineBreaks)
+		{
+			var shownLength = text.Length;
+
+			if (shownLength > MaxShownPasteChars)
+			{
+				shownLength = MaxShownPasteChars;
+
+				// A cut must not split a pair of surrogates: half of one is not a character.
+				if (char.IsHighSurrogate(text[shownLength - 1]))
+					shownLength--;
+			}
+
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, TerminalTabText.PasteMessage, lineBreaks)));
+
+			var shown = new TextBox
+			{
+				Text = text[..shownLength],
+				IsReadOnly = true,
+				AcceptsReturn = true,
+				TextWrapping = TextWrapping.NoWrap,
+				FontFamily = new FontFamily("Consolas"),
+				MinWidth = 480,
+				MaxHeight = 320,
+				IsSpellCheckEnabled = false,
+				IsTextPredictionEnabled = false,
+			};
+			ScrollViewer.SetHorizontalScrollBarVisibility(shown, ScrollBarVisibility.Auto);
+			ScrollViewer.SetVerticalScrollBarVisibility(shown, ScrollBarVisibility.Auto);
+			panel.Children.Add(shown);
+
+			if (shownLength < text.Length)
+				panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, TerminalTabText.PasteShownPart, shownLength, text.Length)));
+
+			return new Question(new ContentDialog
+			{
+				Title = TerminalTabText.PasteTitle,
+				Content = panel,
+				PrimaryButtonText = TerminalTabText.PasteSend,
+				CloseButtonText = TerminalTabText.Cancel,
+				DefaultButton = ContentDialogButton.Close,
+			});
+		}
+
+		private static Question BuildLink(string address)
+		{
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(TerminalTabText.LinkMessage));
+			panel.Children.Add(Field(TerminalTabText.LinkAddress, address, monospace: true));
+
+			return new Question(new ContentDialog
+			{
+				Title = TerminalTabText.LinkTitle,
+				Content = panel,
+				PrimaryButtonText = TerminalTabText.LinkOpen,
+				CloseButtonText = TerminalTabText.Cancel,
+				DefaultButton = ContentDialogButton.Close,
+			});
 		}
 
 		private static TextBlock Text(string text)

@@ -1,7 +1,10 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Connections.HostKeys;
+using FilenQ.Profiles;
+using FilenQ.Profiles.Endpoints;
 using FilenQ.Remote;
+using FilenQ.Terminal;
 using Files.App.Workspace.Hosts;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
@@ -50,6 +53,14 @@ namespace Files.App.Workspace.Remote
 		/// </summary>
 		public static ValueTask<RemoteSessionLease> LeaseTransferAsync(RemoteTarget target, CancellationToken cancellationToken)
 			=> LeaseAsync(target, static (sessions, login, token) => sessions.LeaseTransferAsync(login, token), cancellationToken);
+
+		/// <summary>
+		/// Opens a terminal on a login of a saved host, asking what the connection needs (the key of a server that is not known yet, the account, the password). The caller owns
+		/// the session. A terminal is its own connection: it shares no session with the files of the login, and a failure is not remembered for other requests, because the person
+		/// asked for this terminal and asking again is an answer. A failure is thrown, for the caller to show where the terminal would have been.
+		/// </summary>
+		public static Task<SshTerminalSession> ConnectTerminalAsync(HostProfile profile, SshEndpoint login, TerminalSize size, CancellationToken cancellationToken)
+			=> Shared.Value.Connector.ConnectTerminalAsync(profile, login, size, cancellationToken: cancellationToken);
 
 		/// <summary>The login that <paramref name="address"/> stands for: the profile whose address it is, or an ad-hoc login to the server.</summary>
 		public static ValueTask<RemoteTarget> ResolveAsync(SftpUrl address, CancellationToken cancellationToken)

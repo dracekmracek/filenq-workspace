@@ -31,16 +31,31 @@
 				Style="{StaticResource App.Theme.SubtitleTextBlockStyle}"
 				Text="{x:Bind ViewModel.TitleText, Mode=OneWay}" />
 
-			<Button
+			<StackPanel
 				Grid.Column="1"
-				Click="AddHost_Click"
-				IsEnabled="{x:Bind ViewModel.CanChange, Mode=OneWay}"
-				Style="{StaticResource AccentButtonStyle}">
-				<StackPanel Orientation="Horizontal" Spacing="8">
-					<FontIcon FontSize="16" Glyph="&#xE710;" />
-					<TextBlock Text="{x:Bind local:HostsText.AddHost}" />
-				</StackPanel>
-			</Button>
+				Orientation="Horizontal"
+				Spacing="8">
+				<Button
+					x:Name="LocalTerminalButton"
+					AutomationProperties.Name="{x:Bind local:HostsText.LocalTerminal}"
+					Click="LocalTerminal_Click"
+					ToolTipService.ToolTip="{x:Bind local:HostsText.LocalTerminalTip}">
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<FontIcon FontSize="16" Glyph="&#xE756;" />
+						<TextBlock Text="{x:Bind local:HostsText.LocalTerminal}" />
+					</StackPanel>
+				</Button>
+
+				<Button
+					Click="AddHost_Click"
+					IsEnabled="{x:Bind ViewModel.CanChange, Mode=OneWay}"
+					Style="{StaticResource AccentButtonStyle}">
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<FontIcon FontSize="16" Glyph="&#xE710;" />
+						<TextBlock Text="{x:Bind local:HostsText.AddHost}" />
+					</StackPanel>
+				</Button>
+			</StackPanel>
 		</Grid>
 
 		<!--  The host list file cannot be used: what is wrong and what the user may do about it  -->
@@ -177,6 +192,16 @@
 								<StackPanel Orientation="Horizontal" Spacing="6">
 									<FontIcon FontSize="16" Glyph="&#xE838;" />
 									<TextBlock Text="{x:Bind local:HostsText.OpenFiles}" />
+								</StackPanel>
+							</Button>
+							<Button
+								AutomationProperties.Name="{x:Bind local:HostsText.OpenTerminal}"
+								Click="OpenTerminal_Click"
+								Tag="{x:Bind Profile}"
+								ToolTipService.ToolTip="{x:Bind local:HostsText.OpenTerminalTip}">
+								<StackPanel Orientation="Horizontal" Spacing="6">
+									<FontIcon FontSize="16" Glyph="&#xE756;" />
+									<TextBlock Text="{x:Bind local:HostsText.OpenTerminal}" />
 								</StackPanel>
 							</Button>
 							<Button

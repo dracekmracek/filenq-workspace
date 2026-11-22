@@ -402,6 +402,17 @@ namespace Files.App.Helpers
 			await SafetyExtensions.IgnoreExceptions(async () =>
 			{
 				string? windowTitle = string.Empty;
+
+				// FilenQ: the selected tab is not an explorer shell. It has no path to look up and is named by its own header; this comes first because the
+				// navigation parameter of a terminal tab is text, which the path branch below would take for a path.
+				if (MainPageViewModel.SelectedTabItem is { NavigationParameter: { } selectedParameter } selectedTab &&
+					global::Files.App.Workspace.NonShellTabKinds.TryFind(selectedParameter.InitialPageType, out var selectedKind) &&
+					Equals(navigationArg, selectedParameter.NavigationParameter))
+				{
+					MainWindow.Instance.AppWindow.Title = $"{selectedTab.Header ?? selectedKind.Header} - Files";
+					return;
+				}
+
 				if (navigationArg is PaneNavigationArguments paneArgs)
 				{
 					if (!string.IsNullOrEmpty(paneArgs.LeftPaneNavPathParam) && !string.IsNullOrEmpty(paneArgs.RightPaneNavPathParam))
@@ -415,11 +426,6 @@ namespace Files.App.Helpers
 				}
 				else if (navigationArg is string pathArgs)
 					(windowTitle, _, _) = await GetSelectedTabInfoAsync(pathArgs);
-				// FilenQ: a tab that is not an explorer shell has no path to look up; it names itself.
-				else if (navigationArg is null &&
-					MainPageViewModel.SelectedTabItem?.NavigationParameter is { } selectedParameter &&
-					global::Files.App.Workspace.NonShellTabKinds.TryFind(selectedParameter.InitialPageType, out var selectedKind))
-					windowTitle = selectedKind.Header;
 
 				if (navigationArg == MainPageViewModel.SelectedTabItem?.NavigationParameter?.NavigationParameter)
 					MainWindow.Instance.AppWindow.Title = $"{windowTitle} - Files";

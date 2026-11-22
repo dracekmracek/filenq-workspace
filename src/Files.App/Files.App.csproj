@@ -90,6 +90,10 @@
         <Content Update="Assets\Resources\**">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
+        <!-- FilenQ: the page of the terminal (xterm.js), served to a WebView2 from this folder of the installation. -->
+        <Content Update="Assets\Terminal\**">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
         <Content Update="Assets\FilesOpenDialog\SetFilesAsDefault.reg">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
@@ -178,6 +182,9 @@
         <!-- FilenQ: remote (SFTP) locations in the file list, and the Windows credential store that holds their passwords -->
         <ProjectReference Include="..\..\filenq\src\FilenQ.Remote\FilenQ.Remote.csproj" />
         <ProjectReference Include="..\..\filenq\src\FilenQ.Secrets.Windows\FilenQ.Secrets.Windows.csproj" />
+        <!-- FilenQ: the terminal tab: SSH sessions with a pseudo-terminal, the bridge to the page that draws them, and the shells of this computer (ConPTY) -->
+        <ProjectReference Include="..\..\filenq\src\FilenQ.Terminal\FilenQ.Terminal.csproj" />
+        <ProjectReference Include="..\..\filenq\src\FilenQ.Terminal.Windows\FilenQ.Terminal.Windows.csproj" />
         <ProjectReference Include="..\Files.SourceGenerators\Files.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 
