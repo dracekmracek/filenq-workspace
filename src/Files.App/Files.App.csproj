@@ -185,6 +185,8 @@
         <!-- FilenQ: the terminal tab: SSH sessions with a pseudo-terminal, the bridge to the page that draws them, and the shells of this computer (ConPTY) -->
         <ProjectReference Include="..\..\filenq\src\FilenQ.Terminal\FilenQ.Terminal.csproj" />
         <ProjectReference Include="..\..\filenq\src\FilenQ.Terminal.Windows\FilenQ.Terminal.Windows.csproj" />
+        <!-- FilenQ: the SQL tab: PostgreSQL over a verified TLS connection, optionally forwarded through an SSH login of a host -->
+        <ProjectReference Include="..\..\filenq\src\FilenQ.Databases\FilenQ.Databases.csproj" />
         <ProjectReference Include="..\Files.SourceGenerators\Files.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 

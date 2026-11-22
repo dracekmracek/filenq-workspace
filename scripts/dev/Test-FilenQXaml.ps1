@@ -83,10 +83,13 @@ $upstreamXaml = @(Get-ChildItem -LiteralPath (Join-Path $RepositoryRoot 'src') -
 $provenKeys = New-Object 'System.Collections.Generic.HashSet[string]'
 $keyDefinition = [regex]'x:Key="([^"]+)"'
 $keyUse = [regex]'\{(?:StaticResource|ThemeResource)\s+([A-Za-z0-9_.]+)\s*\}'
+# <StaticResource x:Key="A" ResourceKey="B" /> uses B as well; upstream aliases system brushes this way.
+$resourceKeyUse = [regex]'ResourceKey="([^"]+)"'
 foreach ($file in $upstreamXaml) {
     $text = [System.IO.File]::ReadAllText($file.FullName)
     foreach ($match in $keyDefinition.Matches($text)) { [void]$provenKeys.Add($match.Groups[1].Value) }
     foreach ($match in $keyUse.Matches($text)) { [void]$provenKeys.Add($match.Groups[1].Value) }
+    foreach ($match in $resourceKeyUse.Matches($text)) { [void]$provenKeys.Add($match.Groups[1].Value) }
 }
 
 # --- The FilenQ C# that bindings are checked against -----------------------------------------------------------------------

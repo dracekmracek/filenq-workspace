@@ -1,7 +1,9 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using Files.App.Workspace.Sql;
 using Files.App.Workspace.Terminal;
 using FilenQ.Connections.HostKeys;
+using FilenQ.Databases;
 using FilenQ.Remote;
 using FilenQ.Sftp;
 using Microsoft.UI.Xaml;
@@ -112,6 +114,35 @@ namespace Files.App.Workspace.Remote
 				prompt.PreviousWasRefused ? RemoteText.PassphraseRefused : null), cancellationToken);
 
 			return result == ContentDialogResult.Primary ? answer : null;
+		}
+
+		/// <summary>
+		/// Asks for the password of the account of a database. Declining returns <see langword="null"/>: the connection is then given up without an error message. The password is
+		/// not kept anywhere.
+		/// </summary>
+		public async ValueTask<string?> RequestDatabasePasswordAsync(DatabasePasswordPrompt prompt, CancellationToken cancellationToken)
+		{
+			var database = string.Format(CultureInfo.CurrentCulture, RemoteText.DatabaseName, prompt.Database, prompt.ProfileName, prompt.Host, prompt.Port);
+
+			var (result, answer) = await AskAsync(() => BuildSecret(
+				RemoteText.DatabasePasswordTitle,
+				string.Format(CultureInfo.CurrentCulture, RemoteText.DatabasePasswordIntro, prompt.UserName, database),
+				RemoteText.PasswordHeader,
+				prompt.PreviousWasRefused ? RemoteText.DatabasePasswordRefused : null), cancellationToken);
+
+			return result == ContentDialogResult.Primary ? answer : null;
+		}
+
+		/// <summary>
+		/// Asks whether a connection to a database may change data. Only an explicit answer says yes: Enter and closing the dialog keep the connection read-only. Returns what was
+		/// typed when the question asks for the name of a production host (it is for <see cref="SqlWritePolicy.TryConsent"/> to judge it), an empty text for a plain yes, and
+		/// <see langword="null"/> when the person declined.
+		/// </summary>
+		public async Task<string?> RequestWriteConsentAsync(SqlWriteQuestion question, CancellationToken cancellationToken)
+		{
+			var (result, answer) = await AskAsync(() => BuildWriteConsent(question), cancellationToken);
+
+			return result == ContentDialogResult.Primary ? answer ?? string.Empty : null;
 		}
 
 		/// <summary>Forgets the account that was typed for a server, because the server did not accept it: the next connection asks again.</summary>
@@ -505,6 +536,51 @@ namespace Files.App.Workspace.Remote
 			dialog.Opened += (_, _) => box.Focus(FocusState.Programmatic);
 
 			return new Question(dialog, () => box.Password);
+		}
+
+		/// <summary>The question before a connection to a database may change data: a click for most hosts, the name of the host for a production host.</summary>
+		private static Question BuildWriteConsent(SqlWriteQuestion question)
+		{
+			var production = question.Kind == SqlWriteQuestionKind.TypeName;
+			var box = new TextBox { Header = SqlTabText.ConsentNameHeader, IsSpellCheckEnabled = false };
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, SqlTabText.ConsentMessage, question.ProfileName)));
+
+			if (production)
+			{
+				panel.Children.Add(new InfoBar
+				{
+					Severity = InfoBarSeverity.Warning,
+					IsOpen = true,
+					IsClosable = false,
+					Message = string.Format(CultureInfo.CurrentCulture, SqlTabText.ConsentTypeName, question.ProfileName),
+				});
+				panel.Children.Add(box);
+			}
+
+			var dialog = new ContentDialog
+			{
+				Title = production ? SqlTabText.ConsentTitleProduction : SqlTabText.ConsentTitle,
+				Content = panel,
+				PrimaryButtonText = SqlTabText.ConsentAllow,
+				CloseButtonText = SqlTabText.ConsentKeep,
+
+				// Changing data cannot be taken back, so Enter keeps the connection read-only.
+				DefaultButton = ContentDialogButton.Close,
+				IsPrimaryButtonEnabled = !production,
+			};
+
+			Func<string?>? readAnswer = null;
+
+			if (production)
+			{
+				// The button follows what was typed; whether it is the right name is for SqlWritePolicy.TryConsent, which the caller asks.
+				box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = string.Equals(box.Text.Trim(), question.ProfileName, StringComparison.Ordinal);
+				dialog.Opened += (_, _) => box.Focus(FocusState.Programmatic);
+				readAnswer = () => box.Text;
+			}
+
+			return new Question(dialog, readAnswer);
 		}
 
 		private static Question BuildPaste(string text, int lineBreaks)

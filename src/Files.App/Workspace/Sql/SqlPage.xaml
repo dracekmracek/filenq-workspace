@@ -1,0 +1,334 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Page
+	x:Class="Files.App.Workspace.Sql.SqlPage"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:local="using:Files.App.Workspace.Sql"
+	Loaded="Page_Loaded">
+
+	<Grid>
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="*" />
+			<RowDefinition Height="Auto" />
+		</Grid.RowDefinitions>
+
+		<!--  Which database this window is connected to, how it is marked, and the three things that can be done with the connection  -->
+		<Grid
+			Grid.Row="0"
+			Margin="12,12,12,8"
+			ColumnSpacing="12">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="*" />
+				<ColumnDefinition Width="Auto" />
+			</Grid.ColumnDefinitions>
+
+			<StackPanel VerticalAlignment="Center" Spacing="2">
+				<StackPanel Orientation="Horizontal" Spacing="8">
+					<!--  A production host is visibly different from every other host  -->
+					<Border
+						x:Name="EnvironmentBadge"
+						Padding="6,1"
+						VerticalAlignment="Center"
+						Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}"
+						BorderBrush="{ThemeResource SystemFillColorCriticalBrush}"
+						BorderThickness="1"
+						CornerRadius="4"
+						Visibility="Collapsed">
+						<TextBlock
+							FontSize="11"
+							FontWeight="SemiBold"
+							Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+							Text="{x:Bind local:SqlTabText.Production}" />
+					</Border>
+
+					<!--  Whether this connection can change data: always visible while connected, because a statement in the wrong mode is the costly mistake  -->
+					<Border
+						x:Name="ReadOnlyBadge"
+						Padding="6,1"
+						VerticalAlignment="Center"
+						Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+						BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+						BorderThickness="1"
+						CornerRadius="4"
+						Visibility="Collapsed">
+						<TextBlock
+							FontSize="11"
+							FontWeight="SemiBold"
+							Text="{x:Bind local:SqlTabText.ReadOnly}" />
+					</Border>
+					<Border
+						x:Name="WriteBadge"
+						Padding="6,1"
+						VerticalAlignment="Center"
+						Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+						BorderBrush="{ThemeResource SystemFillColorCautionBrush}"
+						BorderThickness="1"
+						CornerRadius="4"
+						Visibility="Collapsed">
+						<TextBlock
+							FontSize="11"
+							FontWeight="SemiBold"
+							Foreground="{ThemeResource SystemFillColorCautionBrush}"
+							Text="{x:Bind local:SqlTabText.CanChangeData}" />
+					</Border>
+
+					<TextBlock
+						x:Name="TargetText"
+						VerticalAlignment="Center"
+						FontWeight="SemiBold"
+						TextTrimming="CharacterEllipsis" />
+				</StackPanel>
+
+				<TextBlock
+					x:Name="ServerText"
+					Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+					Style="{StaticResource App.Theme.CaptionTextBlockStyle}"
+					TextTrimming="CharacterEllipsis" />
+			</StackPanel>
+
+			<StackPanel
+				Grid.Column="1"
+				VerticalAlignment="Center"
+				Orientation="Horizontal"
+				Spacing="8">
+				<ToggleButton
+					x:Name="WriteToggle"
+					Click="WriteToggle_Click"
+					Content="{x:Bind local:SqlTabText.AllowChanges}"
+					IsEnabled="False"
+					ToolTipService.ToolTip="{x:Bind local:SqlTabText.AllowChangesTip}" />
+				<Button
+					x:Name="CancelButton"
+					Click="Cancel_Click"
+					Content="{x:Bind local:SqlTabText.Stop}"
+					Visibility="Collapsed" />
+				<Button
+					x:Name="RunButton"
+					Click="Run_Click"
+					Content="{x:Bind local:SqlTabText.Run}"
+					IsEnabled="False"
+					Style="{StaticResource AccentButtonStyle}"
+					ToolTipService.ToolTip="{x:Bind local:SqlTabText.RunTip}" />
+			</StackPanel>
+		</Grid>
+
+		<!--  What happened to the last statement or to the connection, and the way to connect again. Above the work area, never over it.  -->
+		<InfoBar
+			x:Name="Notice"
+			Grid.Row="1"
+			Margin="12,0,12,8"
+			CornerRadius="8"
+			IsClosable="True"
+			IsIconVisible="True"
+			IsOpen="False">
+			<InfoBar.ActionButton>
+				<Button
+					x:Name="NoticeButton"
+					Click="Connect_Click"
+					Content="{x:Bind local:SqlTabText.ConnectAgain}" />
+			</InfoBar.ActionButton>
+		</InfoBar>
+
+		<!--  The statements, and what the server returned  -->
+		<Grid
+			x:Name="WorkArea"
+			Grid.Row="2"
+			Margin="12,0,12,8"
+			RowSpacing="8">
+			<Grid.RowDefinitions>
+				<RowDefinition Height="*" MinHeight="96" />
+				<RowDefinition Height="2*" MinHeight="96" />
+			</Grid.RowDefinitions>
+
+			<TextBox
+				x:Name="Editor"
+				Grid.Row="0"
+				AcceptsReturn="True"
+				AutomationProperties.Name="{x:Bind local:SqlTabText.EditorName}"
+				FontFamily="Consolas"
+				IsSpellCheckEnabled="False"
+				IsTextPredictionEnabled="False"
+				PlaceholderText="{x:Bind local:SqlTabText.EditorPlaceholder}"
+				PreviewKeyDown="Editor_PreviewKeyDown"
+				ScrollViewer.HorizontalScrollBarVisibility="Auto"
+				ScrollViewer.VerticalScrollBarVisibility="Auto"
+				TextWrapping="NoWrap" />
+
+			<Grid
+				x:Name="ResultArea"
+				Grid.Row="1"
+				RowSpacing="6">
+				<Grid.RowDefinitions>
+					<RowDefinition Height="Auto" />
+					<RowDefinition Height="*" />
+					<RowDefinition Height="Auto" />
+				</Grid.RowDefinitions>
+
+				<StackPanel Grid.Row="0" Spacing="6">
+					<ComboBox
+						x:Name="ResultSelector"
+						HorizontalAlignment="Stretch"
+						SelectionChanged="ResultSelector_SelectionChanged"
+						Visibility="Collapsed" />
+					<InfoBar
+						x:Name="ResultNotes"
+						CornerRadius="8"
+						IsClosable="False"
+						IsIconVisible="True"
+						IsOpen="False"
+						Severity="Warning" />
+				</StackPanel>
+
+				<!--  The columns scroll together with their header, to the side; the rows scroll up and down inside the list, which virtualizes them  -->
+				<Border
+					Grid.Row="1"
+					BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+					BorderThickness="1"
+					CornerRadius="8">
+					<ScrollViewer
+						x:Name="GridScroller"
+						HorizontalScrollBarVisibility="Auto"
+						HorizontalScrollMode="Auto"
+						VerticalScrollBarVisibility="Disabled"
+						VerticalScrollMode="Disabled">
+						<Grid>
+							<Grid.RowDefinitions>
+								<RowDefinition Height="Auto" />
+								<RowDefinition Height="*" />
+							</Grid.RowDefinitions>
+
+							<Grid
+								x:Name="HeaderRow"
+								Grid.Row="0"
+								Height="32"
+								HorizontalAlignment="Left"
+								Background="{ThemeResource LayerFillColorDefaultBrush}" />
+
+							<ListView
+								x:Name="ResultList"
+								Grid.Row="1"
+								HorizontalAlignment="Left"
+								ContainerContentChanging="ResultList_ContainerContentChanging"
+								IsItemClickEnabled="False"
+								ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+								ScrollViewer.VerticalScrollBarVisibility="Auto"
+								SelectionMode="Extended">
+								<ListView.ItemContainerStyle>
+									<Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+										<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+										<Setter Property="MinHeight" Value="28" />
+										<Setter Property="Padding" Value="0" />
+									</Style>
+								</ListView.ItemContainerStyle>
+								<ListView.ItemTemplate>
+									<DataTemplate>
+										<Grid Height="28" />
+									</DataTemplate>
+								</ListView.ItemTemplate>
+								<ListView.ContextFlyout>
+									<MenuFlyout>
+										<MenuFlyoutItem Click="CopyRows_Click" Text="{x:Bind local:SqlTabText.CopyRows}" />
+										<MenuFlyoutItem Click="CopyRowsWithHeader_Click" Text="{x:Bind local:SqlTabText.CopyRowsWithHeader}" />
+									</MenuFlyout>
+								</ListView.ContextFlyout>
+								<ListView.KeyboardAccelerators>
+									<KeyboardAccelerator
+										Key="C"
+										Invoked="CopyRows_Invoked"
+										Modifiers="Control" />
+								</ListView.KeyboardAccelerators>
+							</ListView>
+						</Grid>
+					</ScrollViewer>
+				</Border>
+
+				<!--  The whole value of the cell that was clicked, as it is: the grid shows one line of it  -->
+				<Grid
+					x:Name="DetailsArea"
+					Grid.Row="2"
+					RowSpacing="4"
+					Visibility="Collapsed">
+					<Grid.RowDefinitions>
+						<RowDefinition Height="Auto" />
+						<RowDefinition Height="Auto" />
+					</Grid.RowDefinitions>
+					<Grid ColumnSpacing="8">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*" />
+							<ColumnDefinition Width="Auto" />
+						</Grid.ColumnDefinitions>
+						<TextBlock
+							x:Name="DetailsHeader"
+							VerticalAlignment="Center"
+							FontWeight="SemiBold"
+							TextTrimming="CharacterEllipsis" />
+						<Button
+							Grid.Column="1"
+							Click="CloseDetails_Click"
+							Content="{x:Bind local:SqlTabText.CloseValue}" />
+					</Grid>
+					<TextBox
+						x:Name="DetailsBox"
+						Grid.Row="1"
+						MaxHeight="140"
+						AcceptsReturn="True"
+						FontFamily="Consolas"
+						IsReadOnly="True"
+						ScrollViewer.VerticalScrollBarVisibility="Auto"
+						TextWrapping="Wrap" />
+				</Grid>
+			</Grid>
+		</Grid>
+
+		<!--  Nothing is connected: what is going on, or why not, and the one thing that can be done about it. Over the work area, which holds nothing yet.  -->
+		<StackPanel
+			x:Name="StatusPanel"
+			Grid.Row="2"
+			MaxWidth="560"
+			Padding="24"
+			HorizontalAlignment="Center"
+			VerticalAlignment="Center"
+			Spacing="12">
+			<ProgressRing
+				x:Name="BusyRing"
+				Width="32"
+				Height="32"
+				IsActive="False"
+				Visibility="Collapsed" />
+			<TextBlock
+				x:Name="StatusTitle"
+				HorizontalAlignment="Center"
+				Style="{StaticResource App.Theme.SubtitleTextBlockStyle}"
+				TextAlignment="Center"
+				TextWrapping="Wrap" />
+			<TextBlock
+				x:Name="StatusMessage"
+				HorizontalAlignment="Center"
+				IsTextSelectionEnabled="True"
+				TextAlignment="Center"
+				TextWrapping="Wrap" />
+			<Button
+				x:Name="ConnectButton"
+				HorizontalAlignment="Center"
+				Click="Connect_Click"
+				Style="{StaticResource AccentButtonStyle}"
+				Visibility="Collapsed" />
+			<Button
+				x:Name="StopConnectingButton"
+				HorizontalAlignment="Center"
+				Click="StopConnecting_Click"
+				Content="{x:Bind local:SqlTabText.Cancel}"
+				Visibility="Collapsed" />
+		</StackPanel>
+
+		<TextBlock
+			x:Name="StatusLine"
+			Grid.Row="3"
+			Margin="12,0,12,8"
+			Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+			Style="{StaticResource App.Theme.CaptionTextBlockStyle}"
+			TextTrimming="CharacterEllipsis" />
+	</Grid>
+</Page>

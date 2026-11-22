@@ -243,5 +243,72 @@ namespace Files.App.Workspace.Hosts
 		public static string LimitKeyboardInteractive => "needs keyboard-interactive sign-in, which this version cannot use";
 
 		public static string LimitJumpHost => "connects through a jump host, which this version cannot use";
+
+		public static string OpenSql => "SQL";
+
+		public static string OpenSqlTip => "Open a SQL window on a PostgreSQL database of this host";
+
+		public static string Databases => "Databases";
+
+		public static string AddDatabase => "Add PostgreSQL database...";
+
+		public static string AddDatabaseTitle => "Add PostgreSQL database";
+
+		public static string EditDatabase => "Edit...";
+
+		public static string EditDatabaseTitle => "Edit PostgreSQL database";
+
+		public static string RemoveDatabase => "Remove...";
+
+		public static string RemoveDatabaseTitle => "Remove database?";
+
+		/// <summary>A format: {0} is the database, as the list shows it.</summary>
+		public static string RemoveDatabaseMessage => "\"{0}\" is removed from this host. The database itself is not touched.";
+
+		public static string RemoveDatabaseFailedTitle => "The database was not removed";
+
+		public static string DatabaseNameHeader => "Name";
+
+		public static string DatabaseNamePlaceholder => "Optional while the host has one database";
+
+		public static string DatabaseHeader => "Database";
+
+		public static string DatabasePlaceholder => "For example appdb";
+
+		public static string DatabaseUserHeader => "User name";
+
+		public static string DatabaseUserPlaceholder => "The account to log in as";
+
+		public static string DatabaseServerHeader => "Server address";
+
+		/// <summary>A format: {0} is the address of the host.</summary>
+		public static string DatabaseServerPlaceholder => "Same as the host ({0})";
+
+		public static string DatabasePortHeader => "Port";
+
+		public static string DatabaseTunnelHeader => "Connect";
+
+		public static string DatabaseDirect => "Directly";
+
+		/// <summary>A format: {0} is the SSH login, as the list shows it.</summary>
+		public static string DatabaseThrough => "Through the SSH login {0}";
+
+		public static string DatabaseThroughKept => "Through a login of another host (unchanged)";
+
+		public static string DatabaseTunnelNote => "Through an SSH login, the server address is the one that the SSH server sees, often 127.0.0.1.";
+
+		public static string DatabasePasswordNote => "The password is asked for each time you connect and is not saved.";
+
+		public static string DatabaseCertificateHeader => "Certificate";
+
+		public static string DatabaseCertificateNote => "The connection is always encrypted and the certificate of the server is always checked. Fill in the name only when the certificate carries another name than the server address, and choose a file only when your own authority signed it.";
+
+		public static string DatabaseServerNameHeader => "Name in the certificate";
+
+		public static string DatabaseServerNamePlaceholder => "Empty: the server address";
+
+		public static string DatabaseRootCertificateHeader => "Certificate authority file";
+
+		public static string DatabaseRootCertificatePlaceholder => "Empty: the authorities of Windows";
 	}
 }

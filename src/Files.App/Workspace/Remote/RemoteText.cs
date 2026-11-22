@@ -44,6 +44,16 @@ namespace Files.App.Workspace.Remote
 
 		public static string PasswordRefused => "The server refused the password. Try again.";
 
+		public static string DatabasePasswordTitle => "Database password";
+
+		/// <summary>A format: {0} is the user name and {1} the database, with its host and port.</summary>
+		public static string DatabasePasswordIntro => "The password of {0} for the database {1}. It is kept in memory while the connection is open and is not saved.";
+
+		public static string DatabasePasswordRefused => "The database refused the password. Try again.";
+
+		/// <summary>A format: {0} is the database, {1} the name of the host, {2} the server and {3} its port.</summary>
+		public static string DatabaseName => "{0} on {1} ({2}:{3})";
+
 		public static string PassphraseTitle => "Passphrase of the key";
 
 		/// <summary>A format: {0} is the name of the key file and {1} the server.</summary>

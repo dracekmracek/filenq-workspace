@@ -285,7 +285,7 @@ foreach ($reference in $appProjectXml.SelectNodes('//ProjectReference')) {
 # The XAML compiler adds InitializeComponent and one field for every x:Name to every page. For the pages that FilenQ wrote
 # (src/Files.App/Workspace) these members are declared here, so that the rest of their code-behind is checked like any other C#.
 # A field has the type of the element that carries the name: an element of the default XAML namespace is a type of
-# Microsoft.UI.Xaml.Controls (shapes and text elements have their own namespaces, below), one with a using: prefix is the type
+# Microsoft.UI.Xaml.Controls (shapes, text elements and the primitives have their own namespaces, below), one with a using: prefix is the type
 # that the prefix names; an element of any other namespace gets no field, so its uses stay errors. Upstream pages stay in the
 # baseline. (scripts/dev/Test-FilenQXaml.ps1 checks the pages themselves, as text.)
 $filenqXamlStubLines = New-Object System.Collections.Generic.List[string]
@@ -297,6 +297,7 @@ if (Test-Path -LiteralPath $filenqXamlRoot) {
     $presentationNamespace = 'http://schemas.microsoft.com/winfx/2006/xaml/presentation'
     $shapeTypes = @('Rectangle', 'Ellipse', 'Line', 'Path', 'Polygon', 'Polyline')
     $documentTypes = @('Run', 'Span', 'Bold', 'Italic', 'Underline', 'Hyperlink', 'Paragraph', 'LineBreak')
+    $primitiveTypes = @('ToggleButton', 'RepeatButton', 'Thumb', 'ScrollBar', 'Popup', 'ButtonBase', 'Selector', 'RangeBase')
     foreach ($xamlFile in (Get-ChildItem -LiteralPath $filenqXamlRoot -Recurse -Filter '*.xaml' -File)) {
         $classMatch = [regex]::Match([System.IO.File]::ReadAllText($xamlFile.FullName), 'x:Class="(?<class>[^"]+)"')
         if (-not $classMatch.Success) { continue }
@@ -315,6 +316,7 @@ if (Test-Path -LiteralPath $filenqXamlRoot) {
             if ($element.NamespaceURI -eq $presentationNamespace) {
                 if ($shapeTypes -contains $element.LocalName) { $typeName = "Microsoft.UI.Xaml.Shapes.$($element.LocalName)" }
                 elseif ($documentTypes -contains $element.LocalName) { $typeName = "Microsoft.UI.Xaml.Documents.$($element.LocalName)" }
+                elseif ($primitiveTypes -contains $element.LocalName) { $typeName = "Microsoft.UI.Xaml.Controls.Primitives.$($element.LocalName)" }
                 else { $typeName = "Microsoft.UI.Xaml.Controls.$($element.LocalName)" }
             }
             elseif ($element.NamespaceURI.StartsWith('using:', [System.StringComparison]::Ordinal)) {

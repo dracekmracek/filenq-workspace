@@ -205,11 +205,28 @@
 								</StackPanel>
 							</Button>
 							<Button
+								AutomationProperties.Name="{x:Bind local:HostsText.OpenSql}"
+								Click="OpenSql_Click"
+								Tag="{x:Bind Profile}"
+								ToolTipService.ToolTip="{x:Bind local:HostsText.OpenSqlTip}">
+								<StackPanel Orientation="Horizontal" Spacing="6">
+									<FontIcon FontSize="16" Glyph="&#xE943;" />
+									<TextBlock Text="{x:Bind local:HostsText.OpenSql}" />
+								</StackPanel>
+							</Button>
+							<Button
 								AutomationProperties.Name="{x:Bind local:HostsText.Logins}"
 								Click="Logins_Click"
 								Tag="{x:Bind Profile}"
 								ToolTipService.ToolTip="{x:Bind local:HostsText.Logins}">
 								<FontIcon FontSize="16" Glyph="&#xE72E;" />
+							</Button>
+							<Button
+								AutomationProperties.Name="{x:Bind local:HostsText.Databases}"
+								Click="Databases_Click"
+								Tag="{x:Bind Profile}"
+								ToolTipService.ToolTip="{x:Bind local:HostsText.Databases}">
+								<FontIcon FontSize="16" Glyph="&#xE713;" />
 							</Button>
 							<Button
 								AutomationProperties.Name="{x:Bind local:HostsText.EditHost}"

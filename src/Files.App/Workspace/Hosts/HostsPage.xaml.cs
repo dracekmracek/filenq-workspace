@@ -1,9 +1,11 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.Databases;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.Remote;
 using FilenQ.Terminal;
+using Files.App.Workspace.Sql;
 using Files.App.Workspace.Terminal;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -148,10 +150,22 @@ namespace Files.App.Workspace.Hosts
 				await SafetyExtensions.IgnoreExceptions(() => ChooseLoginAsync(profile, anchor, OpenTerminal), App.Logger);
 		}
 
+		private async void OpenSql_Click(object sender, RoutedEventArgs e)
+		{
+			if (sender is FrameworkElement { Tag: HostProfile profile } anchor)
+				await SafetyExtensions.IgnoreExceptions(() => ChooseDatabaseAsync(profile, anchor, OpenSql), App.Logger);
+		}
+
 		private void Logins_Click(object sender, RoutedEventArgs e)
 		{
 			if (sender is FrameworkElement { Tag: HostProfile profile } anchor)
 				ShowLoginsMenu(profile, anchor);
+		}
+
+		private void Databases_Click(object sender, RoutedEventArgs e)
+		{
+			if (sender is FrameworkElement { Tag: HostProfile profile } anchor)
+				ShowDatabasesMenu(profile, anchor);
 		}
 
 		/// <summary>
@@ -197,6 +211,105 @@ namespace Files.App.Workspace.Hosts
 			TerminalTabs.Open(profile, login);
 
 			return Task.CompletedTask;
+		}
+
+		/// <summary>
+		/// Opens something on a PostgreSQL database of a host (a SQL window): the only database it has, or the one that is picked from a menu. A host without a database gets
+		/// one made first, and what was asked for is opened on it when it was saved.
+		/// </summary>
+		private async Task ChooseDatabaseAsync(HostProfile profile, FrameworkElement anchor, Func<HostProfile, PostgreSqlEndpoint, Task> open)
+		{
+			var endpoints = PostgreSqlEndpoints.Of(profile);
+
+			switch (endpoints.Length)
+			{
+				case 0:
+					// There is nothing to open yet: the database is made first, and what was asked for is opened when it was saved.
+					var added = await EditDatabaseAsync(profile, existing: null);
+					if (added is not null)
+						await open(added.Profile, added.Endpoint);
+
+					break;
+				case 1:
+					await open(profile, endpoints[0]);
+					break;
+				default:
+					var menu = new MenuFlyout();
+					foreach (var endpoint in endpoints)
+						menu.Items.Add(CreateItem(PostgreSqlEndpoints.Label(profile, endpoint), () => open(profile, endpoint)));
+
+					menu.ShowAt(anchor);
+					break;
+			}
+		}
+
+		private static Task OpenSql(HostProfile profile, PostgreSqlEndpoint endpoint)
+		{
+			SqlTabs.Open(profile, endpoint);
+
+			return Task.CompletedTask;
+		}
+
+		private void ShowDatabasesMenu(HostProfile profile, FrameworkElement anchor)
+		{
+			var menu = new MenuFlyout();
+
+			foreach (var endpoint in PostgreSqlEndpoints.Of(profile))
+			{
+				var item = new MenuFlyoutSubItem { Text = PostgreSqlEndpoints.Label(profile, endpoint) };
+				item.Items.Add(CreateItem(HostsText.OpenSql, () => OpenSql(profile, endpoint)));
+
+				var edit = CreateItem(HostsText.EditDatabase, () => EditDatabaseAsync(profile, endpoint));
+				edit.IsEnabled = ViewModel.CanChange;
+				item.Items.Add(edit);
+
+				var remove = CreateItem(HostsText.RemoveDatabase, () => RemoveDatabaseAsync(profile, endpoint));
+				remove.IsEnabled = ViewModel.CanChange;
+				item.Items.Add(remove);
+
+				menu.Items.Add(item);
+			}
+
+			if (menu.Items.Count > 0)
+				menu.Items.Add(new MenuFlyoutSeparator());
+
+			var add = CreateItem(HostsText.AddDatabase, () => EditDatabaseAsync(profile, existing: null));
+			add.IsEnabled = ViewModel.CanChange;
+			menu.Items.Add(add);
+
+			menu.ShowAt(anchor);
+		}
+
+		/// <summary>Shows the dialog of a database, and returns what was saved, or <see langword="null"/> when nothing was.</summary>
+		private async Task<PostgreSqlEndpointSaved?> EditDatabaseAsync(HostProfile profile, PostgreSqlEndpoint? existing)
+		{
+			PostgreSqlEndpointSaved? saved = null;
+
+			await PostgreSqlEndpointDialog.ShowAsync(profile, existing, async input =>
+			{
+				var outcome = await ViewModel.SaveDatabaseAsync(profile, existing?.Id, input);
+				saved = outcome.Saved;
+
+				return outcome.Problem;
+			});
+
+			return saved;
+		}
+
+		private async Task RemoveDatabaseAsync(HostProfile profile, PostgreSqlEndpoint endpoint)
+		{
+			var confirmed = await DialogDisplayHelper.ShowDialogAsync(
+				HostsText.RemoveDatabaseTitle,
+				string.Format(CultureInfo.CurrentCulture, HostsText.RemoveDatabaseMessage, PostgreSqlEndpoints.Label(profile, endpoint)),
+				HostsText.Remove,
+				HostsText.Cancel);
+
+			if (!confirmed)
+				return;
+
+			var problem = await ViewModel.RemoveDatabaseAsync(profile, endpoint);
+			if (problem is not null)
+				await DialogDisplayHelper.ShowDialogAsync(HostsText.RemoveDatabaseFailedTitle, problem);
 		}
 
 		private async Task OpenAsync(HostProfile profile, SshEndpoint login)

@@ -1,0 +1,185 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+namespace Files.App.Workspace.Sql
+{
+	/// <summary>
+	/// Every text the SQL tab shows. As with <see cref="Hosts.HostsText"/>, FilenQ's own texts are not in the upstream resource file, so they are English only for now; this
+	/// class is the single place to move them from.
+	/// </summary>
+	/// <remarks>The members are static properties, not constants, because a page can bind to them with <c>x:Bind</c>.</remarks>
+	internal static class SqlTabText
+	{
+		public static string TabHeader => "SQL";
+
+		public static string Cancel => "Cancel";
+
+		public static string Connect => "Connect";
+
+		public static string ConnectAgain => "Connect again";
+
+		public static string Run => "Run";
+
+		public static string RunTip => "Run the statements (F5 or Ctrl+Enter). If text is selected, only the selection is run.";
+
+		public static string Stop => "Stop";
+
+		public static string Stopping => "Stopping...";
+
+		public static string AllowChanges => "Allow changes";
+
+		public static string AllowChangesTip => "The connection is read-only until you allow changes: the server refuses statements that change data. Allowing or forbidding changes closes the connection and opens it again, so what the session holds (an open transaction, temporary tables) is gone. This is a safety net, not a security boundary: what the account may do is decided by its permissions on the server.";
+
+		public static string ReadOnly => "READ-ONLY";
+
+		public static string CanChangeData => "CAN CHANGE DATA";
+
+		public static string Production => "PRODUCTION";
+
+		public static string ConsentTitle => "Allow changes?";
+
+		public static string ConsentTitleProduction => "Allow changes on a production host?";
+
+		/// <summary>A format: {0} is the name of the host.</summary>
+		public static string ConsentMessage => "Statements in this window will be able to change data and structure on {0}: INSERT, UPDATE, DELETE, DROP and whatever else the account may do. The connection is closed and opened again, so what the session holds, such as an open transaction or temporary tables, is gone. This is agreed for this connection only: the next one is read-only again.";
+
+		/// <summary>A format: {0} is the name of the host.</summary>
+		public static string ConsentTypeName => "{0} is marked as a production host. To go on, type its name.";
+
+		public static string ConsentNameHeader => "Name of the host";
+
+		public static string ConsentAllow => "Allow changes";
+
+		public static string ConsentKeep => "Keep read-only";
+
+		public static string NotConnectedTitle => "This SQL window is not connected";
+
+		public static string NotConnectedMessage => "A SQL window that was restored, duplicated or moved to another window does not connect by itself, because it would ask for host keys and passwords that nobody expected. Connect when you want it.";
+
+		/// <summary>A format: {0} is the database, as the list of hosts shows it.</summary>
+		public static string Connecting => "Connecting to {0}...";
+
+		public static string HostGoneTitle => "The database of this window is not in the list";
+
+		public static string HostGoneMessage => "The host or the database that this window belonged to was removed. Open a SQL window from the Hosts tab.";
+
+		public static string UnknownTitle => "This SQL window cannot be opened again";
+
+		public static string UnknownMessage => "The tab does not say which database it belonged to. Open a SQL window from the Hosts tab.";
+
+		public static string HostsUnreadableTitle => "The saved hosts could not be read";
+
+		public static string HostsUnreadableMessage => "Open the Hosts tab to see what is wrong with the list, then connect again.";
+
+		/// <summary>A format: {0} is the database, {1} the server, {2} the port, {3} the user.</summary>
+		public static string Target => "{0} on {1}:{2} as {3}";
+
+		/// <summary>A format: {0} is the address of the SSH server that carries the connection.</summary>
+		public static string ThroughSsh => "through SSH on {0}";
+
+		/// <summary>A format: {0} is the version of the server.</summary>
+		public static string Server => "PostgreSQL {0}";
+
+		/// <summary>A format: {0} is the TLS protocol and the cipher that the connection uses.</summary>
+		public static string Encrypted => "encrypted with {0}";
+
+		public static string EncryptedUnknown => "encrypted";
+
+		public static string NotConnectedShort => "Not connected";
+
+		public static string StatusNotConnected => "Not connected.";
+
+		public static string StatusConnecting => "Connecting...";
+
+		public static string StatusReady => "Ready.";
+
+		public static string StatusLost => "The connection was lost.";
+
+		public static string StatusRunning => "Running the statement...";
+
+		public static string StatusStopping => "Stopping the statement...";
+
+		/// <summary>A format: {0} is a number of milliseconds.</summary>
+		public static string Milliseconds => "{0:N0} ms";
+
+		/// <summary>A format: {0} is a number of seconds.</summary>
+		public static string Seconds => "{0:N1} s";
+
+		/// <summary>A format: {0} is a number of minutes and {1} a number of seconds.</summary>
+		public static string Minutes => "{0:N0} min {1:N0} s";
+
+		/// <summary>A format: {0} is the number of results.</summary>
+		public static string StatusResults => "{0:N0} results.";
+
+		/// <summary>A format: {0} is the number of the statement and {1} how long it took.</summary>
+		public static string StatusRan => "Statement {0} ran in {1}.";
+
+		/// <summary>A format: {0} is the number of the statement and {1} how long it took.</summary>
+		public static string StatusFailed => "Statement {0} failed after {1}.";
+
+		/// <summary>A format: {0} is the number of the statement and {1} how long it took.</summary>
+		public static string StatusStopped => "Statement {0} was stopped after {1}.";
+
+		/// <summary>A format: {0} is the number of rows.</summary>
+		public static string StatusRows => "{0:N0} rows.";
+
+		public static string StatusOneRow => "1 row.";
+
+		/// <summary>A format: {0} is the number of rows that the statement changed.</summary>
+		public static string StatusChanged => "{0:N0} rows changed.";
+
+		public static string StatusNoRows => "No rows were returned.";
+
+		/// <summary>A format: {0} is the number of the statement.</summary>
+		public static string NoticeStopped => "Statement {0} was stopped.";
+
+		public static string NoticeStoppedWritable => " If it changes data, look at the data before you run it again: the server may or may not have finished it.";
+
+		public static string NoticeNothingToRun => "There is no statement to run. Type one in the editor.";
+
+		/// <summary>A format: {0} is the most characters that are sent at once.</summary>
+		public static string NoticeTooLong => "The text is longer than {0:N0} characters, which is the most that is sent at once. Run part of it.";
+
+		public static string NoticeNotReady => "The window is not ready to run a statement.";
+
+		/// <summary>A format: {0} is the number of the rows that are shown.</summary>
+		public static string NoteRowsCut => "Only the first {0:N0} rows are shown; the rest was not downloaded. Narrow the statement (WHERE, LIMIT) to see what is missing.";
+
+		/// <summary>A format: {0} is the most characters of a value that are read.</summary>
+		public static string NoteValuesCut => "Some values were longer than {0:N0} characters and were cut when they were read.";
+
+		/// <summary>A format: {0} is the most result sets that are read.</summary>
+		public static string NoteResultSetsCut => "The request had more than {0:N0} results; the rest was not downloaded.";
+
+		public static string NoteStoppedWritable => "A limit stopped the request while changes were allowed. Whether its changes were kept depends on whether the server had finished: look at the data before you run it again.";
+
+		public static string NoteNoRows => "No statement returned rows.";
+
+		/// <summary>A format: {0} is the number of the result, {1} the number of rows.</summary>
+		public static string ResultItem => "Result {0}: {1:N0} rows";
+
+		/// <summary>A format: {0} is the number of the result, {1} the number of rows.</summary>
+		public static string ResultItemOneRow => "Result {0}: 1 row";
+
+		public static string CopyRows => "Copy rows";
+
+		public static string CopyRowsWithHeader => "Copy rows with header";
+
+		/// <summary>A format: {0} is the number of rows.</summary>
+		public static string Copied => "Copied {0:N0} rows. They are not kept in the clipboard history.";
+
+		public static string CopyFailed => "The clipboard could not be written. Try again.";
+
+		public static string NothingSelected => "No rows are selected. Click a row, or press Ctrl+A to select all of them.";
+
+		/// <summary>A format: {0} is the name of the column and {1} its type.</summary>
+		public static string ValueOf => "{0} ({1})";
+
+		public static string ValueCut => "This value was longer than the limit and was cut when it was read.";
+
+		public static string CloseValue => "Close";
+
+		public static string EditorName => "SQL statements";
+
+		public static string EditorPlaceholder => "Type SQL here. Run it with F5 or Ctrl+Enter.";
+	}
+}

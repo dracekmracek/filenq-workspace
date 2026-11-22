@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using Files.App.Workspace.Hosts;
+using Files.App.Workspace.Sql;
 using Files.App.Workspace.Terminal;
 using Microsoft.UI.Xaml.Controls;
 using System.Diagnostics.CodeAnalysis;
@@ -32,6 +33,7 @@ namespace Files.App.Workspace
 		[
 			new(typeof(HostsPage), HostsText.TabHeader, "\uE839"),
 			new(typeof(TerminalPage), TerminalTabText.TabHeader, "\uE756", TerminalTabs.HeaderOf),
+			new(typeof(SqlPage), SqlTabText.TabHeader, "\uE943", SqlTabs.HeaderOf),
 		];
 
 		/// <summary>Finds the kind whose content page is <paramref name="pageType"/>.</summary>
@@ -80,8 +82,9 @@ namespace Files.App.Workspace
 				var typeName = JsonNode.Parse(serializedTab)?[nameof(TabBarItemParameter.InitialPageType)]?.GetValue<string>();
 				return TryFindByTypeName(typeName, out _);
 			}
-			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException or ArgumentException)
 			{
+				// ArgumentException: the text names a member twice, which JsonNode reports on the first lookup.
 				return false;
 			}
 		}

@@ -62,6 +62,13 @@ namespace Files.App.Workspace.Remote
 		public static Task<SshTerminalSession> ConnectTerminalAsync(HostProfile profile, SshEndpoint login, TerminalSize size, CancellationToken cancellationToken)
 			=> Shared.Value.Connector.ConnectTerminalAsync(profile, login, size, cancellationToken: cancellationToken);
 
+		/// <summary>
+		/// The connector of the process, for what makes its own connections through it (a SQL window forwards its database connection through an SSH login of a host). It asks the
+		/// person about host keys and passwords through <see cref="RemoteInteraction"/>, like every other connection.
+		/// </summary>
+		public static RemoteConnector Connector
+			=> Shared.Value.Connector;
+
 		/// <summary>The login that <paramref name="address"/> stands for: the profile whose address it is, or an ad-hoc login to the server.</summary>
 		public static ValueTask<RemoteTarget> ResolveAsync(SftpUrl address, CancellationToken cancellationToken)
 			=> ResolveTargetAsync(address, cancellationToken);

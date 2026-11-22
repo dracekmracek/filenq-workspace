@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.Databases;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.Profiles.Secrets;
@@ -390,6 +391,76 @@ namespace Files.App.Workspace.Hosts
 			}
 		}
 
+		/// <summary>
+		/// What <see cref="SaveDatabaseAsync"/> did: the text to show the user when the database was not saved, or the endpoint that was saved. Neither is set when the tab was
+		/// closed while the endpoint was being saved.
+		/// </summary>
+		internal readonly record struct DatabaseSaveOutcome(string? Problem, PostgreSqlEndpointSaved? Saved);
+
+		/// <summary>Adds (<paramref name="endpointId"/> is <see langword="null"/>) or changes a PostgreSQL database of a host; see <see cref="PostgreSqlEndpointEditor.SaveAsync"/>.</summary>
+		public async Task<DatabaseSaveOutcome> SaveDatabaseAsync(HostProfile profile, Guid? endpointId, PostgreSqlEndpointInput input)
+		{
+			try
+			{
+				return new DatabaseSaveOutcome(null, await PostgreSqlEndpointEditor.SaveAsync(_store, profile, endpointId, input, _lifetime.Token));
+			}
+			catch (ProfileValidationException ex)
+			{
+				return new DatabaseSaveOutcome(string.Join(Environment.NewLine, ex.Problems.Select(DescribeDatabaseProblem).Distinct()), null);
+			}
+			catch (ProfileConflictException)
+			{
+				return new DatabaseSaveOutcome(HostsText.ChangedElsewhere, null);
+			}
+			catch (ProfileNotFoundException)
+			{
+				return new DatabaseSaveOutcome(HostsText.Missing, null);
+			}
+			catch (OperationCanceledException)
+			{
+				return default;
+			}
+			catch (Exception ex) when (TryDescribeStoreFailure(ex, out var text))
+			{
+				return new DatabaseSaveOutcome(text, null);
+			}
+		}
+
+		/// <summary>Removes a PostgreSQL database of a host. Returns the text to show the user when it was not removed, otherwise <see langword="null"/>.</summary>
+		public async Task<string?> RemoveDatabaseAsync(HostProfile profile, PostgreSqlEndpoint endpoint)
+		{
+			try
+			{
+				_ = await PostgreSqlEndpointEditor.RemoveAsync(_store, profile, endpoint.Id, _lifetime.Token);
+				return null;
+			}
+			catch (ProfileValidationException ex)
+			{
+				return string.Join(Environment.NewLine, ex.Problems.Select(DescribeDatabaseProblem).Distinct());
+			}
+			catch (ProfileConflictException)
+			{
+				return HostsText.ChangedElsewhere;
+			}
+			catch (ProfileNotFoundException)
+			{
+				return HostsText.Missing;
+			}
+			catch (OperationCanceledException)
+			{
+				return null;
+			}
+			catch (ArgumentException)
+			{
+				// The host does not have this database any more: it was removed in another window, and the list shows what is saved.
+				return HostsText.Missing;
+			}
+			catch (Exception ex) when (TryDescribeStoreFailure(ex, out var text))
+			{
+				return text;
+			}
+		}
+
 		/// <summary>Replaces the host list file with the version before the last change. Returns the text to show the user when that failed.</summary>
 		public async Task<string?> RestoreBackupAsync()
 		{
@@ -611,6 +682,29 @@ namespace Files.App.Workspace.Hosts
 				"KeyPassphrase" => HostsText.PassphraseHeader,
 				"PrivateKeyPath" => HostsText.KeyFileHeader,
 				"DefaultRemoteFolder" => HostsText.StartFolderHeader,
+				_ => null,
+			};
+
+			return header is null ? problem.Message : $"{header}: {problem.Message}";
+		}
+
+		/// <summary>Puts the name of the entry of a database in front of a validation message. A problem of the host itself is shown as it is.</summary>
+		private static string DescribeDatabaseProblem(ProfileProblem problem)
+		{
+			var path = problem.Path;
+			if (!path.Contains("Endpoints[", StringComparison.Ordinal))
+				return problem.Message;
+
+			var header = path[(path.LastIndexOf('.') + 1)..] switch
+			{
+				"Name" => HostsText.DatabaseNameHeader,
+				"Host" => HostsText.DatabaseServerHeader,
+				"Port" => HostsText.DatabasePortHeader,
+				"UserName" => HostsText.DatabaseUserHeader,
+				"Database" => HostsText.DatabaseHeader,
+				"ServerName" => HostsText.DatabaseServerNameHeader,
+				"RootCertificatePath" => HostsText.DatabaseRootCertificateHeader,
+				"Tunnel" => HostsText.DatabaseTunnelHeader,
 				_ => null,
 			};
 
