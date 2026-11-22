@@ -41,6 +41,7 @@ public sealed class SshTunnelOptions : SshConnectionOptions
 			Authentication = connection.Authentication,
 			HostKeys = connection.HostKeys,
 			PinnedHostKeyFingerprints = connection.PinnedHostKeyFingerprints,
+			JumpRoute = connection.JumpRoute,
 			LegacyAlgorithms = connection.LegacyAlgorithms,
 			ConnectTimeout = connection.ConnectTimeout,
 			KeepAliveInterval = connection.KeepAliveInterval,

@@ -58,6 +58,53 @@ public sealed class RemoteCredentialLogicTests
 	}
 
 	[TestMethod]
+	public void What_is_kept_for_a_jump_host_belongs_to_the_login_and_is_cleared_with_it()
+	{
+		EndpointRef first = new(Guid.NewGuid(), Guid.NewGuid());
+		EndpointRef second = new(Guid.NewGuid(), Guid.NewGuid());
+		RemoteCredentialCache login = new();
+		RemoteCredentialCache other = new();
+
+		RemoteCredentialCache firstHop = login.ForJumpHost(first);
+
+		Assert.AreSame(firstHop, login.ForJumpHost(first), "the same jump host is the same memory every time");
+		Assert.AreNotSame(firstHop, login, "a jump host is not the login itself");
+		Assert.AreNotSame(firstHop, login.ForJumpHost(second), "each jump host has its own");
+		Assert.AreNotSame(firstHop, other.ForJumpHost(first), "another login that goes through the same jump host has its own");
+		Assert.IsTrue(login.IsEmpty, "a memory that nothing was typed into is empty");
+
+		firstHop.RememberPassphrase("typed for the first jump host");
+
+		Assert.IsFalse(login.IsEmpty, "what was typed for a jump host is something");
+		Assert.IsNull(login.KeyPassphrase, "and it is not what the login itself uses");
+		Assert.IsNull(login.ForJumpHost(second).KeyPassphrase, "nor what another jump host of it uses");
+		Assert.IsTrue(other.IsEmpty);
+
+		login.Clear();
+
+		Assert.IsTrue(login.IsEmpty);
+		Assert.IsNull(firstHop.KeyPassphrase, "clearing the login clears what was kept for its jump hosts, down the chain");
+	}
+
+	[TestMethod]
+	public void What_is_kept_for_a_jump_host_of_a_jump_host_is_cleared_with_the_login()
+	{
+		RemoteCredentialCache login = new();
+		RemoteCredentialCache nearest = login.ForJumpHost(new EndpointRef(Guid.NewGuid(), Guid.NewGuid()));
+		RemoteCredentialCache outer = nearest.ForJumpHost(new EndpointRef(Guid.NewGuid(), Guid.NewGuid()));
+
+		outer.RememberPassword("typed for the outer jump host");
+
+		Assert.IsFalse(login.IsEmpty, "the chain is searched to its end");
+		Assert.IsFalse(nearest.IsEmpty);
+
+		login.Clear();
+
+		Assert.IsNull(outer.Password);
+		Assert.IsTrue(login.IsEmpty);
+	}
+
+	[TestMethod]
 	public void An_empty_password_is_a_password()
 	{
 		RemoteCredentialCache cache = new();

@@ -8,10 +8,10 @@ namespace FilenQ.Remote;
 /// <summary>Why a connection to a profile's endpoint or to an address could not be made. What a person does about it differs for every one of them.</summary>
 public enum RemoteFailureReason
 {
-	/// <summary>What was asked for cannot be connected as it is: the endpoint does not belong to the profile, or there is no host, user name or key file to use.</summary>
+	/// <summary>What was asked for cannot be connected as it is: the endpoint does not belong to the profile, there is no host, user name or key file to use, or a jump host cannot be found, goes round in a circle or makes the chain too long.</summary>
 	InvalidProfile,
 
-	/// <summary>The endpoint uses something this version does not do yet: an SSH agent, keyboard-interactive login or a jump host. Nothing was tried and nothing was sent.</summary>
+	/// <summary>The endpoint uses something this version does not do yet: an SSH agent or keyboard-interactive login, in the endpoint or in one of its jump hosts. Nothing was tried and nothing was sent.</summary>
 	NotSupported,
 
 	/// <summary>The server is not known and the person did not trust its key.</summary>
@@ -56,6 +56,12 @@ public enum RemoteFailureReason
 
 	/// <summary>The connection and the login worked, and the local port that a forward needs could not be opened on this computer.</summary>
 	TunnelFailed,
+
+	/// <summary>
+	/// A jump host did not connect on to the next server: it may not allow forwarding to it, or the server cannot be reached from the jump host, or it dropped the
+	/// connection at once. <see cref="RemoteConnectionException.Endpoint"/> is the server that was to be reached.
+	/// </summary>
+	JumpHostFailed,
 }
 
 /// <summary>

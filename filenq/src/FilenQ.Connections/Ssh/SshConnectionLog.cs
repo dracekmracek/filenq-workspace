@@ -39,4 +39,7 @@ internal static partial class SshConnectionLog
 
 	[LoggerMessage(EventId = 107, Level = LogLevel.Information, Message = "SSH server {Endpoint} presented the host key {KeyType} {Fingerprint}.")]
 	public static partial void HostKeyRead(ILogger logger, HostEndpoint endpoint, string keyType, string fingerprint);
+
+	[LoggerMessage(EventId = 108, Level = LogLevel.Information, Message = "Reaching SSH server {Endpoint} through the jump host {JumpHost}.")]
+	public static partial void ThroughJumpHost(ILogger logger, HostEndpoint endpoint, HostEndpoint jumpHost);
 }

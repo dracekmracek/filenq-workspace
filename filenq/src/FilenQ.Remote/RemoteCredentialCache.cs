@@ -1,5 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.Profiles.Endpoints;
+
 namespace FilenQ.Remote;
 
 /// <summary>
@@ -14,6 +16,7 @@ namespace FilenQ.Remote;
 public sealed class RemoteCredentialCache
 {
 	private readonly object _gate = new();
+	private readonly Dictionary<EndpointRef, RemoteCredentialCache> _jumpHosts = [];
 	private string? _password;
 	private string? _keyPassphrase;
 
@@ -23,7 +26,7 @@ public sealed class RemoteCredentialCache
 		get
 		{
 			lock (_gate)
-				return _password is null && _keyPassphrase is null;
+				return _password is null && _keyPassphrase is null && _jumpHosts.Values.All(static cache => cache.IsEmpty);
 		}
 	}
 
@@ -45,13 +48,28 @@ public sealed class RemoteCredentialCache
 		}
 	}
 
-	/// <summary>Forgets everything that was remembered.</summary>
+	/// <summary>Forgets everything that was remembered, for the login and for the jump hosts that it goes through.</summary>
 	public void Clear()
 	{
 		lock (_gate)
 		{
 			_password = null;
 			_keyPassphrase = null;
+
+			foreach (RemoteCredentialCache jumpHost in _jumpHosts.Values)
+				jumpHost.Clear();
+		}
+	}
+
+	/// <summary>What the person typed for a jump host that the login goes through. It belongs to this login: another login that goes through the same jump host has its own.</summary>
+	internal RemoteCredentialCache ForJumpHost(EndpointRef jumpHost)
+	{
+		lock (_gate)
+		{
+			if (!_jumpHosts.TryGetValue(jumpHost, out RemoteCredentialCache? cache))
+				_jumpHosts[jumpHost] = cache = new RemoteCredentialCache();
+
+			return cache;
 		}
 	}
 

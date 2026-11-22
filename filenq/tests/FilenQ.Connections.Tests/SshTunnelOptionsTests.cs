@@ -127,7 +127,7 @@ public sealed class SshTunnelOptionsTests
 		string[] settings = [.. typeof(SshConnectionOptions).GetProperties().Select(static property => property.Name).Order(StringComparer.Ordinal)];
 
 		CollectionAssert.AreEqual(
-			new[] { "Authentication", "ConnectTimeout", "Host", "HostKeys", "KeepAliveInterval", "LegacyAlgorithms", "Logger", "PinnedHostKeyFingerprints", "Port", "UserName" },
+			new[] { "Authentication", "ConnectTimeout", "Host", "HostKeys", "JumpRoute", "KeepAliveInterval", "LegacyAlgorithms", "Logger", "PinnedHostKeyFingerprints", "Port", "UserName" },
 			settings,
 			"a setting of SshConnectionOptions was added or removed: SshTunnelOptions.From and this test must follow");
 	}

@@ -365,7 +365,7 @@ namespace Files.App.Workspace.Hosts
 			{
 				SshLoginLimit.Agent => HostsText.LimitAgent,
 				SshLoginLimit.KeyboardInteractive => HostsText.LimitKeyboardInteractive,
-				_ => HostsText.LimitJumpHost,
+				_ => throw new ArgumentOutOfRangeException(nameof(limit), limit, "Only a login that cannot be opened has a limit to describe."),
 			};
 
 		private static MenuFlyoutItem CreateItem(string text, Func<Task> action)

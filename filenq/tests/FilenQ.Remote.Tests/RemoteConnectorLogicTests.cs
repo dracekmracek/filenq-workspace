@@ -215,11 +215,9 @@ public sealed class RemoteConnectorLogicTests
 	}
 
 	[TestMethod]
-	[DataRow(SshAuthMethod.Agent, false, "agent")]
-	[DataRow(SshAuthMethod.KeyboardInteractive, false, "keyboard")]
-	[DataRow(SshAuthMethod.Password, true, "jump host")]
-	[DataRow(SshAuthMethod.PrivateKey, true, "jump host")]
-	public async Task What_this_version_cannot_do_is_said_before_anything_is_sent(SshAuthMethod method, bool jumpHost, string what)
+	[DataRow(SshAuthMethod.Agent, "agent")]
+	[DataRow(SshAuthMethod.KeyboardInteractive, "keyboard")]
+	public async Task What_this_version_cannot_do_is_said_before_anything_is_sent(SshAuthMethod method, string what)
 	{
 		using TcpListener listener = Listen();
 		int port = ((IPEndPoint)listener.LocalEndpoint).Port;
@@ -233,7 +231,6 @@ public sealed class RemoteConnectorLogicTests
 			UserName = "u",
 			Authentication = method,
 			PrivateKeyPath = "/keys/k",
-			JumpHost = jumpHost ? new EndpointRef(profileId, Guid.NewGuid()) : null,
 		};
 		HostProfile profile = new() { Id = profileId, Name = "n", Address = "127.0.0.1", Endpoints = [endpoint] };
 

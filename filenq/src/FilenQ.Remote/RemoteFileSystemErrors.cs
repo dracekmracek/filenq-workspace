@@ -65,6 +65,7 @@ public static class RemoteFileSystemErrors
 			RemoteFailureReason.SecretStoreFailed => new IOException(failure.Message, failure),
 			RemoteFailureReason.ConnectionFailed => new IOException(failure.Message, failure),
 			RemoteFailureReason.TunnelFailed => new IOException(failure.Message, failure),
+			RemoteFailureReason.JumpHostFailed => new IOException(failure.Message, failure),
 			_ => new IOException(failure.Message, failure),
 		};
 }

@@ -390,6 +390,20 @@ public sealed class RemoteFailureDescriptionTests
 	}
 
 	[TestMethod]
+	public void A_jump_host_that_did_not_connect_on_says_so_and_that_the_login_to_it_worked_and_is_not_about_the_key()
+	{
+		RemoteConnectionException failure = new(RemoteFailureReason.JumpHostFailed, "The jump host bastion.example.test:22 did not connect on to server.example.test:22.", Server);
+
+		foreach (RemoteFailureDescription description in new[] { RemoteFailureDescription.DescribeTerminal(failure), RemoteFailureDescription.DescribeTunnel(failure) })
+		{
+			Assert.AreEqual("The server cannot be reached through the jump host", description.Title);
+			Assert.AreEqual("The jump host bastion.example.test:22 did not connect on to server.example.test:22. The login to the jump host worked.", description.Message);
+			Assert.IsNull(description.KeyVerdict);
+			Assert.IsFalse(description.CanForgetHostKey);
+		}
+	}
+
+	[TestMethod]
 	public void A_failure_that_is_not_the_remote_layers_own_is_not_explained_with_its_own_words_for_a_forward_either()
 	{
 		RemoteFailureDescription description = RemoteFailureDescription.DescribeTunnel(new InvalidOperationException("secret internal state /home/user/.ssh/id_ed25519"));

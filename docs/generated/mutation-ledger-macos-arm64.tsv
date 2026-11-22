@@ -499,6 +499,23 @@ PostgreSqlEndpoints.cs	pp012	killed			return string.IsNullOrWhiteSpace(endpoint.
 PostgreSqlEndpoints.cs	pp013	killed			return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}"; => return string.IsNullOrEmpty(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}";
 PostgreSqlEndpoints.cs	pp014	killed			return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}"; => return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database} @ {profile.Name}";
 PostgreSqlEndpoints.cs	pp015	killed			public const int DefaultPort = 5432; => public const int DefaultPort = 5433;
+RemoteConnector.cs	R1-route-not-in-options	killed			JumpRoute = route, => (removed)
+RemoteConnector.cs	R10-empty-reference-is-a-jump	killed			JumpReference = endpoint.JumpHost is { IsEmpty: false } jump ? jump : null, => JumpReference = endpoint.JumpHost is { } jump ? jump : null,
+RemoteConnector.cs	R11-probe-goes-direct	killed			await EnsureHostKeyIsDecidedAsync(plan, route, cancellationToken).ConfigureAwait(false); => await EnsureHostKeyIsDecidedAsync(plan, null, cancellationToken).ConfigureAwait(false);
+RemoteConnector.cs	R12-failure-server-ignored	killed			endpoint = ex.Server ?? endpoint; => (removed)
+RemoteConnector.cs	R13-forward-failure-as-connection-failure	killed			(RemoteFailureReason.JumpHostFailed, ex.Message) => (RemoteFailureReason.ConnectionFailed, ex.Message)
+RemoteConnector.cs	R14-no-profile-source-ignored	killed			IReadOnlyList<HostProfile> saved = _profiles is null ? throw Failure(RemoteFailureReason.InvalidProfile, "The login goes through a jump hos… => IReadOnlyList<HostProfile> saved = _profiles is null ? [] : await _profiles(cancellationToken).ConfigureAwait(false);
+RemoteConnector.cs	R15-missing-hop-ignored	killed			if (jumpProfile is null || jumpEndpoint is null) throw Failure(RemoteFailureReason.InvalidProfile, "A jump host of the login is not among t… => if (jumpProfile is null || jumpEndpoint is null) break;
+RemoteConnector.cs	R16-hop-reference-not-kept	killed			hop.Reference = reference; => (removed)
+RemoteConnector.cs	R2-unsupported-hop-not-refused	killed			for (Plan? step = plan; step is not null; step = step.Via) => for (Plan? step = plan; step is not null; step = null)
+RemoteConnector.cs	R21-hop-chain-direction	killed			last.Via = hop; last = hop; => plan.Via = hop; last = hop;
+RemoteConnector.cs	R3-caller-handle-not-released	killed			if (route is not null) await route.DisposeAsync().ConfigureAwait(false); => (removed)
+RemoteConnector.cs	R4-previous-handle-not-released	killed			if (previous is not null) await previous.DisposeAsync().ConfigureAwait(false); => (removed)
+RemoteConnector.cs	R5-previous-route-ignored	killed			hop, previous, => hop, null,
+RemoteConnector.cs	R6-hop-cache-lost	killed			hop.Reference is { } reference ? credentialCache?.ForJumpHost(reference) : null; => null;
+RemoteConnector.cs	R7-depth-off-by-one	killed			if (++hops > SshConnectionOptions.MaxJumpHosts) => if (++hops > SshConnectionOptions.MaxJumpHosts + 1)
+RemoteConnector.cs	R8-depth-too-strict	killed			if (++hops > SshConnectionOptions.MaxJumpHosts) => if (++hops >= SshConnectionOptions.MaxJumpHosts)
+RemoteConnector.cs	R9-cycle-not-detected	killed			if (!seen.Add(reference)) => if (!seen.Add(reference) && hops > 100)
 RemoteConnector.cs	absolute-folder-not-normalized	killed			return SftpPath.Normalize(folder); => return folder;
 RemoteConnector.cs	accepted-key-not-saved	killed			await _hostKeys.AddAsync(new TrustedHostKey(endpoint, key, _time.GetUtcNow()), cancellationToken).ConfigureAwa => await Task.CompletedTask;
 RemoteConnector.cs	address-not-normalized	killed			return new HostEndpoint(normalized, port); => return new HostEndpoint(host, port);
@@ -676,6 +693,9 @@ RemoteCopy.cs	stage-work-folder-kept-on-failure	killed			catch { work.Dispose();
 RemoteCopy.cs	up-early-refusal-removed	killed			if (collision is RemoteCollision.FailIfExists) _ = await RemoteNaming.ResolveAsync(session, remoteFolder, desi => (removed)
 RemoteCopy.cs	up-replace-not-allowed	killed			new SftpUploadOptions { Overwrite = decision.Exists, PreserveModifiedTime = preserveModifiedTime }, => new SftpUploadOptions { Overwrite = false, PreserveModifiedTime = preserveModifiedTime },
 RemoteCopy.cs	up-staged-copy-kept	killed			using WorkFolder work = workArea.CreateFolder(); string staged = work.FilePath("content"); => WorkFolder work = workArea.CreateFolder(); string staged = work.FilePath("content");
+RemoteCredentialCache.cs	R18-clear-not-cascading	killed			foreach (RemoteCredentialCache jumpHost in _jumpHosts.Values) jumpHost.Clear(); => (removed)
+RemoteCredentialCache.cs	R19-empty-ignores-hops	killed			&& _jumpHosts.Values.All(static cache => cache.IsEmpty); => ;
+RemoteCredentialCache.cs	R20-hop-cache-not-kept	killed			if (!_jumpHosts.TryGetValue(jumpHost, out RemoteCredentialCache? cache)) _jumpHosts[jumpHost] = cache = new RemoteCredentialCache(); => if (!_jumpHosts.TryGetValue(jumpHost, out RemoteCredentialCache? cache)) _jumpHosts[jumpHost] = cache = new RemoteCredentialCache(); else c…
 RemoteCredentialCache.cs	cache-clear-keeps-passphrase	killed			_password = null; _keyPassphrase = null; } } internal void RememberPassword => _password = null; } } internal void RememberPassword
 RemoteCredentialCache.cs	cache-clear-keeps-password	killed			_password = null; _keyPassphrase = null; } } internal void RememberPassword => _keyPassphrase = null; } } internal void RememberPassword
 RemoteCredentialCache.cs	cache-forget-passphrase-ignore-case	killed			if (string.Equals(_keyPassphrase, refused, StringComparison.Ordinal)) => if (string.Equals(_keyPassphrase, refused, StringComparison.OrdinalIgnoreCase))
@@ -1212,6 +1232,7 @@ RemoteStart.cs	rs-token-ignored	killed			session.StatAsync(folder, cancellationT
 RemoteStart.cs	start-folder-fell-back-not-said	killed			return new RemoteStartFolder(initial, FellBack: true); } => return new RemoteStartFolder(initial, FellBack: false); }
 RemoteStart.cs	start-folder-kind-ignored	killed			if (entry.Kind is SftpEntryKind.Directory) => if (true)
 RemoteStart.cs	start-folder-not-looked-at	killed			if (string.IsNullOrWhiteSpace(requested)) => if (string.IsNullOrWhiteSpace(requested) || requested.Length >= 0)
+RemoteTarget.cs	R17-key-without-jump	killed			{endpoint.UserName}{via}"); => {endpoint.UserName}");
 RemoteTarget.cs	endpoint-null-allowed	killed			ArgumentNullException.ThrowIfNull(endpoint); => _ = endpoint;
 RemoteTarget.cs	equality-always-true-for-non-null	killed			other is not null && string.Equals(Key, other.Key, StringComparison.Ordinal) => other is not null
 RemoteTarget.cs	equality-ignores-case	killed			string.Equals(Key, other.Key, StringComparison.Ordinal) => string.Equals(Key, other.Key, StringComparison.OrdinalIgnoreCase)
@@ -1706,6 +1727,16 @@ SshBlobReader.cs	BR08-little-endian	killed			BinaryPrimitives.ReadUInt32BigEndia
 SshBlobReader.cs	BR09-value-from-start	killed			value = _remaining.Slice(sizeof(uint), (int)length); => value = _remaining.Slice(0, (int)length);
 SshBlobReader.cs	BR10-advance-without-header	killed			_remaining = _remaining[(sizeof(uint) + (int)length)..]; => _remaining = _remaining[(int)length..];
 SshBlobReader.cs	BR11-advance-nothing	killed			_remaining = _remaining[(sizeof(uint) + (int)length)..]; => (removed)
+SshConnectionFailedException.cs	C16-failure-server-overwritten	killed			=> Server ??= server; => => Server = server;
+SshConnectionFailedException.cs	C17-failure-server-never-set	killed			=> Server ??= server; => => Server ??= null;
+SshConnectionOptions.cs	C14-limit-six	killed			public const int MaxJumpHosts = 5; => public const int MaxJumpHosts = 6;
+SshConnector.cs	C1-forward-host-ignored	killed			ConnectionInfo info = new(forward?.Host ?? endpoint.Host, forward?.Port ?? endpoint.Port, options.UserName, => ConnectionInfo info = new(endpoint.Host, endpoint.Port, options.UserName,
+SshConnector.cs	C2-connection-forward-not-released	killed			// After the client: closing the forward waits for the connections that still go through it, and the client was one of them. _forward?.Disp… => // mutant
+SshConnector.cs	C3-abandoned-forward-not-released	killed			Release(failed, authentication); abandoned?.Dispose(); => Release(failed, authentication);
+SshConnector.cs	C4-forward-failure-not-classified	killed			_ when verdict is null && jumpHost is not null && IsClosedBeforeAnyAnswer(exception) => => _ when verdict is null && jumpHost is not null && IsClosedBeforeAnyAnswer(exception) && jumpHost.Port < 0 =>
+SshConnector.cs	C5-closed-socket-not-recognised	killed			=> exception is SshConnectionException { DisconnectReason: DisconnectReason.ConnectionLost } or SocketException => => exception is SshConnectionException { DisconnectReason: DisconnectReason.ByApplication } or SocketException
+SshHostKeyProbe.cs	C6-probe-ignores-route	killed			forward = via?.OpenForward(endpoint); => forward = null;
+SshHostKeyProbe.cs	C7-probe-forward-not-released	killed			SshConnector.Release(client, null); forward?.Dispose(); => SshConnector.Release(client, null);
 SshHostKeyProbe.cs	probe-any-cancellation-is-ours	survived	unreachable	Nothing in the probe throws a cancellation that the caller's token did not ask for.	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) => catch (OperationCanceledException)
 SshHostKeyProbe.cs	probe-canceled-token-connects	killed			// A token that is already canceled must not cause any I/O. cancellationToken.ThrowIfCancellationRequested(); => (removed)
 SshHostKeyProbe.cs	probe-cancellation-swallowed	killed			SshConnector.ObserveAbandoned(connect); throw; => SshConnector.ObserveAbandoned(connect); throw new InvalidOperationException();
@@ -1725,6 +1756,12 @@ SshHostKeyProbe.cs	probe-start-not-logged	killed			SshConnectionLog.ProbingHostK
 SshHostKeyProbe.cs	probe-timeout-not-applied	killed			{ Timeout = limit }; => { };
 SshHostKeyProbe.cs	probe-trusts-the-key	killed			e.CanTrust = false; => e.CanTrust = true;
 SshHostKeyProbe.cs	probe-zero-timeout-allowed	killed			ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(limit, TimeSpan.Zero, nameof(timeout)); => ArgumentOutOfRangeException.ThrowIfLessThan(limit, TimeSpan.Zero, nameof(timeout));
+SshJumpRoute.cs	C10-dispose-tears-down-at-once	killed			if (ReleaseLease()) await Task.Run(Teardown).ConfigureAwait(false); => ReleaseLease(); await Task.Run(Teardown).ConfigureAwait(false);
+SshJumpRoute.cs	C11-lost-route-opens-forward	killed			if (!IsConnected) throw new SshConnectionFailedException(SshConnectionFailureReason.ConnectionFailed, $"The connection to the jump host {En… => (removed)
+SshJumpRoute.cs	C12-depth-limit-off-by-one	killed			if (depth > SshConnectionOptions.MaxJumpHosts) => if (depth > SshConnectionOptions.MaxJumpHosts + 1)
+SshJumpRoute.cs	C13-abandoned-forward-keeps-route	killed			if (ReleaseLease()) Teardown(); } private bool TryLease() => ReleaseLease(); } private bool TryLease()
+SshJumpRoute.cs	C8-listener-on-all-interfaces	killed			port = new ForwardedPortLocal(IPAddress.Loopback.ToString(), 0, => port = new ForwardedPortLocal(IPAddress.Any.ToString(), 0,
+SshJumpRoute.cs	C9-handle-counted-twice	killed			private int _leases = 1; => private int _leases = 2;
 SshKeyFiles.cs	KF01-name-252	killed			MaxNameLength = 251; => MaxNameLength = 252;
 SshKeyFiles.cs	KF02-dotdot-allowed	killed			name is "." or ".." => name is "."
 SshKeyFiles.cs	KF03-backslash-allowed	rejected	rejected	CS1503: there is no such overload of the search; the same defect is made as KF03b.	IndexOfAny('/', '\\') => IndexOfAny('/')
@@ -2089,6 +2126,7 @@ SshPublicKeyFile.cs	PF13-missing-file-is-made	killed			FileMode.Open, => FileMod
 SshPublicKeyFile.cs	PF14-read-not-cancellable	killed			throwOnEndOfStream: false, cancellationToken) => throwOnEndOfStream: false, CancellationToken.None)
 SshPublicKeyFile.cs	PF15-utf16-problem-generic	killed			return new SshPublicKeyFileContent(null, Utf16Problem); => return new SshPublicKeyFileContent(null, "This is not a public key.");
 SshPublicKeyFile.cs	PF16-read-not-continued	survived	not-observable	A read of a regular file on this computer returns all that was asked for, or what is left of the file, in one call; only a file system that answers in pieces (a network share, a pipe) would show the difference.	stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken) => stream.ReadAsync(buffer, cancellationToken)
+SshTunnelOptions.cs	C15-route-not-in-tunnel-options	killed			JumpRoute = connection.JumpRoute, => JumpRoute = null,
 SshWireWriter.cs	WW01-strip-nonzero	killed			unsignedBigEndian[start] == 0) => unsignedBigEndian[start] != 0)
 SshWireWriter.cs	WW02-empty-mpint-not-special	killed			if (significant.IsEmpty) return WriteUInt32(0); => (removed)
 SshWireWriter.cs	WW03-padding-inverted	killed			bool needsPadding = (significant[0] & 0x80) != 0; => bool needsPadding = (significant[0] & 0x80) == 0;

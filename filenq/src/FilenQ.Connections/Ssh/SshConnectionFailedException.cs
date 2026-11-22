@@ -27,6 +27,13 @@ public enum SshConnectionFailureReason
 	/// (the default) the usual cause is a server that only offers old algorithms; see <see cref="SshConnectionOptions.LegacyAlgorithms"/>.
 	/// </summary>
 	NoCommonAlgorithm,
+
+	/// <summary>
+	/// A connection through a jump host (<see cref="SshConnectionOptions.JumpRoute"/>) was closed before the server answered at all: the jump host did not connect on to the server.
+	/// It may not allow forwarding to it, the server may not be reachable from the jump host, or the server may have dropped the connection at once; SSH does not tell these
+	/// apart. <see cref="SshConnectionFailedException.Server"/> is the server that was to be reached.
+	/// </summary>
+	ForwardFailed,
 }
 
 /// <summary>
@@ -35,13 +42,24 @@ public enum SshConnectionFailureReason
 /// </summary>
 public class SshConnectionFailedException : Exception
 {
-	public SshConnectionFailedException(SshConnectionFailureReason reason, string message, Exception? innerException = null)
+	public SshConnectionFailedException(SshConnectionFailureReason reason, string message, Exception? innerException = null, HostEndpoint? server = null)
 		: base(message, innerException)
 	{
 		Reason = reason;
+		Server = server;
 	}
 
 	public SshConnectionFailureReason Reason { get; }
+
+	/// <summary>
+	/// The server that the failure is about: the one that a connection was made to, or a jump host that it was to go through (<see cref="SshConnectionOptions.JumpRoute"/>).
+	/// Null when a failure was raised before it was known which; every connection made by this library says it.
+	/// </summary>
+	public HostEndpoint? Server { get; private set; }
+
+	/// <summary>Records the server of a failure that did not name one.</summary>
+	internal void Locate(HostEndpoint server)
+		=> Server ??= server;
 }
 
 /// <summary>
@@ -52,7 +70,7 @@ public class SshConnectionFailedException : Exception
 public sealed class SshHostKeyVerificationException : SshConnectionFailedException
 {
 	public SshHostKeyVerificationException(HostEndpoint endpoint, HostKeyVerdict verdict, Exception? innerException = null)
-		: base(SshConnectionFailureReason.HostKeyRejected, BuildMessage(endpoint, verdict), innerException)
+		: base(SshConnectionFailureReason.HostKeyRejected, BuildMessage(endpoint, verdict), innerException, endpoint)
 	{
 		Endpoint = endpoint;
 		Verdict = verdict;

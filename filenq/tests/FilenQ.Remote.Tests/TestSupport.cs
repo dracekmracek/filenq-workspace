@@ -209,8 +209,17 @@ internal sealed class Harness
 	{
 		HostKeys = hostKeys ?? new InMemoryHostKeyStore();
 		Secrets = secrets ?? new CountingSecretStore();
-		Connector = new RemoteConnector(HostKeys, Secrets, Interaction, Logger, new FixedTimeProvider(Now));
+		Connector = new RemoteConnector(
+			HostKeys,
+			Secrets,
+			Interaction,
+			Logger,
+			new FixedTimeProvider(Now),
+			_ => ValueTask.FromResult<IReadOnlyList<HostProfile>>([.. Saved]));
 	}
+
+	/// <summary>The saved hosts that the connector finds jump hosts in: a test adds the profiles that its logins refer to.</summary>
+	public List<HostProfile> Saved { get; } = [];
 
 	public IHostKeyStore HostKeys { get; }
 

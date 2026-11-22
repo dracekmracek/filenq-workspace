@@ -43,9 +43,10 @@ public sealed class RemoteTarget : IEquatable<RemoteTarget>
 		if (!profile.Endpoints.Any(candidate => candidate.Id == endpoint.Id))
 			throw new ArgumentException("The endpoint does not belong to the profile.", nameof(endpoint));
 
-		// The address and the user belong to the key: a profile that was edited to point somewhere else is another login.
+		// The address, the user and the jump host belong to the key: a profile that was edited to point somewhere else, or to go through another server, is another login.
 		string host = (endpoint.Host ?? profile.Address).Trim().ToLowerInvariant();
-		string key = string.Create(CultureInfo.InvariantCulture, $"profile:{profile.Id:N}:{endpoint.Id:N}:{host}:{endpoint.Port}:{endpoint.UserName}");
+		string via = endpoint.JumpHost is { IsEmpty: false } jump ? string.Create(CultureInfo.InvariantCulture, $":via:{jump.ProfileId:N}:{jump.EndpointId:N}") : string.Empty;
+		string key = string.Create(CultureInfo.InvariantCulture, $"profile:{profile.Id:N}:{endpoint.Id:N}:{host}:{endpoint.Port}:{endpoint.UserName}{via}");
 		string name = string.IsNullOrWhiteSpace(endpoint.Name) ? profile.Name : $"{profile.Name} ({endpoint.Name})";
 
 		return new RemoteTarget(key, name, profile, endpoint, url: null);

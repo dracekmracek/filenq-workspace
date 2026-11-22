@@ -48,13 +48,24 @@ public sealed class RemoteConnector
 	private readonly IRemoteInteraction _interaction;
 	private readonly ILogger _logger;
 	private readonly TimeProvider _time;
+	private readonly Func<CancellationToken, ValueTask<IReadOnlyList<HostProfile>>>? _profiles;
 
 	/// <param name="hostKeys">The keys the person trusts. A key becomes trusted only through <see cref="IRemoteInteraction.ConfirmHostKeyAsync"/>.</param>
 	/// <param name="secrets">Where the secrets that profiles refer to are kept.</param>
 	/// <param name="interaction">Asks the person.</param>
 	/// <param name="logger">Receives endpoints, user names, key fingerprints and failure reasons; never a password, a passphrase, a key or the path of a key file.</param>
 	/// <param name="timeProvider">The time a key is recorded as trusted; the system time unless a test says otherwise.</param>
-	public RemoteConnector(IHostKeyStore hostKeys, ISecretStore secrets, IRemoteInteraction interaction, ILogger? logger = null, TimeProvider? timeProvider = null)
+	/// <param name="profiles">
+	/// The saved hosts as they are now, asked for when a login goes through a jump host: a jump host is another saved login, in this host or in another one, and is found by
+	/// the reference that the login keeps. Without it a login that goes through a jump host cannot be connected (<see cref="RemoteFailureReason.InvalidProfile"/>).
+	/// </param>
+	public RemoteConnector(
+		IHostKeyStore hostKeys,
+		ISecretStore secrets,
+		IRemoteInteraction interaction,
+		ILogger? logger = null,
+		TimeProvider? timeProvider = null,
+		Func<CancellationToken, ValueTask<IReadOnlyList<HostProfile>>>? profiles = null)
 	{
 		ArgumentNullException.ThrowIfNull(hostKeys);
 		ArgumentNullException.ThrowIfNull(secrets);
@@ -65,6 +76,7 @@ public sealed class RemoteConnector
 		_interaction = interaction;
 		_logger = logger ?? NullLogger.Instance;
 		_time = timeProvider ?? TimeProvider.System;
+		_profiles = profiles;
 	}
 
 	/// <summary>Opens an SFTP session to an SSH endpoint of a profile.</summary>
@@ -76,7 +88,7 @@ public sealed class RemoteConnector
 		ArgumentNullException.ThrowIfNull(endpoint);
 		cancellationToken.ThrowIfCancellationRequested();
 
-		Plan plan = CreatePlan(profile, endpoint, withStartFolder: true);
+		Plan plan = await CreatePlanAsync(profile, endpoint, withStartFolder: true, cancellationToken).ConfigureAwait(false);
 
 		return await ConnectSftpAsync(plan, options, null, cancellationToken).ConfigureAwait(false);
 	}
@@ -100,7 +112,7 @@ public sealed class RemoteConnector
 		ArgumentNullException.ThrowIfNull(endpoint);
 		cancellationToken.ThrowIfCancellationRequested();
 
-		Plan plan = CreatePlan(profile, endpoint, withStartFolder: false);
+		Plan plan = await CreatePlanAsync(profile, endpoint, withStartFolder: false, cancellationToken).ConfigureAwait(false);
 
 		return await ConnectAsync(
 			plan,
@@ -135,7 +147,7 @@ public sealed class RemoteConnector
 		ArgumentOutOfRangeException.ThrowIfGreaterThan(remotePort, 65535);
 		cancellationToken.ThrowIfCancellationRequested();
 
-		Plan plan = CreatePlan(profile, endpoint, withStartFolder: false);
+		Plan plan = await CreatePlanAsync(profile, endpoint, withStartFolder: false, cancellationToken).ConfigureAwait(false);
 
 		return await ConnectAsync(
 			plan,
@@ -175,7 +187,7 @@ public sealed class RemoteConnector
 
 		Plan plan = target.Url is { } url
 			? CreatePlan(url, withStartFolder: false)
-			: CreatePlan(target.Profile!, target.ProfileEndpoint!, withStartFolder: false);
+			: await CreatePlanAsync(target.Profile!, target.ProfileEndpoint!, withStartFolder: false, cancellationToken).ConfigureAwait(false);
 
 		RemoteSftpConnection connection = await ConnectSftpAsync(plan, options, credentials, cancellationToken).ConfigureAwait(false);
 
@@ -204,8 +216,54 @@ public sealed class RemoteConnector
 			Legacy = MapLegacyAlgorithms(endpoint.LegacyAlgorithms, address),
 			HostKeyPin = string.IsNullOrWhiteSpace(endpoint.HostKeyPin) ? null : endpoint.HostKeyPin,
 			StartFolder = withStartFolder && !string.IsNullOrWhiteSpace(endpoint.DefaultRemoteFolder) ? endpoint.DefaultRemoteFolder : null,
-			JumpHost = endpoint.JumpHost is { IsEmpty: false },
+			JumpReference = endpoint.JumpHost is { IsEmpty: false } jump ? jump : null,
 		};
+	}
+
+	/// <summary>
+	/// The plan of an endpoint of a profile with the plans of its jump hosts: the one it goes through, and the one that goes through, as far as the chain
+	/// goes. A jump host is found by its reference among the saved hosts as they are now.
+	/// </summary>
+	private async Task<Plan> CreatePlanAsync(HostProfile profile, SshEndpoint endpoint, bool withStartFolder, CancellationToken cancellationToken)
+	{
+		Plan plan = CreatePlan(profile, endpoint, withStartFolder);
+
+		if (plan.JumpReference is { } first)
+		{
+			IReadOnlyList<HostProfile> saved = _profiles is null
+				? throw Failure(RemoteFailureReason.InvalidProfile, "The login goes through a jump host, and this connection cannot look up saved hosts.", plan.Address)
+				: await _profiles(cancellationToken).ConfigureAwait(false);
+
+			HashSet<EndpointRef> seen = [new EndpointRef(profile.Id, endpoint.Id)];
+			Plan last = plan;
+			EndpointRef? next = first;
+			int hops = 0;
+
+			// The chain is checked when a host is saved; a file that was edited by hand, or a host that was removed since, is caught here.
+			while (next is { } reference)
+			{
+				if (++hops > SshConnectionOptions.MaxJumpHosts)
+					throw Failure(RemoteFailureReason.InvalidProfile, $"The login goes through more than {SshConnectionOptions.MaxJumpHosts} jump hosts.", plan.Address);
+
+				if (!seen.Add(reference))
+					throw Failure(RemoteFailureReason.InvalidProfile, "The jump hosts of the login form a cycle.", plan.Address);
+
+				HostProfile? jumpProfile = saved.FirstOrDefault(candidate => candidate.Id == reference.ProfileId);
+				SshEndpoint? jumpEndpoint = jumpProfile is null ? null : SshLogins.Of(jumpProfile).FirstOrDefault(candidate => candidate.Id == reference.EndpointId);
+
+				if (jumpProfile is null || jumpEndpoint is null)
+					throw Failure(RemoteFailureReason.InvalidProfile, "A jump host of the login is not among the saved hosts.", plan.Address);
+
+				Plan hop = CreatePlan(jumpProfile, jumpEndpoint, withStartFolder: false);
+				hop.Reference = reference;
+
+				last.Via = hop;
+				last = hop;
+				next = hop.JumpReference;
+			}
+		}
+
+		return plan;
 	}
 
 	internal static Plan CreatePlan(SftpUrl url, bool withStartFolder)
@@ -309,12 +367,16 @@ public sealed class RemoteConnector
 
 	internal static RemoteConnectionException Map(SshConnectionFailedException ex, HostEndpoint endpoint)
 	{
+		// The failure is about the server that the layer below says, which can be a jump host and not the one that was asked for.
+		endpoint = ex.Server ?? endpoint;
+
 		(RemoteFailureReason reason, string message) = ex.Reason switch
 		{
 			SshConnectionFailureReason.AuthenticationFailed => (RemoteFailureReason.AuthenticationFailed, $"The server {endpoint} refused the credentials."),
 			SshConnectionFailureReason.KeyLoadFailed => (RemoteFailureReason.KeyLoadFailed, "The private key could not be used."),
 			SshConnectionFailureReason.ConnectTimeout => (RemoteFailureReason.ConnectTimeout, $"Connecting to {endpoint} timed out."),
 			SshConnectionFailureReason.NoCommonAlgorithm => (RemoteFailureReason.NoCommonAlgorithm, $"{endpoint} and this client share no algorithm."),
+			SshConnectionFailureReason.ForwardFailed => (RemoteFailureReason.JumpHostFailed, ex.Message),
 			_ => (RemoteFailureReason.ConnectionFailed, $"Could not connect to {endpoint}."),
 		};
 
@@ -364,21 +426,83 @@ public sealed class RemoteConnector
 		CancellationToken cancellationToken)
 		where TSession : class, IAsyncDisposable
 	{
-		HostEndpoint endpoint = plan.Address;
+		// What cannot be done at all is refused before anybody is asked or anything is sent, for every login of the chain.
+		for (Plan? step = plan; step is not null; step = step.Via)
+			RefuseWhatIsNotSupported(step);
 
+		SshJumpRoute? route = await OpenJumpRouteAsync(plan.Via, credentialCache, cancellationToken).ConfigureAwait(false);
+
+		try
+		{
+			return await ConnectThroughAsync(plan, route, credentialCache, logConnecting, open, afterOpened, complete, cancellationToken).ConfigureAwait(false);
+		}
+		finally
+		{
+			// What was opened over the route holds on to it; what was not, ends here with the last handle.
+			if (route is not null)
+				await route.DisposeAsync().ConfigureAwait(false);
+		}
+	}
+
+	private static void RefuseWhatIsNotSupported(Plan plan)
+	{
 		if (plan.Authentication is SshAuthMethod.Agent)
-			throw Failure(RemoteFailureReason.NotSupported, "Logging in with an SSH agent is not supported by this version.", endpoint);
+			throw Failure(RemoteFailureReason.NotSupported, "Logging in with an SSH agent is not supported by this version.", plan.Address);
 
 		if (plan.Authentication is SshAuthMethod.KeyboardInteractive)
-			throw Failure(RemoteFailureReason.NotSupported, "Keyboard-interactive login is not supported by this version.", endpoint);
+			throw Failure(RemoteFailureReason.NotSupported, "Keyboard-interactive login is not supported by this version.", plan.Address);
+	}
 
-		if (plan.JumpHost)
-			throw Failure(RemoteFailureReason.NotSupported, "Connecting through a jump host is not supported by this version.", endpoint);
+	/// <summary>
+	/// Opens the jump hosts of a login one after the other, the outermost first, each with the questions of a login of its own (its key, its user name, its
+	/// password), and each through the one before it. What was typed for a jump host is kept for the logins that go through it in the cache of the login.
+	/// </summary>
+	/// <returns>The route to the last jump host, which the caller disposes; <see langword="null"/> when the login goes straight to its server.</returns>
+	private async Task<SshJumpRoute?> OpenJumpRouteAsync(Plan? hop, RemoteCredentialCache? credentialCache, CancellationToken cancellationToken)
+	{
+		if (hop is null)
+			return null;
+
+		RemoteCredentialCache? hopCache = hop.Reference is { } reference ? credentialCache?.ForJumpHost(reference) : null;
+		SshJumpRoute? previous = await OpenJumpRouteAsync(hop.Via, hopCache, cancellationToken).ConfigureAwait(false);
+
+		try
+		{
+			return await ConnectThroughAsync<SshJumpRoute, SshJumpRoute>(
+				hop,
+				previous,
+				hopCache,
+				RemoteLog.ConnectingJumpHost,
+				static (options, token) => SshJumpRoute.OpenAsync(options, token),
+				null,
+				static (route, _) => Task.FromResult(route),
+				cancellationToken).ConfigureAwait(false);
+		}
+		finally
+		{
+			// The route that was opened holds on to this one.
+			if (previous is not null)
+				await previous.DisposeAsync().ConfigureAwait(false);
+		}
+	}
+
+	private async Task<TResult> ConnectThroughAsync<TSession, TResult>(
+		Plan plan,
+		SshJumpRoute? route,
+		RemoteCredentialCache? credentialCache,
+		Action<ILogger, HostEndpoint> logConnecting,
+		Func<SshConnectionOptions, CancellationToken, Task<TSession>> open,
+		Func<TSession, Task>? afterOpened,
+		Func<TSession, CancellationToken, Task<TResult>> complete,
+		CancellationToken cancellationToken)
+		where TSession : class, IAsyncDisposable
+	{
+		HostEndpoint endpoint = plan.Address;
 
 		logConnecting(_logger, endpoint);
 
 		// The server's identity first: nobody is asked for a user name or a password for a server they have not recognised.
-		await EnsureHostKeyIsDecidedAsync(plan, cancellationToken).ConfigureAwait(false);
+		await EnsureHostKeyIsDecidedAsync(plan, route, cancellationToken).ConfigureAwait(false);
 
 		string userName = plan.UserName ?? await AskUserNameAsync(plan, cancellationToken).ConfigureAwait(false);
 		Credentials credentials = new(this, plan, userName, credentialCache);
@@ -391,7 +515,7 @@ public sealed class RemoteConnector
 
 			try
 			{
-				session = await open(credentials.CreateOptions(), cancellationToken).ConfigureAwait(false);
+				session = await open(credentials.CreateOptions(route), cancellationToken).ConfigureAwait(false);
 
 				if (afterOpened is not null)
 					await afterOpened(session).ConfigureAwait(false);
@@ -422,7 +546,7 @@ public sealed class RemoteConnector
 			catch (SshConnectionFailedException ex)
 			{
 				RemoteConnectionException mapped = Map(ex, endpoint);
-				RemoteLog.Failed(_logger, endpoint, mapped.Reason);
+				RemoteLog.Failed(_logger, mapped.Endpoint ?? endpoint, mapped.Reason);
 
 				throw mapped;
 			}
@@ -484,7 +608,7 @@ public sealed class RemoteConnector
 	/// Settles the server's identity before anything else is asked: a pinned fingerprint decides on its own; a server with trusted keys is checked by the
 	/// connection itself; a server that is not known is asked for its key (nothing else is sent) and the person is asked whether to trust it.
 	/// </summary>
-	private async Task EnsureHostKeyIsDecidedAsync(Plan plan, CancellationToken cancellationToken)
+	private async Task EnsureHostKeyIsDecidedAsync(Plan plan, SshJumpRoute? route, CancellationToken cancellationToken)
 	{
 		HostEndpoint endpoint = plan.Address;
 
@@ -496,14 +620,14 @@ public sealed class RemoteConnector
 			if ((await _hostKeys.GetKeysAsync(endpoint, cancellationToken).ConfigureAwait(false)).Count > 0)
 				return;
 
-			HostPublicKey key = await SshHostKeyProbe.FetchAsync(endpoint, plan.Legacy, logger: _logger, cancellationToken: cancellationToken).ConfigureAwait(false);
+			HostPublicKey key = await SshHostKeyProbe.FetchAsync(endpoint, route, plan.Legacy, logger: _logger, cancellationToken: cancellationToken).ConfigureAwait(false);
 
 			await AskAboutHostKeyAsync(plan, key, cancellationToken).ConfigureAwait(false);
 		}
 		catch (SshConnectionFailedException ex)
 		{
 			RemoteConnectionException mapped = Map(ex, endpoint);
-			RemoteLog.Failed(_logger, endpoint, mapped.Reason);
+			RemoteLog.Failed(_logger, mapped.Endpoint ?? endpoint, mapped.Reason);
 
 			throw mapped;
 		}
@@ -618,7 +742,14 @@ public sealed class RemoteConnector
 
 		public string? StartFolder { get; init; }
 
-		public bool JumpHost { get; init; }
+		/// <summary>The jump host that the endpoint of this plan goes through, as the endpoint names it.</summary>
+		public EndpointRef? JumpReference { get; init; }
+
+		/// <summary>The saved login that this plan was made from, for the plan of a jump host; <see langword="null"/> for the login that was asked for.</summary>
+		public EndpointRef? Reference { get; set; }
+
+		/// <summary>The plan of the jump host that this login goes through; <see langword="null"/> when it goes straight to its server.</summary>
+		public Plan? Via { get; set; }
 	}
 
 	/// <summary>The answers one connection has collected so far, and the state of the questions: what was tried, and what the person canceled.</summary>
@@ -638,7 +769,7 @@ public sealed class RemoteConnector
 		public bool CanAskForPasswordAgain
 			=> plan.Authentication is SshAuthMethod.Password && PasswordsTried < MaxPasswordAttempts;
 
-		public SshConnectionOptions CreateOptions()
+		public SshConnectionOptions CreateOptions(SshJumpRoute? route)
 		{
 			SshAuthentication authentication = plan.Authentication is SshAuthMethod.PrivateKey
 				? new PrivateKeyAuthentication(
@@ -655,6 +786,7 @@ public sealed class RemoteConnector
 				Authentication = authentication,
 				HostKeys = owner._hostKeys,
 				PinnedHostKeyFingerprints = plan.HostKeyPin is { } pin ? [pin] : null,
+				JumpRoute = route,
 				LegacyAlgorithms = plan.Legacy,
 				Logger = owner._logger,
 			};

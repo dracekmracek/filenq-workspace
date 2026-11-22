@@ -18,9 +18,6 @@ public enum SshLoginLimit
 
 	/// <summary>The login signs in with keyboard-interactive authentication, which this version cannot do.</summary>
 	KeyboardInteractive = 2,
-
-	/// <summary>The login reaches the server through a jump host, which this version cannot do.</summary>
-	JumpHost = 3,
 }
 
 /// <summary>How the SSH logins of a host are listed and told apart.</summary>
@@ -59,7 +56,8 @@ public static class SshLogins
 
 	/// <summary>
 	/// Why a login cannot be opened as a file location, in the order the connection checks it (<c>RemoteConnector</c>). A host that was edited by
-	/// hand can have a login that signs in with a method this version has no code for; it is listed, kept, and not opened.
+	/// hand can have a login that signs in with a method this version has no code for; it is listed, kept, and not opened. This looks at the login
+	/// alone: whether the logins of its jump hosts can be opened is found out when it is connected, and told then.
 	/// </summary>
 	public static SshLoginLimit LimitOf(SshEndpoint login)
 	{
@@ -68,9 +66,6 @@ public static class SshLogins
 		if (login.Authentication == SshAuthMethod.Agent)
 			return SshLoginLimit.Agent;
 
-		if (login.Authentication == SshAuthMethod.KeyboardInteractive)
-			return SshLoginLimit.KeyboardInteractive;
-
-		return login.JumpHost is { IsEmpty: false } ? SshLoginLimit.JumpHost : SshLoginLimit.None;
+		return login.Authentication == SshAuthMethod.KeyboardInteractive ? SshLoginLimit.KeyboardInteractive : SshLoginLimit.None;
 	}
 }

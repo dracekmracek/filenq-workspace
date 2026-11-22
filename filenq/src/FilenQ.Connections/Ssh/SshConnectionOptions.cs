@@ -11,6 +11,9 @@ namespace FilenQ.Connections.Ssh;
 /// </summary>
 public class SshConnectionOptions
 {
+	/// <summary>The most jump hosts a connection goes through.</summary>
+	public const int MaxJumpHosts = 5;
+
 	/// <summary>SSH server host name or IP literal.</summary>
 	public required string Host { get; init; }
 
@@ -34,6 +37,15 @@ public class SshConnectionOptions
 	/// A server that needs one fails with <see cref="SshConnectionFailureReason.NoCommonAlgorithm"/>; enabling the flag is the user's decision.
 	/// </summary>
 	public SshLegacyAlgorithms LegacyAlgorithms { get; init; }
+
+	/// <summary>
+	/// The open connection to a jump host to go through to reach this server (<c>ssh -J</c>), or <see langword="null"/> to connect directly. The connection
+	/// to this server is a forward through the jump host, so the jump host must allow forwarding to it; this server is verified, authenticated and
+	/// told apart exactly as when it is reached directly (its host key is the key of <see cref="Host"/> and <see cref="Port"/>, not of the jump host), and
+	/// every setting of these options is about this server only. The route is borrowed: it stays the caller's and must be kept open until the connection has been
+	/// made; the connection holds on to it for as long as it lives, so the caller may dispose its own handle then.
+	/// </summary>
+	public SshJumpRoute? JumpRoute { get; init; }
 
 	public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(15);
 

@@ -121,6 +121,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteFailureReason.NoCommonAlgorithm => "No common encryption method",
 			RemoteFailureReason.TerminalRefused => "The server did not open a terminal",
 			RemoteFailureReason.TunnelFailed => "The connection through the server could not be set up",
+			RemoteFailureReason.JumpHostFailed => "The server cannot be reached through the jump host",
 			_ => "The server cannot be reached",
 		};
 
@@ -130,6 +131,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteFailureReason.HostKeyChanged => failure.Message + " This can be a server that was rebuilt, or somebody between you and the server. Ask the administrator for the new fingerprint before you trust it.",
 			RemoteFailureReason.NoCommonAlgorithm => failure.Message + " The server may need an old algorithm that is switched off because it is weak.",
 			RemoteFailureReason.TerminalRefused => failure.Message + " The login worked, so the server may allow files but no terminal for this user, or have no shell for it.",
+			RemoteFailureReason.JumpHostFailed => failure.Message + " The login to the jump host worked.",
 			_ => failure.Message,
 		};
 

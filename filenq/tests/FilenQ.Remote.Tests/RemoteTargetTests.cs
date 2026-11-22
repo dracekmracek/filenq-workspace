@@ -84,6 +84,26 @@ public sealed class RemoteTargetTests
 	}
 
 	[TestMethod]
+	public void An_endpoint_that_was_edited_to_go_through_another_server_is_another_login()
+	{
+		SshEndpoint direct = Endpoint();
+		EndpointRef firstJump = new(Guid.NewGuid(), Guid.NewGuid());
+		EndpointRef otherJump = new(Guid.NewGuid(), Guid.NewGuid());
+		HostProfile profile = Profile(endpoints: direct);
+
+		RemoteTarget straight = RemoteTarget.ForProfile(profile, direct);
+		RemoteTarget viaFirst = RemoteTarget.ForProfile(profile with { Endpoints = [direct with { JumpHost = firstJump }] }, direct with { JumpHost = firstJump });
+		RemoteTarget viaOther = RemoteTarget.ForProfile(profile with { Endpoints = [direct with { JumpHost = otherJump }] }, direct with { JumpHost = otherJump });
+		RemoteTarget viaFirstAgain = RemoteTarget.ForProfile(profile with { Endpoints = [direct with { JumpHost = firstJump }] }, direct with { JumpHost = firstJump });
+		RemoteTarget viaNothing = RemoteTarget.ForProfile(profile with { Endpoints = [direct with { JumpHost = default(EndpointRef) }] }, direct with { JumpHost = default(EndpointRef) });
+
+		Assert.AreNotEqual(straight, viaFirst, "a connection through a jump host is not the connection that goes straight");
+		Assert.AreNotEqual(viaFirst, viaOther, "nor is it one through another jump host");
+		Assert.AreEqual(viaFirst, viaFirstAgain);
+		Assert.AreEqual(straight, viaNothing, "an empty reference is no jump host");
+	}
+
+	[TestMethod]
 	public void The_name_of_the_host_is_compared_without_regard_to_case_and_spaces()
 	{
 		SshEndpoint endpoint = Endpoint(host: "Server.Example");

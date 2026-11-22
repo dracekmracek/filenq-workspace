@@ -1018,9 +1018,10 @@ public sealed class SshLoginEditorTests
 	[DataRow(SshAuthMethod.PrivateKey, false, SshLoginLimit.None)]
 	[DataRow(SshAuthMethod.Agent, false, SshLoginLimit.Agent)]
 	[DataRow(SshAuthMethod.KeyboardInteractive, false, SshLoginLimit.KeyboardInteractive)]
-	[DataRow(SshAuthMethod.Password, true, SshLoginLimit.JumpHost)]
-	[DataRow(SshAuthMethod.PrivateKey, true, SshLoginLimit.JumpHost)]
+	[DataRow(SshAuthMethod.Password, true, SshLoginLimit.None)]
+	[DataRow(SshAuthMethod.PrivateKey, true, SshLoginLimit.None)]
 	[DataRow(SshAuthMethod.Agent, true, SshLoginLimit.Agent)]
+	[DataRow(SshAuthMethod.KeyboardInteractive, true, SshLoginLimit.KeyboardInteractive)]
 	public void What_keeps_a_login_from_being_opened_is_told_in_the_order_the_connection_checks_it(SshAuthMethod method, bool jumpHost, SshLoginLimit expected)
 	{
 		SshEndpoint login = new()

@@ -27,8 +27,25 @@ public static class SshHostKeyProbe
 	/// <param name="logger">Receives the endpoint, the key type and the fingerprint.</param>
 	/// <exception cref="SshConnectionFailedException">The server could not be reached, did not answer in time, shares no algorithm with this client, or presented no usable key.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled. Everything is released.</exception>
+	public static Task<HostPublicKey> FetchAsync(
+		HostEndpoint endpoint,
+		SshLegacyAlgorithms legacyAlgorithms = SshLegacyAlgorithms.None,
+		TimeSpan? timeout = null,
+		ILogger? logger = null,
+		CancellationToken cancellationToken = default)
+		=> FetchAsync(endpoint, null, legacyAlgorithms, timeout, logger, cancellationToken);
+
+	/// <summary>Reads the host key of the server at <paramref name="endpoint"/> as <see cref="FetchAsync(HostEndpoint, SshLegacyAlgorithms, TimeSpan?, ILogger?, CancellationToken)"/> does, over a connection through a jump host.</summary>
+	/// <param name="endpoint">The server, as the jump host reaches it.</param>
+	/// <param name="via">The jump host to go through; the server is reached directly when <see langword="null"/>.</param>
+	/// <param name="legacyAlgorithms">Old algorithms the server may need in order to get as far as presenting its key; the same opt-in as for a connection.</param>
+	/// <param name="timeout">How long the server has to answer; <see cref="DefaultTimeout"/> when <see langword="null"/>.</param>
+	/// <param name="logger">Receives the endpoint, the key type and the fingerprint.</param>
+	/// <exception cref="SshConnectionFailedException">The server could not be reached (or the jump host could not reach it), did not answer in time, shares no algorithm with this client, or presented no usable key.</exception>
+	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled. Everything is released.</exception>
 	public static async Task<HostPublicKey> FetchAsync(
 		HostEndpoint endpoint,
+		SshJumpRoute? via,
 		SshLegacyAlgorithms legacyAlgorithms = SshLegacyAlgorithms.None,
 		TimeSpan? timeout = null,
 		ILogger? logger = null,
@@ -47,14 +64,19 @@ public static class SshHostKeyProbe
 
 		// The method is never used: the connection ends at the host key, before authentication starts.
 		PasswordAuthenticationMethod method = new(ProbeUserName, string.Empty);
-		ConnectionInfo info = new(endpoint.Host, endpoint.Port, ProbeUserName, method) { Timeout = limit };
-		SshAlgorithmPolicy.Apply(info, legacyAlgorithms);
-
-		HostPublicKey? presented = null;
-		SshClient client = new(info);
+		SshRouteForward? forward = null;
+		SshClient? client = null;
 
 		try
 		{
+			forward = via?.OpenForward(endpoint);
+
+			ConnectionInfo info = new(forward?.Host ?? endpoint.Host, forward?.Port ?? endpoint.Port, ProbeUserName, method) { Timeout = limit };
+			SshAlgorithmPolicy.Apply(info, legacyAlgorithms);
+
+			HostPublicKey? presented = null;
+			client = new SshClient(info);
+
 			client.HostKeyReceived += (_, e) =>
 			{
 				// Never trusted: the connection must end here, whatever the key is.
@@ -84,7 +106,7 @@ public static class SshHostKeyProbe
 			}
 			catch (Exception ex) when (presented is null)
 			{
-				throw SshConnector.ClassifyConnectFailure(ex, endpoint, ProbeUserName, verdict: null, log);
+				throw SshConnector.ClassifyConnectFailure(ex, endpoint, ProbeUserName, verdict: null, log, via?.Endpoint);
 			}
 			catch (Exception) when (presented is not null)
 			{
@@ -92,7 +114,7 @@ public static class SshHostKeyProbe
 			}
 
 			if (presented is not { } key)
-				throw new SshConnectionFailedException(SshConnectionFailureReason.ConnectionFailed, $"SSH server {endpoint} presented no usable host key.");
+				throw new SshConnectionFailedException(SshConnectionFailureReason.ConnectionFailed, $"SSH server {endpoint} presented no usable host key.", server: endpoint);
 
 			SshConnectionLog.HostKeyRead(log, endpoint, key.KeyType, key.FingerprintSha256);
 
@@ -101,7 +123,13 @@ public static class SshHostKeyProbe
 		finally
 		{
 			// SSH.NET teardown blocks on socket shutdown; keep it off the caller's context.
-			await Task.Run(() => SshConnector.Release(client, null), CancellationToken.None).ConfigureAwait(false);
+			await Task.Run(
+				() =>
+				{
+					SshConnector.Release(client, null);
+					forward?.Dispose();
+				},
+				CancellationToken.None).ConfigureAwait(false);
 			method.Dispose();
 		}
 	}

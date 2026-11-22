@@ -151,7 +151,13 @@ namespace Files.App.Workspace.Remote
 			var directory = SystemIO.Path.Combine(ApplicationData.Current.LocalFolder.Path, FolderName);
 
 			var hostKeys = new FileHostKeyStore(SystemIO.Path.Combine(directory, HostKeyFileName), App.Logger);
-			var connector = new RemoteConnector(hostKeys, HostProfileStore.Secrets, RemoteInteraction.Instance, App.Logger);
+			// A login that goes through a jump host finds it among the saved hosts as they are when the login is connected.
+			var connector = new RemoteConnector(
+				hostKeys,
+				HostProfileStore.Secrets,
+				RemoteInteraction.Instance,
+				App.Logger,
+				profiles: async cancellationToken => (await HostProfileStore.Instance.LoadAsync(cancellationToken)).Profiles);
 			var sessions = new RemoteSessions(connector, logger: App.Logger);
 			var workArea = new WorkArea(SystemIO.Path.Combine(directory, WorkFolderName));
 

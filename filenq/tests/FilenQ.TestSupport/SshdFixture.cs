@@ -12,6 +12,12 @@ public sealed class SshdFixtureOptions
 	/// <summary>Loopback ports the server permits forwarding to (<c>PermitOpen 127.0.0.1:port</c>). Everything else is refused.</summary>
 	public IReadOnlyList<int> PermitOpenPorts { get; init; } = [];
 
+	/// <summary>
+	/// Also permits forwarding to the server's own port, whatever port it gets (it is chosen when the server starts): a chain of any length of jump hosts can then be
+	/// built from one server, each hop reaching the server again through the one before.
+	/// </summary>
+	public bool PermitOpenItself { get; init; }
+
 	/// <summary>Type of the server's only host key. Servers in FIPS mode and older servers often have no ed25519 host key at all.</summary>
 	public SshKeyType HostKeyType { get; init; } = SshKeyType.Ed25519;
 
@@ -416,9 +422,10 @@ public sealed class SshdFixture : IAsyncDisposable
 		config.AppendLine("LoginGraceTime 15");
 		config.AppendLine("LogLevel VERBOSE");
 
-		string permitOpen = options.PermitOpenPorts.Count is 0
+		int[] permitted = [.. options.PermitOpenPorts, .. options.PermitOpenItself ? [port] : Array.Empty<int>()];
+		string permitOpen = permitted.Length is 0
 			? "none"
-			: string.Join(' ', options.PermitOpenPorts.Select(static p => CultureInfoInvariant($"127.0.0.1:{p}")));
+			: string.Join(' ', permitted.Select(static p => CultureInfoInvariant($"127.0.0.1:{p}")));
 		config.AppendLine($"PermitOpen {permitOpen}");
 
 		if (options.EnableSftp)

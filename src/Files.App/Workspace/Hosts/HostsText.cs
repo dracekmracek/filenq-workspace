@@ -227,7 +227,7 @@ namespace Files.App.Workspace.Hosts
 
 		public static string NoUsableLoginTitle => "This host has no login that can be opened";
 
-		public static string NoUsableLoginMessage => "Its logins need a way to sign in that this version cannot use yet: an SSH agent, keyboard-interactive sign-in or a jump host. Edit one of them to use a password or a key file.";
+		public static string NoUsableLoginMessage => "Its logins need a way to sign in that this version cannot use yet: an SSH agent or keyboard-interactive sign-in. Edit one of them to use a password or a key file.";
 
 		/// <summary>A format: {0} is the host that is being connected to.</summary>
 		public static string Opening => "Opening the files of {0}...";
@@ -241,8 +241,6 @@ namespace Files.App.Workspace.Hosts
 		public static string LimitAgent => "needs an SSH agent, which this version cannot use";
 
 		public static string LimitKeyboardInteractive => "needs keyboard-interactive sign-in, which this version cannot use";
-
-		public static string LimitJumpHost => "connects through a jump host, which this version cannot use";
 
 		public static string OpenSql => "SQL";
 

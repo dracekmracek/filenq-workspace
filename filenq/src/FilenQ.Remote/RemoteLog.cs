@@ -80,4 +80,7 @@ internal static partial class RemoteLog
 
 	[LoggerMessage(EventId = 323, Level = LogLevel.Information, Message = "Connecting to {Endpoint} for a forward to {RemoteHost}:{RemotePort}.")]
 	public static partial void ConnectingTunnel(ILogger logger, HostEndpoint endpoint, string remoteHost, int remotePort);
+
+	[LoggerMessage(EventId = 324, Level = LogLevel.Information, Message = "Connecting to {Endpoint}, a jump host.")]
+	public static partial void ConnectingJumpHost(ILogger logger, HostEndpoint endpoint);
 }

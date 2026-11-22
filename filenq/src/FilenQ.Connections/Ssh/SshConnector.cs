@@ -10,17 +10,19 @@ using Renci.SshNet.Messages.Transport;
 
 namespace FilenQ.Connections.Ssh;
 
-/// <summary>An established SSH connection. Owns the SSH.NET client and the credential material until disposed.</summary>
+/// <summary>An established SSH connection. Owns the SSH.NET client, the credential material and, when it was made through a jump host, the forward that carries it, until disposed.</summary>
 internal sealed class SshConnection<TClient> : IDisposable
 	where TClient : BaseClient
 {
 	private readonly PreparedAuthentication _authentication;
+	private readonly SshRouteForward? _forward;
 	private int _disposed;
 
-	internal SshConnection(TClient client, PreparedAuthentication authentication, HostEndpoint endpoint, SshNegotiatedAlgorithms negotiated)
+	internal SshConnection(TClient client, PreparedAuthentication authentication, HostEndpoint endpoint, SshNegotiatedAlgorithms negotiated, SshRouteForward? forward)
 	{
 		Client = client;
 		_authentication = authentication;
+		_forward = forward;
 		Endpoint = endpoint;
 		Negotiated = negotiated;
 	}
@@ -38,6 +40,9 @@ internal sealed class SshConnection<TClient> : IDisposable
 			return;
 
 		SshConnector.Release(Client, _authentication);
+
+		// After the client: closing the forward waits for the connections that still go through it, and the client was one of them.
+		_forward?.Dispose();
 	}
 }
 
@@ -66,6 +71,28 @@ internal static class SshConnector
 		cancellationToken.ThrowIfCancellationRequested();
 
 		HostEndpoint endpoint = new(options.Host, options.Port);
+
+		try
+		{
+			return await ConnectCoreAsync(options, endpoint, createClient, connectionLost, cancellationToken).ConfigureAwait(false);
+		}
+		catch (SshConnectionFailedException ex)
+		{
+			// A failure that was raised without knowing the server (a key that cannot be loaded, a missing password) is about this one.
+			ex.Locate(endpoint);
+
+			throw;
+		}
+	}
+
+	private static async Task<SshConnection<TClient>> ConnectCoreAsync<TClient>(
+		SshConnectionOptions options,
+		HostEndpoint endpoint,
+		Func<ConnectionInfo, TClient> createClient,
+		Action<Exception> connectionLost,
+		CancellationToken cancellationToken)
+		where TClient : BaseClient
+	{
 		ILogger logger = options.Logger ?? NullLogger.Instance;
 
 		SshConnectionLog.Connecting(logger, endpoint, options.UserName);
@@ -77,9 +104,18 @@ internal static class SshConnector
 		PreparedAuthentication authentication = await options.Authentication.PrepareAsync(options.UserName, cancellationToken).ConfigureAwait(false);
 
 		TClient? client = null;
+		SshRouteForward? forward = null;
 		try
 		{
-			ConnectionInfo info = new(endpoint.Host, endpoint.Port, options.UserName, authentication.Method)
+			// Through a jump host the server is reached over a forward on this computer, but it stays the server at its own address: the host key below is
+			// looked up for the endpoint, never for the forward.
+			if (options.JumpRoute is { } route)
+			{
+				forward = route.OpenForward(endpoint);
+				SshConnectionLog.ThroughJumpHost(logger, endpoint, route.Endpoint);
+			}
+
+			ConnectionInfo info = new(forward?.Host ?? endpoint.Host, forward?.Port ?? endpoint.Port, options.UserName, authentication.Method)
 			{
 				Timeout = options.ConnectTimeout,
 			};
@@ -129,7 +165,7 @@ internal static class SshConnector
 			}
 			catch (Exception ex)
 			{
-				throw ClassifyConnectFailure(ex, endpoint, options.UserName, verdict, logger);
+				throw ClassifyConnectFailure(ex, endpoint, options.UserName, verdict, logger, options.JumpRoute?.Endpoint);
 			}
 
 			if (verdict is not { IsTrusted: true })
@@ -138,20 +174,32 @@ internal static class SshConnector
 				SshConnectionLog.Failed(logger, endpoint, SshConnectionFailureReason.HostKeyRejected);
 
 				throw verdict is null
-					? new SshConnectionFailedException(SshConnectionFailureReason.HostKeyRejected, $"No host key decision was made for {endpoint}; the connection was refused.")
+					? new SshConnectionFailedException(SshConnectionFailureReason.HostKeyRejected, $"No host key decision was made for {endpoint}; the connection was refused.", server: endpoint)
 					: new SshHostKeyVerificationException(endpoint, verdict);
 			}
 
 			SshNegotiatedAlgorithms negotiated = Describe(client.ConnectionInfo);
 			LogEstablished(logger, endpoint, negotiated);
 
-			return new SshConnection<TClient>(client, authentication, endpoint, negotiated);
+			SshConnection<TClient> established = new(client, authentication, endpoint, negotiated, forward);
+
+			// Ownership of the forward passed to the connection.
+			forward = null;
+
+			return established;
 		}
 		catch
 		{
 			// SSH.NET teardown blocks on socket and channel shutdown; keep it off the caller's context.
 			TClient? failed = client;
-			await Task.Run(() => Release(failed, authentication), CancellationToken.None).ConfigureAwait(false);
+			SshRouteForward? abandoned = forward;
+			await Task.Run(
+				() =>
+				{
+					Release(failed, authentication);
+					abandoned?.Dispose();
+				},
+				CancellationToken.None).ConfigureAwait(false);
 			throw;
 		}
 	}
@@ -199,24 +247,47 @@ internal static class SshConnector
 			SshConnectionLog.LegacyAlgorithmsInUse(logger, endpoint, string.Join(", ", legacy));
 	}
 
-	internal static SshConnectionFailedException ClassifyConnectFailure(Exception exception, HostEndpoint endpoint, string userName, HostKeyVerdict? verdict, ILogger logger)
+	/// <param name="exception">What the connection attempt threw.</param>
+	/// <param name="endpoint">The server that was to be reached.</param>
+	/// <param name="userName">The user it was to log in as.</param>
+	/// <param name="verdict">The decision about the host key, or <see langword="null"/> when none was received.</param>
+	/// <param name="logger">Receives the failure.</param>
+	/// <param name="jumpHost">The jump host the connection went through, if it did.</param>
+	internal static SshConnectionFailedException ClassifyConnectFailure(Exception exception, HostEndpoint endpoint, string userName, HostKeyVerdict? verdict, ILogger logger, HostEndpoint? jumpHost = null)
 	{
 		SshConnectionFailedException result = exception switch
 		{
 			// A declined host key surfaces as an SSH.NET key exchange failure; report the real cause.
 			_ when verdict is { IsTrusted: false } => new SshHostKeyVerificationException(endpoint, verdict, exception),
-			SshAuthenticationException => new SshConnectionFailedException(SshConnectionFailureReason.AuthenticationFailed, $"The SSH server {endpoint} rejected the credentials for user '{userName}'.", exception),
-			SshOperationTimeoutException or TimeoutException => new SshConnectionFailedException(SshConnectionFailureReason.ConnectTimeout, $"Connecting to SSH server {endpoint} timed out.", exception),
+			SshAuthenticationException => new SshConnectionFailedException(SshConnectionFailureReason.AuthenticationFailed, $"The SSH server {endpoint} rejected the credentials for user '{userName}'.", exception, endpoint),
+			SshOperationTimeoutException or TimeoutException => new SshConnectionFailedException(SshConnectionFailureReason.ConnectTimeout, $"Connecting to SSH server {endpoint} timed out.", exception, endpoint),
 
 			// Without a host key the negotiation never got as far as the server's identity: the two sides share no algorithm.
 			SshConnectionException { DisconnectReason: DisconnectReason.KeyExchangeFailed } when verdict is null =>
-				new SshConnectionFailedException(SshConnectionFailureReason.NoCommonAlgorithm, $"SSH server {endpoint} and this client share no key exchange, cipher, MAC or host key algorithm.", exception),
-			_ => new SshConnectionFailedException(SshConnectionFailureReason.ConnectionFailed, $"Could not establish an SSH connection to {endpoint}: {exception.GetType().Name}.", exception),
+				new SshConnectionFailedException(SshConnectionFailureReason.NoCommonAlgorithm, $"SSH server {endpoint} and this client share no key exchange, cipher, MAC or host key algorithm.", exception, endpoint),
+
+			// Over a forward, a connection that ends before the server said anything is a jump host that did not connect on: SSH.NET sees an ordinary closed socket.
+			_ when verdict is null && jumpHost is not null && IsClosedBeforeAnyAnswer(exception) =>
+				new SshConnectionFailedException(
+					SshConnectionFailureReason.ForwardFailed,
+					$"The jump host {jumpHost} did not connect on to {endpoint}: it may not allow forwarding to it, or {endpoint} cannot be reached from it.",
+					exception,
+					endpoint),
+			_ => new SshConnectionFailedException(SshConnectionFailureReason.ConnectionFailed, $"Could not establish an SSH connection to {endpoint}: {exception.GetType().Name}.", exception, endpoint),
 		};
 
 		SshConnectionLog.Failed(logger, endpoint, result.Reason);
 		return result;
 	}
+
+	/// <summary>
+	/// Whether the socket was closed before the server said anything. It surfaces as an orderly end (SSH.NET: the connection was lost before an identification
+	/// string arrived) or as a reset, depending on whether bytes of the client were still unread when the forward closed it.
+	/// </summary>
+	private static bool IsClosedBeforeAnyAnswer(Exception exception)
+		=> exception is SshConnectionException { DisconnectReason: DisconnectReason.ConnectionLost }
+			or SocketException { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted }
+			or IOException { InnerException: SocketException { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted } };
 
 	internal static void ObserveAbandoned(Task task)
 	{
