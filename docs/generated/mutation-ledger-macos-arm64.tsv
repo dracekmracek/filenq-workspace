@@ -147,6 +147,9 @@ BlowfishState.cs	BF19-no-s-table-copy	killed			BlowfishTables.S.CopyTo(_s, 0); =
 BlowfishState.cs	BF20-no-p-table-copy	killed			BlowfishTables.P.CopyTo(_p, 0); => (removed)
 BlowfishState.cs	BF21-xr-without-p	killed			xr ^= Round(xl) ^ _p[i]; => xr ^= Round(xl);
 BlowfishState.cs	BF22-xl-p-index	killed			xl ^= Round(xr) ^ _p[i + 1]; => xl ^= Round(xr) ^ _p[i];
+CatalogModels.cs	cm001	rejected	rejected	The analyzer refuses to compile it: a property that always gives true could be static (CA1822); cm003 changes the kinds instead.	=> Kind is not PostgreSqlRelationKind.Sequence; => => true;
+CatalogModels.cs	cm002	killed			=> Kind is not PostgreSqlRelationKind.Sequence; => => Kind is PostgreSqlRelationKind.Sequence;
+CatalogModels.cs	cm003	killed			=> Kind is not PostgreSqlRelationKind.Sequence; => => Kind is not PostgreSqlRelationKind.Sequence and not PostgreSqlRelationKind.ForeignTable;
 DatabaseConnection.cs	dc001	killed			public PostgreSqlTransactionState TransactionState => _session.TransactionState; => public PostgreSqlTransactionState TransactionState => PostgreSqlTransactionState.Idle;
 DatabaseConnection.cs	dc002	killed			public bool IsBroken => _session.IsBroken; => public bool IsBroken => false;
 DatabaseConnector.cs	co001	killed			DedicatedConnection = connect.DedicatedConnection, => DedicatedConnection = false,
@@ -639,6 +642,187 @@ PostgreSqlEndpoints.cs	pp012	killed			return string.IsNullOrWhiteSpace(endpoint.
 PostgreSqlEndpoints.cs	pp013	killed			return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}"; => return string.IsNullOrEmpty(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}";
 PostgreSqlEndpoints.cs	pp014	killed			return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database.Trim()} @ {profile.Name}"; => return string.IsNullOrWhiteSpace(endpoint.Database) ? profile.Name : $"{endpoint.Database} @ {profile.Name}";
 PostgreSqlEndpoints.cs	pp015	killed			public const int DefaultPort = 5432; => public const int DefaultPort = 5433;
+PostgreSqlIdentifier.cs	pi001	killed			&& !name.Contains('\0') && !HasUnpairedSurrogate(name); => && !HasUnpairedSurrogate(name);
+PostgreSqlIdentifier.cs	pi002	killed			&& !name.Contains('\0') && !HasUnpairedSurrogate(name); => && !name.Contains('\0');
+PostgreSqlIdentifier.cs	pi003	killed			=> !string.IsNullOrEmpty(name) && => => name is not null &&
+PostgreSqlIdentifier.cs	pi004	killed			name.Replace("\"", "\"\"", StringComparison.Ordinal) => name
+PostgreSqlIdentifier.cs	pi005	killed			return string.Concat("\"", name.Replace("\"", "\"\"", StringComparison.Ordinal), "\""); => return string.Concat("\"", name.Replace("\"", "\"\"", StringComparison.Ordinal));
+PostgreSqlIdentifier.cs	pi006	killed			string.Concat(Quote(schema), ".", Quote(name)) => string.Concat(Quote(schema), Quote(name))
+PostgreSqlIdentifier.cs	pi007	killed			if (name.Length is 0) => if (name.Length is -1)
+PostgreSqlIdentifier.cs	pi008	killed			if (name.Contains('\0')) throw => if (name.Contains('\u0001')) throw
+PostgreSqlIdentifier.cs	pi009	killed			if (HasUnpairedSurrogate(name)) throw => if (false) throw
+PostgreSqlIdentifier.cs	pi010	rejected	rejected	The compiler refuses to compile it: without the check the name is dereferenced where it may be null (CS8602).	ArgumentNullException.ThrowIfNull(name, parameterName); => _ = parameterName;
+PostgreSqlIdentifier.cs	pi011	killed			ThrowIfNotAName(name); return string.Concat => ThrowIfNotAName(name, "x"); return string.Concat
+PostgreSqlIdentifier.cs	pi012	killed			char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]) => char.IsHighSurrogate(c) && i + 1 < text.Length
+PostgreSqlIdentifier.cs	pi013	killed			i + 1 < text.Length && => i + 1 <= text.Length &&
+PostgreSqlIdentifier.cs	pi014	killed			i++; => _ = i;
+PostgreSqlIdentifier.cs	pi015	killed			else if (char.IsSurrogate(c)) => else if (char.IsHighSurrogate(c))
+PostgreSqlIdentifier.cs	pi016	killed			else if (char.IsSurrogate(c)) => else if (char.IsLowSurrogate(c))
+PostgreSqlIdentifier.cs	pi017	killed			if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) => if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsSurrogate(text[i + 1]))
+PostgreSqlSession.Catalog.cs	ct001	killed			where n.nspname <> 'pg_toast' and left( => where left(
+PostgreSqlSession.Catalog.cs	ct002	killed			left(n.nspname, 8) <> 'pg_temp_' and => (removed)
+PostgreSqlSession.Catalog.cs	ct003	killed			and left(n.nspname, 14) <> 'pg_toast_temp_' => (removed)
+PostgreSqlSession.Catalog.cs	ct004	killed			left(n.nspname, 8) <> 'pg_temp_' => left(n.nspname, 7) <> 'pg_temp_'
+PostgreSqlSession.Catalog.cs	ct005	killed			order by is_system, n.nspname => order by n.nspname
+PostgreSqlSession.Catalog.cs	ct006	killed			order by is_system, n.nspname limit @limit => order by is_system limit @limit
+PostgreSqlSession.Catalog.cs	ct007	killed			order by is_system, n.nspname => order by is_system desc, n.nspname
+PostgreSqlSession.Catalog.cs	ct008	killed			(n.nspname = 'information_schema' or left(n.nspname, 3) = 'pg_') => (left(n.nspname, 3) = 'pg_')
+PostgreSqlSession.Catalog.cs	ct009	killed			left(n.nspname, 3) = 'pg_' => left(n.nspname, 3) = 'pg_x'
+PostgreSqlSession.Catalog.cs	ct010	killed			n.nspname = 'information_schema' or left => n.nspname = 'information_schema' and left
+PostgreSqlSession.Catalog.cs	ct011	killed			pg_get_userbyid(n.nspowner)::text, => ''::text,
+PostgreSqlSession.Catalog.cs	ct012	killed			left(obj_description(n.oid, 'pg_namespace'), @text_limit) => null::text
+PostgreSqlSession.Catalog.cs	ct013	survived	not-observable	The reader of the rows stops after the bound plus one row whatever the query gives, so the limit of the query changes only how many rows the server makes and sends that nobody reads.	order by is_system, n.nspname limit @limit => order by is_system, n.nspname
+PostgreSqlSession.Catalog.cs	ct014	killed			"limit", PostgreSqlCatalogLimits.MaxSchemas + 1 => "limit", PostgreSqlCatalogLimits.MaxSchemas
+PostgreSqlSession.Catalog.cs	ct020	killed			select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples … => select c.relname::text, c.relkind::text, ''::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples < 0 then null else c.relt…
+PostgreSqlSession.Catalog.cs	ct021	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and (cast(@pattern => and c.relkind in ('p', 'v', 'm', 'f', 'S') and (cast(@pattern
+PostgreSqlSession.Catalog.cs	ct022	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and (cast(@pattern => and c.relkind in ('r', 'v', 'm', 'f', 'S') and (cast(@pattern
+PostgreSqlSession.Catalog.cs	ct023	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and (cast(@pattern => and c.relkind in ('r', 'p', 'm', 'f', 'S') and (cast(@pattern
+PostgreSqlSession.Catalog.cs	ct024	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and (cast(@pattern => and c.relkind in ('r', 'p', 'v', 'f', 'S') and (cast(@pattern
+PostgreSqlSession.Catalog.cs	ct025	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and (cast(@pattern => and c.relkind in ('r', 'p', 'v', 'm', 'S') and (cast(@pattern
+PostgreSqlSession.Catalog.cs	ct026	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and (cast(@pattern => and c.relkind in ('r', 'p', 'v', 'm', 'f') and (cast(@pattern
+PostgreSqlSession.Catalog.cs	ct027	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') and (cast(@pattern => and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S', 'i') and (cast(@pattern
+PostgreSqlSession.Catalog.cs	ct028	killed			c.relname::text ilike cast(@pattern as text) escape '!' => c.relname::text like cast(@pattern as text) escape '!'
+PostgreSqlSession.Catalog.cs	ct029	killed			ilike cast(@pattern as text) escape '!' => ilike cast(@pattern as text)
+PostgreSqlSession.Catalog.cs	ct030	killed			(cast(@pattern as text) is null or => (
+PostgreSqlSession.Catalog.cs	ct031	killed			order by c.relname limit @limit => order by c.relname desc limit @limit
+PostgreSqlSession.Catalog.cs	ct032	killed			order by c.relname limit @limit => limit @limit
+PostgreSqlSession.Catalog.cs	ct033	killed			where n.nspname::text = @schema and c.relkind => where n.nspname = cast(@schema as name) and c.relkind
+PostgreSqlSession.Catalog.cs	ct034	killed			"limit", PostgreSqlCatalogLimits.MaxRelations + 1 => "limit", PostgreSqlCatalogLimits.MaxRelations
+PostgreSqlSession.Catalog.cs	ct035	killed			c.relispartition, left(obj_description(c.oid, 'pg_class'), @text_limit) from pg_class c join pg_namespace n on n.oid = c.relnamespace where… => false, left(obj_description(c.oid, 'pg_class'), @text_limit) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname:…
+PostgreSqlSession.Catalog.cs	ct036	killed			c.relispartition, left(obj_description(c.oid, 'pg_class'), @text_limit) from pg_class c join pg_namespace n on n.oid = c.relnamespace where… => c.relispartition, null::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname::text = @schema and c.relkind
+PostgreSqlSession.Catalog.cs	ct040	killed			select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples … => select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') then null else …
+PostgreSqlSession.Catalog.cs	ct041	killed			select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples … => select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.reltuples < 0 then null else c.reltuples::bigint end
+PostgreSqlSession.Catalog.cs	ct042	killed			select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples … => select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples …
+PostgreSqlSession.Catalog.cs	ct043	killed			select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples … => select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples …
+PostgreSqlSession.Catalog.cs	ct044	killed			select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples … => select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('p', 'm', 'f') or c.reltuples < 0 t…
+PostgreSqlSession.Catalog.cs	ct045	killed			select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples … => select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'm', 'f') or c.reltuples < 0 t…
+PostgreSqlSession.Catalog.cs	ct046	killed			select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples … => select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'f') or c.reltuples < 0 t…
+PostgreSqlSession.Catalog.cs	ct047	killed			select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples … => select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm') or c.reltuples < 0 t…
+PostgreSqlSession.Catalog.cs	ct048	killed			select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples … => select c.relname::text, c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f', 'v') or c.reltu…
+PostgreSqlSession.Catalog.cs	ct050	killed			select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples < 0 then null els… => select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') then null else c.reltuples::bigi…
+PostgreSqlSession.Catalog.cs	ct051	killed			select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples < 0 then null els… => select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.reltuples < 0 then null else c.reltuples::bigint end
+PostgreSqlSession.Catalog.cs	ct052	killed			select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples < 0 then null els… => select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples <= 0 then null el…
+PostgreSqlSession.Catalog.cs	ct053	killed			select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples < 0 then null els… => select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples < 0 then null els…
+PostgreSqlSession.Catalog.cs	ct054	killed			select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples < 0 then null els… => select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('p', 'm', 'f') or c.reltuples < 0 then null else c.r…
+PostgreSqlSession.Catalog.cs	ct055	killed			select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples < 0 then null els… => select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'm', 'f') or c.reltuples < 0 then null else c.r…
+PostgreSqlSession.Catalog.cs	ct056	killed			select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples < 0 then null els… => select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'f') or c.reltuples < 0 then null else c.r…
+PostgreSqlSession.Catalog.cs	ct057	killed			select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples < 0 then null els… => select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm') or c.reltuples < 0 then null else c.r…
+PostgreSqlSession.Catalog.cs	ct058	killed			select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f') or c.reltuples < 0 then null els… => select c.relkind::text, pg_get_userbyid(c.relowner)::text, case when c.relkind not in ('r', 'p', 'm', 'f', 'v') or c.reltuples < 0 then nul…
+PostgreSqlSession.Catalog.cs	ct060	killed			select c.relkind::text, pg_get_userbyid(c.relowner)::text, => select c.relkind::text, ''::text,
+PostgreSqlSession.Catalog.cs	ct061	killed			where n.nspname::text = @schema and c.relname::text = @name and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') """ => where n.nspname::text = @schema and c.relname = cast(@name as name) and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') """
+PostgreSqlSession.Catalog.cs	ct062	killed			where n.nspname::text = @schema and c.relname::text = @name and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') """ => where n.nspname = cast(@schema as name) and c.relname::text = @name and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') """
+PostgreSqlSession.Catalog.cs	ct063	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') """ => and c.relkind in ('p', 'v', 'm', 'f', 'S') """
+PostgreSqlSession.Catalog.cs	ct064	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') """ => and c.relkind in ('r', 'v', 'm', 'f', 'S') """
+PostgreSqlSession.Catalog.cs	ct065	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') """ => and c.relkind in ('r', 'p', 'm', 'f', 'S') """
+PostgreSqlSession.Catalog.cs	ct066	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') """ => and c.relkind in ('r', 'p', 'v', 'f', 'S') """
+PostgreSqlSession.Catalog.cs	ct067	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') """ => and c.relkind in ('r', 'p', 'v', 'm', 'S') """
+PostgreSqlSession.Catalog.cs	ct068	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') """ => and c.relkind in ('r', 'p', 'v', 'm', 'f') """
+PostgreSqlSession.Catalog.cs	ct069	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S') """ => and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S', 'i') """
+PostgreSqlSession.Catalog.cs	ct070	rejected	rejected	The compiler refuses to compile it: without the early return the details are built from a relation that is not there (CS8602).	return null; (IReadOnlyList<PostgreSqlColumnInfo> => _ = 0; (IReadOnlyList<PostgreSqlColumnInfo>
+PostgreSqlSession.Catalog.cs	ct071	killed			IsolationLevel.RepeatableRead => IsolationLevel.ReadCommitted
+PostgreSqlSession.Catalog.cs	ct072	killed			set local lock_timeout = '2s' => set local lock_timeout = '0'
+PostgreSqlSession.Catalog.cs	ct073	killed			set local lock_timeout = '2s' => set local lock_timeout = '20s'
+PostgreSqlSession.Catalog.cs	ct074	rejected	rejected	The compiler refuses to compile a filter that is always false (CS8360); ct074b is the same defect in a form that compiles.	when (ex.SqlState is PostgresErrorCodes.LockNotAvailable) => when (false)
+PostgreSqlSession.Catalog.cs	ct074b	killed			when (ex.SqlState is PostgresErrorCodes.LockNotAvailable) => when (ex.SqlState is PostgresErrorCodes.QueryCanceled)
+PostgreSqlSession.Catalog.cs	ct075	killed			ex.SqlState, ex); => null, ex);
+PostgreSqlSession.Catalog.cs	ct076	killed			ex.SqlState, ex); => ex.SqlState, null);
+PostgreSqlSession.Catalog.cs	ct077	killed			PostgreSqlFailureReason.ServerError, "Another => PostgreSqlFailureReason.Timeout, "Another
+PostgreSqlSession.Catalog.cs	ct078	withdrawn	withdrawn	The line was removed: disposing the transaction rolls it back, so the explicit rollback after the reads changed nothing.	await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false); => _ = 0;
+PostgreSqlSession.Catalog.cs	ct079	killed			columnsCut || indexesCut || constraintsCut || definitionCut => indexesCut || constraintsCut || definitionCut
+PostgreSqlSession.Catalog.cs	ct080	killed			columnsCut || indexesCut || constraintsCut || definitionCut => columnsCut || constraintsCut || definitionCut
+PostgreSqlSession.Catalog.cs	ct081	killed			columnsCut || indexesCut || constraintsCut || definitionCut => columnsCut || indexesCut || definitionCut
+PostgreSqlSession.Catalog.cs	ct082	killed			columnsCut || indexesCut || constraintsCut || definitionCut => columnsCut || indexesCut || constraintsCut
+PostgreSqlSession.Catalog.cs	ct083	killed			columnsCut || indexesCut || constraintsCut || definitionCut => columnsCut && indexesCut && constraintsCut && definitionCut
+PostgreSqlSession.Catalog.cs	ct090	killed			a.attnum > 0 => a.attnum > -10
+PostgreSqlSession.Catalog.cs	ct091	killed			and a.attnum > 0 and not a.attisdropped => and a.attnum > 0
+PostgreSqlSession.Catalog.cs	ct092	killed			order by a.attnum limit @limit => limit @limit
+PostgreSqlSession.Catalog.cs	ct093	killed			order by a.attnum limit @limit => order by a.attnum desc limit @limit
+PostgreSqlSession.Catalog.cs	ct094	killed			i.indrelid = a.attrelid and i.indisprimary and a.attnum => i.indrelid = a.attrelid and a.attnum
+PostgreSqlSession.Catalog.cs	ct095	killed			a.attidentity::text, => ''::text,
+PostgreSqlSession.Catalog.cs	ct096	killed			a.attgenerated::text <> '' => false
+PostgreSqlSession.Catalog.cs	ct097	killed			left(col_description(a.attrelid, a.attnum), @text_limit) => null::text
+PostgreSqlSession.Catalog.cs	ct098	killed			left(pg_get_expr(d.adbin, d.adrelid), @text_limit) => null::text
+PostgreSqlSession.Catalog.cs	ct099	killed			left join pg_attrdef d => join pg_attrdef d
+PostgreSqlSession.Catalog.cs	ct100	killed			format_type(a.atttypid, a.atttypmod) => a.atttypid::text
+PostgreSqlSession.Catalog.cs	ct101	killed			a.attnotnull, => false,
+PostgreSqlSession.Catalog.cs	ct102	killed			select a.attnum::int, => select 0::int,
+PostgreSqlSession.Catalog.cs	ct103	killed			"limit", PostgreSqlCatalogLimits.MaxColumns + 1 => "limit", PostgreSqlCatalogLimits.MaxColumns
+PostgreSqlSession.Catalog.cs	ct104	killed			a.attname::text, => ''::text,
+PostgreSqlSession.Catalog.cs	ct110	killed			order by i.indisprimary desc, ic.relname => order by ic.relname
+PostgreSqlSession.Catalog.cs	ct111	killed			order by i.indisprimary desc, ic.relname => order by i.indisprimary desc
+PostgreSqlSession.Catalog.cs	ct112	killed			order by i.indisprimary desc, ic.relname => order by i.indisprimary, ic.relname
+PostgreSqlSession.Catalog.cs	ct113	killed			i.indisunique, => false,
+PostgreSqlSession.Catalog.cs	ct114	killed			i.indisprimary, i.indisvalid => false, i.indisvalid
+PostgreSqlSession.Catalog.cs	ct115	killed			i.indisvalid from pg_index i => true from pg_index i
+PostgreSqlSession.Catalog.cs	ct116	killed			left(pg_get_indexdef(i.indexrelid), @text_limit) => ic.relname::text
+PostgreSqlSession.Catalog.cs	ct117	killed			"limit", PostgreSqlCatalogLimits.MaxIndexes + 1 => "limit", PostgreSqlCatalogLimits.MaxIndexes
+PostgreSqlSession.Catalog.cs	ct118	killed			reader.GetBoolean(2), reader.GetBoolean(3), reader.GetBoolean(4) => reader.GetBoolean(3), reader.GetBoolean(2), reader.GetBoolean(4)
+PostgreSqlSession.Catalog.cs	ct119	killed			where n.nspname::text = @schema and c.relname::text = @name order by i.indisprimary => where n.nspname::text = @schema order by i.indisprimary
+PostgreSqlSession.Catalog.cs	ct120	killed			when 'c' then 3 else 4 end, con.conname => when 'c' then 5 else 4 end, con.conname
+PostgreSqlSession.Catalog.cs	ct121	killed			when 'u' then 1 when 'f' then 2 => when 'u' then 2 when 'f' then 1
+PostgreSqlSession.Catalog.cs	ct122	killed			when 'p' then 0 => when 'p' then 9
+PostgreSqlSession.Catalog.cs	ct123	killed			else 4 end, con.conname => else 4 end
+PostgreSqlSession.Catalog.cs	ct124	killed			pg_get_constraintdef(con.oid, true) => pg_get_constraintdef(con.oid, false)
+PostgreSqlSession.Catalog.cs	ct125	killed			"limit", PostgreSqlCatalogLimits.MaxConstraints + 1 => "limit", PostgreSqlCatalogLimits.MaxConstraints
+PostgreSqlSession.Catalog.cs	ct126	killed			con.conname::text, => ''::text,
+PostgreSqlSession.Catalog.cs	ct130	killed			if (kind is not (PostgreSqlRelationKind.View or PostgreSqlRelationKind.MaterializedView)) => if (kind is not PostgreSqlRelationKind.View)
+PostgreSqlSession.Catalog.cs	ct131	killed			if (kind is not (PostgreSqlRelationKind.View or PostgreSqlRelationKind.MaterializedView)) => if (kind is not PostgreSqlRelationKind.MaterializedView)
+PostgreSqlSession.Catalog.cs	ct132	rejected	rejected	The compiler refuses to compile the code after a condition that is always false (CS0162); ct132b is the same change in a form that compiles.	if (kind is not (PostgreSqlRelationKind.View or PostgreSqlRelationKind.MaterializedView)) => if (false)
+PostgreSqlSession.Catalog.cs	ct132b	survived	equivalent	pg_get_viewdef gives null for a relation that is not a view, so asking about the others adds a question to the server and no change to the details.	if (kind is not (PostgreSqlRelationKind.View or PostgreSqlRelationKind.MaterializedView)) => if (kind is PostgreSqlRelationKind.Sequence)
+PostgreSqlSession.Catalog.cs	ct133	killed			pg_get_viewdef(c.oid, true), @definition_limit + 1) => pg_get_viewdef(c.oid, true), @definition_limit)
+PostgreSqlSession.Catalog.cs	ct134	killed			cut = text.Length > PostgreSqlCatalogLimits.MaxDefinitionLength; => cut = text.Length >= PostgreSqlCatalogLimits.MaxDefinitionLength;
+PostgreSqlSession.Catalog.cs	ct135	killed			definition = cut ? string.Concat(text.AsSpan(0, PostgreSqlCatalogLimits.MaxDefinitionLength), CutMark) : text; => definition = text;
+PostgreSqlSession.Catalog.cs	ct136	killed			definition = cut ? string.Concat(text.AsSpan(0, PostgreSqlCatalogLimits.MaxDefinitionLength), CutMark) : text; => definition = cut ? text[..PostgreSqlCatalogLimits.MaxDefinitionLength] : text;
+PostgreSqlSession.Catalog.cs	ct137	killed			pg_get_viewdef(c.oid, true) => pg_get_viewdef(c.oid, false)
+PostgreSqlSession.Catalog.cs	ct138	killed			if (kind is not (PostgreSqlRelationKind.Table or PostgreSqlRelationKind.MaterializedView)) => if (kind is not PostgreSqlRelationKind.Table)
+PostgreSqlSession.Catalog.cs	ct139	killed			if (kind is not (PostgreSqlRelationKind.Table or PostgreSqlRelationKind.MaterializedView)) => if (kind is not (PostgreSqlRelationKind.Table or PostgreSqlRelationKind.MaterializedView or PostgreSqlRelationKind.PartitionedTable))
+PostgreSqlSession.Catalog.cs	ct140	killed			if (kind is not (PostgreSqlRelationKind.Table or PostgreSqlRelationKind.MaterializedView)) => if (kind is not (PostgreSqlRelationKind.Table or PostgreSqlRelationKind.MaterializedView or PostgreSqlRelationKind.View))
+PostgreSqlSession.Catalog.cs	ct141	killed			select pg_total_relation_size(c.oid) => select pg_relation_size(c.oid)
+PostgreSqlSession.Catalog.cs	ct150	killed			if (rows >= maxRows) => if (rows > maxRows)
+PostgreSqlSession.Catalog.cs	ct151	killed			if (rows >= maxRows) return true; => if (rows >= maxRows) return false;
+PostgreSqlSession.Catalog.cs	ct152	killed			rows++; => (removed)
+PostgreSqlSession.Catalog.cs	ct153	killed			return false; => return true;
+PostgreSqlSession.Catalog.cs	ct154	survived	not-observable	The limit of thirty seconds applies to a server that stops answering; no fixture freezes a server for thirty seconds and a test cannot set the limit.	CommandTimeout = (int)Math.Ceiling(PostgreSqlCatalogLimits.Timeout.TotalSeconds) => CommandTimeout = 0
+PostgreSqlSession.Catalog.cs	ct155	killed			command.Parameters.Add(new NpgsqlParameter<int>("text_limit", PostgreSqlCatalogLimits.MaxTextLength + 1)); => command.Parameters.Add(new NpgsqlParameter<int>("text_limit", PostgreSqlCatalogLimits.MaxTextLength));
+PostgreSqlSession.Catalog.cs	ct156	killed			command.Parameters.Add(new NpgsqlParameter<int>("definition_limit", PostgreSqlCatalogLimits.MaxDefinitionLength)); => command.Parameters.Add(new NpgsqlParameter<int>("definition_limit", PostgreSqlCatalogLimits.MaxDefinitionLength - 1));
+PostgreSqlSession.Catalog.cs	ct157	survived	equivalent	The query takes one character more than the bound of a definition and the code cuts at the bound itself, so one more character in the answer is never kept.	command.Parameters.Add(new NpgsqlParameter<int>("definition_limit", PostgreSqlCatalogLimits.MaxDefinitionLength)); => command.Parameters.Add(new NpgsqlParameter<int>("definition_limit", PostgreSqlCatalogLimits.MaxDefinitionLength + 1));
+PostgreSqlSession.Catalog.cs	ct158	withdrawn	withdrawn	The check was removed: the driver sends the parameters that the text mentions and no others, so a bound that a query does not mention does no harm.	if (command.CommandText.Contains('@' + name, StringComparison.Ordinal) && !command.Parameters.Contains(name)) => if (!command.Parameters.Contains(name))
+PostgreSqlSession.Catalog.cs	ct159	killed			=> text.Length > PostgreSqlCatalogLimits.MaxTextLength ? => => text.Length >= PostgreSqlCatalogLimits.MaxTextLength ?
+PostgreSqlSession.Catalog.cs	ct160	killed			string.Concat(text.AsSpan(0, PostgreSqlCatalogLimits.MaxTextLength), CutMark) : text; => text : text;
+PostgreSqlSession.Catalog.cs	ct161	killed			string.Concat(text.AsSpan(0, PostgreSqlCatalogLimits.MaxTextLength), CutMark) : text; => text[..PostgreSqlCatalogLimits.MaxTextLength] : text;
+PostgreSqlSession.Catalog.cs	ct162	killed			if (c is FilterEscape or '%' or '_') => if (c is '%' or '_')
+PostgreSqlSession.Catalog.cs	ct163	killed			if (c is FilterEscape or '%' or '_') => if (c is FilterEscape or '_')
+PostgreSqlSession.Catalog.cs	ct164	killed			if (c is FilterEscape or '%' or '_') => if (c is FilterEscape or '%')
+PostgreSqlSession.Catalog.cs	ct165	killed			escaped.Append(FilterEscape); => escaped.Append(c);
+PostgreSqlSession.Catalog.cs	ct166	killed			"%" + EscapeFilter(nameContains) + "%" => EscapeFilter(nameContains) + "%"
+PostgreSqlSession.Catalog.cs	ct167	killed			"%" + EscapeFilter(nameContains) + "%" => "%" + EscapeFilter(nameContains)
+PostgreSqlSession.Catalog.cs	ct168	survived	equivalent	An empty filter becomes a pattern of two percent signs, which matches every name as no filter does.	string.IsNullOrEmpty(nameContains) ? null => nameContains is null ? null
+PostgreSqlSession.Catalog.cs	ct169	killed			nameContains.Contains('\0') || PostgreSqlIdentifier.HasUnpairedSurrogate(nameContains) => PostgreSqlIdentifier.HasUnpairedSurrogate(nameContains)
+PostgreSqlSession.Catalog.cs	ct170	killed			nameContains.Contains('\0') || PostgreSqlIdentifier.HasUnpairedSurrogate(nameContains) => nameContains.Contains('\0')
+PostgreSqlSession.Catalog.cs	ct171	killed			PostgreSqlIdentifier.ThrowIfNotAName(schema); if (nameContains => if (nameContains
+PostgreSqlSession.Catalog.cs	ct172	killed			PostgreSqlIdentifier.ThrowIfNotAName(schema); PostgreSqlIdentifier.ThrowIfNotAName(relation); => PostgreSqlIdentifier.ThrowIfNotAName(relation);
+PostgreSqlSession.Catalog.cs	ct173	killed			PostgreSqlIdentifier.ThrowIfNotAName(schema); PostgreSqlIdentifier.ThrowIfNotAName(relation); => PostgreSqlIdentifier.ThrowIfNotAName(schema);
+PostgreSqlSession.Catalog.cs	ct180	killed			if (_options.DedicatedConnection && _options.MaxConnections < 2) => if (_options.DedicatedConnection || _options.MaxConnections < 2)
+PostgreSqlSession.Catalog.cs	ct181	killed			if (_options.DedicatedConnection && _options.MaxConnections < 2) => if (_options.DedicatedConnection && _options.MaxConnections < 1)
+PostgreSqlSession.Catalog.cs	ct182	killed			if (_options.DedicatedConnection && _options.MaxConnections < 2) => if (_options.MaxConnections < 2)
+PostgreSqlSession.Catalog.cs	ct183	killed			ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) is not 0, this); => _ = 0;
+PostgreSqlSession.Catalog.cs	ct184	killed			CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token) => CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
+PostgreSqlSession.Catalog.cs	ct185	killed			CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token) => CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token)
+PostgreSqlSession.Catalog.cs	ct186	survived	not-observable	The line matters only when the driver reports the cancellation of the caller as another exception, which it does when the cancel races with the loss of the connection or with a server that does not answer it; a test cannot make either on demand.	linked.Token.ThrowIfCancellationRequested(); => _ = 0;
+PostgreSqlSession.Catalog.cs	ct187	killed			_dataSource.OpenConnectionAsync(linked.Token) => _dataSource.OpenConnectionAsync(CancellationToken.None)
+PostgreSqlSession.Catalog.cs	ct188	killed			T result = await read(connection, linked.Token) => T result = await read(connection, CancellationToken.None)
+PostgreSqlSession.Catalog.cs	ct189	killed			PostgreSqlLog.CatalogRead(_logger, what, stopwatch.ElapsedMilliseconds); => _ = what;
+PostgreSqlSession.Catalog.cs	ct190	killed			PostgreSqlLog.OperationFailed(_logger, mapped.Reason, mapped.SqlState); => _ = mapped;
+PostgreSqlSession.Catalog.cs	ct191	rejected	rejected	The compiler refuses to compile it: the failure is used after the check that it is there (CS8602); ct191b is the same defect in a form that compiles.	if (mapped is null) throw; => if (mapped is null) _ = 0;
+PostgreSqlSession.Catalog.cs	ct191b	killed			if (mapped is null) throw; => if (mapped is null) return default!;
+PostgreSqlSession.Catalog.cs	ct200	killed			"r" => PostgreSqlRelationKind.Table, => "r" => PostgreSqlRelationKind.View,
+PostgreSqlSession.Catalog.cs	ct201	killed			"S" => PostgreSqlRelationKind.Sequence, => "S" => PostgreSqlRelationKind.Table,
+PostgreSqlSession.Catalog.cs	ct202	killed			_ => throw new InvalidOperationException("The catalog returned a kind of relation that the query does not ask for."), => _ => PostgreSqlRelationKind.Sequence,
+PostgreSqlSession.Catalog.cs	ct203	killed			"a" => PostgreSqlIdentityKind.Always, => "a" => PostgreSqlIdentityKind.ByDefault,
+PostgreSqlSession.Catalog.cs	ct204	killed			"d" => PostgreSqlIdentityKind.ByDefault, => "d" => PostgreSqlIdentityKind.Always,
+PostgreSqlSession.Catalog.cs	ct205	killed			"x" => PostgreSqlConstraintKind.Exclusion, => "x" => PostgreSqlConstraintKind.Other,
+PostgreSqlSession.Catalog.cs	ct206	killed			"n" => PostgreSqlConstraintKind.NotNull, => "n" => PostgreSqlConstraintKind.Other,
+PostgreSqlSession.Catalog.cs	ct207	killed			"u" => PostgreSqlConstraintKind.Unique, => "u" => PostgreSqlConstraintKind.Check,
 PostgreSqlSession.Dedicated.cs	dd001	killed			private readonly SemaphoreSlim _requests = new(1, 1); => private readonly SemaphoreSlim _requests = new(2, 2);
 PostgreSqlSession.Dedicated.cs	dd002	killed			=> Volatile.Read(ref _broken) is not 0; => => Volatile.Read(ref _broken) is 0;
 PostgreSqlSession.Dedicated.cs	dd003	killed			(await EnsureDedicatedAsync(cancellationToken).ConfigureAwait(false)).Server; } finally { _ = _requests.Release(); => (await EnsureDedicatedAsync(cancellationToken).ConfigureAwait(false)).Server; } finally { _ = 0;

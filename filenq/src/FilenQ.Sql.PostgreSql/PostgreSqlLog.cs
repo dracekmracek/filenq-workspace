@@ -43,4 +43,8 @@ internal static partial class PostgreSqlLog
 
 	[LoggerMessage(EventId = 11, Level = LogLevel.Information, Message = "The session was closed while a transaction was open; the server rolls it back")]
 	public static partial void ClosedInTransaction(ILogger logger);
+
+	/// <summary>What was read from the catalog, never the names of what was found.</summary>
+	[LoggerMessage(EventId = 12, Level = LogLevel.Debug, Message = "Catalog read: {What}, {ElapsedMilliseconds} ms")]
+	public static partial void CatalogRead(ILogger logger, string what, long elapsedMilliseconds);
 }

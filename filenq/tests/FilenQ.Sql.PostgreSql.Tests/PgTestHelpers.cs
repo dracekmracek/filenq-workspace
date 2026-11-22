@@ -101,6 +101,19 @@ internal static class ServerActivity
 		Assert.AreEqual("t", output.Trim(), "the server accepted the termination");
 	}
 
+	/// <summary>How many connections carrying this application name wait for a lock of another session.</summary>
+	public static async Task<int> CountWaitingForLockAsync(PostgreSqlFixture pg, string applicationName)
+	{
+		string output = await pg.RunPsqlAsync($"select count(*) from pg_stat_activity where application_name = '{applicationName}' and wait_event_type = 'Lock'");
+		return int.Parse(output.Trim(), CultureInfo.InvariantCulture);
+	}
+
+	public static Task<bool> BecomesWaitingForLockAsync(PostgreSqlFixture pg, string applicationName, TimeSpan timeout)
+		=> PollAsync(async () => await CountWaitingForLockAsync(pg, applicationName) > 0, timeout);
+
+	public static Task<bool> StopsWaitingForLockAsync(PostgreSqlFixture pg, string applicationName, TimeSpan timeout)
+		=> PollAsync(async () => await CountWaitingForLockAsync(pg, applicationName) is 0, timeout);
+
 	public static Task<bool> BecomesActiveAsync(PostgreSqlFixture pg, string queryFragment, TimeSpan timeout)
 		=> PollAsync(async () => await CountActiveAsync(pg, queryFragment) > 0, timeout);
 
