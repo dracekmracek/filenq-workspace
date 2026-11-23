@@ -1,0 +1,259 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<UserControl
+	x:Class="Files.App.Workspace.Sql.SqlStructurePane"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:local="using:Files.App.Workspace.Sql">
+
+	<Grid>
+		<!--  What there is to say when there is no structure to show: nothing is selected, it is read, it is gone, or it could not be read  -->
+		<StackPanel
+			x:Name="StatusPanel"
+			MaxWidth="480"
+			Padding="24"
+			HorizontalAlignment="Center"
+			VerticalAlignment="Center"
+			Spacing="8">
+			<ProgressRing
+				x:Name="BusyRing"
+				Width="24"
+				Height="24"
+				IsActive="False"
+				Visibility="Collapsed" />
+			<TextBlock
+				x:Name="StatusTitle"
+				HorizontalAlignment="Center"
+				FontWeight="SemiBold"
+				TextAlignment="Center"
+				TextWrapping="Wrap" />
+			<TextBlock
+				x:Name="StatusMessage"
+				HorizontalAlignment="Center"
+				Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+				IsTextSelectionEnabled="True"
+				TextAlignment="Center"
+				TextWrapping="Wrap" />
+		</StackPanel>
+
+		<ScrollViewer
+			x:Name="ContentScroller"
+			VerticalScrollBarVisibility="Auto"
+			Visibility="Collapsed">
+			<StackPanel
+				Padding="0,0,12,12"
+				Spacing="12">
+
+				<StackPanel Spacing="2">
+					<TextBlock
+						x:Name="TitleText"
+						IsTextSelectionEnabled="True"
+						Style="{StaticResource App.Theme.SubtitleTextBlockStyle}"
+						TextWrapping="Wrap" />
+					<TextBlock
+						x:Name="KindText"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+					<TextBlock
+						x:Name="OwnerText"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						IsTextSelectionEnabled="True" />
+					<TextBlock
+						x:Name="RowsText"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						TextWrapping="Wrap" />
+					<TextBlock
+						x:Name="SizeText"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+					<TextBlock
+						x:Name="CommentText"
+						Margin="0,4,0,0"
+						IsTextSelectionEnabled="True"
+						TextWrapping="Wrap" />
+				</StackPanel>
+
+				<InfoBar
+					x:Name="CutNote"
+					CornerRadius="8"
+					IsClosable="False"
+					IsIconVisible="True"
+					IsOpen="False"
+					Message="{x:Bind local:SqlTabText.StructureCut}"
+					Severity="Warning" />
+
+				<StackPanel
+					x:Name="ColumnsSection"
+					Spacing="4">
+					<TextBlock
+						FontWeight="SemiBold"
+						Text="{x:Bind local:SqlTabText.StructureColumns}" />
+					<TextBlock
+						x:Name="NoColumnsText"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						Text="{x:Bind local:SqlTabText.StructureNoColumns}"
+						Visibility="Collapsed" />
+					<!--  The lists are shown by a repeater, which creates only the lines that can be seen: a table can have a thousand columns  -->
+					<ItemsRepeater x:Name="ColumnsList">
+						<ItemsRepeater.Layout>
+							<StackLayout Spacing="0" />
+						</ItemsRepeater.Layout>
+						<ItemsRepeater.ItemTemplate>
+							<DataTemplate x:DataType="local:SqlDetailLine">
+								<Grid
+									Height="28"
+									ColumnSpacing="12"
+									ToolTipService.ToolTip="{x:Bind Tooltip}">
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="200" />
+										<ColumnDefinition Width="180" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<TextBlock
+										Grid.Column="0"
+										VerticalAlignment="Center"
+										MaxLines="1"
+										Text="{x:Bind Name}"
+										TextTrimming="CharacterEllipsis" />
+									<TextBlock
+										Grid.Column="1"
+										VerticalAlignment="Center"
+										Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+										MaxLines="1"
+										Text="{x:Bind Kind}"
+										TextTrimming="CharacterEllipsis" />
+									<TextBlock
+										Grid.Column="2"
+										VerticalAlignment="Center"
+										Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+										MaxLines="1"
+										Text="{x:Bind Info}"
+										TextTrimming="CharacterEllipsis" />
+								</Grid>
+							</DataTemplate>
+						</ItemsRepeater.ItemTemplate>
+					</ItemsRepeater>
+				</StackPanel>
+
+				<StackPanel
+					x:Name="IndexesSection"
+					Spacing="4">
+					<TextBlock
+						FontWeight="SemiBold"
+						Text="{x:Bind local:SqlTabText.StructureIndexes}" />
+					<TextBlock
+						x:Name="NoIndexesText"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						Text="{x:Bind local:SqlTabText.StructureNoIndexes}"
+						Visibility="Collapsed" />
+					<ItemsRepeater x:Name="IndexesList">
+						<ItemsRepeater.Layout>
+							<StackLayout Spacing="0" />
+						</ItemsRepeater.Layout>
+						<ItemsRepeater.ItemTemplate>
+							<DataTemplate x:DataType="local:SqlDetailLine">
+								<Grid
+									Height="28"
+									ColumnSpacing="12"
+									ToolTipService.ToolTip="{x:Bind Tooltip}">
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="200" />
+										<ColumnDefinition Width="180" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<TextBlock
+										Grid.Column="0"
+										VerticalAlignment="Center"
+										MaxLines="1"
+										Text="{x:Bind Name}"
+										TextTrimming="CharacterEllipsis" />
+									<TextBlock
+										Grid.Column="1"
+										VerticalAlignment="Center"
+										Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+										MaxLines="1"
+										Text="{x:Bind Kind}"
+										TextTrimming="CharacterEllipsis" />
+									<TextBlock
+										Grid.Column="2"
+										VerticalAlignment="Center"
+										Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+										MaxLines="1"
+										Text="{x:Bind Info}"
+										TextTrimming="CharacterEllipsis" />
+								</Grid>
+							</DataTemplate>
+						</ItemsRepeater.ItemTemplate>
+					</ItemsRepeater>
+				</StackPanel>
+
+				<StackPanel
+					x:Name="ConstraintsSection"
+					Spacing="4">
+					<TextBlock
+						FontWeight="SemiBold"
+						Text="{x:Bind local:SqlTabText.StructureConstraints}" />
+					<TextBlock
+						x:Name="NoConstraintsText"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						Text="{x:Bind local:SqlTabText.StructureNoConstraints}"
+						Visibility="Collapsed" />
+					<ItemsRepeater x:Name="ConstraintsList">
+						<ItemsRepeater.Layout>
+							<StackLayout Spacing="0" />
+						</ItemsRepeater.Layout>
+						<ItemsRepeater.ItemTemplate>
+							<DataTemplate x:DataType="local:SqlDetailLine">
+								<Grid
+									Height="28"
+									ColumnSpacing="12"
+									ToolTipService.ToolTip="{x:Bind Tooltip}">
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="200" />
+										<ColumnDefinition Width="180" />
+										<ColumnDefinition Width="*" />
+									</Grid.ColumnDefinitions>
+									<TextBlock
+										Grid.Column="0"
+										VerticalAlignment="Center"
+										MaxLines="1"
+										Text="{x:Bind Name}"
+										TextTrimming="CharacterEllipsis" />
+									<TextBlock
+										Grid.Column="1"
+										VerticalAlignment="Center"
+										Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+										MaxLines="1"
+										Text="{x:Bind Kind}"
+										TextTrimming="CharacterEllipsis" />
+									<TextBlock
+										Grid.Column="2"
+										VerticalAlignment="Center"
+										Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+										MaxLines="1"
+										Text="{x:Bind Info}"
+										TextTrimming="CharacterEllipsis" />
+								</Grid>
+							</DataTemplate>
+						</ItemsRepeater.ItemTemplate>
+					</ItemsRepeater>
+				</StackPanel>
+
+				<StackPanel
+					x:Name="DefinitionSection"
+					Spacing="4"
+					Visibility="Collapsed">
+					<TextBlock
+						FontWeight="SemiBold"
+						Text="{x:Bind local:SqlTabText.StructureDefinition}" />
+					<TextBox
+						x:Name="DefinitionBox"
+						MaxHeight="320"
+						AcceptsReturn="True"
+						FontFamily="Consolas"
+						IsReadOnly="True"
+						ScrollViewer.HorizontalScrollBarVisibility="Auto"
+						ScrollViewer.VerticalScrollBarVisibility="Auto"
+						TextWrapping="NoWrap" />
+				</StackPanel>
+			</StackPanel>
+		</ScrollViewer>
+	</Grid>
+</UserControl>

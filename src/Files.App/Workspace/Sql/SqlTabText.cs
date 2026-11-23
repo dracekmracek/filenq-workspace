@@ -209,5 +209,206 @@ namespace Files.App.Workspace.Sql
 		public static string EditorName => "SQL statements";
 
 		public static string EditorPlaceholder => "Type SQL here. Run it with F5 or Ctrl+Enter.";
+
+		// ---- The views of the work area ----
+
+		public static string ViewQuery => "Query";
+
+		public static string ViewStructure => "Structure";
+
+		public static string ViewRows => "Rows";
+
+		/// <summary>A format: {0} is the name of the table that is open.</summary>
+		public static string ViewRowsOf => "Rows: {0}";
+
+		public static string ViewSwitchName => "What the window shows";
+
+		// ---- The list of objects ----
+
+		public static string ObjectsName => "Objects of the database";
+
+		public static string ObjectsFilterName => "Filter the objects by name";
+
+		public static string ObjectsFilterPlaceholder => "Filter by name";
+
+		public static string ObjectsSystemSchemas => "System";
+
+		public static string ObjectsSystemSchemasTip => "Show the schemas of PostgreSQL itself, such as pg_catalog and information_schema.";
+
+		public static string ObjectsRefreshTip => "Read the list of objects again.";
+
+		public static string ObjectsNotConnected => "Not connected.";
+
+		public static string ObjectsLoading => "Reading the objects...";
+
+		public static string ObjectsFailedTitle => "The objects could not be read";
+
+		public static string ObjectsTryAgain => "Try again";
+
+		public static string ObjectsRowLoading => "Reading...";
+
+		public static string ObjectsRowFailed => "These could not be read.";
+
+		public static string ObjectsRowNoRelations => "Nothing here.";
+
+		public static string ObjectsRowNoMatch => "Nothing matches the filter.";
+
+		/// <summary>A format: {0} is the most relations that are listed for a schema.</summary>
+		public static string ObjectsRowRelationsCut => "Only the first {0:N0} are listed. Type part of a name in the filter to find the others.";
+
+		/// <summary>A format: {0} is the most schemas that are listed.</summary>
+		public static string ObjectsRowSchemasCut => "Only the first {0:N0} schemas are listed.";
+
+		public static string ObjectsRowNoSchemas => "No schemas to show. The schemas of PostgreSQL itself are hidden; the System button shows them.";
+
+		public static string GroupTables => "Tables";
+
+		public static string GroupViews => "Views";
+
+		public static string GroupMaterializedViews => "Materialized views";
+
+		public static string GroupForeignTables => "Foreign tables";
+
+		public static string GroupSequences => "Sequences";
+
+		/// <summary>A format: {0} is the name of the object.</summary>
+		public static string ObjectsExpandedName => "{0}, open";
+
+		/// <summary>A format: {0} is the name of the object.</summary>
+		public static string ObjectsCollapsedName => "{0}, closed";
+
+		public static string OpenRows => "Show the rows";
+
+		public static string CopyName => "Copy the name";
+
+		public static string NameCopied => "The name was copied.";
+
+		// ---- The structure of an object ----
+
+		public static string StructureHint => "Select a table, a view or a sequence in the list to see how it is made.";
+
+		public static string StructureSchemaHint => "Open the schema and select a table, a view or a sequence to see how it is made.";
+
+		public static string StructureLoading => "Reading the structure...";
+
+		public static string StructureMissing => "This object is not there any more: it was dropped or renamed. Refresh the list of objects.";
+
+		public static string StructureFailedTitle => "The structure could not be read";
+
+		public static string StructureColumns => "Columns";
+
+		public static string StructureIndexes => "Indexes";
+
+		public static string StructureConstraints => "Constraints";
+
+		public static string StructureDefinition => "Query of the view";
+
+		public static string StructureNoColumns => "No columns.";
+
+		public static string StructureNoIndexes => "No indexes.";
+
+		public static string StructureNoConstraints => "No constraints.";
+
+		public static string StructureCut => "Some of what is listed here was cut at the limits of this window, so the lists are not complete.";
+
+		public static string KindTable => "Table";
+
+		public static string KindPartitionedTable => "Partitioned table";
+
+		public static string KindPartition => "Partition";
+
+		public static string KindForeignTable => "Foreign table";
+
+		public static string KindView => "View";
+
+		public static string KindMaterializedView => "Materialized view";
+
+		public static string KindSequence => "Sequence";
+
+		public static string KindSchema => "Schema";
+
+		public static string KindSystemSchema => "System schema";
+
+		/// <summary>A format: {0} is the name of the owner.</summary>
+		public static string FactOwner => "Owner: {0}";
+
+		/// <summary>A format: {0} is the number of rows that the server estimates.</summary>
+		public static string FactRowsEstimated => "About {0:N0} rows, as the server estimates; the number of rows is not counted.";
+
+		/// <summary>A format: {0} is the size, with its unit.</summary>
+		public static string FactSize => "Size on disk: {0}, with its indexes.";
+
+		public static string FlagNotNull => "NOT NULL";
+
+		public static string FlagPrimaryKey => "PRIMARY KEY";
+
+		public static string FlagIdentityAlways => "IDENTITY ALWAYS";
+
+		public static string FlagIdentityByDefault => "IDENTITY BY DEFAULT";
+
+		/// <summary>A format: {0} is the expression that makes the value.</summary>
+		public static string FlagGenerated => "GENERATED {0}";
+
+		/// <summary>A format: {0} is the expression that gives the value when none is given.</summary>
+		public static string FlagDefault => "DEFAULT {0}";
+
+		public static string FlagUnique => "UNIQUE";
+
+		public static string FlagPrimary => "PRIMARY KEY";
+
+		public static string FlagInvalid => "NOT USABLE";
+
+		public static string ConstraintPrimaryKey => "Primary key";
+
+		public static string ConstraintForeignKey => "Foreign key";
+
+		public static string ConstraintUnique => "Unique";
+
+		public static string ConstraintCheck => "Check";
+
+		public static string ConstraintExclusion => "Exclusion";
+
+		public static string ConstraintNotNull => "Not null";
+
+		public static string ConstraintOther => "Other";
+
+		// ---- The rows of a table ----
+
+		public static string TableFirst => "First page";
+
+		public static string TablePrevious => "Previous page";
+
+		public static string TableNext => "Next page";
+
+		public static string TableRefresh => "Read this page again";
+
+		public static string TableClose => "Close the table";
+
+		public static string TablePageSize => "Rows per page";
+
+		/// <summary>A format: {0} is the number of the first row of the page and {1} the number of the last one.</summary>
+		public static string TablePosition => "Rows {0:N0} to {1:N0}.";
+
+		/// <summary>A format: {0} is the number of the first row of the page and {1} the number of the last one.</summary>
+		public static string TablePositionMore => "Rows {0:N0} to {1:N0}, and more after them.";
+
+		public static string TableLoading => "Reading the rows...";
+
+		public static string TableNotConnected => "Not connected.";
+
+		public static string TableMissingTitle => "This table is not there any more";
+
+		public static string TableMissingMessage => "It was dropped or renamed since it was opened. Refresh the list of objects.";
+
+		public static string TableNoteEmpty => "The table has no rows.";
+
+		public static string TableNotePastTheEnd => "There are no rows from here on: rows were removed since the page before was read. Go back to the first page.";
+
+		public static string TableNoteNoOrder => "The server promises no order of these rows: this has no primary key. When rows change while you go from page to page, a row can show up twice or not at all.";
+
+		/// <summary>A format: {0} is the number of rows that the page holds.</summary>
+		public static string TableNoteShortened => "The rows are so wide that only {0:N0} of them fit into one page. The next page goes on right after them.";
+
+		public static string TableNoteTransaction => "A transaction is open in this window. These rows are what is saved on the server; what the transaction changed is not in them.";
 	}
 }

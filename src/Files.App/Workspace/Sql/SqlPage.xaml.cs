@@ -32,18 +32,6 @@ namespace Files.App.Workspace.Sql
 	/// </remarks>
 	public sealed partial class SqlPage : Page, ITabBarItemContent
 	{
-		/// <summary>How many characters of a value a cell of the grid previews; the cell shows what fits of it, and the details show the value.</summary>
-		private const int PreviewChars = SqlCellText.DefaultMaxChars;
-
-		/// <summary>The width of one character in the grid, in pixels: columns are laid out from their estimated width in characters, without measuring cells.</summary>
-		private const double CharacterWidth = 8;
-
-		/// <summary>The room around the text of a cell, in pixels.</summary>
-		private const double CellPadding = 24;
-
-		/// <summary>How faint a NULL is drawn, so that it cannot be taken for the text "NULL".</summary>
-		private const double NullOpacity = 0.55;
-
 		private readonly SqlWorkbenchOptions _options = new();
 		private readonly CancellationTokenSource _lifetime = new();
 		private readonly DispatcherQueue _dispatcher;
@@ -56,11 +44,9 @@ namespace Files.App.Workspace.Sql
 		private CancellationTokenSource? _attempt;
 
 		private QueryExecutionResult? _result;
-		private QueryResultSet? _shownSet;
 		private bool _resultAllowedWrites;
 		private bool _selectingSet;
-		private double[] _columnWidths = [];
-		private int _gridGeneration;
+		private SqlView _view = SqlView.Query;
 
 		private bool _loadedOnce;
 		private bool _connecting;
@@ -71,6 +57,11 @@ namespace Files.App.Workspace.Sql
 			InitializeComponent();
 
 			_dispatcher = DispatcherQueue;
+
+			ResultGrid.NoticeRaised += Grid_NoticeRaised;
+			TablePane.NoticeRaised += Grid_NoticeRaised;
+			TablePane.CloseRequested += Table_CloseRequested;
+			ObjectsPane.OpenRequested += Objects_OpenRequested;
 		}
 
 		/// <inheritdoc/>
@@ -119,12 +110,21 @@ namespace Files.App.Workspace.Sql
 
 			ReleaseAttempt();
 
+			// The panes hold the explorer and the viewer of the workbench; they must not call them once it is being disposed.
+			_ = SafetyExtensions.IgnoreExceptions(() =>
+			{
+				ObjectsPane.Use(null);
+				TablePane.Use(null);
+			}, App.Logger);
+
 			var workbench = _workbench;
 			_workbench = null;
 
 			if (workbench is not null)
 			{
 				workbench.Changed -= Workbench_Changed;
+				workbench.Explorer.Changed -= Explorer_Changed;
+				workbench.Tables.Changed -= Tables_Changed;
 				_ = SafetyExtensions.IgnoreExceptions(() => workbench.DisposeAsync().AsTask(), App.Logger);
 			}
 		}
@@ -262,6 +262,7 @@ namespace Files.App.Workspace.Sql
 
 				// The change events were queued to this thread; this makes sure that the state the call ended in is drawn.
 				Render(workbench.Snapshot);
+				RenderPanes(workbench);
 
 				if (outcome == SqlConnectOutcome.Connected)
 					_ = Editor.Focus(FocusState.Programmatic);
@@ -326,6 +327,11 @@ namespace Files.App.Workspace.Sql
 
 			var workbench = new SqlWorkbench(connector, target.Profile, target.Endpoint, _options, App.Logger);
 			workbench.Changed += Workbench_Changed;
+			workbench.Explorer.Changed += Explorer_Changed;
+			workbench.Tables.Changed += Tables_Changed;
+
+			ObjectsPane.Use(workbench.Explorer);
+			TablePane.Use(workbench.Tables, _options.Limits.MaxCellLength);
 
 			return workbench;
 		}
@@ -340,11 +346,14 @@ namespace Files.App.Workspace.Sql
 			_renderedRevision = -1;
 
 			ClearResult();
+			ResetPanes();
 
 			if (workbench is null)
 				return;
 
 			workbench.Changed -= Workbench_Changed;
+			workbench.Explorer.Changed -= Explorer_Changed;
+			workbench.Tables.Changed -= Tables_Changed;
 			await SafetyExtensions.IgnoreExceptions(() => workbench.DisposeAsync().AsTask(), App.Logger);
 		}
 
@@ -429,6 +438,9 @@ namespace Files.App.Workspace.Sql
 			// A text box ends its lines with a carriage return; the server is given line feeds, which is what a string literal that spans lines then holds.
 			var sql = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
+			// The result of the statement is shown with the statements.
+			ShowView(SqlView.Query);
+
 			var run = await workbench.RunAsync(sql, _lifetime.Token);
 
 			if (_disposed || !ReferenceEquals(workbench, _workbench))
@@ -500,6 +512,9 @@ namespace Files.App.Workspace.Sql
 			var connected = snapshot is { State: SqlWorkbenchState.Ready or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling };
 			var writes = connected && snapshot!.AllowsWrites;
 			var transaction = connected ? snapshot!.Transaction : PostgreSqlTransactionState.Idle;
+
+			// The rows of a table are read on connections of their own, so an open transaction of this window does not show in them.
+			TablePane.TransactionOpen = transaction != PostgreSqlTransactionState.Idle;
 
 			ReadOnlyBadge.Visibility = connected && !writes ? Visibility.Visible : Visibility.Collapsed;
 			WriteBadge.Visibility = writes ? Visibility.Visible : Visibility.Collapsed;
@@ -636,11 +651,7 @@ namespace Files.App.Workspace.Sql
 		}
 
 		private static string FormatElapsed(TimeSpan elapsed)
-			=> elapsed.TotalSeconds < 1
-				? string.Format(CultureInfo.CurrentCulture, SqlTabText.Milliseconds, elapsed.TotalMilliseconds)
-				: elapsed.TotalMinutes < 1
-					? string.Format(CultureInfo.CurrentCulture, SqlTabText.Seconds, elapsed.TotalSeconds)
-					: string.Format(CultureInfo.CurrentCulture, SqlTabText.Minutes, Math.Floor(elapsed.TotalMinutes), elapsed.Seconds);
+			=> SqlElapsed.Format(elapsed);
 
 		// ---- Notices and the panel of a connection that is not there ----
 
@@ -800,60 +811,17 @@ namespace Files.App.Workspace.Sql
 		/// <summary>Shows one result set in the grid, with the notes that go with it. A negative index shows no set: only the notes.</summary>
 		private void ShowSet(int index)
 		{
-			CloseDetails();
-
 			var result = _result;
 
 			if (result is null || (uint)index >= (uint)result.ResultSets.Count)
 			{
-				ClearGrid();
+				ResultGrid.Clear();
 				ShowNotes(result, -1);
 				return;
 			}
 
-			var set = result.ResultSets[index];
-
-			_shownSet = set;
-			_gridGeneration++;
-			_columnWidths = [.. SqlColumnWidths.Estimate(set).Select(chars => (chars * CharacterWidth) + CellPadding)];
-
-			BuildHeader(set);
-
-			var total = _columnWidths.Sum();
-			ResultList.Width = total;
-			HeaderRow.Width = total;
-
-			// The rows are at most the limit of the library, so the copy is small; a list is what the control virtualizes best.
-			ResultList.ItemsSource = null;
-			ResultList.ItemsSource = new List<IReadOnlyList<QueryCell>>(set.Rows);
-
+			ResultGrid.Show(result.ResultSets[index]);
 			ShowNotes(result, index);
-		}
-
-		private void BuildHeader(QueryResultSet set)
-		{
-			HeaderRow.Children.Clear();
-			HeaderRow.ColumnDefinitions.Clear();
-
-			for (var column = 0; column < set.Columns.Count; column++)
-			{
-				HeaderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(_columnWidths[column]) });
-
-				// The name comes from the server, so it is shown the way a value is: what cannot be seen is written out.
-				var name = SqlCellText.Preview(new QueryCell(set.Columns[column].Name, IsTruncated: false)).Text;
-				var header = new TextBlock
-				{
-					Text = name,
-					FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-					Margin = new Thickness(8, 0, 8, 0),
-					VerticalAlignment = VerticalAlignment.Center,
-					MaxLines = 1,
-					TextTrimming = TextTrimming.CharacterEllipsis,
-				};
-				ToolTipService.SetToolTip(header, string.Format(CultureInfo.CurrentCulture, SqlTabText.ValueOf, name, set.Columns[column].DataTypeName));
-				Grid.SetColumn(header, column);
-				HeaderRow.Children.Add(header);
-			}
 		}
 
 		private void ClearResult()
@@ -873,22 +841,8 @@ namespace Files.App.Workspace.Sql
 				_selectingSet = false;
 			}
 
-			ClearGrid();
+			ResultGrid.Clear();
 			ResultNotes.IsOpen = false;
-			CloseDetails();
-		}
-
-		private void ClearGrid()
-		{
-			_shownSet = null;
-			_columnWidths = [];
-			_gridGeneration++;
-
-			ResultList.ItemsSource = null;
-			HeaderRow.Children.Clear();
-			HeaderRow.ColumnDefinitions.Clear();
-			HeaderRow.Width = 0;
-			ResultList.Width = 0;
 		}
 
 		/// <summary>Tells what a person must know about a result besides its rows: that it was cut, and where, and that no rows came back.</summary>
@@ -904,7 +858,7 @@ namespace Files.App.Workspace.Sql
 			var lines = new List<string>();
 
 			if (notes.HasFlag(SqlResultNote.RowsCut))
-				lines.Add(string.Format(CultureInfo.CurrentCulture, SqlTabText.NoteRowsCut, _shownSet?.Rows.Count ?? 0));
+				lines.Add(string.Format(CultureInfo.CurrentCulture, SqlTabText.NoteRowsCut, ResultGrid.ShownSet?.Rows.Count ?? 0));
 
 			if (notes.HasFlag(SqlResultNote.ValuesCut))
 				lines.Add(string.Format(CultureInfo.CurrentCulture, SqlTabText.NoteValuesCut, _options.Limits.MaxCellLength));
@@ -925,140 +879,138 @@ namespace Files.App.Workspace.Sql
 			ResultNotes.IsOpen = lines.Count > 0;
 		}
 
-		/// <summary>Fills the row of the grid for an item: the cells are made once for a result and set again for each row that the list shows, because the list recycles its rows.</summary>
-		[WinRT.DynamicWindowsRuntimeCast(typeof(Grid))]
-		[WinRT.DynamicWindowsRuntimeCast(typeof(TextBlock))]
-		private void ResultList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+		// ---- The views of the work area ----
+
+		/// <summary>Shows what the right side of the work area shows: the statements and their result, the structure of the selected object, or the rows of the table that was opened.</summary>
+		private void ShowView(SqlView view)
 		{
-			if (args.InRecycleQueue || args.ItemContainer.ContentTemplateRoot is not Grid row || args.Item is not IReadOnlyList<QueryCell> cells)
-				return;
+			_view = view;
 
-			var widths = _columnWidths;
+			QueryArea.Visibility = view == SqlView.Query ? Visibility.Visible : Visibility.Collapsed;
+			StructurePane.Visibility = view == SqlView.Structure ? Visibility.Visible : Visibility.Collapsed;
+			TablePane.Visibility = view == SqlView.Rows ? Visibility.Visible : Visibility.Collapsed;
 
-			if (row.Tag is not int generation || generation != _gridGeneration)
-			{
-				row.Children.Clear();
-				row.ColumnDefinitions.Clear();
-
-				for (var column = 0; column < widths.Length; column++)
-				{
-					row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(widths[column]) });
-
-					var cell = new TextBlock
-					{
-						Margin = new Thickness(8, 0, 8, 0),
-						VerticalAlignment = VerticalAlignment.Center,
-						MaxLines = 1,
-						TextTrimming = TextTrimming.CharacterEllipsis,
-						Tag = column,
-					};
-					cell.Tapped += Cell_Tapped;
-					Grid.SetColumn(cell, column);
-					row.Children.Add(cell);
-				}
-
-				row.Tag = _gridGeneration;
-			}
-
-			row.DataContext = cells;
-
-			for (var column = 0; column < widths.Length && column < row.Children.Count; column++)
-			{
-				var cell = (TextBlock)row.Children[column];
-
-				if (column < cells.Count)
-				{
-					var view = SqlCellText.Preview(cells[column], PreviewChars);
-					cell.Text = view.Text;
-					cell.Opacity = view.Kind == SqlCellKind.Null ? NullOpacity : 1;
-				}
-				else
-				{
-					cell.Text = string.Empty;
-				}
-			}
+			QueryViewButton.IsChecked = view == SqlView.Query;
+			StructureViewButton.IsChecked = view == SqlView.Structure;
+			RowsViewButton.IsChecked = view == SqlView.Rows;
 		}
 
-		// ---- The value of a cell ----
+		private void QueryView_Click(object sender, RoutedEventArgs e)
+			=> ShowView(SqlView.Query);
 
-		[WinRT.DynamicWindowsRuntimeCast(typeof(Grid))]
-		[WinRT.DynamicWindowsRuntimeCast(typeof(TextBlock))]
-		private void Cell_Tapped(object sender, TappedRoutedEventArgs e)
+		private void StructureView_Click(object sender, RoutedEventArgs e)
+			=> ShowView(SqlView.Structure);
+
+		private void RowsView_Click(object sender, RoutedEventArgs e)
+			=> ShowView(SqlView.Rows);
+
+		/// <summary>Empties the list of objects, the structure and the table, which belong to the connection that ended, and goes back to the statements.</summary>
+		private void ResetPanes()
 		{
-			if (sender is not TextBlock { Tag: int column, Parent: Grid { DataContext: IReadOnlyList<QueryCell> cells } } || _shownSet is not { } set)
-				return;
-
-			if (column >= cells.Count || column >= set.Columns.Count)
-				return;
-
-			var name = SqlCellText.Preview(new QueryCell(set.Columns[column].Name, IsTruncated: false)).Text;
-			var header = string.Format(CultureInfo.CurrentCulture, SqlTabText.ValueOf, name, set.Columns[column].DataTypeName);
-
-			DetailsHeader.Text = cells[column].IsTruncated ? $"{header} - {SqlTabText.ValueCut}" : header;
-			DetailsBox.Text = cells[column].Text ?? SqlCellText.NullText;
-			DetailsArea.Visibility = Visibility.Visible;
+			ObjectsPane.Use(null);
+			StructurePane.Clear();
+			TablePane.Use(null);
+			RowsViewButton.Visibility = Visibility.Collapsed;
+			ShowView(SqlView.Query);
 		}
 
-		private void CloseDetails_Click(object sender, RoutedEventArgs e)
-			=> CloseDetails();
+		// ---- The list of objects, the structure and the rows of a table ----
 
-		private void CloseDetails()
+		private void Explorer_Changed(object? sender, ObjectExplorerChangedEventArgs e)
 		{
-			DetailsArea.Visibility = Visibility.Collapsed;
-			DetailsBox.Text = string.Empty;
+			var snapshot = e.Snapshot;
+
+			// Raised on whichever thread made the change.
+			_ = _dispatcher.TryEnqueue(() =>
+			{
+				if (!_disposed && ReferenceEquals(sender, _workbench?.Explorer))
+					RenderObjects(snapshot);
+			});
 		}
 
-		// ---- Copying rows ----
-
-		private void CopyRows_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+		private void RenderObjects(ObjectExplorerSnapshot snapshot)
 		{
-			args.Handled = true;
-			CopyRows(includeHeader: false);
+			ObjectsPane.Render(snapshot);
+			StructurePane.Render(snapshot);
 		}
 
-		private void CopyRows_Click(object sender, RoutedEventArgs e)
-			=> CopyRows(includeHeader: false);
-
-		private void CopyRowsWithHeader_Click(object sender, RoutedEventArgs e)
-			=> CopyRows(includeHeader: true);
-
-		/// <summary>
-		/// Puts the selected rows on the clipboard as tab-separated text: the values themselves, not what the grid shows of them. What a database returned can be sensitive, so the
-		/// text is kept out of the clipboard history and is not synchronized to the person's other devices.
-		/// </summary>
-		private void CopyRows(bool includeHeader)
+		private void Tables_Changed(object? sender, TableViewerChangedEventArgs e)
 		{
-			if (_shownSet is not { } set)
+			var snapshot = e.Snapshot;
+
+			// Raised on whichever thread made the change.
+			_ = _dispatcher.TryEnqueue(() =>
+			{
+				if (!_disposed && ReferenceEquals(sender, _workbench?.Tables))
+					RenderTable(snapshot);
+			});
+		}
+
+		private void RenderTable(TableViewerSnapshot snapshot)
+		{
+			TablePane.Render(snapshot);
+
+			if (snapshot.State is TableViewerState.Closed or TableViewerState.Disposed)
+			{
+				RowsViewButton.Visibility = Visibility.Collapsed;
+				RowsViewButton.IsChecked = false;
+
+				// The table is gone, so the view of it has nothing to show.
+				if (_view == SqlView.Rows)
+					ShowView(SqlView.Query);
+
+				return;
+			}
+
+			ShowRowsButton(snapshot.Schema, snapshot.Relation);
+		}
+
+		/// <summary>Shows the button of the view of the table that is open, named after the table.</summary>
+		private void ShowRowsButton(string schema, string relation)
+		{
+			RowsViewButton.Content = string.Format(CultureInfo.CurrentCulture, SqlTabText.ViewRowsOf, SqlNames.Visible(relation));
+			ToolTipService.SetToolTip(RowsViewButton, SqlNames.Qualified(schema, relation));
+			RowsViewButton.Visibility = Visibility.Visible;
+		}
+
+		/// <summary>Draws the state of the three panes that follow the connection, as it is now: the change events were queued to this thread, and this makes sure that what a call ended in is drawn.</summary>
+		private void RenderPanes(SqlWorkbench workbench)
+		{
+			RenderObjects(workbench.Explorer.Snapshot);
+			RenderTable(workbench.Tables.Snapshot);
+		}
+
+		private async void Objects_OpenRequested(object? sender, SqlOpenTableEventArgs e)
+		{
+			var viewer = _workbench?.Tables;
+
+			if (_disposed || viewer is null)
 				return;
 
-			var indexes = new List<int>();
+			// The call starts the reading and returns a task that ends with it; the window shows the table from the moment it was asked for.
+			var opening = SafetyExtensions.IgnoreExceptions(() => viewer.OpenAsync(e.Schema, e.Relation), App.Logger);
 
-			foreach (var range in ResultList.SelectedRanges)
-			{
-				for (var index = range.FirstIndex; index <= range.LastIndex && index < set.Rows.Count; index++)
-					indexes.Add(index);
-			}
+			ShowRowsButton(e.Schema, e.Relation);
+			ShowView(SqlView.Rows);
 
-			if (indexes.Count == 0)
-			{
-				ShowNotice(string.Empty, SqlTabText.NothingSelected, InfoBarSeverity.Informational, canConnect: false);
-				return;
-			}
+			await opening;
+		}
 
-			try
-			{
-				var data = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
-				data.SetText(SqlResultExport.ToTabSeparated(set, indexes, includeHeader));
-				Clipboard.SetContentWithOptions(data, new ClipboardContentOptions { IsAllowedInHistory = false, IsRoamable = false });
+		private void Table_CloseRequested(object? sender, EventArgs e)
+		{
+			_workbench?.Tables.Close();
+			ShowView(SqlView.Query);
+		}
 
-				ShowNotice(string.Empty, string.Format(CultureInfo.CurrentCulture, SqlTabText.Copied, indexes.Count), InfoBarSeverity.Success, canConnect: false);
-			}
-			catch (Exception ex)
-			{
-				// The clipboard can be held by another program for a moment.
-				App.Logger.LogWarning("Rows of a result could not be put on the clipboard: {Type}.", ex.GetType().Name);
-				ShowNotice(string.Empty, SqlTabText.CopyFailed, InfoBarSeverity.Warning, canConnect: false);
-			}
+		private void Grid_NoticeRaised(object? sender, SqlGridNoticeEventArgs e)
+			=> ShowNotice(string.Empty, e.Message, e.Severity, canConnect: false);
+
+		/// <summary>What the right side of the work area shows.</summary>
+		private enum SqlView
+		{
+			Query,
+			Structure,
+			Rows,
 		}
 
 		/// <summary>The host, the database and every saved host, as they were when a connection was started.</summary>

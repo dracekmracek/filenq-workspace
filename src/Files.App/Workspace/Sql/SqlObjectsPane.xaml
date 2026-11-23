@@ -1,0 +1,159 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<UserControl
+	x:Class="Files.App.Workspace.Sql.SqlObjectsPane"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:local="using:Files.App.Workspace.Sql">
+
+	<Grid RowSpacing="6">
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="*" />
+		</Grid.RowDefinitions>
+
+		<!--  Narrowing the list down by name, the schemas of the system, and reading the list again  -->
+		<Grid ColumnSpacing="4">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="*" />
+				<ColumnDefinition Width="Auto" />
+				<ColumnDefinition Width="Auto" />
+			</Grid.ColumnDefinitions>
+
+			<TextBox
+				x:Name="FilterBox"
+				Grid.Column="0"
+				AutomationProperties.Name="{x:Bind local:SqlTabText.ObjectsFilterName}"
+				IsSpellCheckEnabled="False"
+				IsTextPredictionEnabled="False"
+				PlaceholderText="{x:Bind local:SqlTabText.ObjectsFilterPlaceholder}"
+				TextChanged="FilterBox_TextChanged" />
+			<ToggleButton
+				x:Name="SystemToggle"
+				Grid.Column="1"
+				Click="SystemToggle_Click"
+				Content="{x:Bind local:SqlTabText.ObjectsSystemSchemas}"
+				ToolTipService.ToolTip="{x:Bind local:SqlTabText.ObjectsSystemSchemasTip}" />
+			<Button
+				x:Name="RefreshButton"
+				Grid.Column="2"
+				AutomationProperties.Name="{x:Bind local:SqlTabText.ObjectsRefreshTip}"
+				Click="Refresh_Click"
+				ToolTipService.ToolTip="{x:Bind local:SqlTabText.ObjectsRefreshTip}">
+				<FontIcon FontSize="14" Glyph="&#xE72C;" />
+			</Button>
+		</Grid>
+
+		<Border
+			Grid.Row="1"
+			BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+			BorderThickness="1"
+			CornerRadius="8">
+			<Grid>
+				<!--  A flat list with a depth for each line: the control creates only the lines that can be seen, however many tables are open  -->
+				<ListView
+					x:Name="ObjectList"
+					AutomationProperties.Name="{x:Bind local:SqlTabText.ObjectsName}"
+					DoubleTapped="ObjectList_DoubleTapped"
+					GotFocus="ObjectList_GotFocus"
+					IsItemClickEnabled="False"
+					KeyDown="ObjectList_KeyDown"
+					LostFocus="ObjectList_LostFocus"
+					RightTapped="ObjectList_RightTapped"
+					SelectionChanged="ObjectList_SelectionChanged"
+					SelectionMode="Single">
+					<ListView.ItemContainerStyle>
+						<Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+							<Setter Property="HorizontalContentAlignment" Value="Stretch" />
+							<Setter Property="MinHeight" Value="28" />
+							<Setter Property="Padding" Value="0" />
+						</Style>
+					</ListView.ItemContainerStyle>
+					<ListView.ItemTemplate>
+						<DataTemplate x:DataType="local:SqlObjectItem">
+							<Grid
+								Height="28"
+								Margin="{x:Bind Indent}"
+								AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}"
+								ColumnSpacing="4"
+								DataContext="{x:Bind}"
+								ToolTipService.ToolTip="{x:Bind Tooltip, Mode=OneWay}">
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="24" />
+									<ColumnDefinition Width="*" />
+									<ColumnDefinition Width="Auto" />
+								</Grid.ColumnDefinitions>
+
+								<Border
+									Grid.Column="0"
+									Background="Transparent"
+									DoubleTapped="Chevron_DoubleTapped"
+									Tapped="Chevron_Tapped"
+									Visibility="{x:Bind ChevronVisibility}">
+									<FontIcon
+										HorizontalAlignment="Center"
+										VerticalAlignment="Center"
+										FontSize="10"
+										Glyph="{x:Bind Chevron, Mode=OneWay}" />
+								</Border>
+								<TextBlock
+									Grid.Column="1"
+									VerticalAlignment="Center"
+									MaxLines="1"
+									Opacity="{x:Bind TextOpacity}"
+									Text="{x:Bind Text, Mode=OneWay}"
+									TextTrimming="CharacterEllipsis" />
+								<TextBlock
+									Grid.Column="2"
+									Margin="0,0,8,0"
+									VerticalAlignment="Center"
+									Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+									Style="{StaticResource App.Theme.CaptionTextBlockStyle}"
+									Text="{x:Bind Count, Mode=OneWay}" />
+							</Grid>
+						</DataTemplate>
+					</ListView.ItemTemplate>
+					<ListView.ContextFlyout>
+						<MenuFlyout>
+							<MenuFlyoutItem Click="OpenRows_Click" Text="{x:Bind local:SqlTabText.OpenRows}" />
+							<MenuFlyoutItem Click="CopyName_Click" Text="{x:Bind local:SqlTabText.CopyName}" />
+						</MenuFlyout>
+					</ListView.ContextFlyout>
+				</ListView>
+
+				<!--  What the list is doing instead of listing: that nothing is connected, that it reads, or why it could not  -->
+				<StackPanel
+					x:Name="StatusPanel"
+					Padding="12"
+					HorizontalAlignment="Center"
+					VerticalAlignment="Center"
+					Spacing="8">
+					<ProgressRing
+						x:Name="BusyRing"
+						Width="24"
+						Height="24"
+						IsActive="False"
+						Visibility="Collapsed" />
+					<TextBlock
+						x:Name="StatusTitle"
+						HorizontalAlignment="Center"
+						FontWeight="SemiBold"
+						TextAlignment="Center"
+						TextWrapping="Wrap" />
+					<TextBlock
+						x:Name="StatusMessage"
+						HorizontalAlignment="Center"
+						Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+						IsTextSelectionEnabled="True"
+						TextAlignment="Center"
+						TextWrapping="Wrap" />
+					<Button
+						x:Name="TryAgainButton"
+						HorizontalAlignment="Center"
+						Click="Refresh_Click"
+						Content="{x:Bind local:SqlTabText.ObjectsTryAgain}"
+						Visibility="Collapsed" />
+				</StackPanel>
+			</Grid>
+		</Border>
+	</Grid>
+</UserControl>

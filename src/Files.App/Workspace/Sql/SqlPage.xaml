@@ -2,9 +2,18 @@
 <Page
 	x:Class="Files.App.Workspace.Sql.SqlPage"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:controls="using:Files.App.Controls"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:local="using:Files.App.Workspace.Sql"
 	Loaded="Page_Loaded">
+
+	<Page.Resources>
+		<ResourceDictionary>
+			<ResourceDictionary.MergedDictionaries>
+				<ResourceDictionary Source="ms-appx:///Styles/DefaultGridSplitterStyle.xaml" />
+			</ResourceDictionary.MergedDictionaries>
+		</ResourceDictionary>
+	</Page.Resources>
 
 	<Grid>
 		<Grid.RowDefinitions>
@@ -183,154 +192,122 @@
 			</InfoBar.ActionButton>
 		</InfoBar>
 
-		<!--  The statements, and what the server returned  -->
+		<!--  The objects of the database on the left. On the right what the window shows: the statements and their result, how the selected object is made, or the rows of a table.  -->
 		<Grid
 			x:Name="WorkArea"
 			Grid.Row="2"
-			Margin="12,0,12,8"
-			RowSpacing="8">
-			<Grid.RowDefinitions>
-				<RowDefinition Height="*" MinHeight="96" />
-				<RowDefinition Height="2*" MinHeight="96" />
-			</Grid.RowDefinitions>
+			Margin="12,0,12,8">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="260" MinWidth="160" />
+				<ColumnDefinition Width="Auto" />
+				<ColumnDefinition Width="*" MinWidth="320" />
+			</Grid.ColumnDefinitions>
 
-			<TextBox
-				x:Name="Editor"
-				Grid.Row="0"
-				AcceptsReturn="True"
-				AutomationProperties.Name="{x:Bind local:SqlTabText.EditorName}"
-				FontFamily="Consolas"
-				IsSpellCheckEnabled="False"
-				IsTextPredictionEnabled="False"
-				PlaceholderText="{x:Bind local:SqlTabText.EditorPlaceholder}"
-				PreviewKeyDown="Editor_PreviewKeyDown"
-				ScrollViewer.HorizontalScrollBarVisibility="Auto"
-				ScrollViewer.VerticalScrollBarVisibility="Auto"
-				TextWrapping="NoWrap" />
+			<local:SqlObjectsPane
+				x:Name="ObjectsPane"
+				Grid.Column="0"
+				Margin="0,0,4,0" />
+
+			<controls:GridSplitter
+				Grid.Column="1"
+				ResizeBehavior="PreviousAndNext"
+				Style="{StaticResource DefaultGridSplitterStyle}" />
 
 			<Grid
-				x:Name="ResultArea"
-				Grid.Row="1"
-				RowSpacing="6">
+				Grid.Column="2"
+				Margin="4,0,0,0"
+				RowSpacing="8">
 				<Grid.RowDefinitions>
 					<RowDefinition Height="Auto" />
 					<RowDefinition Height="*" />
-					<RowDefinition Height="Auto" />
 				</Grid.RowDefinitions>
 
-				<StackPanel Grid.Row="0" Spacing="6">
-					<ComboBox
-						x:Name="ResultSelector"
-						HorizontalAlignment="Stretch"
-						SelectionChanged="ResultSelector_SelectionChanged"
+				<StackPanel
+					Grid.Row="0"
+					AutomationProperties.Name="{x:Bind local:SqlTabText.ViewSwitchName}"
+					Orientation="Horizontal"
+					Spacing="4">
+					<ToggleButton
+						x:Name="QueryViewButton"
+						Click="QueryView_Click"
+						Content="{x:Bind local:SqlTabText.ViewQuery}"
+						IsChecked="True" />
+					<ToggleButton
+						x:Name="StructureViewButton"
+						Click="StructureView_Click"
+						Content="{x:Bind local:SqlTabText.ViewStructure}" />
+					<ToggleButton
+						x:Name="RowsViewButton"
+						MaxWidth="320"
+						Click="RowsView_Click"
 						Visibility="Collapsed" />
-					<InfoBar
-						x:Name="ResultNotes"
-						CornerRadius="8"
-						IsClosable="False"
-						IsIconVisible="True"
-						IsOpen="False"
-						Severity="Warning" />
 				</StackPanel>
 
-				<!--  The columns scroll together with their header, to the side; the rows scroll up and down inside the list, which virtualizes them  -->
-				<Border
-					Grid.Row="1"
-					BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-					BorderThickness="1"
-					CornerRadius="8">
-					<ScrollViewer
-						x:Name="GridScroller"
-						HorizontalScrollBarVisibility="Auto"
-						HorizontalScrollMode="Auto"
-						VerticalScrollBarVisibility="Disabled"
-						VerticalScrollMode="Disabled">
-						<Grid>
-							<Grid.RowDefinitions>
-								<RowDefinition Height="Auto" />
-								<RowDefinition Height="*" />
-							</Grid.RowDefinitions>
-
-							<Grid
-								x:Name="HeaderRow"
-								Grid.Row="0"
-								Height="32"
-								HorizontalAlignment="Left"
-								Background="{ThemeResource LayerFillColorDefaultBrush}" />
-
-							<ListView
-								x:Name="ResultList"
-								Grid.Row="1"
-								HorizontalAlignment="Left"
-								ContainerContentChanging="ResultList_ContainerContentChanging"
-								IsItemClickEnabled="False"
-								ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-								ScrollViewer.VerticalScrollBarVisibility="Auto"
-								SelectionMode="Extended">
-								<ListView.ItemContainerStyle>
-									<Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
-										<Setter Property="HorizontalContentAlignment" Value="Stretch" />
-										<Setter Property="MinHeight" Value="28" />
-										<Setter Property="Padding" Value="0" />
-									</Style>
-								</ListView.ItemContainerStyle>
-								<ListView.ItemTemplate>
-									<DataTemplate>
-										<Grid Height="28" />
-									</DataTemplate>
-								</ListView.ItemTemplate>
-								<ListView.ContextFlyout>
-									<MenuFlyout>
-										<MenuFlyoutItem Click="CopyRows_Click" Text="{x:Bind local:SqlTabText.CopyRows}" />
-										<MenuFlyoutItem Click="CopyRowsWithHeader_Click" Text="{x:Bind local:SqlTabText.CopyRowsWithHeader}" />
-									</MenuFlyout>
-								</ListView.ContextFlyout>
-								<ListView.KeyboardAccelerators>
-									<KeyboardAccelerator
-										Key="C"
-										Invoked="CopyRows_Invoked"
-										Modifiers="Control" />
-								</ListView.KeyboardAccelerators>
-							</ListView>
-						</Grid>
-					</ScrollViewer>
-				</Border>
-
-				<!--  The whole value of the cell that was clicked, as it is: the grid shows one line of it  -->
+				<!--  The statements, and what the server returned  -->
 				<Grid
-					x:Name="DetailsArea"
-					Grid.Row="2"
-					RowSpacing="4"
-					Visibility="Collapsed">
+					x:Name="QueryArea"
+					Grid.Row="1"
+					RowSpacing="8">
 					<Grid.RowDefinitions>
-						<RowDefinition Height="Auto" />
-						<RowDefinition Height="Auto" />
+						<RowDefinition Height="*" MinHeight="96" />
+						<RowDefinition Height="2*" MinHeight="96" />
 					</Grid.RowDefinitions>
-					<Grid ColumnSpacing="8">
-						<Grid.ColumnDefinitions>
-							<ColumnDefinition Width="*" />
-							<ColumnDefinition Width="Auto" />
-						</Grid.ColumnDefinitions>
-						<TextBlock
-							x:Name="DetailsHeader"
-							VerticalAlignment="Center"
-							FontWeight="SemiBold"
-							TextTrimming="CharacterEllipsis" />
-						<Button
-							Grid.Column="1"
-							Click="CloseDetails_Click"
-							Content="{x:Bind local:SqlTabText.CloseValue}" />
-					</Grid>
+
 					<TextBox
-						x:Name="DetailsBox"
-						Grid.Row="1"
-						MaxHeight="140"
+						x:Name="Editor"
+						Grid.Row="0"
 						AcceptsReturn="True"
+						AutomationProperties.Name="{x:Bind local:SqlTabText.EditorName}"
 						FontFamily="Consolas"
-						IsReadOnly="True"
+						IsSpellCheckEnabled="False"
+						IsTextPredictionEnabled="False"
+						PlaceholderText="{x:Bind local:SqlTabText.EditorPlaceholder}"
+						PreviewKeyDown="Editor_PreviewKeyDown"
+						ScrollViewer.HorizontalScrollBarVisibility="Auto"
 						ScrollViewer.VerticalScrollBarVisibility="Auto"
-						TextWrapping="Wrap" />
+						TextWrapping="NoWrap" />
+
+					<Grid
+						x:Name="ResultArea"
+						Grid.Row="1"
+						RowSpacing="6">
+						<Grid.RowDefinitions>
+							<RowDefinition Height="Auto" />
+							<RowDefinition Height="*" />
+						</Grid.RowDefinitions>
+
+						<StackPanel Grid.Row="0" Spacing="6">
+							<ComboBox
+								x:Name="ResultSelector"
+								HorizontalAlignment="Stretch"
+								SelectionChanged="ResultSelector_SelectionChanged"
+								Visibility="Collapsed" />
+							<InfoBar
+								x:Name="ResultNotes"
+								CornerRadius="8"
+								IsClosable="False"
+								IsIconVisible="True"
+								IsOpen="False"
+								Severity="Warning" />
+						</StackPanel>
+
+						<local:SqlResultGrid
+							x:Name="ResultGrid"
+							Grid.Row="1" />
+					</Grid>
 				</Grid>
+
+				<!--  How the object that is selected in the list is made  -->
+				<local:SqlStructurePane
+					x:Name="StructurePane"
+					Grid.Row="1"
+					Visibility="Collapsed" />
+
+				<!--  The rows of the table that was opened, a page at a time  -->
+				<local:SqlTablePane
+					x:Name="TablePane"
+					Grid.Row="1"
+					Visibility="Collapsed" />
 			</Grid>
 		</Grid>
 
