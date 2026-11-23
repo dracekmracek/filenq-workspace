@@ -1254,6 +1254,83 @@ PostgreSqlSession.Dedicated.cs	dd055	survived	equivalent	A connection that was k
 PostgreSqlSession.Dedicated.cs	dd056	killed			PostgreSqlLog.ConnectionLost(_logger, hadTransaction); => _ = hadTransaction;
 PostgreSqlSession.Dedicated.cs	dd057	survived	unreachable	See dd027: the question to the server cannot be made to fail with the connection open, so the line that says so is never reached.	PostgreSqlLog.TransactionUnknown(_logger, ex.GetType()); => _ = ex;
 PostgreSqlSession.Dedicated.cs	dd058	killed			PostgreSqlLog.Connected(_logger, _options, opened.Server.ServerVersion, protocol); => _ = opened;
+PostgreSqlSession.TablePage.cs	tp001	killed			PostgreSqlIdentifier.ThrowIfNotAName(schema); => (removed)
+PostgreSqlSession.TablePage.cs	tp002	killed			PostgreSqlIdentifier.ThrowIfNotAName(relation); => (removed)
+PostgreSqlSession.TablePage.cs	tp003	killed			ArgumentOutOfRangeException.ThrowIfNegative(offset); => (removed)
+PostgreSqlSession.TablePage.cs	tp004	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, PostgreSqlTablePageLimits.MaxOffset); => (removed)
+PostgreSqlSession.TablePage.cs	tp005	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, PostgreSqlTablePageLimits.MaxOffset); => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(offset, PostgreSqlTablePageLimits.MaxOffset);
+PostgreSqlSession.TablePage.cs	tp006	killed			ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1); => (removed)
+PostgreSqlSession.TablePage.cs	tp007	killed			ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1); => ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 2);
+PostgreSqlSession.TablePage.cs	tp008	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, PostgreSqlTablePageLimits.MaxPageSize); => (removed)
+PostgreSqlSession.TablePage.cs	tp009	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, PostgreSqlTablePageLimits.MaxPageSize); => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(pageSize, PostgreSqlTablePageLimits.MaxPageSize);
+PostgreSqlSession.TablePage.cs	tp010	killed			ReadCatalogAsync("table page", => ReadCatalogAsync("relations",
+PostgreSqlSession.TablePage.cs	tp011	killed			ReadPageAsync(connection, schema, relation, offset, pageSize, token), cancellationToken); => ReadPageAsync(connection, schema, relation, 0, pageSize, token), cancellationToken);
+PostgreSqlSession.TablePage.cs	tp012	killed			ReadPageAsync(connection, schema, relation, offset, pageSize, token), cancellationToken); => ReadPageAsync(connection, schema, relation, offset, 10, token), cancellationToken);
+PostgreSqlSession.TablePage.cs	tp013	killed			ReadPageAsync(connection, schema, relation, offset, pageSize, token), cancellationToken); => ReadPageAsync(connection, relation, schema, offset, pageSize, token), cancellationToken);
+PostgreSqlSession.TablePage.cs	tp020	killed			if (page is not null && HasUnknownTypes(page.Result)) => if (page is not null && false)
+PostgreSqlSession.TablePage.cs	tp021	survived	not-observable	Loading the catalog after every page and not only after a page that met a type without a name gives the same pages with the same names; it costs a round trip to the server that only a count of the server's statements would show.	if (page is not null && HasUnknownTypes(page.Result)) => if (page is not null)
+PostgreSqlSession.TablePage.cs	tp022	killed			if (page is not null && HasUnknownTypes(page.Result)) => if (page is not null && !HasUnknownTypes(page.Result))
+PostgreSqlSession.TablePage.cs	tp030	killed			BeginTransactionAsync(IsolationLevel.ReadCommitted, => BeginTransactionAsync(IsolationLevel.RepeatableRead,
+PostgreSqlSession.TablePage.cs	tp031	killed			BeginTransactionAsync(IsolationLevel.ReadCommitted, => BeginTransactionAsync(IsolationLevel.Serializable,
+PostgreSqlSession.TablePage.cs	tp032	killed			new("set transaction read only; set local lock_timeout => new("set local lock_timeout
+PostgreSqlSession.TablePage.cs	tp033	killed			set local lock_timeout = '2s'; => set local lock_timeout = '1s';
+PostgreSqlSession.TablePage.cs	tp034	killed			set local lock_timeout = '2s'; => set local lock_timeout = '20s';
+PostgreSqlSession.TablePage.cs	tp035	killed			set local lock_timeout = '2s'; => (removed)
+PostgreSqlSession.TablePage.cs	tp036	killed			set local synchronize_seqscans = off" => set local synchronize_seqscans = on"
+PostgreSqlSession.TablePage.cs	tp037	killed			; set local synchronize_seqscans = off" => "
+PostgreSqlSession.TablePage.cs	tp038	killed			if (key is null) return null; => key ??= [];
+PostgreSqlSession.TablePage.cs	tp039	killed			key.Count is 0 ? PostgreSqlPageOrder.None : PostgreSqlPageOrder.PrimaryKey => key.Count is 0 ? PostgreSqlPageOrder.PrimaryKey : PostgreSqlPageOrder.None
+PostgreSqlSession.TablePage.cs	tp040	killed			key.Count is 0 ? PostgreSqlPageOrder.None : PostgreSqlPageOrder.PrimaryKey => PostgreSqlPageOrder.PrimaryKey
+PostgreSqlSession.TablePage.cs	tp041	killed			new PostgreSqlTablePage(rows, offset, pageSize, order, key, stopwatch.Elapsed) => new PostgreSqlTablePage(rows, 0, pageSize, order, key, stopwatch.Elapsed)
+PostgreSqlSession.TablePage.cs	tp042	killed			new PostgreSqlTablePage(rows, offset, pageSize, order, key, stopwatch.Elapsed) => new PostgreSqlTablePage(rows, offset, 1, order, key, stopwatch.Elapsed)
+PostgreSqlSession.TablePage.cs	tp043	killed			new PostgreSqlTablePage(rows, offset, pageSize, order, key, stopwatch.Elapsed) => new PostgreSqlTablePage(rows, offset, pageSize, order, [], stopwatch.Elapsed)
+PostgreSqlSession.TablePage.cs	tp044	killed			new PostgreSqlTablePage(rows, offset, pageSize, order, key, stopwatch.Elapsed) => new PostgreSqlTablePage(rows, offset, pageSize, order, key, TimeSpan.Zero)
+PostgreSqlSession.TablePage.cs	tp045	killed			catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.LockNotAvailable) => catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.QueryCanceled)
+PostgreSqlSession.TablePage.cs	tp046	killed			PostgreSqlFailureReason.ServerError, "Another session holds => PostgreSqlFailureReason.Timeout, "Another session holds
+PostgreSqlSession.TablePage.cs	tp047	killed			"Another session holds a lock on this relation, usually => "Somebody holds a lock on this relation, usually
+PostgreSqlSession.TablePage.cs	tp048	killed			ex.SqlState, ex); => null, ex);
+PostgreSqlSession.TablePage.cs	tp049	killed			ex.SqlState, ex); => ex.SqlState);
+PostgreSqlSession.TablePage.cs	tp060	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f') => and c.relkind in ('p', 'v', 'm', 'f')
+PostgreSqlSession.TablePage.cs	tp061	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f') => and c.relkind in ('r', 'v', 'm', 'f')
+PostgreSqlSession.TablePage.cs	tp062	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f') => and c.relkind in ('r', 'p', 'm', 'f')
+PostgreSqlSession.TablePage.cs	tp063	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f') => and c.relkind in ('r', 'p', 'v', 'f')
+PostgreSqlSession.TablePage.cs	tp064	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f') => and c.relkind in ('r', 'p', 'v', 'm')
+PostgreSqlSession.TablePage.cs	tp065	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f') => and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+PostgreSqlSession.TablePage.cs	tp066	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f') => and c.relkind in ('r', 'p', 'v', 'm', 'f', 'i')
+PostgreSqlSession.TablePage.cs	tp067	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f') => and c.relkind in ('r', 'p', 'v', 'm', 'f', 'c')
+PostgreSqlSession.TablePage.cs	tp068	killed			and c.relkind in ('r', 'p', 'v', 'm', 'f') => and c.relkind in ('r', 'p', 'v', 'm', 'f', 't')
+PostgreSqlSession.TablePage.cs	tp069	killed			left join pg_index i on => join pg_index i on
+PostgreSqlSession.TablePage.cs	tp070	killed			on i.indrelid = c.oid and i.indisprimary => on i.indrelid = c.oid
+PostgreSqlSession.TablePage.cs	tp071	killed			order by k.position) => order by a.attnum)
+PostgreSqlSession.TablePage.cs	tp072	killed			where n.nspname::text = @schema and c.relname::text = @name => where c.relname::text = @name
+PostgreSqlSession.TablePage.cs	tp073	killed			where n.nspname::text = @schema and c.relname::text = @name => where n.nspname::text = @schema
+PostgreSqlSession.TablePage.cs	tp074	killed			on a.attrelid = i.indrelid and a.attnum = k.attnum => on a.attrelid = i.indrelid
+PostgreSqlSession.TablePage.cs	tp075	survived	equivalent	A command on a connection that is in a transaction runs in it whether or not the command names it; the driver does not insist.	command.Transaction = transaction; => (removed)
+PostgreSqlSession.TablePage.cs	tp076	killed			AddName(command, schema, relation); => (removed)
+PostgreSqlSession.TablePage.cs	tp077	killed			key = reader.GetFieldValue<string[]>(0); => key = [];
+PostgreSqlSession.TablePage.cs	tp078	survived	equivalent	The key of a table is one row, so letting the reader take two changes nothing.	1, (reader, _) => => 2, (reader, _) =>
+PostgreSqlSession.TablePage.cs	tp080	killed			QueryLimits.Default with { MaxRows = pageSize } => QueryLimits.Default with { MaxRows = pageSize + 1 }
+PostgreSqlSession.TablePage.cs	tp081	killed			QueryLimits.Default with { MaxRows = pageSize } => QueryLimits.Default with { MaxRows = pageSize - 1 }
+PostgreSqlSession.TablePage.cs	tp082	killed			string order = key.Count is 0 ? string.Empty : => string order = key.Count is not 0 ? string.Empty :
+PostgreSqlSession.TablePage.cs	tp083	killed			string.Join(", ", key.Select(PostgreSqlIdentifier.Quote)) => string.Join(", ", key)
+PostgreSqlSession.TablePage.cs	tp084	killed			string.Join(", ", key.Select(PostgreSqlIdentifier.Quote)) => string.Join(" ", key.Select(PostgreSqlIdentifier.Quote))
+PostgreSqlSession.TablePage.cs	tp085	killed			from {PostgreSqlIdentifier.Qualify(schema, relation)}{order} => from {PostgreSqlIdentifier.Quote(relation)}{order}
+PostgreSqlSession.TablePage.cs	tp086	killed			AllResultTypesAreUnknown = true, => AllResultTypesAreUnknown = false,
+PostgreSqlSession.TablePage.cs	tp087	survived	not-observable	A command timeout of zero (none) differs from 30 seconds only for a statement that runs longer than 30 seconds, and no test waits that long (see ct154).	CommandTimeout = (int)Math.Ceiling(limits.CommandTimeout.TotalSeconds), => CommandTimeout = 0,
+PostgreSqlSession.TablePage.cs	tp088	killed			new NpgsqlParameter<long>("limit", pageSize + 1L) => new NpgsqlParameter<long>("limit", pageSize)
+PostgreSqlSession.TablePage.cs	tp089	survived	not-observable	The server then sends one row more than the page needs, which nothing reads; only the amount downloaded differs.	new NpgsqlParameter<long>("limit", pageSize + 1L) => new NpgsqlParameter<long>("limit", pageSize + 2L)
+PostgreSqlSession.TablePage.cs	tp090	killed			new NpgsqlParameter<long>("offset", offset) => new NpgsqlParameter<long>("offset", 0L)
+PostgreSqlSession.TablePage.cs	tp091	killed			ExecuteReaderAsync(CommandBehavior.SequentialAccess, => ExecuteReaderAsync(CommandBehavior.Default,
+PostgreSqlSession.TablePage.cs	tp092	survived	not-observable	A cancel after a page that is complete finds nothing to cancel: the statement has sent what it was asked for, the driver absorbs the cancel, and the same page comes back; it costs a round trip.	if (page.RowsTruncated && page.Rows.Count < pageSize) => if (page.RowsTruncated)
+PostgreSqlSession.TablePage.cs	tp093	survived	not-observable	A cancel after a page that is complete finds nothing to cancel: the statement has sent what it was asked for, the driver absorbs the cancel, and the same page comes back; it costs a round trip.	if (page.RowsTruncated && page.Rows.Count < pageSize) => if (page.RowsTruncated && page.Rows.Count <= pageSize)
+PostgreSqlSession.TablePage.cs	tp094	survived	not-observable	A cancel after the last page, which is shorter than a page and complete, finds nothing to cancel: the driver absorbs it and the same page comes back; it costs a round trip.	if (page.RowsTruncated && page.Rows.Count < pageSize) => if (page.RowsTruncated || page.Rows.Count < pageSize)
+PostgreSqlSession.TablePage.cs	tp095	killed			if (page.RowsTruncated && page.Rows.Count < pageSize) => if (page.RowsTruncated && page.Rows.Count > pageSize)
+PostgreSqlSession.TablePage.cs	tp096	survived	not-observable	The driver absorbs the cancellation it was asked for when the reader is disposed, so the flag that lets the dispose fail quietly never decides; no situation that was tried makes this dispose throw (a cut page, a canceled request, a connection that the server ended).	abandoned = true; await CancelQueryAsync(command).ConfigureAwait(false); } return page; => await CancelQueryAsync(command).ConfigureAwait(false); } return page;
+PostgreSqlSession.TablePage.cs	tp097	killed			abandoned = true; await CancelQueryAsync(command).ConfigureAwait(false); } return page; => abandoned = true; } return page;
+PostgreSqlSession.TablePage.cs	tp098	survived	not-observable	The flag only lets a failure of the dispose pass quietly after another failure; the dispose of a reader that already failed does not throw in any situation that was tried (a canceled request, a connection that the server ended), so the first failure is what comes out either way.	abandoned = true; // The driver stops => // The driver stops
+PostgreSqlSession.TablePage.cs	tp099	survived	not-observable	The driver cancels the statement itself when the token fires while a read waits for the network; the cancel here matters only when the token fires between two rows that are already buffered, a window that no test can hit on purpose.	await CancelQueryAsync(command).ConfigureAwait(false); throw; => throw;
+PostgreSqlSession.TablePage.cs	tp100	rejected	rejected	The analyzer refuses to compile it: a catch of every exception with no condition (CA1031); tp101 turns the condition round instead.	catch (Exception) when (abandoned) => catch (Exception)
+PostgreSqlSession.TablePage.cs	tp101	survived	not-observable	The flag only lets a failure of the dispose pass quietly; the dispose of this reader does not throw in any situation that was tried, so turning the condition round changes nothing that is seen.	catch (Exception) when (abandoned) => catch (Exception) when (!abandoned)
 PostgreSqlSession.cs	ps001	killed			if (_options.DedicatedConnection) return await ConnectDedicatedAsync(linked.Token).ConfigureAwait(false); => if (_options.DedicatedConnection && false) return await ConnectDedicatedAsync(linked.Token).ConfigureAwait(false);
 PostgreSqlSession.cs	ps002	killed			await CloseDedicatedAsync().ConfigureAwait(false); => _ = 0;
 PostgreSqlSession.cs	ps003	killed			if (_options.DedicatedConnection) return await ExecuteDedicatedAsync( => if (_options.DedicatedConnection && false) return await ExecuteDedicatedAsync(
@@ -1263,6 +1340,11 @@ PostgreSqlSession.cs	ps006	killed			if (dedicated) { => if (!dedicated) {
 PostgreSqlSession.cs	ps007	killed			settings.TcpKeepAlive = true; if (dedicated) => settings.TcpKeepAlive = dedicated; if (dedicated)
 PostgreSqlSession.cs	ps008	killed			ConfigureKeepAlive(settings, options.DedicatedConnection); => _ = settings;
 PostgreSqlSession.cs	ps009	killed			private const int DedicatedKeepAliveSeconds = 60; => private const int DedicatedKeepAliveSeconds = 600;
+PostgreSqlSession.cs	ps3-001	killed			=> result.ResultSets.Any(static set => HasUnknownTypes(set)); => => result.ResultSets.All(static set => HasUnknownTypes(set));
+PostgreSqlSession.cs	ps3-002	killed			=> result.ResultSets.Any(static set => HasUnknownTypes(set)); => => result.ResultSets.Count > 0 && HasUnknownTypes(result.ResultSets[0]);
+PostgreSqlSession.cs	ps3-003	killed			=> result.ResultSets.Any(static set => HasUnknownTypes(set)); => => result.ResultSets.Count > 0 && HasUnknownTypes(result.ResultSets[^1]);
+PostgreSqlSession.cs	ps3-004	killed			=> set.Columns.Any(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName); => => set.Columns.All(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName);
+PostgreSqlSession.cs	ps3-005	killed			=> set.Columns.Any(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName); => => set.Columns.Any(static column => column.DataTypeName != QueryColumn.UnknownDataTypeName);
 ProfileValidator.cs	V01-agent-may-not-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null)
 ProfileValidator.cs	V02-everyone-may-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent && ssh.Authentication == SshAuthMethod.Agent)
 ProfileValidator.cs	V03-key-file-allowed-for-password	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication == SshAuthMethod.KeyboardInteractive)
@@ -3196,6 +3278,15 @@ SshWireWriter.cs	WW13-clear-keeps-bytes	survived	not-observable	Zeroing of memor
 SshWireWriter.cs	WW14-uint-little-endian	killed			WriteUInt32BigEndian(_buffer => WriteUInt32LittleEndian(_buffer
 SshWireWriter.cs	WW15-raw-without-advance	killed			value.CopyTo(_buffer.AsSpan(_length)); _length += value.Length; => value.CopyTo(_buffer.AsSpan(_length));
 SshWireWriter.cs	WW16-string-length-prefix-missing	killed			WriteUInt32((uint)value.Length); return WriteRaw(value); => return WriteRaw(value);
+TablePageModels.cs	tm001	killed			public bool HasMore => Result.RowsTruncated; => public bool HasMore => !Result.RowsTruncated;
+TablePageModels.cs	tm003	killed			public long NextOffset => Offset + Result.Rows.Count; => public long NextOffset => Offset + PageSize;
+TablePageModels.cs	tm004	killed			public long NextOffset => Offset + Result.Rows.Count; => public long NextOffset => Offset;
+TablePageModels.cs	tm005	killed			public long NextOffset => Offset + Result.Rows.Count; => public long NextOffset => Offset + Result.Rows.Count + 1;
+TablePageModels.cs	tm006	killed			public long NextOffset => Offset + Result.Rows.Count; => public long NextOffset => Offset - Result.Rows.Count;
+TablePageModels.cs	tm007	killed			public const int MaxPageSize = 1_000; => public const int MaxPageSize = 1_001;
+TablePageModels.cs	tm008	killed			public const int MaxPageSize = 1_000; => public const int MaxPageSize = 999;
+TablePageModels.cs	tm009	killed			public const long MaxOffset = 1_000_000_000_000_000L; => public const long MaxOffset = 1_000_000_000_000_001L;
+TablePageModels.cs	tm010	killed			public const long MaxOffset = 1_000_000_000_000_000L; => public const long MaxOffset = 999_999_999_999_999L;
 TaskWaiting.cs	waiting-no-token	killed			return await task.WaitAsync(cancellationToken).ConfigureAwait(false); => return await task.ConfigureAwait(false);
 TaskWaiting.cs	waiting-observe-noop	killed			_ = task.ContinueWith( static finished => _ = finished.Exception, CancellationToken.None, TaskContinuationOpti => _ = task;
 TaskWaiting.cs	waiting-observe-only-faulted-sync	killed			TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously => TaskContinuationOptions.OnlyOnCanceled | TaskContinuationOptions.ExecuteSynchronously

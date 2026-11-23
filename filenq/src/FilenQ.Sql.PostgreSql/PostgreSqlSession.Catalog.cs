@@ -68,7 +68,7 @@ public sealed partial class PostgreSqlSession
 		return ReadCatalogAsync("relation details", (connection, token) => ReadDetailsAsync(connection, schema, relation, token), cancellationToken);
 	}
 
-	/// <summary>Runs <paramref name="read"/> on a connection of the pool, with the bounds, the cancellation and the failures that every catalog request has. Internal so that a test can give it a reader that fails in ways a server does not.</summary>
+	/// <summary>Runs <paramref name="read"/> on a connection of the pool, with the bounds, the cancellation and the failures that every catalog request, and every page of a table, has. Internal so that a test can give it a reader that fails in ways a server does not.</summary>
 	internal async Task<T> ReadCatalogAsync<T>(string what, Func<NpgsqlConnection, CancellationToken, Task<T>> read, CancellationToken cancellationToken)
 	{
 		ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) is not 0, this);

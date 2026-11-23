@@ -173,6 +173,32 @@ public sealed class PostgreSqlQueryTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_type_that_is_unknown_in_any_one_result_of_a_request_is_enough_to_load_the_catalog_again()
+	{
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(pg, maxConnections: 1));
+		_ = await session.ExecuteAsync("select 1", cancellationToken: TestContext.CancellationToken);
+
+		// The unknown type is in the last result of the first request and in the first result of the second, so that a check of one result only, the first or the last, is not enough.
+		string last = PgTest.UniqueName("mood");
+		string first = PgTest.UniqueName("mood");
+		_ = await pg.RunPsqlAsync($"create type {last} as enum ('sad', 'ok')", user: PostgreSqlFixture.AppUser, database: PostgreSqlFixture.DatabaseName);
+		QueryExecutionResult one = await session.ExecuteAsync($"select 1 as i; select 'ok'::{last} as m", cancellationToken: TestContext.CancellationToken);
+		Assert.HasCount(2, one.ResultSets);
+		Assert.AreEqual(QueryColumn.UnknownDataTypeName, one.ResultSets[1].Columns[0].DataTypeName);
+
+		_ = await pg.RunPsqlAsync($"create type {first} as enum ('sad', 'ok')", user: PostgreSqlFixture.AppUser, database: PostgreSqlFixture.DatabaseName);
+		QueryExecutionResult two = await session.ExecuteAsync($"select 'ok'::{first} as m; select 'ok'::{last} as m", cancellationToken: TestContext.CancellationToken);
+		Assert.HasCount(2, two.ResultSets);
+		Assert.AreEqual($"public.{last}", two.ResultSets[1].Columns[0].DataTypeName, "the first request loaded the catalog again");
+		Assert.AreEqual(QueryColumn.UnknownDataTypeName, two.ResultSets[0].Columns[0].DataTypeName);
+
+		QueryExecutionResult three = await session.ExecuteAsync($"select 'ok'::{first} as m", cancellationToken: TestContext.CancellationToken);
+		Assert.AreEqual($"public.{first}", three.ResultSets.Single().Columns[0].DataTypeName, "the second request loaded it again");
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
 	public async Task Rows_are_bounded_and_the_rest_of_the_query_is_canceled_instead_of_downloaded()
 	{
 		// A set-returning function in the select list streams its rows. In FROM it would be materialized to the end first

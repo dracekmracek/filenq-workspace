@@ -259,7 +259,10 @@ public sealed partial class PostgreSqlSession : IAsyncDisposable
 	}
 
 	private static bool HasUnknownTypes(QueryExecutionResult result)
-		=> result.ResultSets.Any(static set => set.Columns.Any(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName));
+		=> result.ResultSets.Any(static set => HasUnknownTypes(set));
+
+	private static bool HasUnknownTypes(QueryResultSet set)
+		=> set.Columns.Any(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName);
 
 	/// <summary>
 	/// A type created after this connection loaded the driver's catalog is unknown to the driver, which only costs the column's
