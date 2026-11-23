@@ -191,7 +191,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 	private readonly ILogger _logger;
 	private readonly object _gate = new();
 
-	/// <summary>Serializes what is told to the object explorer, so that it follows the connections in the order in which they came; see <see cref="FollowWithExplorer"/>.</summary>
+	/// <summary>Serializes what is told to the object explorer and the table viewer, so that they follow the connections in the order in which they came; see <see cref="FollowWithPanes"/>.</summary>
 	private readonly object _explorerGate = new();
 
 	private SqlWorkbenchSnapshot _snapshot = new(0, SqlWorkbenchState.Disconnected, null, null, false, null, null);
@@ -231,6 +231,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 		ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxConnections, 2);
 
 		Explorer = new ObjectExplorer(_logger);
+		Tables = new TableViewer(_logger);
 	}
 
 	/// <summary>The name of the host profile.</summary>
@@ -245,6 +246,13 @@ public sealed class SqlWorkbench : IAsyncDisposable
 	/// replaced or ends. What the person opened in it is kept for the next connection. The window ends it with itself.
 	/// </summary>
 	public ObjectExplorer Explorer { get; }
+
+	/// <summary>
+	/// One table or view of the database, read a page at a time, for a pane beside the tree. It is attached and detached with the explorer, on the same terms: it reads on connections of the
+	/// pool, beside the window's own connection and its transaction, shows only what is committed, forgets what it read when the connection is lost, and reads the same page again for the
+	/// next connection. The window ends it with itself.
+	/// </summary>
+	public TableViewer Tables { get; }
 
 	/// <summary>The state now. Reading it is cheap and never blocks for long.</summary>
 	public SqlWorkbenchSnapshot Snapshot
@@ -296,7 +304,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 		}
 
 		Raise(connecting);
-		FollowWithExplorer();
+		FollowWithPanes();
 
 		if (previous is not null)
 		{
@@ -380,7 +388,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 
 		SqlWorkbenchLog.ConnectEnded(_logger, outcome);
 		Raise(ended);
-		FollowWithExplorer();
+		FollowWithPanes();
 
 		return outcome;
 	}
@@ -557,7 +565,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 		Raise(ended);
 
 		if (becameLost)
-			FollowWithExplorer();
+			FollowWithPanes();
 
 		return finished;
 	}
@@ -618,6 +626,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 		}
 
 		Explorer.Dispose();
+		Tables.Dispose();
 		TryCancel(operation);
 
 		if (connection is not null)
@@ -669,19 +678,19 @@ public sealed class SqlWorkbench : IAsyncDisposable
 		}
 
 		Raise(lost);
-		FollowWithExplorer();
+		FollowWithPanes();
 
 		// A statement that runs on a connection that is gone ends by itself at some point; asking it to stop makes that now.
 		TryCancel(operation);
 	}
 
 	/// <summary>
-	/// Makes the object explorer follow the connection of the window: attached to it while it can be used, detached when there is none, when it was lost or when the window ended. It asks
-	/// what the connection is now instead of trusting the order in which the changes arrived, so a loss that comes between the announcement that the window is ready and this call
-	/// is not undone by it, and a connect that finished late cannot attach what a newer one has replaced. The explorer is told with its own lock held, which nothing else takes, and
-	/// never with the window's: its handlers run here, as the window's do.
+	/// Makes the object explorer and the table viewer follow the connection of the window: attached to it while it can be used, detached when there is none, when it was lost or when the
+	/// window ended. It asks what the connection is now instead of trusting the order in which the changes arrived, so a loss that comes between the announcement that the window is ready
+	/// and this call is not undone by it, and a connect that finished late cannot attach what a newer one has replaced. The panes are told with their own locks held, which nothing else
+	/// takes, and never with the window's: their handlers run here, as the window's do.
 	/// </summary>
-	private void FollowWithExplorer()
+	private void FollowWithPanes()
 	{
 		lock (_explorerGate)
 		{
@@ -691,9 +700,15 @@ public sealed class SqlWorkbench : IAsyncDisposable
 				current = _snapshot.State is SqlWorkbenchState.Ready or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? _connection : null;
 
 			if (current is null)
+			{
 				Explorer.Detach();
+				Tables.Detach();
+			}
 			else
+			{
 				_ = Explorer.AttachAsync(current);
+				_ = Tables.AttachAsync(current);
+			}
 		}
 	}
 

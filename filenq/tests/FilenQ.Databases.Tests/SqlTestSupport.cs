@@ -72,6 +72,9 @@ internal sealed class FakeDatabaseConnection(DatabaseTarget target, bool allowsW
 	/// <summary>What the catalog of this connection answers; by default it is empty and answers at once.</summary>
 	public FakeCatalog Catalog { get; } = new();
 
+	/// <summary>What the pages of tables of this connection answer; by default there are no tables.</summary>
+	public FakeTableReader Tables { get; } = new();
+
 	public PostgreSqlServerInfo Server { get; } = new("PostgreSQL 17.0 (synthetic)", "TLSv1.3", "TLS_AES_256_GCM_SHA384");
 
 	/// <summary>What the connection says about its transaction; a test sets it, as the real connection would after a statement.</summary>
@@ -163,6 +166,9 @@ internal sealed class FakeDatabaseConnection(DatabaseTarget target, bool allowsW
 
 	public Task<PostgreSqlRelationDetails?> DescribeRelationAsync(string schema, string relation, CancellationToken cancellationToken = default)
 		=> Catalog.DescribeRelationAsync(schema, relation, cancellationToken);
+
+	public Task<PostgreSqlTablePage?> ReadTablePageAsync(string schema, string relation, long offset, int pageSize, CancellationToken cancellationToken = default)
+		=> Tables.ReadTablePageAsync(schema, relation, offset, pageSize, cancellationToken);
 
 	public ValueTask DisposeAsync()
 	{

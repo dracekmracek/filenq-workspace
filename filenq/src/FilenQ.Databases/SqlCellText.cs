@@ -43,6 +43,9 @@ public static class SqlCellText
 	/// <summary>The most characters that a preview may be asked to show.</summary>
 	public const int MaxAllowedChars = 10_000;
 
+	/// <summary>The most characters that <see cref="PreviewLines"/> may be asked to show: the definition of a view is read up to 100,000 characters.</summary>
+	public const int MaxAllowedLinesChars = 100_000;
+
 	/// <summary>Makes the one-line form of a cell.</summary>
 	/// <param name="cell">The cell as the PostgreSQL library read it.</param>
 	/// <param name="maxChars">The most characters of the value to show (an escape counts as written). The ellipsis is added to that.</param>
@@ -54,12 +57,32 @@ public static class SqlCellText
 		if (cell.Text is not { } text)
 			return new SqlCellView(NullText, SqlCellKind.Null, IsCut: false);
 
+		return Render(text, cell.IsTruncated, maxChars, keepLayout: false);
+	}
+
+	/// <summary>
+	/// Makes the text of a definition, which has lines, safe to read: the line breaks and the tabs stay as they are, because the definition of a view is unreadable without them, and
+	/// every other character that cannot be seen is written out, as <see cref="Preview"/> does, so that a definition cannot hide what it says from the person who reads it.
+	/// </summary>
+	/// <param name="text">The text, as the server wrote it.</param>
+	/// <param name="maxChars">The most characters to show (an escape counts as written). The ellipsis is added to that.</param>
+	public static SqlCellView PreviewLines(string text, int maxChars = MaxAllowedLinesChars)
+	{
+		ArgumentNullException.ThrowIfNull(text);
+		ArgumentOutOfRangeException.ThrowIfLessThan(maxChars, 1);
+		ArgumentOutOfRangeException.ThrowIfGreaterThan(maxChars, MaxAllowedLinesChars);
+
+		return Render(text, isTruncated: false, maxChars, keepLayout: true);
+	}
+
+	private static SqlCellView Render(string text, bool isTruncated, int maxChars, bool keepLayout)
+	{
 		StringBuilder builder = new(Math.Min(text.Length, maxChars) + 1);
 		int index = 0;
 
 		while (index < text.Length)
 		{
-			string? escape = Escape(text, index, out int consumed);
+			string? escape = Escape(text, index, keepLayout, out int consumed);
 			int width = escape?.Length ?? consumed;
 
 			// What does not fit whole is not shown in part: half an escape, or half of a pair of surrogates, is nothing that a person can read.
@@ -74,7 +97,7 @@ public static class SqlCellText
 			index += consumed;
 		}
 
-		bool cut = index < text.Length || cell.IsTruncated;
+		bool cut = index < text.Length || isTruncated;
 
 		if (cut)
 			builder.Append(Ellipsis);
@@ -83,7 +106,7 @@ public static class SqlCellText
 	}
 
 	/// <returns>The escape for the character at <paramref name="index"/>, or <see langword="null"/> when it is shown as it is.</returns>
-	private static string? Escape(string text, int index, out int consumed)
+	private static string? Escape(string text, int index, bool keepLayout, out int consumed)
 	{
 		char c = text[index];
 
@@ -92,13 +115,13 @@ public static class SqlCellText
 		switch (c)
 		{
 			case '\n':
-				return "\\n";
+				return keepLayout ? null : "\\n";
 
 			case '\r':
-				return "\\r";
+				return keepLayout ? null : "\\r";
 
 			case '\t':
-				return "\\t";
+				return keepLayout ? null : "\\t";
 		}
 
 		if (char.IsHighSurrogate(c) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1]))

@@ -76,6 +76,16 @@ public sealed record DatabaseFailureDescription(string Title, string Message, Re
 	/// the server is its own text, which can name the relation; every other failure of the library is told in the words of this layer, never in the message of the library.
 	/// </summary>
 	public static DatabaseFailureDescription DescribeCatalog(Exception failure)
+		=> DescribeRead(failure, "The objects could not be read", "Something went wrong while the objects of the database were read. Try again; if it happens again, the log tells what it was.");
+
+	/// <summary>
+	/// Describes why a page of the rows of a table could not be read. The request only reads, so like the catalog it never says that something may have been carried out, and it is told in
+	/// the same words: a failure of the server is its own text, which can name the table and the missing privilege; every other failure of the library is told in the words of this layer.
+	/// </summary>
+	public static DatabaseFailureDescription DescribeTablePage(Exception failure)
+		=> DescribeRead(failure, "The rows could not be read", "Something went wrong while the rows of the table were read. Try again; if it happens again, the log tells what it was.");
+
+	private static DatabaseFailureDescription DescribeRead(Exception failure, string otherTitle, string otherMessage)
 	{
 		ArgumentNullException.ThrowIfNull(failure);
 
@@ -96,7 +106,7 @@ public sealed record DatabaseFailureDescription(string Title, string Message, Re
 			PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionFailed } => new DatabaseFailureDescription(
 				"The database cannot be reached",
 				"The connection to the database failed or was closed by the other side. Try again; if it keeps happening, the administrator of the server can tell why."),
-			_ => new DatabaseFailureDescription("The objects could not be read", "Something went wrong while the objects of the database were read. Try again; if it happens again, the log tells what it was."),
+			_ => new DatabaseFailureDescription(otherTitle, otherMessage),
 		};
 	}
 

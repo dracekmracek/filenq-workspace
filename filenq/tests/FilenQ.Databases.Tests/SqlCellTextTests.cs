@@ -247,4 +247,126 @@ public sealed class SqlCellTextTests
 		Assert.AreEqual("a\\nb", Preview("a\\nb").Text, "the two characters backslash and n look like the escape of a line break");
 		Assert.AreEqual("a\\nb", Preview("a\nb").Text);
 	}
+
+	[TestMethod]
+	public void A_definition_keeps_its_lines_and_its_tabs_because_it_cannot_be_read_without_them()
+	{
+		const string definition = "SELECT a,\r\n\tb\nFROM t";
+
+		SqlCellView view = SqlCellText.PreviewLines(definition);
+
+		Assert.AreEqual(new SqlCellView(definition, SqlCellKind.Value, IsCut: false), view);
+	}
+
+	[TestMethod]
+	public void A_cell_that_is_one_line_writes_the_same_breaks_out()
+	{
+		Assert.AreEqual("a\\nb\\rc\\td", Preview("a\nb\rc\td").Text);
+	}
+
+	[TestMethod]
+	[DataRow("\u202E", "\\u{202E}")]
+	[DataRow("\u200B", "\\u{200B}")]
+	[DataRow("\u0000", "\\u{0000}")]
+	[DataRow("\u0007", "\\u{0007}")]
+	[DataRow("\u001B", "\\u{001B}")]
+	[DataRow("\u0085", "\\u{0085}")]
+	[DataRow("\u2028", "\\u{2028}")]
+	[DataRow("\u2029", "\\u{2029}")]
+	[DataRow("\u000B", "\\u{000B}")]
+	[DataRow("\u000C", "\\u{000C}")]
+	public void A_definition_still_writes_out_what_cannot_be_seen_apart_from_its_lines_and_tabs(string hidden, string written)
+	{
+		Assert.AreEqual($"a\n{written}b", SqlCellText.PreviewLines($"a\n{hidden}b").Text);
+	}
+
+	[TestMethod]
+	public void A_definition_that_turns_the_text_around_cannot_hide_it()
+	{
+		// "txt.exe" written so that it looks like "exe.txt" on a screen that honours the override.
+		string text = SqlCellText.PreviewLines("SELECT '\u202Etxt.exe'").Text;
+
+		Assert.AreEqual("SELECT '\\u{202E}txt.exe'", text);
+		Assert.DoesNotContain('\u202E', text);
+	}
+
+	[TestMethod]
+	public void A_definition_is_cut_where_it_does_not_fit_and_says_so()
+	{
+		SqlCellView view = SqlCellText.PreviewLines("line one\nline two", maxChars: 12);
+
+		Assert.AreEqual("line one\nlin" + Cut, view.Text);
+		Assert.IsTrue(view.IsCut);
+	}
+
+	[TestMethod]
+	public void A_definition_is_not_cut_by_the_ellipsis_when_it_fits_exactly()
+	{
+		SqlCellView view = SqlCellText.PreviewLines("abc\ndef", maxChars: 7);
+
+		Assert.AreEqual("abc\ndef", view.Text);
+		Assert.IsFalse(view.IsCut);
+	}
+
+	[TestMethod]
+	public void A_definition_that_ends_in_the_middle_of_an_escape_leaves_the_whole_escape_out()
+	{
+		Assert.AreEqual("ab" + Cut, SqlCellText.PreviewLines("ab\u202Ec", maxChars: 5).Text, "the escape needs 8 characters, and half of one is nothing that can be read");
+	}
+
+	[TestMethod]
+	public void A_definition_keeps_a_pair_of_surrogates_together_or_leaves_both_out()
+	{
+		Assert.AreEqual("a\U0001F600", SqlCellText.PreviewLines("a\U0001F600", maxChars: 3).Text);
+		Assert.AreEqual("a" + Cut, SqlCellText.PreviewLines("a\U0001F600", maxChars: 2).Text);
+	}
+
+	[TestMethod]
+	public void An_empty_definition_is_empty_and_not_cut()
+	{
+		Assert.AreEqual(new SqlCellView(string.Empty, SqlCellKind.Value, IsCut: false), SqlCellText.PreviewLines(string.Empty));
+	}
+
+	[TestMethod]
+	[DataRow(0)]
+	[DataRow(-1)]
+	[DataRow(SqlCellText.MaxAllowedLinesChars + 1)]
+	public void A_size_of_a_definition_that_is_not_one_is_refused(int maxChars)
+	{
+		_ = Assert.Throws<ArgumentOutOfRangeException>(() => SqlCellText.PreviewLines("x", maxChars));
+	}
+
+	[TestMethod]
+	[DataRow(1)]
+	[DataRow(SqlCellText.MaxAllowedLinesChars)]
+	public void The_smallest_and_the_largest_size_of_a_definition_are_accepted(int maxChars)
+	{
+		Assert.AreEqual("x", SqlCellText.PreviewLines("x", maxChars).Text);
+	}
+
+	[TestMethod]
+	public void A_definition_that_is_not_there_is_refused()
+	{
+		_ = Assert.ThrowsExactly<ArgumentNullException>(() => SqlCellText.PreviewLines(null!));
+	}
+
+	[TestMethod]
+	public void Every_definition_that_the_library_reads_can_be_shown_whole()
+	{
+		Assert.IsLessThanOrEqualTo(SqlCellText.MaxAllowedLinesChars, PostgreSqlCatalogLimits.MaxDefinitionLength, "a view that is read up to its limit must fit in the preview");
+		Assert.IsLessThanOrEqualTo(SqlCellText.MaxAllowedLinesChars, PostgreSqlCatalogLimits.MaxTextLength);
+
+		string text = new('x', PostgreSqlCatalogLimits.MaxDefinitionLength);
+
+		Assert.AreEqual(new SqlCellView(text, SqlCellKind.Value, IsCut: false), SqlCellText.PreviewLines(text, PostgreSqlCatalogLimits.MaxDefinitionLength));
+	}
+
+	[TestMethod]
+	public void A_definition_longer_than_the_size_a_cell_may_show_can_be_shown_up_to_its_own_limit()
+	{
+		string text = new('x', SqlCellText.MaxAllowedChars + 500);
+
+		Assert.AreEqual(text, SqlCellText.PreviewLines(text).Text);
+		_ = Assert.Throws<ArgumentOutOfRangeException>(() => Preview(text, SqlCellText.MaxAllowedChars + 500));
+	}
 }

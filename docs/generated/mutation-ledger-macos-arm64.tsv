@@ -152,6 +152,10 @@ CatalogModels.cs	cm002	killed			=> Kind is not PostgreSqlRelationKind.Sequence; 
 CatalogModels.cs	cm003	killed			=> Kind is not PostgreSqlRelationKind.Sequence; => => Kind is not PostgreSqlRelationKind.Sequence and not PostgreSqlRelationKind.ForeignTable;
 DatabaseConnection.cs	dc001	killed			public PostgreSqlTransactionState TransactionState => _session.TransactionState; => public PostgreSqlTransactionState TransactionState => PostgreSqlTransactionState.Idle;
 DatabaseConnection.cs	dc002	killed			public bool IsBroken => _session.IsBroken; => public bool IsBroken => false;
+DatabaseConnection.cs	dc01	killed			_session.ReadTablePageAsync(schema, relation, offset, pageSize, cancellationToken); => _session.ReadTablePageAsync(relation, schema, offset, pageSize, cancellationToken);
+DatabaseConnection.cs	dc02	killed			_session.ReadTablePageAsync(schema, relation, offset, pageSize, cancellationToken); => _session.ReadTablePageAsync(schema, relation, 0, pageSize, cancellationToken);
+DatabaseConnection.cs	dc03	killed			_session.ReadTablePageAsync(schema, relation, offset, pageSize, cancellationToken); => _session.ReadTablePageAsync(schema, relation, offset, 10, cancellationToken);
+DatabaseConnection.cs	dc04	killed			_session.ReadTablePageAsync(schema, relation, offset, pageSize, cancellationToken); => _session.ReadTablePageAsync(schema, relation, offset, pageSize, CancellationToken.None);
 DatabaseConnection.cs	o2-dc001	killed			=> _session.ListSchemasAsync(cancellationToken); => => _session.ListSchemasAsync(CancellationToken.None);
 DatabaseConnection.cs	o2-dc002	killed			=> _session.ListRelationsAsync(schema, nameContains, cancellationToken); => => _session.ListRelationsAsync(schema, null, cancellationToken);
 DatabaseConnection.cs	o2-dc003	killed			=> _session.ListRelationsAsync(schema, nameContains, cancellationToken); => => _session.ListRelationsAsync(schema, nameContains, CancellationToken.None);
@@ -167,6 +171,21 @@ DatabaseConnector.cs	dc005	killed			new(this, plan, attempt, previousWasSaved); 
 DatabaseConnector.cs	dc006	killed			bool previousWasSaved = false; => bool previousWasSaved = true;
 DatabaseConnector.cs	dc007	killed			PreviousWasRefused: attempt > 1, => PreviousWasRefused: attempt >= 1,
 DatabaseConnector.cs	dc008	killed			PreviousWasSaved: previousWasSaved) => PreviousWasSaved: previousWasSaved && attempt < 0)
+DatabaseFailureDescription.cs	df01	killed			DescribeRead(failure, "The rows could not be read", "Something went wrong while the rows of the table were read. Try again; if it happens a… => DescribeRead(failure, "The objects could not be read", "Something went wrong while the rows of the table were read. Try again; if it happen…
+DatabaseFailureDescription.cs	df02	killed			DescribeRead(failure, "The rows could not be read", "Something went wrong while the rows of the table were read. Try again; if it happens a… => DescribeRead(failure, "The rows could not be read", "Something went wrong while the rows of the table were read.");
+DatabaseFailureDescription.cs	df03	killed			=> DescribeRead(failure, "The rows could not be read", "Something went wrong while the rows of the table were read. Try again; if it happen… => => DescribeCatalog(failure);
+DatabaseFailureDescription.cs	df04	killed			DescribeRead(failure, "The rows could not be read", "Something went wrong while the rows of the table were read. Try again; if it happens a… => DescribeRead(failure, "Something went wrong while the rows of the table were read. Try again; if it happens again, the log tells what it wa…
+DatabaseFailureDescription.cs	df05	killed			ArgumentNullException.ThrowIfNull(failure); return failure switch { PostgreSqlException { Reason: PostgreSqlFailureReason.ServerError } ser… => return failure switch { PostgreSqlException { Reason: PostgreSqlFailureReason.ServerError } server => new DatabaseFailureDescription( "The …
+DatabaseFailureDescription.cs	df06	killed			"The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message), => "The database rejected the statement", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message),
+DatabaseFailureDescription.cs	df07	killed			"The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message), => "The database rejected the request", server.Message),
+DatabaseFailureDescription.cs	df08	killed			"The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message), => "The database rejected the request", server.SqlState is { Length: > 1 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message),
+DatabaseFailureDescription.cs	df09	killed			"The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message), => "The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : string.Empty),
+DatabaseFailureDescription.cs	df10	killed			"The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message), => "The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (STATE {state})" : server.Message),
+DatabaseFailureDescription.cs	df11	killed			"The server did not answer in time", "The server did not finish within the time limit, and the request was stopped. Try again when the serv… => "The server did not answer in time", "The server did not finish within the time limit."),
+DatabaseFailureDescription.cs	df12	killed			"The server did not answer in time", "The server did not finish within the time limit, and the request was stopped. Try again when the serv… => "The server took too long", "The server did not finish within the time limit, and the request was stopped. Try again when the server is les…
+DatabaseFailureDescription.cs	df13	killed			Try again when the server is less busy."), PostgreSqlException { Reason: PostgreSqlFailureReason.AuthenticationFailed } => new DatabaseFail… => Try again when the server is less busy."), PostgreSqlException { Reason: PostgreSqlFailureReason.AuthenticationFailed } => new DatabaseFail…
+DatabaseFailureDescription.cs	df14	killed			Nothing was sent. Connect again."), PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionFailed } => new DatabaseFailureDescript… => Nothing was sent."), PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionFailed } => new DatabaseFailureDescription(
+DatabaseFailureDescription.cs	df15	killed			"The database cannot be reached", "The connection to the database failed or was closed by the other side. Try again; if it keeps happening,… => "The database cannot be reached", "The connection to the database failed or was closed by the other side."),
 DatabaseFailureDescription.cs	fd001	killed			The transaction that was open is gone with it: the server rolls back what was not committed as soon as it notices that the connection has e… => ";
 DatabaseFailureDescription.cs	fd002	killed			$"{detail}{(transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on." => $"{detail}{(!transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on."
 DatabaseFailureDescription.cs	fd003	killed			$"{detail}{(transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on." => $"{detail} Connect again to go on."
@@ -820,6 +839,24 @@ ObjectExplorerModels.cs	o2-om011c	killed			public bool IsSelectable => Key.Kind 
 ObjectExplorerModels.cs	o2-om012	killed			new(ObjectDetailsState.None); => new(ObjectDetailsState.Loading);
 ObjectExplorerModels.cs	o2-om013	killed			/// <summary>Views.</summary> Views, /// <summary>Materialized views.</summary> MaterializedViews, => /// <summary>Materialized views.</summary> MaterializedViews, /// <summary>Views.</summary> Views,
 ObjectExplorerModels.cs	o2-om014	killed			/// <summary>Foreign tables.</summary> ForeignTables, /// <summary>Sequences. Collapsed until the person opens them: every serial column ha… => /// <summary>Sequences. Collapsed until the person opens them: every serial column has one, and they would crowd the tables.</summary> Sequ…
+ObjectListDiff.cs	od01	killed			ArgumentNullException.ThrowIfNull(shown); => (removed)
+ObjectListDiff.cs	od02	killed			ArgumentNullException.ThrowIfNull(rows); => (removed)
+ObjectListDiff.cs	od03	killed			int shared = Math.Min(shown.Count, rows.Count); => int shared = Math.Max(shown.Count, rows.Count);
+ObjectListDiff.cs	od04	killed			while (prefix < shared && shown[prefix] == rows[prefix].Key) => while (prefix <= shared && shown[prefix] == rows[prefix].Key)
+ObjectListDiff.cs	od05	killed			shown[prefix] == rows[prefix].Key) => shown[prefix] != rows[prefix].Key)
+ObjectListDiff.cs	od06	killed			while (suffix < shared - prefix && => while (suffix < shared &&
+ObjectListDiff.cs	od07	killed			while (suffix < shared - prefix && => while (suffix <= shared - prefix &&
+ObjectListDiff.cs	od08	killed			shown[shown.Count - 1 - suffix] == => shown[shown.Count - suffix] ==
+ObjectListDiff.cs	od09	killed			== rows[rows.Count - 1 - suffix].Key) => == rows[rows.Count - suffix].Key)
+ObjectListDiff.cs	od10	killed			return new ObjectListEdit(prefix, shown.Count - prefix - suffix, rows.Count - prefix - suffix, suffix); => return new ObjectListEdit(prefix, shown.Count - prefix, rows.Count - prefix - suffix, suffix);
+ObjectListDiff.cs	od11	killed			return new ObjectListEdit(prefix, shown.Count - prefix - suffix, rows.Count - prefix - suffix, suffix); => return new ObjectListEdit(prefix, shown.Count - prefix - suffix, rows.Count - prefix, suffix);
+ObjectListDiff.cs	od12	killed			public bool IsEmpty => Removed is 0 && Inserted is 0; => public bool IsEmpty => Removed is 0 || Inserted is 0;
+ObjectListDiff.cs	od13	killed			public bool IsEmpty => Removed is 0 && Inserted is 0; => public bool IsEmpty => Removed is 0;
+ObjectListDiff.cs	od14	killed			public bool IsEmpty => Removed is 0 && Inserted is 0; => public bool IsEmpty => Inserted is 0;
+ObjectListDiff.cs	od15	killed			return new ObjectListEdit(prefix, shown.Count - prefix - suffix, rows.Count - prefix - suffix, suffix); => return new ObjectListEdit(suffix, shown.Count - prefix - suffix, rows.Count - prefix - suffix, prefix);
+ObjectListDiff.cs	od16	killed			return new ObjectListEdit(prefix, shown.Count - prefix - suffix, rows.Count - prefix - suffix, suffix); => return new ObjectListEdit(prefix, rows.Count - prefix - suffix, shown.Count - prefix - suffix, suffix);
+ObjectListDiff.cs	od17	killed			int prefix = 0; => int prefix = 1;
+ObjectListDiff.cs	od18	killed			int suffix = 0; => int suffix = 1;
 OpenSshPrivateKeyWriter.cs	OW01-line-length-64	killed			private const int LineLength = 70; => private const int LineLength = 64;
 OpenSshPrivateKeyWriter.cs	OW02-salt-32	killed			private const int SaltLength = 16; => private const int SaltLength = 32;
 OpenSshPrivateKeyWriter.cs	OW03-cipher-key-16	killed			private const int CipherKeyLength = 32; => private const int CipherKeyLength = 16;
@@ -2487,6 +2524,22 @@ SftpUrl.cs	strict-empty-path-is-root	killed			if (literalPath && rawPath.IsEmpty
 SftpUrl.cs	strict-path-literal	killed			else if (!TryDecode(rawPath, refuseEncodedSlash: true, out decodedPath, out problem)) { return false; } => else if (rawPath.Length == 0 && !TryDecode(rawPath, refuseEncodedSlash: true, out decodedPath, out problem)) {
 SftpUrl.cs	strict-query-in-path-allowed	killed			(!literalPath && rawPath.IndexOfAny('?', '#') >= 0) => (literalPath && rawPath.IndexOfAny('?', '#') >= 0)
 SftpUrl.cs	strict-trims-start-only	killed			literalPath ? text.AsSpan().TrimStart() : text.AsSpan().Trim() => text.AsSpan().TrimStart()
+SqlCellText.cs	sc01	killed			ArgumentNullException.ThrowIfNull(text); => (removed)
+SqlCellText.cs	sc02	killed			ArgumentOutOfRangeException.ThrowIfLessThan(maxChars, 1); ArgumentOutOfRangeException.ThrowIfGreaterThan(maxChars, MaxAllowedLinesChars); => ArgumentOutOfRangeException.ThrowIfLessThan(maxChars, 0); ArgumentOutOfRangeException.ThrowIfGreaterThan(maxChars, MaxAllowedLinesChars);
+SqlCellText.cs	sc03	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(maxChars, MaxAllowedLinesChars); => ArgumentOutOfRangeException.ThrowIfGreaterThan(maxChars, MaxAllowedLinesChars + 1);
+SqlCellText.cs	sc04	killed			return Render(text, isTruncated: false, maxChars, keepLayout: true); => return Render(text, isTruncated: false, maxChars, keepLayout: false);
+SqlCellText.cs	sc05	killed			return Render(text, isTruncated: false, maxChars, keepLayout: true); => return Render(text, isTruncated: true, maxChars, keepLayout: true);
+SqlCellText.cs	sc06	killed			return keepLayout ? null : "\\n"; => return null;
+SqlCellText.cs	sc07	killed			return keepLayout ? null : "\\n"; => return keepLayout ? "\\n" : null;
+SqlCellText.cs	sc08	killed			return keepLayout ? null : "\\r"; => return null;
+SqlCellText.cs	sc09	killed			return keepLayout ? null : "\\r"; => return keepLayout ? "\\r" : null;
+SqlCellText.cs	sc10	killed			return keepLayout ? null : "\\t"; => return null;
+SqlCellText.cs	sc11	killed			return keepLayout ? null : "\\t"; => return keepLayout ? "\\t" : null;
+SqlCellText.cs	sc12	killed			return Render(text, cell.IsTruncated, maxChars, keepLayout: false); => return Render(text, cell.IsTruncated, maxChars, keepLayout: true);
+SqlCellText.cs	sc13	killed			return Render(text, cell.IsTruncated, maxChars, keepLayout: false); => return Render(text, false, maxChars, keepLayout: false);
+SqlCellText.cs	sc14	killed			bool cut = index < text.Length || isTruncated; => bool cut = index < text.Length;
+SqlCellText.cs	sc15	killed			bool cut = index < text.Length || isTruncated; => bool cut = index < text.Length && isTruncated;
+SqlCellText.cs	sc16	killed			public const int MaxAllowedLinesChars = 100_000; => public const int MaxAllowedLinesChars = 99_999;
 SqlLostNotice.cs	ln001	survived	equivalent	A run has a failure only when its outcome is Failed (the window never makes another), so asking for the outcome too changes nothing.	endedRun is { Outcome: SqlRunOutcome.Failed } ? endedRun.Failure : null => endedRun?.Failure
 SqlLostNotice.cs	ln002	killed			|| string.IsNullOrEmpty(connection.Message) => (removed)
 SqlLostNotice.cs	ln003	killed			|| string.Equals(failure.Title, connection.Title, StringComparison.Ordinal) => (removed)
@@ -2594,6 +2647,7 @@ SqlWorkbench.cs	sw006	killed			if (_snapshot.State is SqlWorkbenchState.Connecti
 SqlWorkbench.cs	sw007	killed			previous.Lost -= OnLost; await CloseAsync(previous) => _ = 0; await CloseAsync(previous)
 SqlWorkbench.cs	sw008	killed			State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false, ConnectionFailure = null => State = SqlWorkbenchState.Connecting, Server = null, AllowsWrites = false, ConnectionFailure = null
 SqlWorkbench.cs	sw009	killed			State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false, ConnectionFailure = null => State = SqlWorkbenchState.Connecting, Target = null, AllowsWrites = false, ConnectionFailure = null
+SqlWorkbench.cs	sw01	killed			Tables = new TableViewer(_logger); => Tables = new TableViewer();
 SqlWorkbench.cs	sw010	killed			State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false, ConnectionFailure = null => State = SqlWorkbenchState.Connecting, Target = null, Server = null, ConnectionFailure = null
 SqlWorkbench.cs	sw011	killed			State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false, ConnectionFailure = null => State = SqlWorkbenchState.Connecting, Target = null, Server = null, AllowsWrites = false
 SqlWorkbench.cs	sw012	killed			AllowWrites = allowWrites, => AllowWrites = true,
@@ -2604,6 +2658,7 @@ SqlWorkbench.cs	sw016	killed			// The caller's token, Cancel(), a question that 
 SqlWorkbench.cs	sw017	killed			failure = DatabaseFailureDescription.Describe(ex); => failure = null;
 SqlWorkbench.cs	sw018	killed			if (ex is not DatabaseConnectionException) SqlWorkbenchLog.Unexpected(_logger, "Connecting" => if (ex is DatabaseConnectionException) SqlWorkbenchLog.Unexpected(_logger, "Connecting"
 SqlWorkbench.cs	sw019	killed			if (Volatile.Read(ref _disposed) is 1) { discarded = connection; => if (Volatile.Read(ref _disposed) is 2) { discarded = connection;
+SqlWorkbench.cs	sw02	killed			Tables.Dispose(); => (removed)
 SqlWorkbench.cs	sw020	killed			connected.Lost += OnLost; => _ = 0;
 SqlWorkbench.cs	sw021	killed			AllowsWrites = connected.AllowsWrites, => AllowsWrites = allowWrites,
 SqlWorkbench.cs	sw022	killed			Server = connected.Server, => Server = null,
@@ -2611,6 +2666,7 @@ SqlWorkbench.cs	sw023	killed			Target = connected.Target, => Target = null,
 SqlWorkbench.cs	sw024	killed			State = SqlWorkbenchState.Disconnected, ConnectionFailure = failure => State = SqlWorkbenchState.Disconnected, ConnectionFailure = null
 SqlWorkbench.cs	sw025	killed			State = SqlWorkbenchState.Disconnected, ConnectionFailure = failure => State = SqlWorkbenchState.Lost, ConnectionFailure = failure
 SqlWorkbench.cs	sw026	survived	equivalent	A failed or canceled attempt never carries a connection (it is assigned only after the connector returned one), so 'not canceled' and 'connected' select the same attempts.	else if (outcome is SqlConnectOutcome.Connected && connection is { } connected) => else if (outcome is not SqlConnectOutcome.Canceled && connection is { } connected)
+SqlWorkbench.cs	sw03	killed			Tables.Detach(); => (removed)
 SqlWorkbench.cs	sw030	withdrawn	withdrawn	Does not compile (CS8600: nullable). Replaced by sw030b, which makes the same change and compiles.	if (_snapshot.State is not SqlWorkbenchState.Ready || _connection is null) => if (_snapshot.State is not SqlWorkbenchState.Ready && _connection is null)
 SqlWorkbench.cs	sw030b	killed			if (_snapshot.State is not SqlWorkbenchState.Ready || _connection is null) return Reject(SqlRejection.NotReady); if (string.IsNullOrWhiteSp… => if (_snapshot.State is not SqlWorkbenchState.Ready && _connection is null) return Reject(SqlRejection.NotReady); if (string.IsNullOrWhiteSp…
 SqlWorkbench.cs	sw031	killed			if (string.IsNullOrWhiteSpace(sql)) => if (string.IsNullOrEmpty(sql))
@@ -2622,6 +2678,7 @@ SqlWorkbench.cs	sw036	killed			when (operation.IsCancellationRequested && ex is 
 SqlWorkbench.cs	sw037	killed			when (operation.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (operation.IsCancellationRequested && ex is OperationCanceledException)
 SqlWorkbench.cs	sw038	killed			failure = DatabaseFailureDescription.DescribeStatement(ex); => failure = null;
 SqlWorkbench.cs	sw039	killed			if (ex is not PostgreSqlException) SqlWorkbenchLog.Unexpected(_logger, "Running a statement" => if (ex is PostgreSqlException) SqlWorkbenchLog.Unexpected(_logger, "Running a statement"
+SqlWorkbench.cs	sw04	killed			_ = Tables.AttachAsync(current); => (removed)
 SqlWorkbench.cs	sw040	killed			if (_snapshot.State is SqlWorkbenchState.Lost && outcome is SqlRunOutcome.Canceled) => if (_snapshot.State is SqlWorkbenchState.Lost)
 SqlWorkbench.cs	sw041	killed			DatabaseFailureDescription.DescribeLostDuringStatement(_lostDetail); outcome = SqlRunOutcome.Failed; => DatabaseFailureDescription.DescribeLost(_lostDetail); outcome = SqlRunOutcome.Failed;
 SqlWorkbench.cs	sw042	killed			DatabaseFailureDescription.DescribeLostDuringStatement(_lostDetail); outcome = SqlRunOutcome.Failed; => DatabaseFailureDescription.DescribeLostDuringStatement(_lostDetail); outcome = SqlRunOutcome.Canceled;
@@ -2631,6 +2688,7 @@ SqlWorkbench.cs	sw045	killed			State = snapshot.State is SqlWorkbenchState.Runni
 SqlWorkbench.cs	sw046	killed			State = snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? SqlWorkbenchState.Ready : snapshot.State, => State = SqlWorkbenchState.Ready,
 SqlWorkbench.cs	sw047	killed			State = snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? SqlWorkbenchState.Ready : snapshot.State, LastRun = ru… => State = snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? SqlWorkbenchState.Ready : snapshot.State,
 SqlWorkbench.cs	sw048	killed			SqlRun run = new(number, outcome, result, failure, null, elapsed); => SqlRun run = new(number, outcome, result, failure, null, TimeSpan.Zero);
+SqlWorkbench.cs	sw05	survived	equivalent	The list of objects and the table viewer are detached one after the other, and each announces its own change: nothing sees the order of two detaches that do not depend on each other.	Explorer.Detach(); Tables.Detach(); => Tables.Detach(); Explorer.Detach();
 SqlWorkbench.cs	sw050	killed			canceling = Change(snapshot => snapshot with { State = SqlWorkbenchState.Canceling }); => canceling = Change(snapshot => snapshot with { State = SqlWorkbenchState.Running });
 SqlWorkbench.cs	sw051	killed			case SqlWorkbenchState.Connecting: operation = _operation; break; => case SqlWorkbenchState.Connecting: operation = null; break;
 SqlWorkbench.cs	sw052	killed			Raise(canceling); TryCancel(operation); => Raise(canceling);
@@ -3287,6 +3345,215 @@ TablePageModels.cs	tm007	killed			public const int MaxPageSize = 1_000; => publi
 TablePageModels.cs	tm008	killed			public const int MaxPageSize = 1_000; => public const int MaxPageSize = 999;
 TablePageModels.cs	tm009	killed			public const long MaxOffset = 1_000_000_000_000_000L; => public const long MaxOffset = 1_000_000_000_000_001L;
 TablePageModels.cs	tm010	killed			public const long MaxOffset = 1_000_000_000_000_000L; => public const long MaxOffset = 999_999_999_999_999L;
+TablePageView.cs	tn01	killed			ArgumentNullException.ThrowIfNull(page); TablePageNote notes => TablePageNote notes
+TablePageView.cs	tn02	killed			if (page.Result.HasTruncatedCells) => if (!page.Result.HasTruncatedCells)
+TablePageView.cs	tn03	killed			notes |= TablePageNote.ValuesCut; => _ = notes;
+TablePageView.cs	tn04	killed			page.Order is PostgreSqlPageOrder.None && => page.Order is PostgreSqlPageOrder.PrimaryKey &&
+TablePageView.cs	tn05	killed			(page.Offset > 0 || page.HasMore) => (page.Offset > 0 && page.HasMore)
+TablePageView.cs	tn06	killed			(page.Offset > 0 || page.HasMore) => (page.Offset > 0)
+TablePageView.cs	tn07	killed			(page.Offset > 0 || page.HasMore) => (page.HasMore)
+TablePageView.cs	tn08	killed			(page.Offset > 0 || page.HasMore) => (page.Offset >= 0 || page.HasMore)
+TablePageView.cs	tn09	killed			if (rows is 0) notes |= => if (rows <= 1) notes |=
+TablePageView.cs	tn10	killed			page.Offset > 0 ? TablePageNote.PastTheEnd : TablePageNote.TableEmpty => page.Offset > 0 ? TablePageNote.TableEmpty : TablePageNote.PastTheEnd
+TablePageView.cs	tn11	killed			page.Offset > 0 ? TablePageNote.PastTheEnd => page.Offset >= 0 ? TablePageNote.PastTheEnd
+TablePageView.cs	tn12	killed			if (page.HasMore && rows < page.PageSize) => if (page.HasMore || rows < page.PageSize)
+TablePageView.cs	tn13	killed			rows < page.PageSize) => rows <= page.PageSize)
+TablePageView.cs	tn14	killed			if (page.HasMore && rows < page.PageSize) => if (rows < page.PageSize)
+TablePageView.cs	tn15	killed			if (page.HasMore && rows < page.PageSize) => if (page.HasMore)
+TablePageView.cs	tn16	killed			notes |= TablePageNote.NoOrder; => notes = TablePageNote.NoOrder;
+TablePageView.cs	tn17	killed			notes |= page.Offset > 0 ? TablePageNote.PastTheEnd : TablePageNote.TableEmpty; => notes = page.Offset > 0 ? TablePageNote.PastTheEnd : TablePageNote.TableEmpty;
+TablePageView.cs	tn18	killed			notes |= TablePageNote.CutShortByWidth; => notes = TablePageNote.CutShortByWidth;
+TablePageView.cs	tn19	rejected	rejected	The analyzer refuses to compile it: two members of the enumeration with one value (CA1069).	TableEmpty = 4, => TableEmpty = 2,
+TablePageView.cs	tn20	rejected	rejected	The analyzer refuses to compile it: two members of the enumeration with one value (CA1069).	CutShortByWidth = 16, => CutShortByWidth = 8,
+TablePageView.cs	tn21	rejected	rejected	The analyzer refuses to compile it: two members of the enumeration with one value (CA1069).	ValuesCut = 1, => ValuesCut = 0,
+TablePageView.cs	tr01	killed			ArgumentNullException.ThrowIfNull(page); int rows = page.Result.Rows.Count; return rows is 0 => int rows = page.Result.Rows.Count; return rows is 0
+TablePageView.cs	tr02	killed			return rows is 0 ? null => return rows is 1 ? null
+TablePageView.cs	tr03	killed			new TablePageRange(page.Offset + 1, page.Offset + rows) => new TablePageRange(page.Offset, page.Offset + rows)
+TablePageView.cs	tr04	killed			new TablePageRange(page.Offset + 1, page.Offset + rows) => new TablePageRange(page.Offset + 1, page.Offset + rows - 1)
+TablePageView.cs	tr05	killed			new TablePageRange(page.Offset + 1, page.Offset + rows) => new TablePageRange(page.Offset + 1, page.Offset + rows + 1)
+TablePageView.cs	tr06	killed			new TablePageRange(page.Offset + 1, page.Offset + rows) => new TablePageRange(page.Offset + rows, page.Offset + 1)
+TablePageView.cs	tr07	killed			return rows is 0 ? null : new => return rows is 0 ? new TablePageRange(0, 0) : new
+TableViewer.cs	tv001	killed			private const int MaxHistory = 1_000; => private const int MaxHistory = 999;
+TableViewer.cs	tv002	killed			private const int MaxHistory = 1_000; => private const int MaxHistory = 1_001;
+TableViewer.cs	tv003	killed			_logger = logger ?? NullLogger.Instance; => _logger = NullLogger.Instance;
+TableViewer.cs	tv004	killed			_snapshot = Build(); } => _snapshot = null!; }
+TableViewer.cs	tv005	killed			ArgumentNullException.ThrowIfNull(reader); => (removed)
+TableViewer.cs	tv006	killed			if (Volatile.Read(ref _disposed) is 1 || ReferenceEquals(_reader, reader)) => if (ReferenceEquals(_reader, reader))
+TableViewer.cs	tv007	killed			if (Volatile.Read(ref _disposed) is 1 || ReferenceEquals(_reader, reader)) => if (Volatile.Read(ref _disposed) is 1)
+TableViewer.cs	tv008	killed			_reader = reader; => (removed)
+TableViewer.cs	tv009	killed			_reader = reader; Invalidate(keepData: false, after); => _reader = reader; Invalidate(keepData: true, after);
+TableViewer.cs	tv010	killed			_reader = reader; Invalidate(keepData: false, after); Settle(after); => _reader = reader; Invalidate(keepData: false, after); after.Changed = Change();
+TableViewer.cs	tv011	survived	redundant	Dispose sets the reader to null, so a viewer that ended has none, and the test of the reader says what the test of the flag says.	if (Volatile.Read(ref _disposed) is 1 || _reader is null) => if (_reader is null)
+TableViewer.cs	tv012	killed			if (Volatile.Read(ref _disposed) is 1 || _reader is null) => if (Volatile.Read(ref _disposed) is 1)
+TableViewer.cs	tv013	killed			_reader = null; Invalidate(keepData: false, after); after.Changed = Change(); => Invalidate(keepData: false, after); after.Changed = Change();
+TableViewer.cs	tv014	survived	not-observable	A viewer with no reader shows no page whatever it still holds (the state is not ready), and the next reader drops it: AttachAsync invalidates without keeping data.	_reader = null; Invalidate(keepData: false, after); after.Changed = Change(); => _reader = null; Invalidate(keepData: true, after); after.Changed = Change();
+TableViewer.cs	tv015	killed			_reader = null; Invalidate(keepData: false, after); after.Changed = Change(); => _reader = null; Invalidate(keepData: false, after);
+TableViewer.cs	tv016	killed			ArgumentNullException.ThrowIfNull(schema); => (removed)
+TableViewer.cs	tv017	killed			ArgumentNullException.ThrowIfNull(relation); => (removed)
+TableViewer.cs	tv018	killed			if (!PostgreSqlIdentifier.IsName(schema)) throw new ArgumentException("A name must not be empty, hold a NUL character or half of a surrogat… => (removed)
+TableViewer.cs	tv019	killed			if (!PostgreSqlIdentifier.IsName(relation)) throw new ArgumentException("A name must not be empty, hold a NUL character or half of a surrog… => (removed)
+TableViewer.cs	tv020	killed			if (Volatile.Read(ref _disposed) is 1) return Task.CompletedTask; _isOpen = true; => _isOpen = true;
+TableViewer.cs	tv021	killed			_isOpen = true; => (removed)
+TableViewer.cs	tv022	killed			_schema = schema; => (removed)
+TableViewer.cs	tv023	killed			_relation = relation; => (removed)
+TableViewer.cs	tv024	killed			_relation = relation; _offset = 0; => _relation = relation;
+TableViewer.cs	tv025	survived	equivalent	Entries of the way back that were left from the table before sit below the ones made since. An entry is used only while the offset is not 0, and then the entry on top is always one made since; the number of entries that count is the same, because the oldest entries go first.	_offset = 0; _history.Clear(); Invalidate(keepData: false, after); Settle(after); => _offset = 0; Invalidate(keepData: false, after); Settle(after);
+TableViewer.cs	tv026	killed			_offset = 0; _history.Clear(); Invalidate(keepData: false, after); Settle(after); => _offset = 0; _history.Clear(); Invalidate(keepData: true, after); Settle(after);
+TableViewer.cs	tv027	killed			_offset = 0; _history.Clear(); Invalidate(keepData: false, after); Settle(after); => _offset = 0; _history.Clear(); Invalidate(keepData: false, after); after.Changed = Change();
+TableViewer.cs	tv028	killed			if (Volatile.Read(ref _disposed) is 1 || !_isOpen) => if (!_isOpen)
+TableViewer.cs	tv029	killed			if (Volatile.Read(ref _disposed) is 1 || !_isOpen) => if (Volatile.Read(ref _disposed) is 1)
+TableViewer.cs	tv030	killed			_isOpen = false; => (removed)
+TableViewer.cs	tv031	killed			_schema = string.Empty; => (removed)
+TableViewer.cs	tv032	killed			_relation = string.Empty; => (removed)
+TableViewer.cs	tv033	killed			_relation = string.Empty; _offset = 0; => _relation = string.Empty;
+TableViewer.cs	tv034	survived	equivalent	A table that is closed has no page to go back from, and the table that is opened next clears the way back itself (see tv025).	_history.Clear(); Invalidate(keepData: false, after); after.Changed = Change(); => Invalidate(keepData: false, after); after.Changed = Change();
+TableViewer.cs	tv035	survived	not-observable	A viewer with no table open shows nothing whatever it still holds (the state is closed), and the next table that is opened drops it: OpenAsync invalidates without keeping data.	_history.Clear(); Invalidate(keepData: false, after); after.Changed = Change(); => _history.Clear(); Invalidate(keepData: true, after); after.Changed = Change();
+TableViewer.cs	tv036	killed			_history.Clear(); Invalidate(keepData: false, after); after.Changed = Change(); => _history.Clear(); Invalidate(keepData: false, after);
+TableViewer.cs	tv040	survived	redundant	Dispose sets the reader to null, so a viewer that ended has none, and the test of the reader says what the test of the flag says.	if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen || _page is not { => if (_reader is null || !_isOpen || _page is not {
+TableViewer.cs	tv041	survived	redundant	A viewer without a reader has no page that was read, because detaching drops it, and the test of the page says what the test of the reader says.	if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen || _page is not { => if (Volatile.Read(ref _disposed) is 1 || !_isOpen || _page is not {
+TableViewer.cs	tv042	survived	redundant	A viewer with no table open has no page that was read, because closing drops it, and the test of the page says what the test of the flag says.	if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen || _page is not { => if (Volatile.Read(ref _disposed) is 1 || _reader is null || _page is not {
+TableViewer.cs	tv043	survived	redundant	A page that holds data is a page that has data: the two are set and cleared together, so the test of the one says what the test of the other says.	_page is not { HasData: true, Pending: null, Data: { HasMore: true } shown } => _page is not { Pending: null, Data: { HasMore: true } shown }
+TableViewer.cs	tv044	killed			_page is not { HasData: true, Pending: null, Data: { HasMore: true } shown } => _page is not { HasData: true, Data: { HasMore: true } shown }
+TableViewer.cs	tv045	killed			_page is not { HasData: true, Pending: null, Data: { HasMore: true } shown } => _page is not { HasData: true, Pending: null, Data: { } shown }
+TableViewer.cs	tv046	killed			if (_history.Count >= MaxHistory) => if (_history.Count > MaxHistory)
+TableViewer.cs	tv047	killed			_history.RemoveAt(0); => _history.RemoveAt(_history.Count - 1);
+TableViewer.cs	tv048	killed			_history.Add(_offset); => (removed)
+TableViewer.cs	tv049	killed			_offset = shown.NextOffset; => _offset += _pageSize;
+TableViewer.cs	tv050	killed			_offset = shown.NextOffset; => _offset = shown.Offset + shown.PageSize;
+TableViewer.cs	tv051	killed			_offset = shown.NextOffset; Invalidate(keepData: true, after); => _offset = shown.NextOffset; Invalidate(keepData: false, after);
+TableViewer.cs	tv052	killed			_offset = shown.NextOffset; Invalidate(keepData: true, after); Settle(after); => _offset = shown.NextOffset; Invalidate(keepData: true, after); after.Changed = Change();
+TableViewer.cs	tv053	killed			_history.Add(_offset); _offset = shown.NextOffset; => _offset = shown.NextOffset; _history.Add(_offset);
+TableViewer.cs	tv054	survived	redundant	Dispose sets the reader to null, so a viewer that ended has none, and the test of the reader says what the test of the flag says.	if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen || _offset is 0) return Task.CompletedTask; if (_history.Count > 0) => if (_reader is null || !_isOpen || _offset is 0) return Task.CompletedTask; if (_history.Count > 0)
+TableViewer.cs	tv055	killed			if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen || _offset is 0) return Task.CompletedTask; if (_history.Count > 0) => if (Volatile.Read(ref _disposed) is 1 || !_isOpen || _offset is 0) return Task.CompletedTask; if (_history.Count > 0)
+TableViewer.cs	tv056	survived	redundant	A viewer with no table open is at the offset 0, because closing sets it, and going back does nothing at the offset 0.	if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen || _offset is 0) return Task.CompletedTask; if (_history.Count > 0) => if (Volatile.Read(ref _disposed) is 1 || _reader is null || _offset is 0) return Task.CompletedTask; if (_history.Count > 0)
+TableViewer.cs	tv057	killed			if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen || _offset is 0) return Task.CompletedTask; if (_history.Count > 0) => if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen) return Task.CompletedTask; if (_history.Count > 0)
+TableViewer.cs	tv058	killed			if (_history.Count > 0) => if (_history.Count >= 0)
+TableViewer.cs	tv059	killed			_offset = _history[^1]; => _offset = _history[0];
+TableViewer.cs	tv060	killed			_history.RemoveAt(_history.Count - 1); => _history.RemoveAt(0);
+TableViewer.cs	tv061	killed			_offset = Math.Max(0, _offset - _pageSize); => _offset = _offset - _pageSize;
+TableViewer.cs	tv062	killed			_offset = Math.Max(0, _offset - _pageSize); => _offset = Math.Max(0, _offset + _pageSize);
+TableViewer.cs	tv063	killed			_offset = Math.Max(0, _offset - _pageSize); => _offset = Math.Max(0, _offset - 1);
+TableViewer.cs	tv064	killed			_offset = Math.Max(0, _offset - _pageSize); => _offset = Math.Max(1, _offset - _pageSize);
+TableViewer.cs	tv065	killed			_offset = Math.Max(0, _offset - _pageSize); } Invalidate(keepData: true, after); => _offset = Math.Max(0, _offset - _pageSize); } Invalidate(keepData: false, after);
+TableViewer.cs	tv066	killed			Invalidate(keepData: true, after); Settle(after); } return Finish(after); } /// <summary>Goes to the first page. => Invalidate(keepData: true, after); after.Changed = Change(); } return Finish(after); } /// <summary>Goes to the first page.
+TableViewer.cs	tv067	survived	redundant	Dispose sets the reader to null, so a viewer that ended has none, and the test of the reader says what the test of the flag says.	if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen || _offset is 0) return Task.CompletedTask; _offset = 0; _history.Clea… => if (_reader is null || !_isOpen || _offset is 0) return Task.CompletedTask; _offset = 0; _history.Clear(); Invalidate(keepData: true, after…
+TableViewer.cs	tv068	killed			if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen || _offset is 0) return Task.CompletedTask; _offset = 0; _history.Clea… => if (Volatile.Read(ref _disposed) is 1 || !_isOpen || _offset is 0) return Task.CompletedTask; _offset = 0; _history.Clear(); Invalidate(kee…
+TableViewer.cs	tv069	survived	redundant	A viewer with no table open is at the offset 0, because closing sets it, and going to the first page does nothing at the offset 0.	if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen || _offset is 0) return Task.CompletedTask; _offset = 0; _history.Clea… => if (Volatile.Read(ref _disposed) is 1 || _reader is null || _offset is 0) return Task.CompletedTask; _offset = 0; _history.Clear(); Invalid…
+TableViewer.cs	tv070	killed			if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen || _offset is 0) return Task.CompletedTask; _offset = 0; _history.Clea… => if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen) return Task.CompletedTask; _offset = 0; _history.Clear(); Invalidate(…
+TableViewer.cs	tv071	killed			_offset = 0; _history.Clear(); Invalidate(keepData: true, after); Settle(after); => _history.Clear(); Invalidate(keepData: true, after); Settle(after);
+TableViewer.cs	tv072	survived	equivalent	The page that is at the offset 0 has no way back, and every entry that is made after it sits above the entries that were left (see tv025), so the entries that were left are never reached.	_offset = 0; _history.Clear(); Invalidate(keepData: true, after); Settle(after); => _offset = 0; Invalidate(keepData: true, after); Settle(after);
+TableViewer.cs	tv073	killed			_offset = 0; _history.Clear(); Invalidate(keepData: true, after); Settle(after); => _offset = 0; _history.Clear(); Invalidate(keepData: false, after); Settle(after);
+TableViewer.cs	tv074	killed			_offset = 0; _history.Clear(); Invalidate(keepData: true, after); Settle(after); => _offset = 0; _history.Clear(); Invalidate(keepData: true, after); after.Changed = Change();
+TableViewer.cs	tv075	killed			ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1); => (removed)
+TableViewer.cs	tv076	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, PostgreSqlTablePageLimits.MaxPageSize); => (removed)
+TableViewer.cs	tv077	killed			ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1); => ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 2);
+TableViewer.cs	tv078	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, PostgreSqlTablePageLimits.MaxPageSize); => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(pageSize, PostgreSqlTablePageLimits.MaxPageSize);
+TableViewer.cs	tv079	killed			if (Volatile.Read(ref _disposed) is 1 || _pageSize == pageSize) => if (_pageSize == pageSize)
+TableViewer.cs	tv080	killed			if (Volatile.Read(ref _disposed) is 1 || _pageSize == pageSize) => if (Volatile.Read(ref _disposed) is 1)
+TableViewer.cs	tv081	killed			_pageSize = pageSize; => (removed)
+TableViewer.cs	tv082	killed			_pageSize = pageSize; _history.Clear(); => _pageSize = pageSize;
+TableViewer.cs	tv083	killed			_pageSize = pageSize; _history.Clear(); Invalidate(keepData: false, after); => _pageSize = pageSize; _history.Clear(); Invalidate(keepData: true, after);
+TableViewer.cs	tv084	killed			_pageSize = pageSize; _history.Clear(); Invalidate(keepData: false, after); Settle(after); => _pageSize = pageSize; _history.Clear(); Invalidate(keepData: false, after); after.Changed = Change();
+TableViewer.cs	tv085	survived	redundant	Dispose sets the reader to null, so a viewer that ended has none, and the test of the reader says what the test of the flag says.	if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen) => if (_reader is null || !_isOpen)
+TableViewer.cs	tv086	killed			if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen) => if (Volatile.Read(ref _disposed) is 1 || !_isOpen)
+TableViewer.cs	tv087	killed			if (Volatile.Read(ref _disposed) is 1 || _reader is null || !_isOpen) => if (Volatile.Read(ref _disposed) is 1 || _reader is null)
+TableViewer.cs	tv088	killed			Invalidate(keepData: true, after); Settle(after); } return Finish(after); } /// <summary>Stops the request => Invalidate(keepData: false, after); Settle(after); } return Finish(after); } /// <summary>Stops the request
+TableViewer.cs	tv089	killed			Invalidate(keepData: true, after); Settle(after); } return Finish(after); } /// <summary>Stops the request => Invalidate(keepData: true, after); after.Changed = Change(); } return Finish(after); } /// <summary>Stops the request
+TableViewer.cs	tv090	rejected	rejected	The compiler refuses to compile it: the field that says the viewer ended is then never assigned (CS0649); tv090b assigns another number instead.	if (Interlocked.Exchange(ref _disposed, 1) is 1) => if (Volatile.Read(ref _disposed) is 1)
+TableViewer.cs	tv090b	killed			if (Interlocked.Exchange(ref _disposed, 1) is 1) => if (Interlocked.Exchange(ref _disposed, 2) is 1)
+TableViewer.cs	tv091	survived	not-observable	A viewer that ended ignores every call, so the reader that it still refers to is never asked again; the reference only keeps the reader reachable from a viewer that nobody uses.	_reader = null; Invalidate(keepData: false, after); _ = Change(); => Invalidate(keepData: false, after); _ = Change();
+TableViewer.cs	tv092	survived	not-observable	A viewer that ended shows no page whatever it still holds (the state is disposed).	_reader = null; Invalidate(keepData: false, after); _ = Change(); => _reader = null; Invalidate(keepData: true, after); _ = Change();
+TableViewer.cs	tv093	killed			Invalidate(keepData: false, after); _ = Change(); => Invalidate(keepData: false, after);
+TableViewer.cs	tv094	killed			_ = Change(); } _ = Finish(after); => _ = Change(); }
+TableViewer.cs	tv095	killed			if (_reader is not { } reader || !_isOpen) => if (_reader is not { } reader)
+TableViewer.cs	tv096	killed			long offset = _offset; => long offset = 0;
+TableViewer.cs	tv097	killed			int pageSize = _pageSize; => int pageSize = PostgreSqlTablePageLimits.DefaultPageSize;
+TableViewer.cs	tv098	killed			string schema = _schema; => string schema = _relation;
+TableViewer.cs	tv099	killed			string relation = _relation; => string relation = _schema;
+TableViewer.cs	tv100	killed			long id = _page.Id; => long id = _page.Id - 1;
+TableViewer.cs	tv101	killed			_page.Pending = source; => (removed)
+TableViewer.cs	tv102	killed			RunAsync(reader, schema, relation, offset, pageSize, id, source); => RunAsync(reader, relation, schema, offset, pageSize, id, source);
+TableViewer.cs	tv103	killed			after.Start = () => RunAsync(reader, schema, relation, offset, pageSize, id, source); => after.Start = () => Task.CompletedTask;
+TableViewer.cs	tv104	killed			ReadTablePageAsync(schema, relation, offset, pageSize, source.Token) => ReadTablePageAsync(schema, relation, offset, pageSize, CancellationToken.None)
+TableViewer.cs	tv105	killed			outcome = ObjectRequestOutcome.Succeeded; => outcome = ObjectRequestOutcome.Failed;
+TableViewer.cs	tv106	killed			when (source.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (ex is OperationCanceledException or ObjectDisposedException)
+TableViewer.cs	tv107	killed			when (source.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (source.IsCancellationRequested && ex is OperationCanceledException)
+TableViewer.cs	tv108	rejected	rejected	The compiler refuses to compile it: the exception is caught and not used (CS0168); tv108b and tv108c change the condition instead.	when (source.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (source.IsCancellationRequested)
+TableViewer.cs	tv108b	killed			when (source.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (source.IsCancellationRequested && ex is OperationCanceledException)
+TableViewer.cs	tv108c	killed			when (source.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (ex is OperationCanceledException or ObjectDisposedException)
+TableViewer.cs	tv109	killed			outcome = ObjectRequestOutcome.Canceled; => outcome = ObjectRequestOutcome.Failed;
+TableViewer.cs	tv110	killed			failure = DatabaseFailureDescription.DescribeTablePage(ex); => failure = DatabaseFailureDescription.DescribeCatalog(ex);
+TableViewer.cs	tv111	killed			outcome = ObjectRequestOutcome.Failed; if (ex is not PostgreSqlException) => outcome = ObjectRequestOutcome.Succeeded; if (ex is not PostgreSqlException)
+TableViewer.cs	tv112	killed			if (ex is not PostgreSqlException) => if (ex is PostgreSqlException)
+TableViewer.cs	tv113	killed			TableViewerLog.Unexpected(_logger, "Reading a page", ex.GetType()); => TableViewerLog.Unexpected(_logger, "Reading a page", typeof(Exception));
+TableViewer.cs	tv114	killed			TableViewerLog.Unexpected(_logger, "Reading a page", ex.GetType()); => TableViewerLog.Unexpected(_logger, "", ex.GetType());
+TableViewer.cs	tv115	killed			if (_page.Id == id) => if (true)
+TableViewer.cs	tv116	killed			if (_page.Id == id) => if (_page.Id != id)
+TableViewer.cs	tv117	killed			used = true; => (removed)
+TableViewer.cs	tv118	killed			_page.Pending = null; _page.HasData => _page.HasData
+TableViewer.cs	tv119	survived	not-observable	Whether a read that failed 'has data' is never looked at: the failure comes first in the state, and the next invalidation, which every way out of the failure goes through, resets it.	_page.HasData = outcome is ObjectRequestOutcome.Succeeded; => _page.HasData = true;
+TableViewer.cs	tv120	killed			_page.Data = page; => _page.Data = null;
+TableViewer.cs	tv121	killed			_page.Failure = failure; => _page.Failure = null;
+TableViewer.cs	tv122	killed			_page.Failure = failure; after.Changed = Change(); => _page.Failure = failure;
+TableViewer.cs	tv123	killed			source.Dispose(); => (removed)
+TableViewer.cs	tv124	killed			TableViewerLog.PageEnded(_logger, outcome, used, page?.Result.Rows.Count ?? 0, page?.HasMore ?? false, elapsed); => TableViewerLog.PageEnded(_logger, outcome, !used, page?.Result.Rows.Count ?? 0, page?.HasMore ?? false, elapsed);
+TableViewer.cs	tv125	killed			TableViewerLog.PageEnded(_logger, outcome, used, page?.Result.Rows.Count ?? 0, page?.HasMore ?? false, elapsed); => TableViewerLog.PageEnded(_logger, outcome, used, page?.Result.Rows.Count ?? 1, page?.HasMore ?? false, elapsed);
+TableViewer.cs	tv126	killed			TableViewerLog.PageEnded(_logger, outcome, used, page?.Result.Rows.Count ?? 0, page?.HasMore ?? false, elapsed); => TableViewerLog.PageEnded(_logger, outcome, used, page?.Result.Rows.Count ?? 0, page?.HasMore ?? true, elapsed);
+TableViewer.cs	tv127	killed			TableViewerLog.PageEnded(_logger, outcome, used, page?.Result.Rows.Count ?? 0, page?.HasMore ?? false, elapsed); => TableViewerLog.PageEnded(_logger, ObjectRequestOutcome.Succeeded, used, page?.Result.Rows.Count ?? 0, page?.HasMore ?? false, elapsed);
+TableViewer.cs	tv128	killed			long elapsed = (long)Stopwatch.GetElapsedTime(begin).TotalMilliseconds; => long elapsed = 0;
+TableViewer.cs	tv129	survived	equivalent	HasMore of a page is defined as the truncation of its result set, so the log says the same.	TableViewerLog.PageEnded(_logger, outcome, used, page?.Result.Rows.Count ?? 0, page?.HasMore ?? false, elapsed); => TableViewerLog.PageEnded(_logger, outcome, used, page?.Result.Rows.Count ?? 0, page?.Result.RowsTruncated ?? false, elapsed);
+TableViewer.cs	tv130	killed			after.Canceled.Add(pending); => (removed)
+TableViewer.cs	tv131	killed			_page.Pending = null; } // A new number => } // A new number
+TableViewer.cs	tv132	rejected	rejected	The compiler refuses to compile it: the counter of invalidations is then never assigned (CS0649); tv132b and tv132c change the number instead.	_page.Id = ++_invalidations; => _page.Id = _invalidations;
+TableViewer.cs	tv132b	killed			_page.Id = ++_invalidations; => _ = ++_invalidations; _page.Id = 1;
+TableViewer.cs	tv132c	survived	equivalent	The numbers of the invalidations are still all different and rising; only the first is 0 instead of 1, and no request is made before the first invalidation.	_page.Id = ++_invalidations; => _page.Id = _invalidations++;
+TableViewer.cs	tv133	killed			_page.Failure = null; // A table that was not there => // A table that was not there
+TableViewer.cs	tv134	killed			if (!keepData || _page.Data is null) => if (!keepData)
+TableViewer.cs	tv135	killed			if (!keepData || _page.Data is null) => if (!keepData || _page.Data is not null)
+TableViewer.cs	tv136	killed			_page.HasData = false; _page.Data = null; => _page.Data = null;
+TableViewer.cs	tv137	survived	not-observable	The data of a page is shown only when the page has data, and every read that ends sets the two together; the data that is kept in the meantime is never looked at.	_page.HasData = false; _page.Data = null; } => _page.HasData = false; }
+TableViewer.cs	tv138	killed			Begin(after); after.Changed = Change(); => after.Changed = Change();
+TableViewer.cs	tv139	killed			Begin(after); after.Changed = Change(); => Begin(after);
+TableViewer.cs	tv140	killed			_snapshot = Build(); return _snapshot; => return Build();
+TableViewer.cs	tv141	killed			else if (!_isOpen) state = TableViewerState.Closed; else if (_reader is null) state = TableViewerState.NotConnected; => else if (_reader is null) state = TableViewerState.NotConnected; else if (!_isOpen) state = TableViewerState.Closed;
+TableViewer.cs	tv142	killed			if (Volatile.Read(ref _disposed) is 1) state = TableViewerState.Disposed; else if (!_isOpen) => if (!_isOpen)
+TableViewer.cs	tv143	killed			else if (!_isOpen) => else if (_isOpen)
+TableViewer.cs	tv144	killed			else if (_reader is null) => else if (_reader is not null)
+TableViewer.cs	tv145	killed			else if (_page.Failure is not null) => else if (_page.Failure is null)
+TableViewer.cs	tv146	killed			else if (!_page.HasData) => else if (_page.HasData)
+TableViewer.cs	tv147	killed			else if (_page.Data is null) => else if (_page.Data is not null)
+TableViewer.cs	tv148	killed			++_revision, => _revision++,
+TableViewer.cs	tv149	killed			_page.Pending is not null, => _page.Pending is null,
+TableViewer.cs	tv150	survived	not-observable	Data exists only in the state ready: every other state drops it, so where no page is shown there is none to show.	state is TableViewerState.Ready ? _page.Data : null, => _page.Data,
+TableViewer.cs	tv151	survived	not-observable	A failure exists only in the state failed: every invalidation clears it, and every way out of the failure goes through one.	state is TableViewerState.Failed ? _page.Failure : null); => _page.Failure);
+TableViewer.cs	tv152	killed			state is TableViewerState.Ready ? _page.Data : null, => null,
+TableViewer.cs	tv153	killed			state is TableViewerState.Failed ? _page.Failure : null); => null);
+TableViewer.cs	tv154	killed			TryCancel(source); => (removed)
+TableViewer.cs	tv155	killed			Raise(after.Changed); => (removed)
+TableViewer.cs	tv156	killed			return after.Start?.Invoke() ?? Task.CompletedTask; => return Task.CompletedTask;
+TableViewer.cs	tv157	rejected	rejected	The compiler refuses to compile it: the snapshot may be null where it is passed on (CS8604); tv157b changes the condition of the disposed flag instead.	if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 1) => if (handlers is null || Volatile.Read(ref _disposed) is 1)
+TableViewer.cs	tv157b	killed			if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 1) => if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 0)
+TableViewer.cs	tv158	rejected	rejected	The compiler refuses to compile it: the handlers may be null where they are used (CS8602).	if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 1) => if (snapshot is null || Volatile.Read(ref _disposed) is 1)
+TableViewer.cs	tv159	killed			if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 1) => if (snapshot is null || handlers is null)
+TableViewer.cs	tv160	killed			handler(this, args); => handlers(this, args);
+TableViewer.cs	tv161	killed			TableViewerLog.Unexpected(_logger, "A handler of the changed event", ex.GetType()); => _ = ex;
+TableViewer.cs	tv162	rejected	rejected	The analyzer refuses to compile it: without the log call the method uses no member of the viewer (CA1822); tv162b keeps the logger and the exception in use and logs nothing.	TableViewerLog.Unexpected(_logger, "Stopping a request", ex.GetType()); => _ = ex;
+TableViewer.cs	tv162b	killed			TableViewerLog.Unexpected(_logger, "Stopping a request", ex.GetType()); => _ = _logger; _ = ex;
+TableViewer.cs	tv163	killed			source.Cancel(); => (removed)
+TableViewer.cs	tv164	killed			TableViewerLog.Unexpected(_logger, "A handler of the changed event", ex.GetType()); => TableViewerLog.Unexpected(_logger, "Stopping a request", ex.GetType());
+TableViewerModels.cs	tm01	killed			public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed… => public bool CanGoBack => State is TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed && Offset > 0;
+TableViewerModels.cs	tm02	killed			public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed… => public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Missing or TableViewerState.Failed && Offset > 0;
+TableViewerModels.cs	tm03	killed			public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed… => public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Failed && Offset > 0;
+TableViewerModels.cs	tm04	killed			public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed… => public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing && Offset > 0;
+TableViewerModels.cs	tm05	killed			public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed… => public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed…
+TableViewerModels.cs	tm06	killed			public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed… => public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed…
+TableViewerModels.cs	tm07	killed			public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed… => public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed…
+TableViewerModels.cs	tm08	killed			public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed… => public bool CanGoBack => State is TableViewerState.Loading or TableViewerState.Ready or TableViewerState.Missing or TableViewerState.Failed…
+TableViewerModels.cs	tm09	killed			public bool CanGoForward => State is TableViewerState.Ready && !IsBusy && Page is { HasMore: true }; => public bool CanGoForward => !IsBusy && Page is { HasMore: true };
+TableViewerModels.cs	tm10	killed			public bool CanGoForward => State is TableViewerState.Ready && !IsBusy && Page is { HasMore: true }; => public bool CanGoForward => State is TableViewerState.Ready && Page is { HasMore: true };
+TableViewerModels.cs	tm11	killed			public bool CanGoForward => State is TableViewerState.Ready && !IsBusy && Page is { HasMore: true }; => public bool CanGoForward => State is TableViewerState.Ready && !IsBusy && Page is not null;
+TableViewerModels.cs	tm12	killed			public bool CanGoForward => State is TableViewerState.Ready && !IsBusy && Page is { HasMore: true }; => public bool CanGoForward => State is TableViewerState.Ready && !IsBusy && Page is { HasMore: false };
+TableViewerModels.cs	tm13	killed			public bool CanGoForward => State is TableViewerState.Ready && !IsBusy && Page is { HasMore: true }; => public bool CanGoForward => State is TableViewerState.Ready && !IsBusy;
 TaskWaiting.cs	waiting-no-token	killed			return await task.WaitAsync(cancellationToken).ConfigureAwait(false); => return await task.ConfigureAwait(false);
 TaskWaiting.cs	waiting-observe-noop	killed			_ = task.ContinueWith( static finished => _ = finished.Exception, CancellationToken.None, TaskContinuationOpti => _ = task;
 TaskWaiting.cs	waiting-observe-only-faulted-sync	killed			TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously => TaskContinuationOptions.OnlyOnCanceled | TaskContinuationOptions.ExecuteSynchronously

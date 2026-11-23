@@ -75,6 +75,10 @@ public sealed class DatabaseConnection : IDatabaseConnection
 	public Task<PostgreSqlRelationDetails?> DescribeRelationAsync(string schema, string relation, CancellationToken cancellationToken = default)
 		=> _session.DescribeRelationAsync(schema, relation, cancellationToken);
 
+	/// <summary>One page of the rows of a table or a view; see <see cref="PostgreSqlSession.ReadTablePageAsync"/> for what the call does and throws.</summary>
+	public Task<PostgreSqlTablePage?> ReadTablePageAsync(string schema, string relation, long offset, int pageSize, CancellationToken cancellationToken = default)
+		=> _session.ReadTablePageAsync(schema, relation, offset, pageSize, cancellationToken);
+
 	public async ValueTask DisposeAsync()
 	{
 		if (Interlocked.Exchange(ref _disposed, 1) is 1)

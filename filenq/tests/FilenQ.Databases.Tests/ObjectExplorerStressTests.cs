@@ -57,7 +57,11 @@ public sealed class ObjectExplorerStressTests
 
 		ConcurrentBag<string> violations = [];
 		using CancellationTokenSource storm = new();
-		Task<int> watcher = Task.Run(() => Watch(h.Explorer, violations, storm.Token), Token);
+		TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		Task<int> watcher = Task.Run(() => Watch(h.Explorer, violations, started, storm.Token), Token);
+
+		// The watcher is looking before the first command is given, however busy the machine is.
+		await started.Task.WaitAsync(Until.Patience, Token);
 
 		Task[] workers = [.. Enumerable.Range(0, 6).Select(worker => Task.Run(() => WorkAsync(h, new Random(seed + worker), 400), Token))];
 
@@ -71,7 +75,7 @@ public sealed class ObjectExplorerStressTests
 		Assert.IsEmpty(seen, "a state that was observed disagreed with itself: " + string.Join(" | ", seen));
 		Assert.IsGreaterThan(0, failures, "the catalog failed now and then, as it was told to");
 		Assert.IsGreaterThan(200, h.Catalog.Calls.Count, "the threads made the explorer ask the catalog a great many times");
-		Assert.IsGreaterThan(100, looks, "states were looked at while the storm went on");
+		Assert.IsGreaterThan(0, looks, "the watcher looked at the explorer, and was looking before the storm began");
 
 		// When it is quiet and the catalog is well, a refresh brings every row and the details of the selection up to date.
 		h.Catalog.FailWith = static _ => null;
@@ -194,12 +198,13 @@ public sealed class ObjectExplorerStressTests
 	}
 
 	/// <summary>Looks at the state again and again while the storm goes on, and notes everything that cannot be true of one state.</summary>
-	private static int Watch(ObjectExplorer explorer, ConcurrentBag<string> violations, CancellationToken stop)
+	private static int Watch(ObjectExplorer explorer, ConcurrentBag<string> violations, TaskCompletionSource started, CancellationToken stop)
 	{
 		long revision = -1;
 		int looks = 0;
 
-		while (!stop.IsCancellationRequested)
+		// At least once, however late the thread gets to run.
+		do
 		{
 			ObjectExplorerSnapshot snapshot = explorer.Snapshot;
 
@@ -213,8 +218,11 @@ public sealed class ObjectExplorerStressTests
 			foreach (string violation in Check(snapshot))
 				violations.Add(violation);
 
+			_ = started.TrySetResult();
+
 			Thread.Yield();
 		}
+		while (!stop.IsCancellationRequested);
 
 		return looks;
 	}

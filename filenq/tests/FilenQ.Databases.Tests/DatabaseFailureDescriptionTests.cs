@@ -297,4 +297,62 @@ public sealed class DatabaseFailureDescriptionTests
 	[TestMethod]
 	public void The_description_of_a_catalog_failure_needs_the_failure()
 		=> Assert.ThrowsExactly<ArgumentNullException>(() => DatabaseFailureDescription.DescribeCatalog(null!));
+
+	[TestMethod]
+	public void A_page_that_the_server_rejected_is_the_servers_own_text_with_its_state()
+	{
+		DatabaseFailureDescription description = DatabaseFailureDescription.DescribeTablePage(new PostgreSqlException(PostgreSqlFailureReason.ServerError, "permission denied for table orders", "42501"));
+
+		Assert.AreEqual("The database rejected the request", description.Title);
+		Assert.AreEqual("permission denied for table orders (SQLSTATE 42501)", description.Message);
+	}
+
+	[TestMethod]
+	public void A_state_of_any_length_is_shown_with_a_page_that_the_server_rejected_and_no_state_is_not_shown()
+	{
+		Assert.AreEqual("refused (SQLSTATE X)", DatabaseFailureDescription.DescribeTablePage(new PostgreSqlException(PostgreSqlFailureReason.ServerError, "refused", "X")).Message);
+		Assert.AreEqual("refused", DatabaseFailureDescription.DescribeTablePage(new PostgreSqlException(PostgreSqlFailureReason.ServerError, "refused", string.Empty)).Message, "an empty state is no state");
+		Assert.AreEqual("refused", DatabaseFailureDescription.DescribeTablePage(new PostgreSqlException(PostgreSqlFailureReason.ServerError, "refused")).Message);
+	}
+
+	[TestMethod]
+	public void Every_failure_of_the_postgresql_library_has_its_words_for_a_page_and_none_repeats_the_libraries_message_but_the_servers_own()
+	{
+		(PostgreSqlFailureReason Reason, string Title)[] expected =
+		[
+			(PostgreSqlFailureReason.ServerError, "The database rejected the request"),
+			(PostgreSqlFailureReason.Timeout, "The server did not answer in time"),
+			(PostgreSqlFailureReason.AuthenticationFailed, "The server refused the login"),
+			(PostgreSqlFailureReason.TlsVerificationFailed, "The server could not prove who it is"),
+			(PostgreSqlFailureReason.ConnectionFailed, "The database cannot be reached"),
+			(PostgreSqlFailureReason.ConnectionLost, "The rows could not be read"),
+		];
+
+		Assert.HasCount(Enum.GetValues<PostgreSqlFailureReason>().Length, expected, "a reason that was added needs its words here");
+
+		foreach ((PostgreSqlFailureReason reason, string title) in expected)
+		{
+			DatabaseFailureDescription description = DatabaseFailureDescription.DescribeTablePage(new PostgreSqlException(reason, "WORDS-OF-THE-LIBRARY"));
+
+			Assert.AreEqual(title, description.Title, reason.ToString());
+			Assert.IsFalse(string.IsNullOrWhiteSpace(description.Message), reason.ToString());
+			Assert.AreEqual(reason is PostgreSqlFailureReason.ServerError, description.Message.Contains("WORDS-OF-THE-LIBRARY", StringComparison.Ordinal), reason.ToString());
+			Assert.DoesNotContain("carried out", description.Message, StringComparison.Ordinal, "a request that only reads never changed anything, so it never says that something may have been done");
+		}
+	}
+
+	[TestMethod]
+	public void A_page_failure_that_is_not_the_libraries_is_told_in_general_terms()
+	{
+		DatabaseFailureDescription description = DatabaseFailureDescription.DescribeTablePage(new InvalidOperationException("internal state: password=hunter2"));
+
+		Assert.AreEqual("The rows could not be read", description.Title);
+		Assert.AreEqual("Something went wrong while the rows of the table were read. Try again; if it happens again, the log tells what it was.", description.Message);
+		Assert.DoesNotContain("hunter2", description.Message, StringComparison.Ordinal);
+		Assert.DoesNotContain("internal state", description.Message, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	public void The_description_of_a_page_failure_needs_the_failure()
+		=> Assert.ThrowsExactly<ArgumentNullException>(() => DatabaseFailureDescription.DescribeTablePage(null!));
 }

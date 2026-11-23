@@ -10,7 +10,7 @@ namespace FilenQ.Databases;
 /// An open connection to a database, as a window uses it. The seam lets the logic of a SQL window be tested with connections that fail, hang and are lost exactly when a
 /// test says so, which a real server does only by timing.
 /// </summary>
-public interface IDatabaseConnection : IDatabaseCatalog, IAsyncDisposable
+public interface IDatabaseConnection : IDatabaseCatalog, IDatabaseTableReader, IAsyncDisposable
 {
 	/// <summary>What the connection is to, for a window to show.</summary>
 	DatabaseTarget Target { get; }
