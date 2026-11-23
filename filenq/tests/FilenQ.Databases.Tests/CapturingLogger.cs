@@ -8,6 +8,7 @@ namespace FilenQ.Databases.Tests;
 internal sealed class CapturingLogger : ILogger
 {
 	private readonly List<string> _messages = [];
+	private readonly List<(LogLevel Level, int EventId, string Text)> _entries = [];
 
 	public IReadOnlyList<string> Messages
 	{
@@ -15,6 +16,16 @@ internal sealed class CapturingLogger : ILogger
 		{
 			lock (_messages)
 				return _messages.ToArray();
+		}
+	}
+
+	/// <summary>Every message with its level and event id, to assert at which level a message may be logged and that ids do not collide.</summary>
+	public IReadOnlyList<(LogLevel Level, int EventId, string Text)> Entries
+	{
+		get
+		{
+			lock (_messages)
+				return _entries.ToArray();
 		}
 	}
 
@@ -33,6 +44,9 @@ internal sealed class CapturingLogger : ILogger
 		string text = formatter(state, exception) + (exception is null ? string.Empty : Environment.NewLine + exception);
 
 		lock (_messages)
+		{
 			_messages.Add(text);
+			_entries.Add((logLevel, eventId.Id, text));
+		}
 	}
 }

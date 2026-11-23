@@ -218,4 +218,83 @@ public sealed class DatabaseFailureDescriptionTests
 		Assert.IsNull(failure.TunnelFailure);
 		Assert.AreEqual("The database server reported an error", DatabaseFailureDescription.Describe(failure).Title);
 	}
+
+	[TestMethod]
+	public void A_catalog_request_that_the_server_rejected_is_the_servers_own_text_with_its_state()
+	{
+		DatabaseFailureDescription withState = DatabaseFailureDescription.DescribeCatalog(new PostgreSqlException(PostgreSqlFailureReason.ServerError, "permission denied for schema sales", "42501"));
+		DatabaseFailureDescription withoutState = DatabaseFailureDescription.DescribeCatalog(new PostgreSqlException(PostgreSqlFailureReason.ServerError, "something was wrong"));
+		DatabaseFailureDescription emptyState = DatabaseFailureDescription.DescribeCatalog(new PostgreSqlException(PostgreSqlFailureReason.ServerError, "something else was wrong", string.Empty));
+
+		Assert.AreEqual("The database rejected the request", withState.Title);
+		Assert.AreEqual("permission denied for schema sales (SQLSTATE 42501)", withState.Message);
+		Assert.AreEqual("The database rejected the request", withoutState.Title);
+		Assert.AreEqual("something was wrong", withoutState.Message);
+		Assert.AreEqual("something else was wrong", emptyState.Message, "an empty state is no state");
+		Assert.IsNull(withState.Tunnel);
+	}
+
+	[TestMethod]
+	public void A_catalog_request_that_took_too_long_says_it_was_stopped_and_not_what_the_server_answered()
+	{
+		DatabaseFailureDescription description = DatabaseFailureDescription.DescribeCatalog(new PostgreSqlException(PostgreSqlFailureReason.Timeout, "Timeout during reading attempt of /home/user/.pgpass"));
+
+		Assert.AreEqual("The server did not answer in time", description.Title);
+		Assert.AreEqual("The server did not finish within the time limit, and the request was stopped. Try again when the server is less busy.", description.Message);
+		Assert.DoesNotContain(".pgpass", description.Message, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	public void A_login_or_a_certificate_that_the_server_refuses_for_a_catalog_request_is_told_as_that_and_asks_to_connect_again()
+	{
+		DatabaseFailureDescription login = DatabaseFailureDescription.DescribeCatalog(new PostgreSqlException(PostgreSqlFailureReason.AuthenticationFailed, "password authentication failed for user app"));
+		DatabaseFailureDescription certificate = DatabaseFailureDescription.DescribeCatalog(new PostgreSqlException(PostgreSqlFailureReason.TlsVerificationFailed, "the remote certificate is invalid"));
+
+		Assert.AreEqual("The server refused the login", login.Title);
+		Assert.Contains("Connect again", login.Message, StringComparison.Ordinal);
+		Assert.DoesNotContain("user app", login.Message, StringComparison.Ordinal);
+		Assert.AreEqual("The server could not prove who it is", certificate.Title);
+		Assert.Contains("Nothing was sent", certificate.Message, StringComparison.Ordinal);
+		Assert.Contains("Connect again", certificate.Message, StringComparison.Ordinal);
+		Assert.DoesNotContain("remote certificate", certificate.Message, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	public void A_catalog_request_that_could_not_reach_the_server_is_told_in_the_words_of_this_layer()
+	{
+		DatabaseFailureDescription description = DatabaseFailureDescription.DescribeCatalog(new PostgreSqlException(PostgreSqlFailureReason.ConnectionFailed, "Exception while reading from stream: password=hunter2"));
+
+		Assert.AreEqual("The database cannot be reached", description.Title);
+		Assert.AreEqual("The connection to the database failed or was closed by the other side. Try again; if it keeps happening, the administrator of the server can tell why.", description.Message);
+		Assert.DoesNotContain("hunter2", description.Message, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	public void Every_failure_of_the_postgresql_library_has_words_for_a_catalog_request_and_none_repeats_the_libraries_message_but_the_servers_own()
+	{
+		foreach (PostgreSqlFailureReason reason in Enum.GetValues<PostgreSqlFailureReason>().Where(static reason => reason is not PostgreSqlFailureReason.ServerError))
+		{
+			DatabaseFailureDescription description = DatabaseFailureDescription.DescribeCatalog(new PostgreSqlException(reason, "WORDS-OF-THE-LIBRARY"));
+
+			Assert.IsFalse(string.IsNullOrWhiteSpace(description.Title), reason.ToString());
+			Assert.IsFalse(string.IsNullOrWhiteSpace(description.Message), reason.ToString());
+			Assert.DoesNotContain("WORDS-OF-THE-LIBRARY", description.Message, StringComparison.Ordinal, reason.ToString());
+			Assert.DoesNotContain("carried out", description.Message, StringComparison.Ordinal, "a request that only reads never changed anything, so it never says that something may have been done");
+		}
+	}
+
+	[TestMethod]
+	public void A_catalog_failure_that_is_not_the_libraries_is_told_in_general_terms()
+	{
+		DatabaseFailureDescription description = DatabaseFailureDescription.DescribeCatalog(new InvalidOperationException("internal state: password=hunter2"));
+
+		Assert.AreEqual("The objects could not be read", description.Title);
+		Assert.AreEqual("Something went wrong while the objects of the database were read. Try again; if it happens again, the log tells what it was.", description.Message);
+		Assert.DoesNotContain("hunter2", description.Message, StringComparison.Ordinal);
+		Assert.DoesNotContain("internal state", description.Message, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	public void The_description_of_a_catalog_failure_needs_the_failure()
+		=> Assert.ThrowsExactly<ArgumentNullException>(() => DatabaseFailureDescription.DescribeCatalog(null!));
 }

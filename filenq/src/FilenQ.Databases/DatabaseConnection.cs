@@ -63,6 +63,18 @@ public sealed class DatabaseConnection : IDatabaseConnection
 	public Task<QueryExecutionResult> ExecuteAsync(string sql, QueryLimits? limits = null, CancellationToken cancellationToken = default)
 		=> _session.ExecuteAsync(sql, limits, cancellationToken);
 
+	/// <summary>The schemas of the database; see <see cref="PostgreSqlSession.ListSchemasAsync"/> for what the call does and throws.</summary>
+	public Task<PostgreSqlCatalogPage<PostgreSqlSchemaInfo>> ListSchemasAsync(CancellationToken cancellationToken = default)
+		=> _session.ListSchemasAsync(cancellationToken);
+
+	/// <summary>The relations of a schema; see <see cref="PostgreSqlSession.ListRelationsAsync"/> for what the call does and throws.</summary>
+	public Task<PostgreSqlCatalogPage<PostgreSqlRelationInfo>> ListRelationsAsync(string schema, string? nameContains = null, CancellationToken cancellationToken = default)
+		=> _session.ListRelationsAsync(schema, nameContains, cancellationToken);
+
+	/// <summary>What the catalog says about one relation; see <see cref="PostgreSqlSession.DescribeRelationAsync"/> for what the call does and throws.</summary>
+	public Task<PostgreSqlRelationDetails?> DescribeRelationAsync(string schema, string relation, CancellationToken cancellationToken = default)
+		=> _session.DescribeRelationAsync(schema, relation, cancellationToken);
+
 	public async ValueTask DisposeAsync()
 	{
 		if (Interlocked.Exchange(ref _disposed, 1) is 1)

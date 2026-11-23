@@ -72,6 +72,35 @@ public sealed record DatabaseFailureDescription(string Title, string Message, Re
 	}
 
 	/// <summary>
+	/// Describes why the catalog of a database could not be read. The request only reads, so unlike a statement it never says that something may have been carried out. A failure of
+	/// the server is its own text, which can name the relation; every other failure of the library is told in the words of this layer, never in the message of the library.
+	/// </summary>
+	public static DatabaseFailureDescription DescribeCatalog(Exception failure)
+	{
+		ArgumentNullException.ThrowIfNull(failure);
+
+		return failure switch
+		{
+			PostgreSqlException { Reason: PostgreSqlFailureReason.ServerError } server => new DatabaseFailureDescription(
+				"The database rejected the request",
+				server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message),
+			PostgreSqlException { Reason: PostgreSqlFailureReason.Timeout } => new DatabaseFailureDescription(
+				"The server did not answer in time",
+				"The server did not finish within the time limit, and the request was stopped. Try again when the server is less busy."),
+			PostgreSqlException { Reason: PostgreSqlFailureReason.AuthenticationFailed } => new DatabaseFailureDescription(
+				"The server refused the login",
+				"The connection to the database was closed and the server did not accept the login when it was opened again. Connect again."),
+			PostgreSqlException { Reason: PostgreSqlFailureReason.TlsVerificationFailed } => new DatabaseFailureDescription(
+				"The server could not prove who it is",
+				"The connection to the database was closed and the certificate of the server was not accepted when it was opened again. Nothing was sent. Connect again."),
+			PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionFailed } => new DatabaseFailureDescription(
+				"The database cannot be reached",
+				"The connection to the database failed or was closed by the other side. Try again; if it keeps happening, the administrator of the server can tell why."),
+			_ => new DatabaseFailureDescription("The objects could not be read", "Something went wrong while the objects of the database were read. Try again; if it happens again, the log tells what it was."),
+		};
+	}
+
+	/// <summary>
 	/// Describes why a statement failed. A failure of the server is its own text, because it is about the person's statement and the person needs it; a lost connection says
 	/// that a statement that changes data may or may not have been applied, because that is the one thing the person must not assume.
 	/// </summary>

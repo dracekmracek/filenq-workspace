@@ -152,6 +152,12 @@ CatalogModels.cs	cm002	killed			=> Kind is not PostgreSqlRelationKind.Sequence; 
 CatalogModels.cs	cm003	killed			=> Kind is not PostgreSqlRelationKind.Sequence; => => Kind is not PostgreSqlRelationKind.Sequence and not PostgreSqlRelationKind.ForeignTable;
 DatabaseConnection.cs	dc001	killed			public PostgreSqlTransactionState TransactionState => _session.TransactionState; => public PostgreSqlTransactionState TransactionState => PostgreSqlTransactionState.Idle;
 DatabaseConnection.cs	dc002	killed			public bool IsBroken => _session.IsBroken; => public bool IsBroken => false;
+DatabaseConnection.cs	o2-dc001	killed			=> _session.ListSchemasAsync(cancellationToken); => => _session.ListSchemasAsync(CancellationToken.None);
+DatabaseConnection.cs	o2-dc002	killed			=> _session.ListRelationsAsync(schema, nameContains, cancellationToken); => => _session.ListRelationsAsync(schema, null, cancellationToken);
+DatabaseConnection.cs	o2-dc003	killed			=> _session.ListRelationsAsync(schema, nameContains, cancellationToken); => => _session.ListRelationsAsync(schema, nameContains, CancellationToken.None);
+DatabaseConnection.cs	o2-dc004	killed			=> _session.ListRelationsAsync(schema, nameContains, cancellationToken); => => _session.ListRelationsAsync(nameContains ?? schema, null, cancellationToken);
+DatabaseConnection.cs	o2-dc005	killed			=> _session.DescribeRelationAsync(schema, relation, cancellationToken); => => _session.DescribeRelationAsync(relation, schema, cancellationToken);
+DatabaseConnection.cs	o2-dc006	killed			=> _session.DescribeRelationAsync(schema, relation, cancellationToken); => => _session.DescribeRelationAsync(schema, relation, CancellationToken.None);
 DatabaseConnector.cs	co001	killed			DedicatedConnection = connect.DedicatedConnection, => DedicatedConnection = false,
 DatabaseConnector.cs	dc001	killed			previousWasSaved = passwords.UsedSaved; => previousWasSaved = true;
 DatabaseConnector.cs	dc002	killed			previousWasSaved = passwords.UsedSaved; => _ = passwords.UsedSaved;
@@ -168,6 +174,27 @@ DatabaseFailureDescription.cs	fd004	killed			look at the data if it changes any.
 DatabaseFailureDescription.cs	fd005	killed			look at the data if it changes any.{(transactionWasOpen ? TransactionGone : string.Empty)} Connect again to go on." => look at the data if it changes any. Connect again to go on."
 DatabaseFailureDescription.cs	fd006	killed			PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } lost => DescribeLostDuringStatement(lost.Message), => PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } lost => DescribeLost(lost.Message),
 DatabaseFailureDescription.cs	fd007	killed			PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } lost => DescribeLostDuringStatement(lost.Message), => PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } => DescribeLostDuringStatement("The connection was lost."),
+DatabaseFailureDescription.cs	o2-df001	killed			public static DatabaseFailureDescription DescribeCatalog(Exception failure) { ArgumentNullException.ThrowIfNull(failure); => public static DatabaseFailureDescription DescribeCatalog(Exception failure) {
+DatabaseFailureDescription.cs	o2-df002	killed			"The database rejected the request", => "The database rejected the statement",
+DatabaseFailureDescription.cs	o2-df003	killed			"The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message), => "The database rejected the request", server.SqlState is not null ? $"{server.Message} (SQLSTATE {server.SqlState})" : server.Message),
+DatabaseFailureDescription.cs	o2-df004	killed			"The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message), => "The database rejected the request", server.Message),
+DatabaseFailureDescription.cs	o2-df005	killed			"The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message), => "The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : string.Empty),
+DatabaseFailureDescription.cs	o2-df006	killed			"The database rejected the request", server.SqlState is { Length: > 0 } state ? $"{server.Message} (SQLSTATE {state})" : server.Message), => "The database rejected the request", server.SqlState is { Length: > 0 } state ? $"(SQLSTATE {state})" : server.Message),
+DatabaseFailureDescription.cs	o2-df007	killed			PostgreSqlException { Reason: PostgreSqlFailureReason.ServerError } server => new DatabaseFailureDescription( "The database rejected the re… => PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } server => new DatabaseFailureDescription( "The database rejected the…
+DatabaseFailureDescription.cs	o2-df010	killed			PostgreSqlException { Reason: PostgreSqlFailureReason.Timeout } => new DatabaseFailureDescription( "The server did not answer in time", => PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } => new DatabaseFailureDescription( "The server did not answer in tim…
+DatabaseFailureDescription.cs	o2-df011	killed			"The server did not answer in time", "The server did not finish => "The statement took too long", "The server did not finish
+DatabaseFailureDescription.cs	o2-df012	killed			"The server did not finish within the time limit, and the request was stopped. Try again when the server is less busy." => "The server did not finish within the time limit, and the request was stopped."
+DatabaseFailureDescription.cs	o2-df013	killed			"The server did not finish within the time limit, and the request was stopped. Try again when the server is less busy." => "The server did not finish within the time limit. Try again when the server is less busy."
+DatabaseFailureDescription.cs	o2-df014	killed			"The server did not finish within the time limit, and the request was stopped. Try again when the server is less busy." => "Try again when the server is less busy."
+DatabaseFailureDescription.cs	o2-df020	killed			PostgreSqlException { Reason: PostgreSqlFailureReason.AuthenticationFailed } => new DatabaseFailureDescription( "The server refused the log… => PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } => new DatabaseFailureDescription( "The server refused the login", "…
+DatabaseFailureDescription.cs	o2-df021	killed			PostgreSqlException { Reason: PostgreSqlFailureReason.TlsVerificationFailed } => new DatabaseFailureDescription( "The server could not prov… => PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } => new DatabaseFailureDescription( "The server could not prove who i…
+DatabaseFailureDescription.cs	o2-df022	killed			PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionFailed } => new DatabaseFailureDescription( => PostgreSqlException { Reason: PostgreSqlFailureReason.ConnectionLost } => new DatabaseFailureDescription(
+DatabaseFailureDescription.cs	o2-df023	killed			"The database cannot be reached", "The connection to the database failed => "The connection to the database was lost", "The connection to the database failed
+DatabaseFailureDescription.cs	o2-df024	killed			"The connection to the database failed or was closed by the other side. Try again; if it keeps happening, the administrator of the server c… => "The connection to the database failed or was closed by the other side."
+DatabaseFailureDescription.cs	o2-df025	killed			"The connection to the database failed or was closed by the other side. Try again; if it keeps happening, the administrator of the server c… => "Try again; if it keeps happening, the administrator of the server can tell why."
+DatabaseFailureDescription.cs	o2-df026	killed			_ => new DatabaseFailureDescription("The objects could not be read", "Something went wrong while the objects of the database were read. Try… => _ => new DatabaseFailureDescription("The statement could not be run", "Something went wrong while the objects of the database were read. Tr…
+DatabaseFailureDescription.cs	o2-df027	killed			"Something went wrong while the objects of the database were read. Try again; if it happens again, the log tells what it was." => "Something went wrong while the objects of the database were read."
+DatabaseFailureDescription.cs	o2-df028	killed			"Something went wrong while the objects of the database were read. Try again; if it happens again, the log tells what it was." => "Try again; if it happens again, the log tells what it was."
 EditJournal.cs	ej-avoid-always	killed			=> IsOwnName(name) ? "_" + name : name; => => "_" + name;
 EditJournal.cs	ej-avoid-noop	killed			=> IsOwnName(name) ? "_" + name : name; => => name;
 EditJournal.cs	ej-check-context-len	killed			if (stored.Context.Length > MaxContextLength || stored.Context.Any(char.IsControl)) => if (stored.Context.Length > MaxContextLength + 1 || stored.Context.Any(char.IsControl))
@@ -447,6 +474,352 @@ LocalFileName.cs	unsafe-no-surrogate	killed			|| char.IsSurrogate(c) => (removed
 NamedPipeAgentTransport.cs	N01-default-pipe-message-for-every-pipe	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName.Length > 0 ? DefaultPipeNotFoundMessage :
 NamedPipeAgentTransport.cs	N02-default-pipe-message-never	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName.Length < 0 ? DefaultPipeNotFoundMessage :
 NamedPipeAgentTransport.cs	N03-default-pipe-message-for-the-other-pipes	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName != DefaultPipeName ? DefaultPipeNotFoundMessage :
+ObjectExplorer.Rows.cs	o2-or001	killed			PostgreSqlRelationKind.Table or PostgreSqlRelationKind.PartitionedTable => ObjectGroup.Tables, => PostgreSqlRelationKind.Table => ObjectGroup.Tables,
+ObjectExplorer.Rows.cs	o2-or002	killed			PostgreSqlRelationKind.View => ObjectGroup.Views, => PostgreSqlRelationKind.View => ObjectGroup.Tables,
+ObjectExplorer.Rows.cs	o2-or003	killed			PostgreSqlRelationKind.MaterializedView => ObjectGroup.MaterializedViews, => PostgreSqlRelationKind.MaterializedView => ObjectGroup.Views,
+ObjectExplorer.Rows.cs	o2-or004	killed			PostgreSqlRelationKind.ForeignTable => ObjectGroup.ForeignTables, => PostgreSqlRelationKind.ForeignTable => ObjectGroup.Tables,
+ObjectExplorer.Rows.cs	o2-or005	killed			PostgreSqlRelationKind.Sequence => ObjectGroup.Sequences, => PostgreSqlRelationKind.Sequence => ObjectGroup.Tables,
+ObjectExplorer.Rows.cs	o2-or006	killed			_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The explorer does not know where to list this kind of relation."), => _ => ObjectGroup.Tables,
+ObjectExplorer.Rows.cs	o2-or007	killed			private static readonly ObjectGroup[] s_groups = Enum.GetValues<ObjectGroup>(); => private static readonly ObjectGroup[] s_groups = [.. Enum.GetValues<ObjectGroup>().OrderByDescending(static group => group)];
+ObjectExplorer.Rows.cs	o2-or010	killed			bool disposed = Volatile.Read(ref _disposed) is 1; => bool disposed = Volatile.Read(ref _disposed) is 2;
+ObjectExplorer.Rows.cs	o2-or011	killed			: _catalog is null ? ObjectExplorerState.NotConnected => : _catalog is not null ? ObjectExplorerState.NotConnected
+ObjectExplorer.Rows.cs	o2-or012	killed			: _schemas.HasData ? ObjectExplorerState.Ready => : !_schemas.HasData ? ObjectExplorerState.Ready
+ObjectExplorer.Rows.cs	o2-or013	killed			_schemas.Failure is not null ? ObjectExplorerState.Failed : ObjectExplorerState.Loading; => _schemas.Failure is null ? ObjectExplorerState.Failed : ObjectExplorerState.Loading;
+ObjectExplorer.Rows.cs	o2-or014	killed			_schemas.Failure is not null ? ObjectExplorerState.Failed : ObjectExplorerState.Loading; => _schemas.Failure is not null ? ObjectExplorerState.Loading : ObjectExplorerState.Failed;
+ObjectExplorer.Rows.cs	o2-or015	killed			bool busy = _schemas.Pending is not null || _details.Pending is not null || _relations.Values.Any(static slot => slot.Pending is not null); => bool busy = _details.Pending is not null || _relations.Values.Any(static slot => slot.Pending is not null);
+ObjectExplorer.Rows.cs	o2-or016	killed			bool busy = _schemas.Pending is not null || _details.Pending is not null || _relations.Values.Any(static slot => slot.Pending is not null); => bool busy = _schemas.Pending is not null || _relations.Values.Any(static slot => slot.Pending is not null);
+ObjectExplorer.Rows.cs	o2-or017	killed			bool busy = _schemas.Pending is not null || _details.Pending is not null || _relations.Values.Any(static slot => slot.Pending is not null); => bool busy = _schemas.Pending is not null || _details.Pending is not null;
+ObjectExplorer.Rows.cs	o2-or018	killed			bool busy = _schemas.Pending is not null || _details.Pending is not null || _relations.Values.Any(static slot => slot.Pending is not null); => bool busy = _schemas.Pending is not null || _details.Pending is not null || _relations.Values.Any(static slot => slot.Pending is null);
+ObjectExplorer.Rows.cs	o2-or019	killed			_schemas.Failure, _filter, => null, _filter,
+ObjectExplorer.Rows.cs	o2-or019a	withdrawn	withdrawn	The conditional on the state of the explorer was removed from the code itself, so this mutant is now the code as it is.	state is ObjectExplorerState.Failed ? _schemas.Failure : null, => _schemas.Failure,
+ObjectExplorer.Rows.cs	o2-or020	withdrawn	withdrawn	The conditional on the state of the explorer was removed from the code itself; the defect that this mutant made (no failure of the schemas is shown) is or019 on the code as it is.	state is ObjectExplorerState.Failed ? _schemas.Failure : null, => null,
+ObjectExplorer.Rows.cs	o2-or021	killed			_filter, _showSystemSchemas, => string.Empty, _showSystemSchemas,
+ObjectExplorer.Rows.cs	o2-or022	killed			_showSystemSchemas, busy, => false, busy,
+ObjectExplorer.Rows.cs	o2-or023	killed			busy, state is ObjectExplorerState.Ready ? BuildRows() : [], => false, state is ObjectExplorerState.Ready ? BuildRows() : [],
+ObjectExplorer.Rows.cs	o2-or024	killed			state is ObjectExplorerState.Ready ? BuildRows() : [], => BuildRows(),
+ObjectExplorer.Rows.cs	o2-or025	killed			state is ObjectExplorerState.Ready ? BuildRows() : [], => [],
+ObjectExplorer.Rows.cs	o2-or026	killed			_selection, BuildDetails()); => null, BuildDetails());
+ObjectExplorer.Rows.cs	o2-or027	killed			++_revision, => _revision++,
+ObjectExplorer.Rows.cs	o2-or028	rejected	rejected	The compiler refuses to compile it: without the increment the field of the revision is never assigned (CS0649); or028b and or028c change how the revision grows.	++_revision, => _revision,
+ObjectExplorer.Rows.cs	o2-or028b	killed			++_revision, => _revision++,
+ObjectExplorer.Rows.cs	o2-or028c	killed			++_revision, => _revision += 0,
+ObjectExplorer.Rows.cs	o2-or029	killed			_selection, BuildDetails()); => _selection, ObjectExplorerDetails.None);
+ObjectExplorer.Rows.cs	o2-or030	killed			if (_catalog is null || _selection is not { Kind: ObjectNodeKind.Relation }) => if (_selection is not { Kind: ObjectNodeKind.Relation })
+ObjectExplorer.Rows.cs	o2-or031	killed			if (_catalog is null || _selection is not { Kind: ObjectNodeKind.Relation }) => if (_catalog is null || _selection is null)
+ObjectExplorer.Rows.cs	o2-or032	killed			if (_catalog is null || _selection is not { Kind: ObjectNodeKind.Relation }) => if (_catalog is null)
+ObjectExplorer.Rows.cs	o2-or033	killed			if (_details.HasData) => if (!_details.HasData)
+ObjectExplorer.Rows.cs	o2-or034	killed			_details.Data is { } relation ? new ObjectExplorerDetails(ObjectDetailsState.Loaded, relation) : new ObjectExplorerDetails(ObjectDetailsSta… => _details.Data is { } relation ? new ObjectExplorerDetails(ObjectDetailsState.Missing, relation) : new ObjectExplorerDetails(ObjectDetailsSt…
+ObjectExplorer.Rows.cs	o2-or035	killed			new ObjectExplorerDetails(ObjectDetailsState.Loaded, relation) => new ObjectExplorerDetails(ObjectDetailsState.Loaded)
+ObjectExplorer.Rows.cs	o2-or036	killed			return _details.Failure is { } failure ? new ObjectExplorerDetails(ObjectDetailsState.Failed, Failure: failure) : new ObjectExplorerDetails… => return _details.Failure is { } failure ? new ObjectExplorerDetails(ObjectDetailsState.Failed) : new ObjectExplorerDetails(ObjectDetailsStat…
+ObjectExplorer.Rows.cs	o2-or037	killed			return _details.Failure is { } failure ? new ObjectExplorerDetails(ObjectDetailsState.Failed, Failure: failure) : new ObjectExplorerDetails… => return _details.Failure is { } failure ? new ObjectExplorerDetails(ObjectDetailsState.Loading, Failure: failure) : new ObjectExplorerDetail…
+ObjectExplorer.Rows.cs	o2-or038	killed			return _details.Failure is { } failure ? new ObjectExplorerDetails(ObjectDetailsState.Failed, Failure: failure) : new ObjectExplorerDetails… => return new ObjectExplorerDetails(ObjectDetailsState.Loading);
+ObjectExplorer.Rows.cs	o2-or040	killed			if (schema.IsSystem && !_showSystemSchemas) continue; shown++; => shown++;
+ObjectExplorer.Rows.cs	o2-or041	killed			if (schema.IsSystem && !_showSystemSchemas) continue; shown++; => if (schema.IsSystem || !_showSystemSchemas) continue; shown++;
+ObjectExplorer.Rows.cs	o2-or042	killed			if (schema.IsSystem && !_showSystemSchemas) continue; shown++; => if (schema.IsSystem && _showSystemSchemas) continue; shown++;
+ObjectExplorer.Rows.cs	o2-or043	killed			if (schema.IsSystem && !_showSystemSchemas) continue; shown++; => if (!schema.IsSystem && !_showSystemSchemas) continue; shown++;
+ObjectExplorer.Rows.cs	o2-or044	killed			shown++; => (removed)
+ObjectExplorer.Rows.cs	o2-or045	killed			bool expanded = _expanded.Contains(schema.Name); => bool expanded = false;
+ObjectExplorer.Rows.cs	o2-or046	killed			bool expanded = _expanded.Contains(schema.Name); => bool expanded = true;
+ObjectExplorer.Rows.cs	o2-or047	killed			new ObjectExplorerRow(key, 0, IsExpandable: true, expanded, IsSelected(key), Schema: schema) => new ObjectExplorerRow(key, 1, IsExpandable: true, expanded, IsSelected(key), Schema: schema)
+ObjectExplorer.Rows.cs	o2-or048	killed			new ObjectExplorerRow(key, 0, IsExpandable: true, expanded, IsSelected(key), Schema: schema) => new ObjectExplorerRow(key, 0, IsExpandable: false, expanded, IsSelected(key), Schema: schema)
+ObjectExplorer.Rows.cs	o2-or049	killed			new ObjectExplorerRow(key, 0, IsExpandable: true, expanded, IsSelected(key), Schema: schema) => new ObjectExplorerRow(key, 0, IsExpandable: true, false, IsSelected(key), Schema: schema)
+ObjectExplorer.Rows.cs	o2-or050	killed			new ObjectExplorerRow(key, 0, IsExpandable: true, expanded, IsSelected(key), Schema: schema) => new ObjectExplorerRow(key, 0, IsExpandable: true, expanded, false, Schema: schema)
+ObjectExplorer.Rows.cs	o2-or051	killed			new ObjectExplorerRow(key, 0, IsExpandable: true, expanded, IsSelected(key), Schema: schema) => new ObjectExplorerRow(key, 0, IsExpandable: true, expanded, IsSelected(key))
+ObjectExplorer.Rows.cs	o2-or052	killed			if (expanded) AddRelations(rows, schema.Name); => (removed)
+ObjectExplorer.Rows.cs	o2-or053	killed			if (shown is 0) => if (shown is 1)
+ObjectExplorer.Rows.cs	o2-or054	killed			rows.Add(MessageRow(string.Empty, ObjectMessage.NoSchemas, 0)); => rows.Add(MessageRow(string.Empty, ObjectMessage.NoSchemas, 1));
+ObjectExplorer.Rows.cs	o2-or055	killed			rows.Add(MessageRow(string.Empty, ObjectMessage.NoSchemas, 0)); => rows.Add(MessageRow(string.Empty, ObjectMessage.SchemasCut, 0));
+ObjectExplorer.Rows.cs	o2-or056	killed			if (schemas.IsTruncated) rows.Add(MessageRow(string.Empty, ObjectMessage.SchemasCut, 0)); => if (!schemas.IsTruncated) rows.Add(MessageRow(string.Empty, ObjectMessage.SchemasCut, 0));
+ObjectExplorer.Rows.cs	o2-or057	killed			rows.Add(MessageRow(string.Empty, ObjectMessage.SchemasCut, 0)); => rows.Add(MessageRow(string.Empty, ObjectMessage.SchemasCut, 1));
+ObjectExplorer.Rows.cs	o2-or058	killed			rows.Add(MessageRow(string.Empty, ObjectMessage.SchemasCut, 0)); => rows.Add(MessageRow(string.Empty, ObjectMessage.NoSchemas, 0));
+ObjectExplorer.Rows.cs	o2-or059	survived	equivalent	The rows are built only when the schemas were read, so the list that the fallback would make is never needed.	PostgreSqlCatalogPage<PostgreSqlSchemaInfo> schemas = _schemas.Data!; => PostgreSqlCatalogPage<PostgreSqlSchemaInfo> schemas = _schemas.Data ?? new PostgreSqlCatalogPage<PostgreSqlSchemaInfo>([], false);
+ObjectExplorer.Rows.cs	o2-or060	killed			|| (!slot.HasData && slot.Failure is null)) => || !slot.HasData)
+ObjectExplorer.Rows.cs	o2-or061	killed			|| (!slot.HasData && slot.Failure is null)) => || slot.Failure is null)
+ObjectExplorer.Rows.cs	o2-or062	killed			|| (!slot.HasData && slot.Failure is null)) => || (!slot.HasData || slot.Failure is null))
+ObjectExplorer.Rows.cs	o2-or063	rejected	rejected	The compiler refuses to compile it: with the condition turned round the slot may be null where it is read (CS8602); or060 to or062 change the other half of the condition and oe108 the creation of the slot.	if (!_relations.TryGetValue(schema, out Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>>? slot) || (!slot.HasData => if (_relations.TryGetValue(schema, out Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>>? slot) || (!slot.HasData
+ObjectExplorer.Rows.cs	o2-or064	killed			rows.Add(MessageRow(schema, ObjectMessage.Loading, 1)); => rows.Add(MessageRow(schema, ObjectMessage.Loading, 2));
+ObjectExplorer.Rows.cs	o2-or065	killed			rows.Add(MessageRow(schema, ObjectMessage.Loading, 1)); => rows.Add(MessageRow(schema, ObjectMessage.Failed, 1));
+ObjectExplorer.Rows.cs	o2-or066	rejected	rejected	The compiler refuses to compile it: the variable of the failure is no longer there (CS0103); or066b makes the branch never taken.	if (slot.Failure is { } failure) => if (slot.Failure is not null && false)
+ObjectExplorer.Rows.cs	o2-or066b	killed			if (slot.Failure is { } failure) => if (slot.Failure is { } failure && failure.Message.Length < 0)
+ObjectExplorer.Rows.cs	o2-or067	killed			rows.Add(MessageRow(schema, ObjectMessage.Failed, 1, failure)); => rows.Add(MessageRow(schema, ObjectMessage.Failed, 1));
+ObjectExplorer.Rows.cs	o2-or068	killed			rows.Add(MessageRow(schema, ObjectMessage.Failed, 1, failure)); => rows.Add(MessageRow(schema, ObjectMessage.Failed, 2, failure));
+ObjectExplorer.Rows.cs	o2-or069	killed			rows.Add(MessageRow(schema, ObjectMessage.Failed, 1, failure)); => rows.Add(MessageRow(schema, ObjectMessage.Loading, 1, failure));
+ObjectExplorer.Rows.cs	o2-or070	killed			if (page.Items.Count is 0) => if (page.Items.Count is 1)
+ObjectExplorer.Rows.cs	o2-or071	killed			rows.Add(MessageRow(schema, _filter.Length is 0 ? ObjectMessage.NoRelations : ObjectMessage.NoMatch, 1)); => rows.Add(MessageRow(schema, _filter.Length is 0 ? ObjectMessage.NoMatch : ObjectMessage.NoRelations, 1));
+ObjectExplorer.Rows.cs	o2-or072	killed			rows.Add(MessageRow(schema, _filter.Length is 0 ? ObjectMessage.NoRelations : ObjectMessage.NoMatch, 1)); => rows.Add(MessageRow(schema, ObjectMessage.NoRelations, 1));
+ObjectExplorer.Rows.cs	o2-or073	killed			rows.Add(MessageRow(schema, _filter.Length is 0 ? ObjectMessage.NoRelations : ObjectMessage.NoMatch, 1)); => rows.Add(MessageRow(schema, _filter.Length is 0 ? ObjectMessage.NoRelations : ObjectMessage.NoMatch, 2));
+ObjectExplorer.Rows.cs	o2-or074	killed			(groups[(int)GroupOf(relation.Kind)] ??= []).Add(relation); => (groups[(int)ObjectGroup.Tables] ??= []).Add(relation);
+ObjectExplorer.Rows.cs	o2-or075	killed			bool expanded = IsGroupExpanded(schema, group); => bool expanded = true;
+ObjectExplorer.Rows.cs	o2-or076	killed			bool expanded = IsGroupExpanded(schema, group); => bool expanded = false;
+ObjectExplorer.Rows.cs	o2-or077	killed			new ObjectExplorerRow(key, 1, IsExpandable: true, expanded, IsSelected(key), Group: group, Count: members.Count) => new ObjectExplorerRow(key, 2, IsExpandable: true, expanded, IsSelected(key), Group: group, Count: members.Count)
+ObjectExplorer.Rows.cs	o2-or078	killed			new ObjectExplorerRow(key, 1, IsExpandable: true, expanded, IsSelected(key), Group: group, Count: members.Count) => new ObjectExplorerRow(key, 1, IsExpandable: false, expanded, IsSelected(key), Group: group, Count: members.Count)
+ObjectExplorer.Rows.cs	o2-or079	killed			new ObjectExplorerRow(key, 1, IsExpandable: true, expanded, IsSelected(key), Group: group, Count: members.Count) => new ObjectExplorerRow(key, 1, IsExpandable: true, expanded, false, Group: group, Count: members.Count)
+ObjectExplorer.Rows.cs	o2-or080	killed			new ObjectExplorerRow(key, 1, IsExpandable: true, expanded, IsSelected(key), Group: group, Count: members.Count) => new ObjectExplorerRow(key, 1, IsExpandable: true, expanded, IsSelected(key), Group: group)
+ObjectExplorer.Rows.cs	o2-or081	killed			new ObjectExplorerRow(key, 1, IsExpandable: true, expanded, IsSelected(key), Group: group, Count: members.Count) => new ObjectExplorerRow(key, 1, IsExpandable: true, expanded, IsSelected(key), Count: members.Count)
+ObjectExplorer.Rows.cs	o2-or082	killed			new ObjectExplorerRow(key, 1, IsExpandable: true, expanded, IsSelected(key), Group: group, Count: members.Count) => new ObjectExplorerRow(key, 1, IsExpandable: true, !expanded, IsSelected(key), Group: group, Count: members.Count)
+ObjectExplorer.Rows.cs	o2-or083	killed			if (!expanded) continue; => (removed)
+ObjectExplorer.Rows.cs	o2-or084	killed			new ObjectExplorerRow(relationKey, 2, IsExpandable: false, IsExpanded: false, IsSelected(relationKey), Relation: relation) => new ObjectExplorerRow(relationKey, 1, IsExpandable: false, IsExpanded: false, IsSelected(relationKey), Relation: relation)
+ObjectExplorer.Rows.cs	o2-or085	killed			new ObjectExplorerRow(relationKey, 2, IsExpandable: false, IsExpanded: false, IsSelected(relationKey), Relation: relation) => new ObjectExplorerRow(relationKey, 2, IsExpandable: false, IsExpanded: false, false, Relation: relation)
+ObjectExplorer.Rows.cs	o2-or086	killed			new ObjectExplorerRow(relationKey, 2, IsExpandable: false, IsExpanded: false, IsSelected(relationKey), Relation: relation) => new ObjectExplorerRow(relationKey, 2, IsExpandable: false, IsExpanded: false, IsSelected(relationKey))
+ObjectExplorer.Rows.cs	o2-or087	killed			new ObjectExplorerRow(relationKey, 2, IsExpandable: false, IsExpanded: false, IsSelected(relationKey), Relation: relation) => new ObjectExplorerRow(relationKey, 2, IsExpandable: true, IsExpanded: false, IsSelected(relationKey), Relation: relation)
+ObjectExplorer.Rows.cs	o2-or088	killed			if (page.IsTruncated) rows.Add(MessageRow(schema, ObjectMessage.RelationsCut, 1)); => if (!page.IsTruncated) rows.Add(MessageRow(schema, ObjectMessage.RelationsCut, 1));
+ObjectExplorer.Rows.cs	o2-or089	killed			rows.Add(MessageRow(schema, ObjectMessage.RelationsCut, 1)); => rows.Add(MessageRow(schema, ObjectMessage.RelationsCut, 2));
+ObjectExplorer.Rows.cs	o2-or090	killed			=> _selection == key; => => _selection != key;
+ObjectExplorer.Rows.cs	o2-or091	rejected	rejected	The analyzer refuses to compile it: a method that always gives false uses no member (CA1822); or090 turns the comparison round and or091b compares less.	=> _selection == key; => => false;
+ObjectExplorer.Rows.cs	o2-or091b	killed			=> _selection == key; => => _selection is not null && _selection.Value.Kind == key.Kind && _selection.Value.Schema == key.Schema;
+ObjectExplorer.Rows.cs	o2-or092	rejected	rejected	The analyzer refuses to compile it: a method that always gives true uses no member (CA1822); or090 turns the comparison round and or091b compares less.	=> _selection == key; => => true;
+ObjectExplorer.Rows.cs	o2-or093	killed			IsExpanded: false, IsSelected: false, Message: message, Failure: failure); => IsExpanded: false, IsSelected: true, Message: message, Failure: failure);
+ObjectExplorer.Rows.cs	o2-or094	killed			=> new(ObjectNodeKey.ForMessage(schema, message), depth, => => new(ObjectNodeKey.ForMessage(string.Empty, message), depth,
+ObjectExplorer.Rows.cs	o2-or095	killed			IsSelected: false, Message: message, Failure: failure); => IsSelected: false, Message: message);
+ObjectExplorer.Rows.cs	o2-or096	killed			IsSelected: false, Message: message, Failure: failure); => IsSelected: false, Failure: failure);
+ObjectExplorer.Rows.cs	o2-or097	killed			IsExpandable: false, IsExpanded: false, IsSelected: false, Message: message => IsExpandable: true, IsExpanded: false, IsSelected: false, Message: message
+ObjectExplorer.cs	o2-oe001	killed			ArgumentNullException.ThrowIfNull(catalog); => (removed)
+ObjectExplorer.cs	o2-oe002	killed			if (Volatile.Read(ref _disposed) is 1 || ReferenceEquals(_catalog, catalog)) => if (ReferenceEquals(_catalog, catalog))
+ObjectExplorer.cs	o2-oe003	killed			if (Volatile.Read(ref _disposed) is 1 || ReferenceEquals(_catalog, catalog)) => if (Volatile.Read(ref _disposed) is 1)
+ObjectExplorer.cs	o2-oe004	killed			if (Volatile.Read(ref _disposed) is 1 || ReferenceEquals(_catalog, catalog)) => if (Volatile.Read(ref _disposed) is 1 || !ReferenceEquals(_catalog, catalog))
+ObjectExplorer.cs	o2-oe005	killed			_catalog = catalog; Forget(after); Settle(after); => Forget(after); Settle(after);
+ObjectExplorer.cs	o2-oe006	killed			_catalog = catalog; Forget(after); Settle(after); => _catalog = catalog; Settle(after);
+ObjectExplorer.cs	o2-oe007	killed			_catalog = catalog; Forget(after); Settle(after); => _catalog = catalog; Forget(after);
+ObjectExplorer.cs	o2-oe008	killed			Settle(after); } return Finish(after); } /// <summary>Forgets what was read => Settle(after); } return Task.CompletedTask; } /// <summary>Forgets what was read
+ObjectExplorer.cs	o2-oe010	killed			if (_catalog is null) return; _catalog = null; Forget(after); after.Changed = Change(); => _catalog = null; Forget(after); after.Changed = Change();
+ObjectExplorer.cs	o2-oe011	killed			_catalog = null; Forget(after); after.Changed = Change(); => Forget(after); after.Changed = Change();
+ObjectExplorer.cs	o2-oe012	killed			_catalog = null; Forget(after); after.Changed = Change(); => _catalog = null; after.Changed = Change();
+ObjectExplorer.cs	o2-oe013	killed			_catalog = null; Forget(after); after.Changed = Change(); => _catalog = null; Forget(after);
+ObjectExplorer.cs	o2-oe014	killed			_ = Finish(after); } /// <summary> /// Opens or closes => } /// <summary> /// Opens or closes
+ObjectExplorer.cs	o2-oe020	killed			if (key.Kind is not (ObjectNodeKind.Schema or ObjectNodeKind.Group)) => if (key.Kind is not ObjectNodeKind.Schema)
+ObjectExplorer.cs	o2-oe021	killed			if (key.Kind is not (ObjectNodeKind.Schema or ObjectNodeKind.Group)) => if (key.Kind is not ObjectNodeKind.Group)
+ObjectExplorer.cs	o2-oe022	killed			if (key.Kind is not (ObjectNodeKind.Schema or ObjectNodeKind.Group)) => if (key.Kind is not (ObjectNodeKind.Schema or ObjectNodeKind.Group or ObjectNodeKind.Relation))
+ObjectExplorer.cs	o2-oe023	killed			ArgumentException.ThrowIfNullOrEmpty(key.Schema, nameof(key)); => (removed)
+ObjectExplorer.cs	o2-oe024	killed			if (Volatile.Read(ref _disposed) is 1) return Task.CompletedTask; if (key.Kind is ObjectNodeKind.Schema) => if (key.Kind is ObjectNodeKind.Schema)
+ObjectExplorer.cs	o2-oe025	killed			if (expanded ? !_expanded.Add(key.Schema) : !_expanded.Remove(key.Schema)) => if (expanded ? _expanded.Add(key.Schema) : !_expanded.Remove(key.Schema))
+ObjectExplorer.cs	o2-oe026	killed			if (expanded ? !_expanded.Add(key.Schema) : !_expanded.Remove(key.Schema)) => if (expanded ? !_expanded.Add(key.Schema) : _expanded.Remove(key.Schema))
+ObjectExplorer.cs	o2-oe027	killed			if (expanded ? !_expanded.Add(key.Schema) : !_expanded.Remove(key.Schema)) return Task.CompletedTask; => _ = expanded ? _expanded.Add(key.Schema) : _expanded.Remove(key.Schema);
+ObjectExplorer.cs	o2-oe028	withdrawn	withdrawn	The condition that the schema is open was removed from the code (a failure is dropped when a schema is toggled either way), so the text that the mutant changes is no longer there.	if (expanded && _relations.TryGetValue(key.Schema, => if (_relations.TryGetValue(key.Schema,
+ObjectExplorer.cs	o2-oe029	killed			? slot) && slot.Failure is not null) => ? slot) && slot.Failure is null)
+ObjectExplorer.cs	o2-oe030	killed			Invalidate(slot, keepData: false, after); } else => _ = slot; } else
+ObjectExplorer.cs	o2-oe031	survived	equivalent	The slot of a closed schema is removed on the next line, so what the line before it keeps of the slot is thrown away with it.	Invalidate(slot, keepData: false, after); } else => Invalidate(slot, keepData: true, after); } else
+ObjectExplorer.cs	o2-oe032	killed			if (!Enum.IsDefined((ObjectGroup)key.Detail)) return Task.CompletedTask; ObjectGroup group => ObjectGroup group
+ObjectExplorer.cs	o2-oe033	killed			if (IsGroupExpanded(key.Schema, group) == expanded) => if (IsGroupExpanded(key.Schema, group) != expanded)
+ObjectExplorer.cs	o2-oe034	killed			if (IsGroupExpanded(key.Schema, group) == expanded) return Task.CompletedTask; => (removed)
+ObjectExplorer.cs	o2-oe035	killed			_groups[(key.Schema, group)] = expanded; => _groups[(key.Schema, group)] = !expanded;
+ObjectExplorer.cs	o2-oe036	killed			_groups[(key.Schema, group)] = expanded; => (removed)
+ObjectExplorer.cs	o2-oe037	killed			_groups[(key.Schema, group)] = expanded; } Settle(after); => _groups[(key.Schema, group)] = expanded; }
+ObjectExplorer.cs	o2-oe038	killed			Settle(after); } return Finish(after); } /// <summary> /// Selects a row => Settle(after); } return Task.CompletedTask; } /// <summary> /// Selects a row
+ObjectExplorer.cs	o2-oe039	killed			ObjectGroup group = (ObjectGroup)key.Detail; => ObjectGroup group = ObjectGroup.Tables;
+ObjectExplorer.cs	o2-oe040	killed			if (key is { Kind: ObjectNodeKind.Message }) return Task.CompletedTask; if (key is { } named) => if (key is { } named)
+ObjectExplorer.cs	o2-oe041	killed			if (key is { Kind: ObjectNodeKind.Message }) => if (key is { Kind: ObjectNodeKind.Relation })
+ObjectExplorer.cs	o2-oe042	killed			ArgumentException.ThrowIfNullOrEmpty(named.Schema, nameof(key)); => (removed)
+ObjectExplorer.cs	o2-oe043	killed			if (named.Kind is ObjectNodeKind.Relation && !PostgreSqlIdentifier.IsName(named.Name)) => if (named.Kind is ObjectNodeKind.Relation && PostgreSqlIdentifier.IsName(named.Name))
+ObjectExplorer.cs	o2-oe044	killed			if (named.Kind is ObjectNodeKind.Relation && !PostgreSqlIdentifier.IsName(named.Name)) => if (!PostgreSqlIdentifier.IsName(named.Name))
+ObjectExplorer.cs	o2-oe045	killed			if (named.Kind is ObjectNodeKind.Relation && !PostgreSqlIdentifier.IsName(named.Name)) => if (named.Kind is ObjectNodeKind.Schema && !PostgreSqlIdentifier.IsName(named.Name))
+ObjectExplorer.cs	o2-oe046	killed			if (Volatile.Read(ref _disposed) is 1 || _selection == key) => if (Volatile.Read(ref _disposed) is 1)
+ObjectExplorer.cs	o2-oe047	killed			if (Volatile.Read(ref _disposed) is 1 || _selection == key) => if (_selection == key)
+ObjectExplorer.cs	o2-oe048	killed			if (Volatile.Read(ref _disposed) is 1 || _selection == key) => if (Volatile.Read(ref _disposed) is 1 || _selection != key)
+ObjectExplorer.cs	o2-oe049	rejected	rejected	The compiler refuses to compile it: without the assignment the field of the selection is never assigned (CS0649); oe049b changes the assignment to 'nothing selected'.	_selection = key; Invalidate(_details, keepData: false, after); Settle(after); => Invalidate(_details, keepData: false, after); Settle(after);
+ObjectExplorer.cs	o2-oe049b	killed			_selection = key; Invalidate(_details, keepData: false, after); Settle(after); => _selection = null; Invalidate(_details, keepData: false, after); Settle(after);
+ObjectExplorer.cs	o2-oe050	killed			_selection = key; Invalidate(_details, keepData: false, after); Settle(after); => _selection = key; Settle(after);
+ObjectExplorer.cs	o2-oe051	killed			_selection = key; Invalidate(_details, keepData: false, after); Settle(after); => _selection = key; Invalidate(_details, keepData: true, after); Settle(after);
+ObjectExplorer.cs	o2-oe052	killed			_selection = key; Invalidate(_details, keepData: false, after); Settle(after); => _selection = key; Invalidate(_details, keepData: false, after);
+ObjectExplorer.cs	o2-oe060	killed			string filter = text?.Trim() ?? string.Empty; => string filter = text ?? string.Empty;
+ObjectExplorer.cs	o2-oe061	killed			string filter = text?.Trim() ?? string.Empty; => string filter = text?.TrimStart() ?? string.Empty;
+ObjectExplorer.cs	o2-oe062	killed			string filter = text?.Trim() ?? string.Empty; => string filter = text?.TrimEnd() ?? string.Empty;
+ObjectExplorer.cs	o2-oe063	killed			string.Equals(filter, _filter, StringComparison.Ordinal) => string.Equals(filter, _filter, StringComparison.OrdinalIgnoreCase)
+ObjectExplorer.cs	o2-oe064	killed			if (Volatile.Read(ref _disposed) is 1 || string.Equals(filter, _filter, StringComparison.Ordinal)) => if (string.Equals(filter, _filter, StringComparison.Ordinal))
+ObjectExplorer.cs	o2-oe065	killed			if (Volatile.Read(ref _disposed) is 1 || string.Equals(filter, _filter, StringComparison.Ordinal)) => if (Volatile.Read(ref _disposed) is 1)
+ObjectExplorer.cs	o2-oe066	killed			if (Volatile.Read(ref _disposed) is 1 || string.Equals(filter, _filter, StringComparison.Ordinal)) => if (Volatile.Read(ref _disposed) is 1 || !string.Equals(filter, _filter, StringComparison.Ordinal))
+ObjectExplorer.cs	o2-oe067	killed			_filter = filter; ForgetRelations(keepData: false, after); => ForgetRelations(keepData: false, after);
+ObjectExplorer.cs	o2-oe068	killed			_filter = filter; ForgetRelations(keepData: false, after); => _filter = filter;
+ObjectExplorer.cs	o2-oe069	killed			_filter = filter; ForgetRelations(keepData: false, after); => _filter = filter; ForgetRelations(keepData: true, after);
+ObjectExplorer.cs	o2-oe070	killed			ForgetRelations(keepData: false, after); Settle(after); => ForgetRelations(keepData: false, after);
+ObjectExplorer.cs	o2-oe075	killed			if (Volatile.Read(ref _disposed) is 1 || _showSystemSchemas == show) => if (_showSystemSchemas == show)
+ObjectExplorer.cs	o2-oe076	killed			if (Volatile.Read(ref _disposed) is 1 || _showSystemSchemas == show) => if (Volatile.Read(ref _disposed) is 1)
+ObjectExplorer.cs	o2-oe077	killed			if (Volatile.Read(ref _disposed) is 1 || _showSystemSchemas == show) => if (Volatile.Read(ref _disposed) is 1 || _showSystemSchemas != show)
+ObjectExplorer.cs	o2-oe078	rejected	rejected	The compiler refuses to compile it: without the assignment the field of the system-schema switch is never assigned (CS0649); oe078b assigns false.	_showSystemSchemas = show; Settle(after); => Settle(after);
+ObjectExplorer.cs	o2-oe078b	killed			_showSystemSchemas = show; Settle(after); => _showSystemSchemas = false; Settle(after);
+ObjectExplorer.cs	o2-oe079	killed			_showSystemSchemas = show; Settle(after); => _showSystemSchemas = show;
+ObjectExplorer.cs	o2-oe080	killed			if (_catalog is null) return Task.CompletedTask; Invalidate(_schemas, keepData: true, after); => Invalidate(_schemas, keepData: true, after);
+ObjectExplorer.cs	o2-oe081	killed			Invalidate(_schemas, keepData: true, after); => Invalidate(_schemas, keepData: false, after);
+ObjectExplorer.cs	o2-oe082	killed			Invalidate(_schemas, keepData: true, after); => (removed)
+ObjectExplorer.cs	o2-oe083	killed			ForgetRelations(keepData: true, after); => ForgetRelations(keepData: false, after);
+ObjectExplorer.cs	o2-oe084	killed			ForgetRelations(keepData: true, after); => (removed)
+ObjectExplorer.cs	o2-oe085	killed			Invalidate(_details, keepData: true, after); => Invalidate(_details, keepData: false, after);
+ObjectExplorer.cs	o2-oe086	killed			Invalidate(_details, keepData: true, after); => (removed)
+ObjectExplorer.cs	o2-oe087	killed			Invalidate(_details, keepData: true, after); Settle(after); => Invalidate(_details, keepData: true, after);
+ObjectExplorer.cs	o2-oe088	killed			Settle(after); } return Finish(after); } /// <summary>Stops what is being read => Settle(after); } return Task.CompletedTask; } /// <summary>Stops what is being read
+ObjectExplorer.cs	o2-oe090	killed			if (Interlocked.Exchange(ref _disposed, 1) is 1) => if (Interlocked.Exchange(ref _disposed, 1) is 2)
+ObjectExplorer.cs	o2-oe091	killed			_catalog = null; Forget(after); _ = Change(); => Forget(after); _ = Change();
+ObjectExplorer.cs	o2-oe092	killed			_catalog = null; Forget(after); _ = Change(); => _catalog = null; _ = Change();
+ObjectExplorer.cs	o2-oe093	killed			_catalog = null; Forget(after); _ = Change(); => _catalog = null; Forget(after);
+ObjectExplorer.cs	o2-oe094	killed			_ = Change(); } _ = Finish(after); => _ = Change(); }
+ObjectExplorer.cs	o2-oe100	killed			? expanded : group is not ObjectGroup.Sequences; => ? expanded : group is ObjectGroup.Sequences;
+ObjectExplorer.cs	o2-oe101	killed			? expanded : group is not ObjectGroup.Sequences; => ? expanded : true;
+ObjectExplorer.cs	o2-oe102	killed			? expanded : group is not ObjectGroup.Sequences; => ? expanded : false;
+ObjectExplorer.cs	o2-oe103	killed			? expanded : group is not ObjectGroup.Sequences; => ? !expanded : group is not ObjectGroup.Sequences;
+ObjectExplorer.cs	o2-oe104	killed			=> filter.Length is 0 || PostgreSqlIdentifier.IsName(filter); => => filter.Length is 0;
+ObjectExplorer.cs	o2-oe105	killed			=> filter.Length is 0 || PostgreSqlIdentifier.IsName(filter); => => PostgreSqlIdentifier.IsName(filter);
+ObjectExplorer.cs	o2-oe106	killed			=> filter.Length is 0 || PostgreSqlIdentifier.IsName(filter); => => filter.Length is 0 && PostgreSqlIdentifier.IsName(filter);
+ObjectExplorer.cs	o2-oe107	rejected	rejected	The compiler refuses to compile it: with the condition turned round the slot may be null where it is returned (CS8603); oe107b makes a new slot every time.	if (!_relations.TryGetValue(schema, out Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>>? slot)) => if (_relations.TryGetValue(schema, out Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>>? slot))
+ObjectExplorer.cs	o2-oe107b	killed			if (!_relations.TryGetValue(schema, out Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>>? slot)) _relations[schema] = slot = new Slot<Po… => Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>> slot; _relations[schema] = slot = new Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo…
+ObjectExplorer.cs	o2-oe108	killed			_relations[schema] = slot = new Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>>(); => slot = new Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>>();
+ObjectExplorer.cs	o2-oe110	killed			if (_catalog is not { } catalog) return; => if (_catalog is not { } catalog) throw new InvalidOperationException();
+ObjectExplorer.cs	o2-oe111	killed			if (_schemas.Stale) => if (!_schemas.HasData)
+ObjectExplorer.cs	o2-oe112	killed			if (_schemas.HasData) => if (!_schemas.Stale)
+ObjectExplorer.cs	o2-oe113	killed			bool canMatch = CanMatch(filter); => bool canMatch = true;
+ObjectExplorer.cs	o2-oe114	killed			if (!_expanded.Contains(schema.Name) || (schema.IsSystem && !_showSystemSchemas)) => if (!_expanded.Contains(schema.Name) && (schema.IsSystem && !_showSystemSchemas))
+ObjectExplorer.cs	o2-oe115	killed			if (!_expanded.Contains(schema.Name) || (schema.IsSystem && !_showSystemSchemas)) => if (_expanded.Contains(schema.Name) || (schema.IsSystem && !_showSystemSchemas))
+ObjectExplorer.cs	o2-oe116	killed			if (!_expanded.Contains(schema.Name) || (schema.IsSystem && !_showSystemSchemas)) => if (!_expanded.Contains(schema.Name))
+ObjectExplorer.cs	o2-oe117	killed			if (!_expanded.Contains(schema.Name) || (schema.IsSystem && !_showSystemSchemas)) => if (schema.IsSystem && !_showSystemSchemas)
+ObjectExplorer.cs	o2-oe118	killed			if (!_expanded.Contains(schema.Name) || (schema.IsSystem && !_showSystemSchemas)) => if (!_expanded.Contains(schema.Name) || (schema.IsSystem || !_showSystemSchemas))
+ObjectExplorer.cs	o2-oe119	killed			if (!_expanded.Contains(schema.Name) || (schema.IsSystem && !_showSystemSchemas)) => if (!_expanded.Contains(schema.Name) || (schema.IsSystem && _showSystemSchemas))
+ObjectExplorer.cs	o2-oe120	killed			if (!slot.Stale) continue; => (removed)
+ObjectExplorer.cs	o2-oe121	killed			if (!slot.Stale) continue; => if (slot.Stale) continue;
+ObjectExplorer.cs	o2-oe122	killed			if (canMatch) => if (!canMatch)
+ObjectExplorer.cs	o2-oe123	killed			catalog.ListRelationsAsync(name, filter.Length is 0 ? null : filter, token) => catalog.ListRelationsAsync(name, filter, token)
+ObjectExplorer.cs	o2-oe124	killed			catalog.ListRelationsAsync(name, filter.Length is 0 ? null : filter, token) => catalog.ListRelationsAsync(name, null, token)
+ObjectExplorer.cs	o2-oe125	killed			Settled(slot, new PostgreSqlCatalogPage<PostgreSqlRelationInfo>([], false)); => Settled(slot, new PostgreSqlCatalogPage<PostgreSqlRelationInfo>([], true));
+ObjectExplorer.cs	o2-oe126	killed			Settled(slot, new PostgreSqlCatalogPage<PostgreSqlRelationInfo>([], false)); => _ = slot;
+ObjectExplorer.cs	o2-oe127	killed			if (_selection is { Kind: ObjectNodeKind.Relation } selected && _details.Stale) => if (_selection is { } selected && _details.Stale)
+ObjectExplorer.cs	o2-oe128	killed			if (_selection is { Kind: ObjectNodeKind.Relation } selected && _details.Stale) => if (_selection is { Kind: ObjectNodeKind.Relation } selected)
+ObjectExplorer.cs	o2-oe129	killed			catalog.DescribeRelationAsync(selected.Schema, selected.Name, token) => catalog.DescribeRelationAsync(selected.Name, selected.Schema, token)
+ObjectExplorer.cs	o2-oe130	killed			static details => details is null ? 0 : details.Columns.Count => static details => 0
+ObjectExplorer.cs	o2-oe131	killed			static page => page.Items.Count, ForgetUnlisted)); => static page => page.Items.Count));
+ObjectExplorer.cs	o2-oe132	killed			catalog.ListSchemasAsync, static page => page.Items.Count, ForgetUnlisted => catalog.ListSchemasAsync, static page => 0, ForgetUnlisted
+ObjectExplorer.cs	o2-oe133	killed			filter.Length is 0 ? null : filter, token), static page => page.Items.Count) => filter.Length is 0 ? null : filter, token), static page => 0)
+ObjectExplorer.cs	o2-oe134	killed			after.Starts.Add(Begin("schemas", => after.Starts.Add(Begin("the schemas",
+ObjectExplorer.cs	o2-oe135	killed			after.Starts.Add(Begin("relations", slot, => after.Starts.Add(Begin("schemas", slot,
+ObjectExplorer.cs	o2-oe136	killed			after.Starts.Add(Begin("details", _details, => after.Starts.Add(Begin("relations", _details,
+ObjectExplorer.cs	o2-oe140	survived	equivalent	A slot that is marked as read but stale gets, from the next reconcile, the same empty answer it has, so only an allocation differs and nothing that is shown.	slot.Stale = false; slot.HasData = true; => slot.HasData = true;
+ObjectExplorer.cs	o2-oe141	killed			slot.HasData = true; slot.Data = data; => slot.Data = data;
+ObjectExplorer.cs	o2-oe142	killed			slot.HasData = true; slot.Data = data; } /// <summary>Makes the slot say that a request is under way => slot.HasData = true; } /// <summary>Makes the slot say that a request is under way
+ObjectExplorer.cs	o2-oe142a	withdrawn	withdrawn	The code of the settling changed after the mutant was made (the failure is cleared by the invalidation and not by the settling), so the text that it changes is no longer there; oe142 is the same defect, the data is not kept, on the code as it is.	slot.Data = data; slot.Failure = null; => slot.Failure = null;
+ObjectExplorer.cs	o2-oe143	withdrawn	withdrawn	The code of the settling changed after the mutant was made: the failure is cleared by the invalidation and not by the settling, so the line that the mutant removes is no longer there.	slot.Data = data; slot.Failure = null; => slot.Data = data;
+ObjectExplorer.cs	o2-oe150	killed			long id = slot.Id; slot.Stale = false; slot.Pending = source; => long id = slot.Id; slot.Pending = source;
+ObjectExplorer.cs	o2-oe151	killed			slot.Stale = false; slot.Pending = source; => slot.Stale = false;
+ObjectExplorer.cs	o2-oe152	killed			long id = slot.Id; => long id = -1;
+ObjectExplorer.cs	o2-oe160	killed			data = await read(source.Token).ConfigureAwait(false); => data = await read(source.Token).ConfigureAwait(true);
+ObjectExplorer.cs	o2-oe161	killed			data = await read(source.Token).ConfigureAwait(false); outcome = ObjectRequestOutcome.Succeeded; => data = await read(source.Token).ConfigureAwait(false); outcome = ObjectRequestOutcome.Failed;
+ObjectExplorer.cs	o2-oe162	killed			when (source.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (ex is OperationCanceledException or ObjectDisposedException)
+ObjectExplorer.cs	o2-oe163	killed			when (source.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (source.IsCancellationRequested && ex is OperationCanceledException)
+ObjectExplorer.cs	o2-oe164	killed			when (source.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (!source.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException)
+ObjectExplorer.cs	o2-oe165	killed			when (source.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (source.IsCancellationRequested || ex is OperationCanceledException or ObjectDisposedException)
+ObjectExplorer.cs	o2-oe166	killed			when (source.IsCancellationRequested && ex is OperationCanceledException or ObjectDisposedException) => when (source.IsCancellationRequested && ex is ObjectDisposedException)
+ObjectExplorer.cs	o2-oe167	killed			outcome = ObjectRequestOutcome.Canceled; } #pragma => outcome = ObjectRequestOutcome.Failed; } #pragma
+ObjectExplorer.cs	o2-oe168	killed			failure = DatabaseFailureDescription.DescribeCatalog(ex); => failure = DatabaseFailureDescription.DescribeStatement(ex);
+ObjectExplorer.cs	o2-oe169	killed			outcome = ObjectRequestOutcome.Failed; if (ex is not PostgreSqlException) => outcome = ObjectRequestOutcome.Canceled; if (ex is not PostgreSqlException)
+ObjectExplorer.cs	o2-oe170	killed			if (ex is not PostgreSqlException) => if (ex is PostgreSqlException)
+ObjectExplorer.cs	o2-oe171	killed			ObjectExplorerLog.Unexpected(_logger, "Reading " + what, ex.GetType()); => _ = ex;
+ObjectExplorer.cs	o2-oe172	killed			"Reading " + what, ex.GetType() => "Reading", ex.GetType()
+ObjectExplorer.cs	o2-oe173	killed			"Reading " + what, ex.GetType() => "Reading " + what, typeof(Exception)
+ObjectExplorer.cs	o2-oe174	killed			if (slot.Id == id) => if (slot.Id != id)
+ObjectExplorer.cs	o2-oe175	killed			if (slot.Id == id) => if (slot.Id >= 0)
+ObjectExplorer.cs	o2-oe176	killed			used = true; => (removed)
+ObjectExplorer.cs	o2-oe177	killed			slot.Pending = null; slot.HasData => slot.HasData
+ObjectExplorer.cs	o2-oe178	killed			slot.HasData = outcome is ObjectRequestOutcome.Succeeded; => slot.HasData = true;
+ObjectExplorer.cs	o2-oe179	killed			slot.HasData = outcome is ObjectRequestOutcome.Succeeded; => slot.HasData = false;
+ObjectExplorer.cs	o2-oe180	killed			slot.HasData = outcome is ObjectRequestOutcome.Succeeded; => slot.HasData = outcome is not ObjectRequestOutcome.Canceled;
+ObjectExplorer.cs	o2-oe181	killed			slot.Data = data; slot.Failure = failure; => slot.Failure = failure;
+ObjectExplorer.cs	o2-oe182	killed			slot.Data = data; slot.Failure = failure; => slot.Data = data;
+ObjectExplorer.cs	o2-oe183	killed			if (outcome is ObjectRequestOutcome.Succeeded && applied is not null) => if (applied is not null)
+ObjectExplorer.cs	o2-oe184	killed			if (outcome is ObjectRequestOutcome.Succeeded && applied is not null) => if (outcome is not ObjectRequestOutcome.Succeeded && applied is not null)
+ObjectExplorer.cs	o2-oe185	killed			Reconcile(after); after.Changed = Change(); } } => after.Changed = Change(); } }
+ObjectExplorer.cs	o2-oe186	killed			Reconcile(after); after.Changed = Change(); } } => Reconcile(after); } }
+ObjectExplorer.cs	o2-oe187	killed			source.Dispose(); => (removed)
+ObjectExplorer.cs	o2-oe188	killed			int items = outcome is ObjectRequestOutcome.Succeeded ? count(data!) : 0; => int items = 0;
+ObjectExplorer.cs	o2-oe189	killed			int items = outcome is ObjectRequestOutcome.Succeeded ? count(data!) : 0; => int items = outcome is ObjectRequestOutcome.Succeeded ? 1 : 0;
+ObjectExplorer.cs	o2-oe190	killed			long elapsed = (long)Stopwatch.GetElapsedTime(begin).TotalMilliseconds; => long elapsed = 0;
+ObjectExplorer.cs	o2-oe191	rejected	rejected	The compiler refuses to compile it: without the log call the variable that says whether the answer was used is assigned and never read (CS0219); oe195 and oe196 change the call instead.	ObjectExplorerLog.RequestEnded(_logger, what, outcome, used, items, elapsed); => (removed)
+ObjectExplorer.cs	o2-oe192	killed			await Finish(after).ConfigureAwait(false); => _ = Finish(after);
+ObjectExplorer.cs	o2-oe193	killed			await Finish(after).ConfigureAwait(false); => await Finish(after);
+ObjectExplorer.cs	o2-oe194	killed			data = await read(source.Token).ConfigureAwait(false); => data = await read(CancellationToken.None).ConfigureAwait(false);
+ObjectExplorer.cs	o2-oe195	killed			ObjectExplorerLog.RequestEnded(_logger, what, outcome, used, items, elapsed); => ObjectExplorerLog.RequestEnded(_logger, what, outcome, !used, items, elapsed);
+ObjectExplorer.cs	o2-oe196	killed			ObjectExplorerLog.RequestEnded(_logger, what, outcome, used, items, elapsed); => ObjectExplorerLog.RequestEnded(_logger, "request", outcome, used, items, elapsed);
+ObjectExplorer.cs	o2-oe200	killed			(schemas.Items.Select(static schema => schema.Name), StringComparer.Ordinal) => (schemas.Items.Select(static schema => schema.Name), StringComparer.OrdinalIgnoreCase)
+ObjectExplorer.cs	o2-oe201	killed			if (listed.Contains(name)) continue; => if (!listed.Contains(name)) continue;
+ObjectExplorer.cs	o2-oe202	killed			if (listed.Contains(name)) continue; => (removed)
+ObjectExplorer.cs	o2-oe203	killed			Invalidate(slot, keepData: false, after); _ = _relations.Remove(name); } } /// <summary>Forgets everything => _ = _relations.Remove(name); } } /// <summary>Forgets everything
+ObjectExplorer.cs	o2-oe204	survived	equivalent	The slot of a schema that the database no longer lists stays in the dictionary stale and without data; it is made again, empty, the moment that schema is listed and opened, so only the number of entries kept differs.	Invalidate(slot, keepData: false, after); _ = _relations.Remove(name); } } /// <summary>Forgets everything => Invalidate(slot, keepData: false, after); } } /// <summary>Forgets everything
+ObjectExplorer.cs	o2-oe205	survived	equivalent	Removing from a dictionary while it is enumerated is allowed since .NET Core 3.0, so the copy that the loop makes is a precaution that changes nothing.	foreach ((string name, Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>> slot) in _relations.ToArray()) { if (listed.Contains(name)) => foreach ((string name, Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>> slot) in _relations) { if (listed.Contains(name))
+ObjectExplorer.cs	o2-oe210	killed			Invalidate(_schemas, keepData: false, after); foreach => foreach
+ObjectExplorer.cs	o2-oe211	killed			Invalidate(_schemas, keepData: false, after); foreach => Invalidate(_schemas, keepData: true, after); foreach
+ObjectExplorer.cs	o2-oe212	killed			foreach (Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>> slot in _relations.Values) Invalidate(slot, keepData: false, after); => (removed)
+ObjectExplorer.cs	o2-oe213	survived	equivalent	The slots are dropped on the next line, so what the line before it keeps of them is thrown away with them.	foreach (Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>> slot in _relations.Values) Invalidate(slot, keepData: false, after); => foreach (Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>> slot in _relations.Values) Invalidate(slot, keepData: true, after);
+ObjectExplorer.cs	o2-oe214	survived	equivalent	Without the clear the slots stay in the dictionary invalidated, stale and without data or failure; an open schema shows the loading row and is read as for a new slot, so nothing that is shown differs.	_relations.Clear(); Invalidate(_details, keepData: false, after); => Invalidate(_details, keepData: false, after);
+ObjectExplorer.cs	o2-oe215	killed			_relations.Clear(); Invalidate(_details, keepData: false, after); => _relations.Clear();
+ObjectExplorer.cs	o2-oe216	killed			_relations.Clear(); Invalidate(_details, keepData: false, after); => _relations.Clear(); Invalidate(_details, keepData: true, after);
+ObjectExplorer.cs	o2-oe220	killed			if (_expanded.Contains(name)) { Invalidate(slot, keepData, after); => if (!_expanded.Contains(name)) { Invalidate(slot, keepData, after);
+ObjectExplorer.cs	o2-oe221	killed			Invalidate(slot, keepData, after); => Invalidate(slot, keepData: false, after);
+ObjectExplorer.cs	o2-oe222	killed			Invalidate(slot, keepData, after); => Invalidate(slot, keepData: true, after);
+ObjectExplorer.cs	o2-oe223	killed			Invalidate(slot, keepData, after); => _ = keepData;
+ObjectExplorer.cs	o2-oe224	killed			Invalidate(slot, keepData: false, after); _ = _relations.Remove(name); } } } /// <summary>Makes a slot say => _ = _relations.Remove(name); } } } /// <summary>Makes a slot say
+ObjectExplorer.cs	o2-oe225	survived	equivalent	The slot of a schema that is closed is kept stale and without data instead of removed; opening it again reads it as for a new slot, so only the number of entries kept differs.	Invalidate(slot, keepData: false, after); _ = _relations.Remove(name); } } } /// <summary>Makes a slot say => Invalidate(slot, keepData: false, after); } } } /// <summary>Makes a slot say
+ObjectExplorer.cs	o2-oe226	survived	equivalent	Removing from a dictionary while it is enumerated is allowed since .NET Core 3.0, so the copy that the loop makes is a precaution that changes nothing.	foreach ((string name, Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>> slot) in _relations.ToArray()) { if (_expanded.Contains(name)) => foreach ((string name, Slot<PostgreSqlCatalogPage<PostgreSqlRelationInfo>> slot) in _relations) { if (_expanded.Contains(name))
+ObjectExplorer.cs	o2-oe230	killed			after.Canceled.Add(pending); slot.Pending = null; => _ = pending; slot.Pending = null;
+ObjectExplorer.cs	o2-oe231	killed			after.Canceled.Add(pending); slot.Pending = null; => after.Canceled.Add(pending);
+ObjectExplorer.cs	o2-oe232	rejected	rejected	The compiler refuses to compile it: the counter of invalidations is never assigned (CS0649); oe232b adds nothing to it.	slot.Id = ++_invalidations; => slot.Id = _invalidations;
+ObjectExplorer.cs	o2-oe232b	killed			slot.Id = ++_invalidations; => slot.Id = _invalidations += 0;
+ObjectExplorer.cs	o2-oe233	survived	equivalent	The counter hands out zero first, which is the number of a slot that was never invalidated; the first invalidation in the life of an explorer comes before any request (attaching, detaching, disposing and selecting all precede one), so no request carries a number that the first invalidation hands out again.	slot.Id = ++_invalidations; => slot.Id = _invalidations++;
+ObjectExplorer.cs	o2-oe234	killed			slot.Stale = true; slot.Failure = null; => slot.Failure = null;
+ObjectExplorer.cs	o2-oe235	killed			slot.Stale = true; slot.Failure = null; => slot.Stale = true;
+ObjectExplorer.cs	o2-oe236	killed			if (!keepData) => if (keepData)
+ObjectExplorer.cs	o2-oe237	killed			slot.HasData = false; slot.Data = default; => slot.Data = default;
+ObjectExplorer.cs	o2-oe238	survived	not-observable	A slot without data keeps the old list until the next answer replaces it and nothing reads it, so only the garbage collector could tell.	slot.HasData = false; slot.Data = default; => slot.HasData = false;
+ObjectExplorer.cs	o2-oe239	killed			if (slot.Pending is { } pending) { after.Canceled.Add(pending); slot.Pending = null; } => (removed)
+ObjectExplorer.cs	o2-oe240	killed			Reconcile(after); after.Changed = Change(); } /// <summary>Replaces the snapshot => after.Changed = Change(); } /// <summary>Replaces the snapshot
+ObjectExplorer.cs	o2-oe241	killed			Reconcile(after); after.Changed = Change(); } /// <summary>Replaces the snapshot => Reconcile(after); } /// <summary>Replaces the snapshot
+ObjectExplorer.cs	o2-oe242	killed			_snapshot = Build(); return _snapshot; => return Build();
+ObjectExplorer.cs	o2-oe250	killed			foreach (CancellationTokenSource source in after.Canceled) TryCancel(source); => (removed)
+ObjectExplorer.cs	o2-oe251	rejected	rejected	The analyzer refuses to compile it: without the announcement the method uses no member of the explorer (CA1822); oe251b announces nothing.	Raise(after.Changed); return after.Starts.Count => return after.Starts.Count
+ObjectExplorer.cs	o2-oe251b	killed			Raise(after.Changed); return after.Starts.Count => Raise(null); return after.Starts.Count
+ObjectExplorer.cs	o2-oe252	killed			Task.WhenAll(after.Starts.Select(static start => start())) => Task.WhenAny(after.Starts.Select(static start => start()))
+ObjectExplorer.cs	o2-oe253	survived	equivalent	Task.WhenAll of no task is a task that is completed, as the early return is.	return after.Starts.Count is 0 ? Task.CompletedTask : Task.WhenAll( => return Task.WhenAll(
+ObjectExplorer.cs	o2-oe254	killed			return after.Starts.Count is 0 ? Task.CompletedTask : Task.WhenAll(after.Starts.Select(static start => start())); => return Task.CompletedTask;
+ObjectExplorer.cs	o2-oe260	rejected	rejected	The compiler refuses to compile it: the snapshot may be null where it is passed on (CS8604); oe260b asserts that it is not there.	if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 1) => if (handlers is null || Volatile.Read(ref _disposed) is 1)
+ObjectExplorer.cs	o2-oe260b	killed			if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 1) return; ObjectExplorerChangedEventArgs args = new(snapshot); => if (handlers is null || Volatile.Read(ref _disposed) is 1) return; ObjectExplorerChangedEventArgs args = new(snapshot!);
+ObjectExplorer.cs	o2-oe261	rejected	rejected	The compiler refuses to compile it: the handlers may be null where they are listed (CS8602); oe261b asserts that they are there.	if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 1) => if (snapshot is null || Volatile.Read(ref _disposed) is 1)
+ObjectExplorer.cs	o2-oe261b	killed			if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 1) return; ObjectExplorerChangedEventArgs args = new(snapshot);… => if (snapshot is null || Volatile.Read(ref _disposed) is 1) return; ObjectExplorerChangedEventArgs args = new(snapshot); // Each handler on …
+ObjectExplorer.cs	o2-oe262	killed			if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 1) => if (snapshot is null || handlers is null)
+ObjectExplorer.cs	o2-oe263	killed			catch (Exception ex) { ObjectExplorerLog.Unexpected(_logger, "A handler of the changed event", ex.GetType()); => catch (InvalidOperationException ex) { ObjectExplorerLog.Unexpected(_logger, "A handler of the changed event", ex.GetType());
+ObjectExplorer.cs	o2-oe264	killed			ObjectExplorerLog.Unexpected(_logger, "A handler of the changed event", ex.GetType()); => _ = ex;
+ObjectExplorer.cs	o2-oe265	killed			"A handler of the changed event" => "A handler"
+ObjectExplorer.cs	o2-oe266	killed			ObjectExplorerChangedEventArgs args = new(snapshot); => ObjectExplorerChangedEventArgs args = new(_snapshot);
+ObjectExplorer.cs	o2-oe270	survived	equivalent	ObjectDisposedException is an InvalidOperationException and the call that is guarded throws no other of that kind; the generic catch below it takes the rest.	catch (ObjectDisposedException) { // The request ended => catch (InvalidOperationException) { // The request ended
+ObjectExplorer.cs	o2-oe271	killed			source.Cancel(); => _ = source;
+ObjectExplorer.cs	o2-oe280	killed			public bool Stale { get; set; } = true; => public bool Stale { get; set; }
+ObjectExplorer.cs	o2-oe281	survived	not-observable	A read of a reference is atomic; the lock adds only the order that a reference assigned under the lock needs, and no test can tell a stale read from a fresh one.	lock (_gate) return _snapshot; => return _snapshot;
+ObjectExplorer.cs	o2-oe282	killed			_logger = logger ?? NullLogger.Instance; => _logger = NullLogger.Instance;
+ObjectExplorer.cs	o2-oe283	killed			_snapshot = Build(); } /// <summary>The state now. => _snapshot = null!; } /// <summary>The state now.
+ObjectExplorer.cs	o2-tc01	rejected	rejected	The analyzer refuses to compile it: without the log call the method uses no member of the explorer (CA1822); tc01b keeps the logger and the exception in use and logs nothing.	ObjectExplorerLog.Unexpected(_logger, "Stopping a request", ex.GetType()); => _ = ex;
+ObjectExplorer.cs	o2-tc01b	killed			ObjectExplorerLog.Unexpected(_logger, "Stopping a request", ex.GetType()); => _ = _logger; _ = ex;
+ObjectExplorer.cs	o2-tc02	killed			catch (Exception ex) { ObjectExplorerLog.Unexpected(_logger, "Stopping a request", ex.GetType()); => catch (Exception ex) when (ex is not AggregateException) { ObjectExplorerLog.Unexpected(_logger, "Stopping a request", ex.GetType());
+ObjectExplorer.cs	o2-tc03	killed			catch (ObjectDisposedException) { // The request ended and disposed its source between the moment it was taken and now. } => (removed)
+ObjectExplorer.cs	o2-tc04	killed			ObjectExplorerLog.Unexpected(_logger, "Stopping a request", ex.GetType()); => ObjectExplorerLog.Unexpected(_logger, "Stopping", ex.GetType());
+ObjectExplorer.cs	o2-tc05	rejected	rejected	The compiler refuses to compile it: the exception is caught and not used (CS0168); tc05b logs the type of its inner exception.	ObjectExplorerLog.Unexpected(_logger, "Stopping a request", ex.GetType()); => ObjectExplorerLog.Unexpected(_logger, "Stopping a request", typeof(Exception));
+ObjectExplorer.cs	o2-tc05b	killed			ObjectExplorerLog.Unexpected(_logger, "Stopping a request", ex.GetType()); => ObjectExplorerLog.Unexpected(_logger, "Stopping a request", (ex.InnerException ?? ex).GetType());
+ObjectExplorerLog.cs	o2-ol001	killed			EventId = 517, => EventId = 516,
+ObjectExplorerLog.cs	o2-ol002	killed			EventId = 517, Level = LogLevel.Debug => EventId = 517, Level = LogLevel.Information
+ObjectExplorerLog.cs	o2-ol003	killed			EventId = 518, => EventId = 517,
+ObjectExplorerLog.cs	o2-ol004	killed			EventId = 518, Level = LogLevel.Error => EventId = 518, Level = LogLevel.Warning
+ObjectExplorerLog.cs	o2-ol005	killed			result used: {Used} => result {Used}
+ObjectExplorerLog.cs	o2-ol006	killed			"The explorer read {What}: {Outcome} => "The explorer asked {What}: {Outcome}
+ObjectExplorerLog.cs	o2-ol007	killed			"{What} failed with {ErrorType}; the details are not logged." => "{What} failed with {ErrorType}."
+ObjectExplorerLog.cs	o2-ol008	killed			item(s), {ElapsedMilliseconds} ms. => items, {ElapsedMilliseconds} ms.
+ObjectExplorerModels.cs	o2-om001	killed			=> new(ObjectNodeKind.Schema, schema, string.Empty); => => new(ObjectNodeKind.Group, schema, string.Empty);
+ObjectExplorerModels.cs	o2-om002	killed			=> new(ObjectNodeKind.Schema, schema, string.Empty); => => new(ObjectNodeKind.Schema, string.Empty, schema);
+ObjectExplorerModels.cs	o2-om003	killed			=> new(ObjectNodeKind.Group, schema, string.Empty, (int)group); => => new(ObjectNodeKind.Group, schema, string.Empty);
+ObjectExplorerModels.cs	o2-om004	killed			=> new(ObjectNodeKind.Group, schema, string.Empty, (int)group); => => new(ObjectNodeKind.Schema, schema, string.Empty, (int)group);
+ObjectExplorerModels.cs	o2-om005	killed			=> new(ObjectNodeKind.Relation, schema, name); => => new(ObjectNodeKind.Relation, schema, string.Empty);
+ObjectExplorerModels.cs	o2-om006	killed			=> new(ObjectNodeKind.Relation, schema, name); => => new(ObjectNodeKind.Relation, name, schema);
+ObjectExplorerModels.cs	o2-om007	killed			=> new(ObjectNodeKind.Message, schema, string.Empty, (int)message); => => new(ObjectNodeKind.Message, schema, string.Empty);
+ObjectExplorerModels.cs	o2-om008	killed			=> new(ObjectNodeKind.Message, schema, string.Empty, (int)message); => => new(ObjectNodeKind.Message, string.Empty, string.Empty, (int)message);
+ObjectExplorerModels.cs	o2-om009	rejected	rejected	The analyzer refuses to compile it: a property that always gives the same kind uses no member (CA1822); om009b changes the kind of some rows.	public ObjectNodeKind Kind => Key.Kind; => public ObjectNodeKind Kind => ObjectNodeKind.Schema;
+ObjectExplorerModels.cs	o2-om009b	killed			public ObjectNodeKind Kind => Key.Kind; => public ObjectNodeKind Kind => Key.Kind is ObjectNodeKind.Relation ? ObjectNodeKind.Schema : Key.Kind;
+ObjectExplorerModels.cs	o2-om010	killed			public bool IsSelectable => Key.Kind is not ObjectNodeKind.Message; => public bool IsSelectable => Key.Kind is ObjectNodeKind.Message;
+ObjectExplorerModels.cs	o2-om011	rejected	rejected	The analyzer refuses to compile it: a property that always gives true uses no member (CA1822); om010 turns it round and om011b and om011c let some messages be selected.	public bool IsSelectable => Key.Kind is not ObjectNodeKind.Message; => public bool IsSelectable => true;
+ObjectExplorerModels.cs	o2-om011b	killed			public bool IsSelectable => Key.Kind is not ObjectNodeKind.Message; => public bool IsSelectable => Key.Kind is not ObjectNodeKind.Message || Failure is not null;
+ObjectExplorerModels.cs	o2-om011c	killed			public bool IsSelectable => Key.Kind is not ObjectNodeKind.Message; => public bool IsSelectable => Key.Kind is not ObjectNodeKind.Message || Depth is 0;
+ObjectExplorerModels.cs	o2-om012	killed			new(ObjectDetailsState.None); => new(ObjectDetailsState.Loading);
+ObjectExplorerModels.cs	o2-om013	killed			/// <summary>Views.</summary> Views, /// <summary>Materialized views.</summary> MaterializedViews, => /// <summary>Materialized views.</summary> MaterializedViews, /// <summary>Views.</summary> Views,
+ObjectExplorerModels.cs	o2-om014	killed			/// <summary>Foreign tables.</summary> ForeignTables, /// <summary>Sequences. Collapsed until the person opens them: every serial column ha… => /// <summary>Sequences. Collapsed until the person opens them: every serial column has one, and they would crowd the tables.</summary> Sequ…
 OpenSshPrivateKeyWriter.cs	OW01-line-length-64	killed			private const int LineLength = 70; => private const int LineLength = 64;
 OpenSshPrivateKeyWriter.cs	OW02-salt-32	killed			private const int SaltLength = 16; => private const int SaltLength = 32;
 OpenSshPrivateKeyWriter.cs	OW03-cipher-key-16	killed			private const int CipherKeyLength = 32; => private const int CipherKeyLength = 16;
@@ -2108,6 +2481,28 @@ SqlTargetLookup.cs	pl001	killed			problem = SqlTargetProblem.ProfileGone; HostPr
 SqlTargetLookup.cs	pl002	killed			candidate.Id == target.ProfileId => candidate.Id == target.EndpointId
 SqlTargetLookup.cs	pl003	killed			candidate.Id == target.EndpointId); => candidate.Id == target.ProfileId);
 SqlTargetLookup.cs	pl004	killed			problem = SqlTargetProblem.EndpointGone; return false; => problem = SqlTargetProblem.ProfileGone; return false;
+SqlWorkbench.cs	o2-sw001	killed			ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxConnections, 2); => ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxConnections, 1);
+SqlWorkbench.cs	o2-sw002	killed			ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxConnections, 2); => ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxConnections, 3);
+SqlWorkbench.cs	o2-sw003	killed			ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxConnections, 2); => (removed)
+SqlWorkbench.cs	o2-sw004	killed			Explorer = new ObjectExplorer(_logger); => Explorer = new ObjectExplorer();
+SqlWorkbench.cs	o2-sw010	killed			Raise(connecting); FollowWithExplorer(); => Raise(connecting);
+SqlWorkbench.cs	o2-sw011	killed			Raise(ended); FollowWithExplorer(); return outcome; => Raise(ended); return outcome;
+SqlWorkbench.cs	o2-sw012	killed			Raise(lost); FollowWithExplorer(); => Raise(lost);
+SqlWorkbench.cs	o2-sw013	killed			if (becameLost) FollowWithExplorer(); return finished; => return finished;
+SqlWorkbench.cs	o2-sw014	killed			if (becameLost) FollowWithExplorer(); return finished; => if (!becameLost) FollowWithExplorer(); return finished;
+SqlWorkbench.cs	o2-sw015	killed			Raise(connecting); FollowWithExplorer(); if (previous is not null) { previous.Lost -= OnLost; await CloseAsync(previous).ConfigureAwait(fal… => Raise(connecting); if (previous is not null) { previous.Lost -= OnLost; await CloseAsync(previous).ConfigureAwait(false); } FollowWithExplo…
+SqlWorkbench.cs	o2-sw016	survived	equivalent	The order in which the window announces itself and the explorer is told what the connection is is not part of what either says: each is complete by itself and the follow asks for the state as it is.	Raise(lost); FollowWithExplorer(); // A statement that runs on a connection that is gone => FollowWithExplorer(); Raise(lost); // A statement that runs on a connection that is gone
+SqlWorkbench.cs	o2-sw020	killed			lock (_explorerGate) => lock (_gate)
+SqlWorkbench.cs	o2-sw021	survived	not-observable	Only a race can tell: the lock makes the state and the connection that are read together belong together, and the stress test runs the interleavings and did not tell the difference in this run.	lock (_gate) current = _snapshot.State => { } current = _snapshot.State
+SqlWorkbench.cs	o2-sw022	killed			current = _snapshot.State is SqlWorkbenchState.Ready or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? _connection : null; => current = _snapshot.State is SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? _connection : null;
+SqlWorkbench.cs	o2-sw023	killed			current = _snapshot.State is SqlWorkbenchState.Ready or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? _connection : null; => current = _snapshot.State is SqlWorkbenchState.Ready or SqlWorkbenchState.Canceling ? _connection : null;
+SqlWorkbench.cs	o2-sw024	killed			current = _snapshot.State is SqlWorkbenchState.Ready or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? _connection : null; => current = _snapshot.State is SqlWorkbenchState.Ready or SqlWorkbenchState.Running ? _connection : null;
+SqlWorkbench.cs	o2-sw025	killed			current = _snapshot.State is SqlWorkbenchState.Ready or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? _connection : null; => current = _snapshot.State is SqlWorkbenchState.Ready or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling or SqlWorkbenchState.Lost …
+SqlWorkbench.cs	o2-sw026	killed			current = _snapshot.State is SqlWorkbenchState.Ready or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling ? _connection : null; => current = _connection;
+SqlWorkbench.cs	o2-sw027	killed			if (current is null) Explorer.Detach(); else _ = Explorer.AttachAsync(current); => if (current is null) _ = current; else _ = Explorer.AttachAsync(current);
+SqlWorkbench.cs	o2-sw028	killed			if (current is null) Explorer.Detach(); else _ = Explorer.AttachAsync(current); => if (current is null) Explorer.Detach(); else _ = current;
+SqlWorkbench.cs	o2-sw030	killed			Explorer.Dispose(); TryCancel(operation); => TryCancel(operation);
+SqlWorkbench.cs	o2-sw031	killed			Explorer.Dispose(); TryCancel(operation); if (connection is not null) { connection.Lost -= OnLost; await CloseAsync(connection).ConfigureAw… => TryCancel(operation); if (connection is not null) { connection.Lost -= OnLost; await CloseAsync(connection).ConfigureAwait(false); } Explor…
 SqlWorkbench.cs	sw001	killed			if (writeConsent is not null && writeConsent.ProfileId != _profile.Id) => if (writeConsent is not null && writeConsent.ProfileId == _profile.Id)
 SqlWorkbench.cs	sw002	killed			bool allowWrites = writeConsent is not null; => bool allowWrites = true;
 SqlWorkbench.cs	sw003	killed			if (Volatile.Read(ref _disposed) is 1) return SqlConnectOutcome.Canceled; => if (Volatile.Read(ref _disposed) is 2) return SqlConnectOutcome.Canceled;

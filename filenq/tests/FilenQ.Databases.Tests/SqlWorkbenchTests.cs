@@ -496,6 +496,21 @@ public sealed class SqlWorkbenchTests
 	}
 
 	[TestMethod]
+	public async Task A_window_needs_two_connections_one_for_its_own_session_and_one_for_what_runs_beside_it()
+	{
+		await using WorkbenchHarness harness = new();
+
+		ArgumentOutOfRangeException one = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new SqlWorkbench(harness.Connector, harness.Profile, harness.Endpoint, new SqlWorkbenchOptions { MaxConnections = 1 }));
+
+		Assert.Contains("MaxConnections", one.ParamName!, StringComparison.Ordinal);
+		Assert.AreEqual(1, one.ActualValue);
+
+		await using SqlWorkbench two = new(harness.Connector, harness.Profile, harness.Endpoint, new SqlWorkbenchOptions { MaxConnections = 2 });
+
+		Assert.AreEqual(SqlWorkbenchState.Disconnected, two.Snapshot.State);
+	}
+
+	[TestMethod]
 	public async Task A_statement_that_the_server_rejects_is_a_failure_with_the_servers_words_and_the_window_is_ready_again()
 	{
 		await using WorkbenchHarness harness = new();

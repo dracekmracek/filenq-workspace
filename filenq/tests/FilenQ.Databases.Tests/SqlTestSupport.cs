@@ -69,6 +69,9 @@ internal sealed class FakeDatabaseConnection(DatabaseTarget target, bool allowsW
 
 	public bool AllowsWrites { get; } = allowsWrites;
 
+	/// <summary>What the catalog of this connection answers; by default it is empty and answers at once.</summary>
+	public FakeCatalog Catalog { get; } = new();
+
 	public PostgreSqlServerInfo Server { get; } = new("PostgreSQL 17.0 (synthetic)", "TLSv1.3", "TLS_AES_256_GCM_SHA384");
 
 	/// <summary>What the connection says about its transaction; a test sets it, as the real connection would after a statement.</summary>
@@ -151,6 +154,15 @@ internal sealed class FakeDatabaseConnection(DatabaseTarget target, bool allowsW
 
 		return OnExecute(sql, limits, cancellationToken);
 	}
+
+	public Task<PostgreSqlCatalogPage<PostgreSqlSchemaInfo>> ListSchemasAsync(CancellationToken cancellationToken = default)
+		=> Catalog.ListSchemasAsync(cancellationToken);
+
+	public Task<PostgreSqlCatalogPage<PostgreSqlRelationInfo>> ListRelationsAsync(string schema, string? nameContains = null, CancellationToken cancellationToken = default)
+		=> Catalog.ListRelationsAsync(schema, nameContains, cancellationToken);
+
+	public Task<PostgreSqlRelationDetails?> DescribeRelationAsync(string schema, string relation, CancellationToken cancellationToken = default)
+		=> Catalog.DescribeRelationAsync(schema, relation, cancellationToken);
 
 	public ValueTask DisposeAsync()
 	{
