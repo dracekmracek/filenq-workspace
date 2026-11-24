@@ -299,6 +299,42 @@ public sealed class PostgreSqlQueryTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_result_of_a_thousand_rows_is_read_without_handing_work_to_the_thread_pool_for_each_cell()
+	{
+		const int Runs = 10;
+		const string Sql = "select i, 'name ' || i, case when i % 7 = 0 then null else md5(i::text) end, i * 1.25, timestamptz '2024-02-29 13:14:15+00' + i * interval '1 second', i % 3 = 0 from generate_series(1, 1000) i";
+
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(pg));
+
+		// A few runs first, so that what is measured is not the connection, the type of each column and the first call of everything.
+		for (int i = 0; i < 3; i++)
+			_ = await session.ExecuteAsync(Sql, cancellationToken: TestContext.CancellationToken);
+
+		long itemsBefore = ThreadPool.CompletedWorkItemCount;
+		long allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
+
+		for (int i = 0; i < Runs; i++)
+		{
+			QueryExecutionResult result = await session.ExecuteAsync(Sql, cancellationToken: TestContext.CancellationToken);
+
+			Assert.HasCount(1_000, result.ResultSets.Single().Rows);
+		}
+
+		long items = ThreadPool.CompletedWorkItemCount - itemsBefore;
+		long allocated = GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore;
+
+		TestContext.WriteLine($"{items:N0} work items on the thread pool and {allocated:N0} bytes allocated for {Runs} results of 6,000 cells.");
+
+		// The driver's own text reader, read with ReadBlockAsync as the code did, queued two items for each cell: 117,277 here.
+		Assert.IsLessThan(Runs * 1_000L, items, $"{items:N0} work items for {Runs * 6_000:N0} cells");
+
+		// The strings and cells of the result are what is allocated (about half a megabyte for a result), not buffers for every cell or row.
+		Assert.IsLessThan(Runs * 2L * 1024 * 1024, allocated, $"{allocated:N0} bytes for {Runs * 6_000:N0} cells");
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
 	public async Task The_total_character_budget_limits_rows_even_when_the_row_limit_is_not_reached()
 	{
 		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();

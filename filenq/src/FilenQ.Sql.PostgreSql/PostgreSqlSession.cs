@@ -297,6 +297,7 @@ public sealed partial class PostgreSqlSession : IAsyncDisposable
 			columns[i] = new QueryColumn(reader.GetName(i), DataTypeNameOf(reader, i));
 
 		List<IReadOnlyList<QueryCell>> rows = [];
+		CellReader cells = new();
 		bool rowsTruncated = false;
 		bool hasTruncatedCells = false;
 
@@ -317,7 +318,7 @@ public sealed partial class PostgreSqlSession : IAsyncDisposable
 			QueryCell[] row = new QueryCell[fieldCount];
 			for (int i = 0; i < fieldCount; i++)
 			{
-				QueryCell cell = await CellReader.ReadAsync(reader, i, limits.MaxCellLength, cancellationToken).ConfigureAwait(false);
+				QueryCell cell = await cells.ReadAsync(reader, i, limits.MaxCellLength, cancellationToken).ConfigureAwait(false);
 				row[i] = cell;
 				budget.Remaining -= cell.Text?.Length ?? 0;
 				hasTruncatedCells |= cell.IsTruncated;

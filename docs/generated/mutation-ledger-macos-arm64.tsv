@@ -150,6 +150,15 @@ BlowfishState.cs	BF22-xl-p-index	killed			xl ^= Round(xr) ^ _p[i + 1]; => xl ^= 
 CatalogModels.cs	cm001	rejected	rejected	The analyzer refuses to compile it: a property that always gives true could be static (CA1822); cm003 changes the kinds instead.	=> Kind is not PostgreSqlRelationKind.Sequence; => => true;
 CatalogModels.cs	cm002	killed			=> Kind is not PostgreSqlRelationKind.Sequence; => => Kind is PostgreSqlRelationKind.Sequence;
 CatalogModels.cs	cm003	killed			=> Kind is not PostgreSqlRelationKind.Sequence; => => Kind is not PostgreSqlRelationKind.Sequence and not PostgreSqlRelationKind.ForeignTable;
+CellReader.cs	o4d-cr01-limit-is-truncated	killed			bool truncated = read > maxLength; => bool truncated = read >= maxLength;
+CellReader.cs	o4d-cr02-truncated-keeps-extra	killed			truncated ? maxLength : read => read
+CellReader.cs	o4d-cr03-rent-without-extra	killed			ArrayPool<char>.Shared.Rent(maxLength + 1) => ArrayPool<char>.Shared.Rent(maxLength)
+CellReader.cs	o4d-cr04-read-without-extra	killed			buffer.AsMemory(0, maxLength + 1) => buffer.AsMemory(0, maxLength)
+CellReader.cs	o4d-cr05-cell-keeps-text	killed			_text.End(); ArrayPool<char>.Shared.Return(buffer); => ArrayPool<char>.Shared.Return(buffer);
+CellReader.cs	o4d-cr06-buffer-not-returned	killed			ArrayPool<char>.Shared.Return(buffer); => (removed)
+CellReader.cs	o4d-cr07-null-is-truncated	killed			return new QueryCell(null, false); => return new QueryCell(null, true);
+CellReader.cs	o4d-cr08-null-has-text	killed			if (await reader.IsDBNullAsync(ordinal, cancellationToken).ConfigureAwait(false)) return new QueryCell(null, false); => (removed)
+CellReader.cs	o4d-cr09-first-column	killed			_text.Start(reader.GetStream(ordinal)); => _text.Start(reader.GetStream(0));
 CsvFormat.cs	cf01	killed			CsvDelimiter.Semicolon => ';', => CsvDelimiter.Semicolon => ',',
 CsvFormat.cs	cf02	killed			CsvDelimiter.Tab => '\t', => CsvDelimiter.Tab => ' ',
 CsvFormat.cs	cf03	killed			_ => ',', => _ => ';',
@@ -181,16 +190,16 @@ CsvWriter.cs	cw17	killed			int close = dataTypeName.IndexOf(')', open + 1); => i
 CsvWriter.cs	cw18	killed			dataTypeName.Remove(open, close - open + 1) => dataTypeName.Remove(open, close - open)
 CsvWriter.cs	cw19	killed			return close < 0 ? dataTypeName : dataTypeName.Remove( => return close < 0 ? dataTypeName.Remove(open) : dataTypeName.Remove(
 CsvWriter.cs	cw20	killed			if (index > 0) => if (index > 1)
-CsvWriter.cs	cw21	killed			WriteValueAsync(name, rest: null, _format.GuardFormulas, cancellationToken) => WriteValueAsync(name, rest: null, false, cancellationToken)
-CsvWriter.cs	cw22	killed			WriteValueAsync(name, rest: null, _format.GuardFormulas, cancellationToken) => WriteValueAsync(name, rest: null, true, cancellationToken)
+CsvWriter.cs	cw21	withdrawn	withdrawn	The call of the header got one more argument (the column that the rest of a value is read from) in slice O4d; the same defect is o4d-cw12 on the line as it is.	WriteValueAsync(name, rest: null, _format.GuardFormulas, cancellationToken) => WriteValueAsync(name, rest: null, false, cancellationToken)
+CsvWriter.cs	cw22	withdrawn	withdrawn	The call of the header got one more argument (the column that the rest of a value is read from) in slice O4d; the same defect is o4d-cw13 on the line as it is.	WriteValueAsync(name, rest: null, _format.GuardFormulas, cancellationToken) => WriteValueAsync(name, rest: null, true, cancellationToken)
 CsvWriter.cs	cw23	killed			await _sink.WriteAsync(_lineEnding, cancellationToken).ConfigureAwait(false); } /// <summary>Writes the row the cursor is at => } /// <summary>Writes the row the cursor is at
 CsvWriter.cs	cw24	killed			ReadOnlyMemory<char> name = columns[index].Name.AsMemory(); => ReadOnlyMemory<char> name = columns[0].Name.AsMemory();
 CsvWriter.cs	cw25	killed			if (ordinal > 0) => if (ordinal > 1)
 CsvWriter.cs	cw26	killed			if (count is 1) => if (count is 2)
 CsvWriter.cs	cw27	killed			if (count is 1) => if (true)
-CsvWriter.cs	cw28	killed			continue; } using TextReader text => } using TextReader text
-CsvWriter.cs	cw29	killed			read < ChunkSize ? null : text => read <= ChunkSize ? null : text
-CsvWriter.cs	cw30	killed			read < ChunkSize ? null : text => read < ChunkSize - 1 ? null : text
+CsvWriter.cs	cw28	withdrawn	withdrawn	The text of a value is no longer a reader that the loop opens; the same defect (a NULL that goes on to read text) is o4d-cw14 on the code as it is.	continue; } using TextReader text => } using TextReader text
+CsvWriter.cs	cw29	withdrawn	withdrawn	The first chunk of a value is read by ReadTextAsync and not from a reader in slice O4d; the same defect is o4d-cw04 on the line as it is.	read < ChunkSize ? null : text => read <= ChunkSize ? null : text
+CsvWriter.cs	cw30	withdrawn	withdrawn	The first chunk of a value is read by ReadTextAsync and not from a reader in slice O4d; the same defect is o4d-cw05 on the line as it is.	read < ChunkSize ? null : text => read < ChunkSize - 1 ? null : text
 CsvWriter.cs	cw31	killed			_format.GuardFormulas && guarded[ordinal] => guarded[ordinal]
 CsvWriter.cs	cw32	killed			_format.GuardFormulas && guarded[ordinal] => _format.GuardFormulas
 CsvWriter.cs	cw33	killed			bool seenWhole = rest is null; => bool seenWhole = rest is not null;
@@ -223,6 +232,20 @@ CsvWriter.cs	cw58	killed			_lineEnding = format.LineEndingText.AsMemory(); => _l
 CsvWriter.cs	cw59	killed			s_apostrophe = "'".AsMemory(); => s_apostrophe = "`".AsMemory();
 CsvWriter.cs	cw60	killed			s_emptyQuoted = "\"\"".AsMemory(); => s_emptyQuoted = "\"".AsMemory();
 CsvWriter.cs	cw61	survived	not-observable	The size of a chunk is a tuning value: a value that is longer than a chunk is always quoted, and a plain value between 2,048 and 4,095 characters is quoted too, which is valid CSV that differs only in two bytes. The tests take the boundary from the constant.	internal const int ChunkSize = 4096; => internal const int ChunkSize = 2048;
+CsvWriter.cs	o4d-cw01-first-chunk-of-the-first-column	killed			cursor.ReadTextAsync(ordinal, _chunk.AsMemory(), cancellationToken) => cursor.ReadTextAsync(0, _chunk.AsMemory(), cancellationToken)
+CsvWriter.cs	o4d-cw02-first-chunk-one-short	killed			cursor.ReadTextAsync(ordinal, _chunk.AsMemory(), cancellationToken) => cursor.ReadTextAsync(ordinal, _chunk.AsMemory(0, ChunkSize - 1), cancellationToken)
+CsvWriter.cs	o4d-cw03-whole-chunk-written	killed			WriteValueAsync(_chunk.AsMemory(0, read), read < ChunkSize ? null : cursor, => WriteValueAsync(_chunk.AsMemory(0, ChunkSize), read < ChunkSize ? null : cursor,
+CsvWriter.cs	o4d-cw04-full-chunk-is-whole	killed			read < ChunkSize ? null : cursor => read <= ChunkSize ? null : cursor
+CsvWriter.cs	o4d-cw05-almost-full-chunk-continues	killed			read < ChunkSize ? null : cursor => read < ChunkSize - 1 ? null : cursor
+CsvWriter.cs	o4d-cw06-short-chunk-continues	killed			read < ChunkSize ? null : cursor => read < ChunkSize ? cursor : null
+CsvWriter.cs	o4d-cw07-rest-of-the-first-column	killed			rest.ReadTextAsync(ordinal, _chunk.AsMemory(), cancellationToken) => rest.ReadTextAsync(0, _chunk.AsMemory(), cancellationToken)
+CsvWriter.cs	o4d-cw08-rest-until-nothing	survived	equivalent	The loop then asks once more after a short piece, and a value that is over answers 0 and ends the loop, so the same text is written; it costs one call.	while (read == ChunkSize); => while (read > 0);
+CsvWriter.cs	o4d-cw09-rest-while-short	killed			while (read == ChunkSize); => while (read < ChunkSize);
+CsvWriter.cs	o4d-cw10-rest-half-chunks	killed			rest.ReadTextAsync(ordinal, _chunk.AsMemory(), cancellationToken) => rest.ReadTextAsync(ordinal, _chunk.AsMemory(0, ChunkSize / 2), cancellationToken)
+CsvWriter.cs	o4d-cw11-rest-whole-chunk-written	killed			await WriteQuotedAsync(_chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false); } => await WriteQuotedAsync(_chunk.AsMemory(0, ChunkSize), cancellationToken).ConfigureAwait(false); }
+CsvWriter.cs	o4d-cw12-header-guard-off	killed			WriteValueAsync(name, rest: null, ordinal: 0, _format.GuardFormulas, cancellationToken) => WriteValueAsync(name, rest: null, ordinal: 0, false, cancellationToken)
+CsvWriter.cs	o4d-cw13-header-guard-on	killed			WriteValueAsync(name, rest: null, ordinal: 0, _format.GuardFormulas, cancellationToken) => WriteValueAsync(name, rest: null, ordinal: 0, true, cancellationToken)
+CsvWriter.cs	o4d-cw14-null-reads-text	killed			continue; } int read = await cursor.ReadTextAsync( => } int read = await cursor.ReadTextAsync(
 DataExporter.cs	de01	killed			if (Volatile.Read(ref _disposed) is 1 || ReferenceEquals(_source, exporter)) => if (Volatile.Read(ref _disposed) is 1)
 DataExporter.cs	de02	killed			_source = exporter; stop = StopJob(ExportFailureKind.ConnectionEnded); => _source = exporter; stop = null;
 DataExporter.cs	de03	killed			changed = Change(_snapshot with { Attached = true }); => changed = Change(_snapshot with { Attached = false });
@@ -1435,6 +1458,21 @@ PostgreSqlIdentifier.cs	pi014	killed			i++; => _ = i;
 PostgreSqlIdentifier.cs	pi015	killed			else if (char.IsSurrogate(c)) => else if (char.IsHighSurrogate(c))
 PostgreSqlIdentifier.cs	pi016	killed			else if (char.IsSurrogate(c)) => else if (char.IsLowSurrogate(c))
 PostgreSqlIdentifier.cs	pi017	killed			if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) => if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsSurrogate(text[i + 1]))
+PostgreSqlRowCursor.cs	o4d-rc01-row-keeps-text	killed			EndText(); if (Exhausted) => if (Exhausted)
+PostgreSqlRowCursor.cs	o4d-rc02-null-check-keeps-text	withdrawn	withdrawn	The call survived on the code that had it: the driver ends the stream of a column when it moves on, and the read of text of another column lets go of the value in the cursor as well. It was removed from the code (a question about the column that is half read is a step back that the driver refuses with or without it, PostgreSqlStreamTests), so the text that the mutant changes is no longer there.	EndText(); return new ValueTask<bool>(reader.IsDBNullAsync => return new ValueTask<bool>(reader.IsDBNullAsync
+PostgreSqlRowCursor.cs	o4d-rc03-text-without-usable-check	killed			ThrowIfNotUsable(ordinal); return ReadTextCoreAsync( => return ReadTextCoreAsync(
+PostgreSqlRowCursor.cs	o4d-rc04-same-column-restarts	killed			_textOrdinal != ordinal => _textOrdinal == ordinal
+PostgreSqlRowCursor.cs	o4d-rc05-every-call-restarts	killed			_textOrdinal != ordinal => _textOrdinal != ordinal || ordinal >= 0
+PostgreSqlRowCursor.cs	o4d-rc06-new-column-keeps-text	killed			EndText(); // The driver is moved => // The driver is moved
+PostgreSqlRowCursor.cs	o4d-rc07-null-has-text	killed			if (await reader.IsDBNullAsync(ordinal, cancellationToken).ConfigureAwait(false)) throw new InvalidOperationException("The value is NULL an… => (removed)
+PostgreSqlRowCursor.cs	o4d-rc08-first-column	killed			_text.Start(reader.GetStream(ordinal)); => _text.Start(reader.GetStream(0));
+PostgreSqlRowCursor.cs	o4d-rc09-column-not-remembered	killed			_textOrdinal = ordinal; => (removed)
+PostgreSqlRowCursor.cs	o4d-rc10-text-cannot-be-cancelled	killed			_text.ReadAsync(buffer, cancellationToken) => _text.ReadAsync(buffer, CancellationToken.None)
+PostgreSqlRowCursor.cs	o4d-rc11-close-keeps-text	withdrawn	withdrawn	The call survived on the code that had it: the reader is disposed right after the cursor is closed, and that ends a stream that is still open. It was removed from the code, so the text that the mutant changes is no longer there.	EndText(); _closed = true; => _closed = true;
+PostgreSqlRowCursor.cs	o4d-rc12-close-does-not-close	withdrawn	withdrawn	Close is a single statement again, as it was before this slice (the end of the text is not its business), so the text that the mutant changes is the line of rc10 of the first slice, which is killed.	EndText(); _closed = true; => EndText();
+PostgreSqlRowCursor.cs	o4d-rc13-end-text-keeps-stream	killed			_text.End(); _textOrdinal = -1; => _textOrdinal = -1;
+PostgreSqlRowCursor.cs	o4d-rc14-end-text-keeps-column	killed			_text.End(); _textOrdinal = -1; => _text.End();
+PostgreSqlRowCursor.cs	o4d-rc15-no-column-starts-at-zero	rejected	rejected	The analyzer refuses it: a member that is initialized to its default value (CA1805).	private int _textOrdinal = -1; => private int _textOrdinal = 0;
 PostgreSqlRowCursor.cs	rc01	killed			ObjectDisposedException.ThrowIf(_closed, this); // Rows that => // Rows that
 PostgreSqlRowCursor.cs	rc02	killed			cancellationToken.ThrowIfCancellationRequested(); => (removed)
 PostgreSqlRowCursor.cs	rc03	survived	equivalent	Asking for a row after the result was read to its end makes the driver say that there is none, as the early return does, and the test that the end stays the end passes either way.	if (Exhausted) return false; => (removed)
@@ -1447,7 +1485,7 @@ PostgreSqlRowCursor.cs	rc09	killed			ThrowIfGreaterThanOrEqual(ordinal, columns.
 PostgreSqlRowCursor.cs	rc10	killed			=> _closed = true; => => _closed = false;
 PostgreSqlRowCursor.cs	rc11	killed			if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) => if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
 PostgreSqlRowCursor.cs	rc12	killed			new ValueTask<bool>(reader.IsDBNullAsync(ordinal, cancellationToken)) => new ValueTask<bool>(false)
-PostgreSqlRowCursor.cs	rc13	killed			return reader.GetTextReader(ordinal); => return reader.GetTextReader(ordinal == 0 ? 0 : ordinal - 1);
+PostgreSqlRowCursor.cs	rc13	withdrawn	withdrawn	OpenText, with the call of the driver's text reader, was replaced by ReadTextAsync in slice O4d; the mutants of the replacement are the o4d-rc ones.	return reader.GetTextReader(ordinal); => return reader.GetTextReader(ordinal == 0 ? 0 : ordinal - 1);
 PostgreSqlRowCursor.cs	rc14	killed			public IReadOnlyList<QueryColumn> Columns => columns; => public IReadOnlyList<QueryColumn> Columns => [];
 PostgreSqlSession.Catalog.cs	ct001	killed			where n.nspname <> 'pg_toast' and left( => where left(
 PostgreSqlSession.Catalog.cs	ct002	killed			left(n.nspname, 8) <> 'pg_temp_' and => (removed)
@@ -1820,6 +1858,8 @@ PostgreSqlSession.TablePage.cs	tp098	survived	not-observable	The flag only lets 
 PostgreSqlSession.TablePage.cs	tp099	survived	not-observable	The driver cancels the statement itself when the token fires while a read waits for the network; the cancel here matters only when the token fires between two rows that are already buffered, a window that no test can hit on purpose.	await CancelQueryAsync(command).ConfigureAwait(false); throw; => throw;
 PostgreSqlSession.TablePage.cs	tp100	rejected	rejected	The analyzer refuses to compile it: a catch of every exception with no condition (CA1031); tp101 turns the condition round instead.	catch (Exception) when (abandoned) => catch (Exception)
 PostgreSqlSession.TablePage.cs	tp101	survived	not-observable	The flag only lets a failure of the dispose pass quietly; the dispose of this reader does not throw in any situation that was tried, so turning the condition round changes nothing that is seen.	catch (Exception) when (abandoned) => catch (Exception) when (!abandoned)
+PostgreSqlSession.cs	o4d-ss01-reader-for-every-cell	killed			QueryCell cell = await cells.ReadAsync( => QueryCell cell = await (cells = new()).ReadAsync(
+PostgreSqlSession.cs	o4d-ss02-reader-for-every-row	killed			QueryCell[] row = new QueryCell[fieldCount]; => cells = new(); QueryCell[] row = new QueryCell[fieldCount];
 PostgreSqlSession.cs	ps001	killed			if (_options.DedicatedConnection) return await ConnectDedicatedAsync(linked.Token).ConfigureAwait(false); => if (_options.DedicatedConnection && false) return await ConnectDedicatedAsync(linked.Token).ConfigureAwait(false);
 PostgreSqlSession.cs	ps002	killed			await CloseDedicatedAsync().ConfigureAwait(false); => _ = 0;
 PostgreSqlSession.cs	ps003	killed			if (_options.DedicatedConnection) return await ExecuteDedicatedAsync( => if (_options.DedicatedConnection && false) return await ExecuteDedicatedAsync(
@@ -1846,6 +1886,50 @@ PostgreSqlStreamOptions.cs	so04	killed			if (CommandTimeout < TimeSpan.FromSecon
 PostgreSqlStreamOptions.cs	so05	killed			CommandTimeout < TimeSpan.FromSeconds(1) || => CommandTimeout < TimeSpan.FromSeconds(2) ||
 PostgreSqlStreamOptions.cs	so06	killed			CommandTimeout > TimeSpan.FromHours(1)) => CommandTimeout > TimeSpan.FromHours(2))
 PostgreSqlStreamOptions.cs	so07	killed			throw new ArgumentOutOfRangeException(nameof(CommandTimeout) => throw new ArgumentOutOfRangeException("timeout"
+PostgreSqlValueText.cs	o4d-vt01-lax-utf8	killed			throwOnInvalidBytes: true => throwOnInvalidBytes: false
+PostgreSqlValueText.cs	o4d-vt02-chars-as-many-as-bytes	killed			CharBufferSize = ByteBufferSize + 4; => CharBufferSize = ByteBufferSize;
+PostgreSqlValueText.cs	o4d-vt03-chars-one-more-than-bytes	survived	equivalent	A byte makes at most one character except the one that finishes a character of four bytes, which makes two, so one character more than the bytes is all that a read can need; the margin of three that the code keeps is room on top, and a buffer without even that one (o4d-vt02) is what fails.	CharBufferSize = ByteBufferSize + 4; => CharBufferSize = ByteBufferSize + 1;
+PostgreSqlValueText.cs	o4d-vt04-start-accepts-null	killed			ArgumentNullException.ThrowIfNull(stream); => (removed)
+PostgreSqlValueText.cs	o4d-vt05-start-keeps-previous-stream	killed			End(); _stream = stream; => _stream = stream;
+PostgreSqlValueText.cs	o4d-vt06-start-keeps-half-character	killed			_decoder.Reset(); => (removed)
+PostgreSqlValueText.cs	o4d-vt07-start-keeps-next	withdrawn	withdrawn	The statement was redundant: letting go of the value before it (End) leaves nothing decoded, and the position is set when characters are decoded. It was removed from the code, so the text that the mutant changes is no longer there.	_decoder.Reset(); _next = 0; => _decoder.Reset();
+PostgreSqlValueText.cs	o4d-vt08-start-keeps-decoded	withdrawn	withdrawn	The statement was redundant: letting go of the value before it (End) already clears what was decoded. It was removed from the code, so the text that the mutant changes is no longer there.	_next = 0; _decoded = 0; _ended = false; => _next = 0; _ended = false;
+PostgreSqlValueText.cs	o4d-vt09-start-stays-ended	killed			_ended = false; => (removed)
+PostgreSqlValueText.cs	o4d-vt10-empty-buffer-accepted	killed			if (buffer.IsEmpty) => if (buffer.Length < 0)
+PostgreSqlValueText.cs	o4d-vt11-empty-buffer-parameter-name	rejected	rejected	The analyzer refuses it: the parameter name given to an ArgumentException has to be the name of a parameter (CA2208).	nameof(buffer) => "text"
+PostgreSqlValueText.cs	o4d-vt12-not-started-or-not-ended	killed			_stream is null && !_ended => _stream is null || !_ended
+PostgreSqlValueText.cs	o4d-vt13-not-started-or-ended	killed			_stream is null && !_ended => _stream is null
+PostgreSqlValueText.cs	o4d-vt14-not-started-inverted	killed			_stream is null && !_ended => _stream is not null && !_ended
+PostgreSqlValueText.cs	o4d-vt15-filled-starts-at-one	killed			int filled = 0; => int filled = 1;
+PostgreSqlValueText.cs	o4d-vt16-fill-le	killed			while (filled < buffer.Length) => while (filled <= buffer.Length)
+PostgreSqlValueText.cs	o4d-vt17-fill-one-short	killed			while (filled < buffer.Length) => while (filled < buffer.Length - 1)
+PostgreSqlValueText.cs	o4d-vt18-decoded-le	killed			if (_next < _decoded) => if (_next <= _decoded)
+PostgreSqlValueText.cs	o4d-vt19-decoded-one-short	killed			if (_next < _decoded) => if (_next < _decoded - 1)
+PostgreSqlValueText.cs	o4d-vt20-count-max	killed			Math.Min(_decoded - _next, buffer.Length - filled) => Math.Max(_decoded - _next, buffer.Length - filled)
+PostgreSqlValueText.cs	o4d-vt21-count-ignores-next	killed			Math.Min(_decoded - _next, buffer.Length - filled) => Math.Min(_decoded, buffer.Length - filled)
+PostgreSqlValueText.cs	o4d-vt22-copy-to-start	killed			CopyTo(buffer.Span[filled..]) => CopyTo(buffer.Span)
+PostgreSqlValueText.cs	o4d-vt23-copy-from-start	killed			_chars.AsSpan(_next, count) => _chars.AsSpan(0, count)
+PostgreSqlValueText.cs	o4d-vt24-next-assigned	killed			_next += count; => _next = count;
+PostgreSqlValueText.cs	o4d-vt25-filled-assigned	killed			filled += count; => filled = count;
+PostgreSqlValueText.cs	o4d-vt26-no-continue	killed			filled += count; continue; => filled += count;
+PostgreSqlValueText.cs	o4d-vt27-no-break-at-end	killed			if (_ended) break; => (removed)
+PostgreSqlValueText.cs	o4d-vt28-read-cannot-be-cancelled	killed			await DecodeNextAsync(cancellationToken) => await DecodeNextAsync(CancellationToken.None)
+PostgreSqlValueText.cs	o4d-vt29-end-keeps-stream	killed			_stream = null; _ended = true; _decoded = 0; => _ended = true; _decoded = 0;
+PostgreSqlValueText.cs	o4d-vt30-end-is-not-the-end	killed			_ended = true; _decoded = 0; stream?.Dispose(); => _ended = false; _decoded = 0; stream?.Dispose();
+PostgreSqlValueText.cs	o4d-vt31-end-keeps-next	withdrawn	withdrawn	The statement was redundant: End clears what was decoded, and the position is set when characters are decoded again. It was removed from the code, so the text that the mutant changes is no longer there.	_ended = true; _next = 0; => _ended = true;
+PostgreSqlValueText.cs	o4d-vt32-end-keeps-decoded	killed			_ended = true; _decoded = 0; stream?.Dispose(); => _ended = true; stream?.Dispose();
+PostgreSqlValueText.cs	o4d-vt33-end-does-not-dispose	killed			stream?.Dispose(); => (removed)
+PostgreSqlValueText.cs	o4d-vt34-decode-keeps-next	killed			_next = 0; if (read is 0) => if (read is 0)
+PostgreSqlValueText.cs	o4d-vt35-one-byte-is-the-end	killed			if (read is 0) => if (read < 2)
+PostgreSqlValueText.cs	o4d-vt36-end-does-not-flush	killed			flush: true => flush: false
+PostgreSqlValueText.cs	o4d-vt37-end-not-remembered	killed			_ended = true; => (removed)
+PostgreSqlValueText.cs	o4d-vt38-end-keeps-stream-after-last-read	killed			_stream = null; => (removed)
+PostgreSqlValueText.cs	o4d-vt39-end-does-not-dispose-after-last-read	killed			await stream.DisposeAsync().ConfigureAwait(false); => (removed)
+PostgreSqlValueText.cs	o4d-vt40-decode-after-end	survived	equivalent	Without the early return the call goes on to decode zero bytes, which gives zero characters and nothing else, the state that the return leaves.	return; => (removed)
+PostgreSqlValueText.cs	o4d-vt41-flush-in-the-middle	killed			flush: false => flush: true
+PostgreSqlValueText.cs	o4d-vt42-decode-whole-buffer	killed			_bytes.AsSpan(0, read) => _bytes.AsSpan(0, _bytes.Length)
+PostgreSqlValueText.cs	o4d-vt43-read-one-byte	killed			stream.ReadAsync(_bytes.AsMemory(), cancellationToken) => stream.ReadAsync(_bytes.AsMemory(0, 1), cancellationToken)
+PostgreSqlValueText.cs	o4d-vt44-stream-cannot-be-cancelled	killed			stream.ReadAsync(_bytes.AsMemory(), cancellationToken) => stream.ReadAsync(_bytes.AsMemory(), CancellationToken.None)
 ProfileValidator.cs	V01-agent-may-not-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null)
 ProfileValidator.cs	V02-everyone-may-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent && ssh.Authentication == SshAuthMethod.Agent)
 ProfileValidator.cs	V03-key-file-allowed-for-password	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication == SshAuthMethod.KeyboardInteractive)

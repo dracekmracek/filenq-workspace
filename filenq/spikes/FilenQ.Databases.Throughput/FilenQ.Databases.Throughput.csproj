@@ -1,0 +1,30 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Measurement tool, not a test: what does an export of a table to a CSV file cost through FilenQ.Databases, and does it keep the window
+		of the SQL tab responsive and its memory flat?
+		It starts a throwaway PostgreSQL on loopback with TLS (like the integration tests; initdb, postgres, pg_ctl and psql must be installed),
+		makes tables of a known shape, exports them through SqlWorkbench.Exports and prints what happened. Loopback shows the client's own cost
+		and flaws and none of a network's, so a number here is a floor for what a real link allows and says nothing about latency; a delay
+		and a speed limit can be simulated. The tool never fails because of a number, so it cannot be used to turn a limitation green.
+		PostgreSQL's own psql copies the same table to a file as a reference unless the option skip-reference is given.
+		Nothing here touches a real host or a real database.
+
+		    dotnet build filenq/FilenQ.slnx -c Release
+		    dotnet filenq/spikes/FilenQ.Databases.Throughput/bin/Release/net10.0/FilenQ.Databases.Throughput.dll -h
+	-->
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<RootNamespace>FilenQ.Databases.Throughput</RootNamespace>
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\FilenQ.Databases\FilenQ.Databases.csproj" />
+		<ProjectReference Include="..\..\src\FilenQ.Remote\FilenQ.Remote.csproj" />
+		<ProjectReference Include="..\..\tests\FilenQ.TestSupport\FilenQ.TestSupport.csproj" />
+	</ItemGroup>
+
+</Project>

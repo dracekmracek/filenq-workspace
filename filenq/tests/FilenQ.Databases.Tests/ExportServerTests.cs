@@ -800,6 +800,95 @@ public sealed class ExportServerTests
 		}
 	}
 
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_table_is_exported_without_handing_work_to_the_thread_pool_for_each_value_and_without_allocating_for_each_row()
+	{
+		const int Rows = 20_000;
+
+		await using Window window = await Window.OpenAsync(writes: true, Token);
+		using ExportFolder folder = new();
+		string schema = NewSchema();
+
+		try
+		{
+			await window.SucceedAsync($"create schema {schema}", Token);
+			await window.SucceedAsync($"create table {schema}.rows (id int primary key, name text, note text, amount numeric(12,2), moment timestamptz)", Token);
+			await window.SucceedAsync(
+				$$"""
+				insert into {{schema}}.rows
+				select i, 'name ' || i, case when i % 7 = 0 then null else 'a "quoted" note, with a comma, for the row ' || i end, i * 1.25, timestamptz '2024-02-29 13:14:15+00' + i * interval '1 second'
+				from generate_series(1, {{Rows}}) i
+				""",
+				Token);
+
+			// One export first, so that what is measured is what a row costs and not what the first call of everything costs.
+			ExportResult warm = await window.Workbench.Exports.ExportTableAsync(schema, "rows", new ExportRequest(folder.File("warm.csv")), Token);
+
+			Assert.AreEqual(ExportOutcome.Completed, warm.Outcome, warm.Failure?.Message);
+
+			long allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
+			long itemsBefore = ThreadPool.CompletedWorkItemCount;
+
+			ExportResult result = await window.Workbench.Exports.ExportTableAsync(schema, "rows", new ExportRequest(folder.File("rows.csv")), Token);
+
+			long allocated = GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore;
+			long items = ThreadPool.CompletedWorkItemCount - itemsBefore;
+
+			TestContext.WriteLine($"{Rows:N0} rows of five values: {allocated:N0} bytes allocated, {items:N0} work items on the thread pool.");
+
+			Assert.AreEqual(ExportOutcome.Completed, result.Outcome, result.Failure?.Message);
+			Assert.AreEqual(Rows, result.Rows);
+
+			// The driver's own text reader, read with ReadBlockAsync as the code did, queued two items for each of the hundred thousand values (194,497 measured) and allocated four kilobytes for each row.
+			Assert.IsLessThan(Rows / 4L, items, $"{items:N0} work items for {Rows * 5:N0} values");
+			Assert.IsLessThan(Rows * 400L, allocated, $"{allocated:N0} bytes for {Rows:N0} rows");
+		}
+		finally
+		{
+			await DropAsync(window, schema);
+		}
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_database_of_the_encoding_sql_ascii_that_holds_text_that_is_not_utf8_is_refused_by_the_server_and_the_export_keeps_no_file()
+	{
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		string database = "export_ascii_" + Guid.NewGuid().ToString("N")[..12];
+
+		_ = await pg.RunPsqlAsync($"create database {database} template template0 encoding 'SQL_ASCII' lc_collate 'C' lc_ctype 'C'");
+
+		try
+		{
+			// The second value is "caf" and the byte E9, which is what a database of Latin-1 text holds. The server does not look at the bytes in this encoding, but it does when it sends them to a client of UTF-8.
+			_ = await pg.RunPsqlAsync(
+				$"create table public.legacy (id int, note text); insert into public.legacy values (1, 'fine'), (2, E'caf\\351'), (3, 'later'); grant select on public.legacy to {PostgreSqlFixture.AppUser}",
+				database: database);
+
+			await using Window window = await Window.OpenAsync(writes: false, Token, database);
+			using ExportFolder folder = new();
+
+			ExportResult result = await window.Workbench.Exports.ExportTableAsync("public", "legacy", new ExportRequest(folder.File("legacy.csv")), Token);
+
+			Assert.AreEqual(ExportOutcome.Failed, result.Outcome);
+			Assert.AreEqual(ExportFailureKind.SourceFailed, result.Failure!.Kind, result.Failure.Message);
+			Assert.Contains("22021", result.Failure.Message, StringComparison.Ordinal, "the server's refusal, with its state");
+			Assert.Contains("Nothing was kept.", result.Failure.Message, StringComparison.Ordinal);
+			Assert.IsEmpty(folder.Names(), "neither the file nor a part of it");
+
+			// What the person does next: the window is still there, and what the server can send is exported.
+			ExportResult again = await window.Workbench.Exports.ExportStatementAsync("select id from public.legacy order by id", new ExportRequest(folder.File("ids.csv")), Token);
+
+			Assert.AreEqual(ExportOutcome.Completed, again.Outcome, again.Failure?.Message);
+			Assert.AreEqual("id\r\n1\r\n2\r\n3\r\n", ExportedFile.Text(folder.File("ids.csv")));
+		}
+		finally
+		{
+			_ = await pg.RunPsqlAsync($"drop database if exists {database} with (force)");
+		}
+	}
+
 	private static string NewSchema()
 		=> "export_" + Guid.NewGuid().ToString("N")[..12];
 
@@ -850,12 +939,16 @@ public sealed class ExportServerTests
 
 		public SqlWorkbench Workbench { get; }
 
-		public static async Task<Window> OpenAsync(bool writes, CancellationToken cancellationToken)
+		public static async Task<Window> OpenAsync(bool writes, CancellationToken cancellationToken, string? database = null)
 		{
 			PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
 			AuthorityFile authority = new(pg.Pki.RootCertificatePem);
 			DbHarness harness = new();
-			(HostProfile profile, PostgreSqlEndpoint endpoint) = TestDatabases.Direct(pg, authority.Path, withSavedPassword: true);
+			(HostProfile profile, PostgreSqlEndpoint endpoint) = TestDatabases.Direct(
+				pg,
+				authority.Path,
+				database is null ? null : endpoint => endpoint with { Database = database },
+				withSavedPassword: true);
 
 			await harness.CountingSecrets.SaveAsync(TestDatabases.PasswordOf(profile, endpoint), pg.AppPassword, cancellationToken);
 

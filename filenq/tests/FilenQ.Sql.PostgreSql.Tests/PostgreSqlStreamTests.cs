@@ -2,6 +2,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using FilenQ.TestSupport;
 
 namespace FilenQ.Sql.PostgreSql.Tests;
@@ -48,6 +49,68 @@ public sealed class PostgreSqlStreamTests
 			rows[0],
 			"what psql prints, whole: a long value is not cut, NULL is not the empty text");
 		CollectionAssert.AreEqual(new[] { "2", "two", null, string.Empty, null, null, null, null, null, null, null, null }, rows[1]);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task The_values_of_a_large_table_are_read_without_handing_work_to_the_thread_pool_for_each_and_without_allocating_for_each_row()
+	{
+		const int Rows = 20_000;
+
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		await using TestSchema scope = await TestSchema.CreateAsync(pg);
+		_ = await scope.RunAsync($"""
+			create table {scope.Q("t")} (id int, name text, note text, amount numeric(12,2));
+			insert into {scope.Q("t")}
+			select i, 'name ' || i, case when i % 7 = 0 then null else 'a note of some length, with a comma, for the row ' || i end, i * 1.25
+			from generate_series(1, {Rows}) i;
+			""");
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(pg));
+
+		// Everything is read once first, so that what is measured is what a value costs and not what the first call of everything costs.
+		Assert.HasCount(Rows, (await StreamTableAsync(session, scope, "t")).Rows);
+
+		long values = 0;
+		long characters = 0;
+		long allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
+		long itemsBefore = ThreadPool.CompletedWorkItemCount;
+
+		Assert.IsTrue(await session.StreamTableAsync(
+			scope.Name,
+			"t",
+			async (cursor, token) =>
+			{
+				char[] buffer = new char[4_096];
+
+				while (await cursor.ReadRowAsync(token))
+				{
+					for (int i = 0; i < cursor.Columns.Count; i++)
+					{
+						if (await cursor.IsNullAsync(i, token))
+							continue;
+
+						int read;
+
+						while ((read = await cursor.ReadTextAsync(i, buffer, token)) > 0)
+							characters += read;
+
+						values++;
+					}
+				}
+			},
+			cancellationToken: Token));
+
+		long allocated = GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore;
+		long items = ThreadPool.CompletedWorkItemCount - itemsBefore;
+
+		TestContext.WriteLine($"{values:N0} values, {characters:N0} characters: {allocated:N0} bytes allocated, {items:N0} work items on the thread pool.");
+
+		Assert.AreEqual(Rows * 4L - Rows / 7, values, "every value that is not NULL");
+		Assert.IsGreaterThan(Rows * 20L, characters);
+
+		// The driver's own text reader, read with ReadBlockAsync as the code did, queued two or three items for each value (237,639 for the 77,143 values here) and allocated about five kilobytes for each row.
+		Assert.IsLessThan(Rows / 4L, items, $"{items:N0} work items for {values:N0} values");
+		Assert.IsLessThan(Rows * 400L, allocated, $"{allocated:N0} bytes for {Rows:N0} rows");
 	}
 
 	[TestMethod]
@@ -186,15 +249,12 @@ public sealed class PostgreSqlStreamTests
 			{
 				Assert.IsTrue(await cursor.ReadRowAsync(token));
 				char[] buffer = new char[8_192];
-				using (TextReader text = cursor.OpenText(0))
+				int read;
+				while ((read = await cursor.ReadTextAsync(0, buffer.AsMemory(), token)) > 0)
 				{
-					int read;
-					while ((read = await text.ReadAsync(buffer.AsMemory(), token)) > 0)
-					{
-						characters += read;
-						pieces++;
-						Assert.IsTrue(buffer.AsSpan(0, read).IndexOfAnyExcept('x') < 0, "every character of the value is there");
-					}
+					characters += read;
+					pieces++;
+					Assert.IsTrue(buffer.AsSpan(0, read).IndexOfAnyExcept('x') < 0, "every character of the value is there");
 				}
 
 				nothing = await cursor.IsNullAsync(1, token);
@@ -704,14 +764,14 @@ public sealed class PostgreSqlStreamTests
 				kept = cursor;
 				Assert.IsTrue(await cursor.ReadRowAsync(token));
 
-				Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => cursor.OpenText(-1));
-				Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => cursor.OpenText(3));
+				Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => { _ = cursor.ReadTextAsync(-1, new char[1], token).AsTask(); });
+				Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => { _ = cursor.ReadTextAsync(3, new char[1], token).AsTask(); });
 				Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => { _ = cursor.IsNullAsync(-1, token).AsTask(); });
 				Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => { _ = cursor.IsNullAsync(3, token).AsTask(); });
 
 				// Forward only: a column can be skipped, and one that was passed cannot be read again.
 				Assert.AreEqual("c", await ValueAsync(cursor, 2, token), "the first two columns were skipped");
-				_ = Assert.ThrowsExactly<InvalidOperationException>(() => cursor.OpenText(1));
+				_ = await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () => await cursor.ReadTextAsync(1, new char[1], token));
 				Assert.IsFalse(await cursor.ReadRowAsync(token));
 				Assert.IsFalse(await cursor.ReadRowAsync(token), "and the end stays the end");
 			},
@@ -721,7 +781,189 @@ public sealed class PostgreSqlStreamTests
 		Assert.HasCount(3, kept.Columns, "the columns can still be looked at");
 		_ = await Assert.ThrowsExactlyAsync<ObjectDisposedException>(async () => await kept.ReadRowAsync(Token));
 		_ = await Assert.ThrowsExactlyAsync<ObjectDisposedException>(async () => await kept.IsNullAsync(0, Token));
-		_ = Assert.ThrowsExactly<ObjectDisposedException>(() => kept.OpenText(0));
+		Assert.ThrowsExactly<ObjectDisposedException>(() => { _ = kept.ReadTextAsync(0, new char[1], Token).AsTask(); });
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_value_that_is_left_before_its_end_does_not_reach_into_the_next_row()
+	{
+		await using TestSchema scope = await LeftValuesAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(await SharedPostgreSql.GetAsync()));
+		List<string> seen = [];
+
+		Assert.IsTrue(await session.StreamTableAsync(
+			scope.Name,
+			"t",
+			async (cursor, token) =>
+			{
+				char[] buffer = new char[100];
+
+				Assert.IsTrue(await cursor.ReadRowAsync(token));
+				Assert.AreEqual(100, await cursor.ReadTextAsync(1, buffer, token), "the first value is left after a hundred of its hundred thousand characters");
+
+				// Nothing but the next row and its text: asking whether it is NULL would let go of the value as well.
+				Assert.IsTrue(await cursor.ReadRowAsync(token));
+				seen.Add(new string(buffer, 0, await cursor.ReadTextAsync(1, buffer, token)));
+
+				Assert.IsTrue(await cursor.ReadRowAsync(token));
+				seen.Add(new string(buffer, 0, await cursor.ReadTextAsync(1, buffer, token)));
+				Assert.IsFalse(await cursor.ReadRowAsync(token));
+			},
+			cancellationToken: Token));
+
+		CollectionAssert.AreEqual(new[] { "second", "third" }, seen);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_value_that_is_left_before_its_end_is_let_go_of_when_another_column_is_read()
+	{
+		await using TestSchema scope = await LeftValuesAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(await SharedPostgreSql.GetAsync()));
+		string? seen = null;
+		int afterTheEnd = -1;
+
+		Assert.IsTrue(await session.StreamTableAsync(
+			scope.Name,
+			"t",
+			async (cursor, token) =>
+			{
+				char[] buffer = new char[100];
+
+				Assert.IsTrue(await cursor.ReadRowAsync(token));
+				Assert.AreEqual(100, await cursor.ReadTextAsync(1, buffer, token));
+
+				seen = new string(buffer, 0, await cursor.ReadTextAsync(2, buffer, token));
+				afterTheEnd = await cursor.ReadTextAsync(2, buffer, token);
+			},
+			cancellationToken: Token));
+
+		Assert.AreEqual("one", seen);
+		Assert.AreEqual(0, afterTheEnd, "and the end of that value stays the end");
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_value_that_is_left_before_its_end_is_let_go_of_when_another_column_is_asked_about()
+	{
+		await using TestSchema scope = await LeftValuesAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(await SharedPostgreSql.GetAsync()));
+		string? seen = null;
+
+		Assert.IsTrue(await session.StreamTableAsync(
+			scope.Name,
+			"t",
+			async (cursor, token) =>
+			{
+				char[] buffer = new char[100];
+
+				Assert.IsTrue(await cursor.ReadRowAsync(token));
+				Assert.AreEqual(100, await cursor.ReadTextAsync(1, buffer, token));
+				Assert.IsFalse(await cursor.IsNullAsync(2, token));
+
+				seen = new string(buffer, 0, await cursor.ReadTextAsync(2, buffer, token));
+			},
+			cancellationToken: Token));
+
+		Assert.AreEqual("one", seen);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task Asking_whether_the_column_that_is_being_read_is_null_is_going_back_and_the_driver_refuses_it()
+	{
+		await using TestSchema scope = await LeftValuesAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(await SharedPostgreSql.GetAsync()));
+
+		// Each value is read at most once, in the order of the columns (the contract of the cursor): a question about the one that is half read is a step back, and the driver says so.
+		_ = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => session.StreamTableAsync(
+			scope.Name,
+			"t",
+			async (cursor, token) =>
+			{
+				Assert.IsTrue(await cursor.ReadRowAsync(token));
+				Assert.AreEqual(1_000, await cursor.ReadTextAsync(1, new char[1_000], token));
+
+				_ = await cursor.IsNullAsync(1, token);
+			},
+			cancellationToken: Token));
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_null_has_no_text_to_read_and_the_row_after_it_is_read_as_usual()
+	{
+		await using TestSchema scope = await LeftValuesAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(await SharedPostgreSql.GetAsync()));
+		List<string?> seen = [];
+
+		Assert.IsTrue(await session.StreamTableAsync(
+			scope.Name,
+			"t",
+			async (cursor, token) =>
+			{
+				char[] buffer = new char[100];
+
+				Assert.IsTrue(await cursor.ReadRowAsync(token));
+				Assert.IsTrue(await cursor.ReadRowAsync(token));
+				Assert.IsTrue(await cursor.IsNullAsync(2, token));
+				_ = await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () => await cursor.ReadTextAsync(2, buffer, token));
+
+				Assert.IsTrue(await cursor.ReadRowAsync(token));
+				seen.Add(await ValueAsync(cursor, 1, token));
+				seen.Add(await ValueAsync(cursor, 2, token));
+			},
+			cancellationToken: Token));
+
+		CollectionAssert.AreEqual(new[] { "third", "x" }, seen);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_value_of_many_megabytes_stops_when_the_token_is_canceled_while_it_is_being_read()
+	{
+		PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
+		await using PostgreSqlSession session = PostgreSqlSession.Create(PgTest.Options(pg, maxConnections: 1));
+		using CancellationTokenSource canceling = CancellationTokenSource.CreateLinkedTokenSource(Token);
+		long characters = 0;
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => session.StreamStatementAsync(
+			"select repeat('x', 200000000)",
+			async (cursor, token) =>
+			{
+				char[] buffer = new char[4_096];
+				int read;
+
+				Assert.IsTrue(await cursor.ReadRowAsync(token));
+
+				// The consumer does not look at the token itself: the read of the text is what has to notice it.
+				while ((read = await cursor.ReadTextAsync(0, buffer, token)) > 0)
+				{
+					characters += read;
+
+					if (characters >= 1_000_000)
+						await canceling.CancelAsync();
+				}
+			},
+			cancellationToken: canceling.Token));
+
+		TestContext.WriteLine($"Read {characters:N0} of 200,000,000 characters when the cancellation reached the read.");
+		Assert.IsLessThan(100_000_000L, characters, "the read went on to the end of the value");
+		Assert.AreEqual("1", PgTest.Only(await session.ExecuteAsync("select 1", cancellationToken: Token)), "the only connection of the pool is usable");
+	}
+
+	/// <summary>Three rows: the first has a value of a hundred thousand characters in the second column, the second has a NULL in the third.</summary>
+	private static async Task<TestSchema> LeftValuesAsync()
+	{
+		TestSchema scope = await TestSchema.CreateAsync(await SharedPostgreSql.GetAsync());
+
+		_ = await scope.RunAsync($"""
+			create table {scope.Q("t")} (id int, body text, other text);
+			insert into {scope.Q("t")} values (1, repeat('a', 100000), 'one'), (2, 'second', null), (3, 'third', 'x');
+			""");
+
+		return scope;
 	}
 
 	[TestMethod]
@@ -911,8 +1153,15 @@ public sealed class PostgreSqlStreamTests
 		if (await cursor.IsNullAsync(ordinal, token))
 			return null;
 
-		using TextReader text = cursor.OpenText(ordinal);
-		return await text.ReadToEndAsync(token);
+		// Pieces of a size that few values fill, so that every value of the tests is read from more than one piece when it is long and from one when it is short.
+		StringBuilder text = new();
+		char[] piece = new char[1_000];
+		int read;
+
+		while ((read = await cursor.ReadTextAsync(ordinal, piece, token)) > 0)
+			_ = text.Append(piece, 0, read);
+
+		return text.ToString();
 	}
 
 	private async Task<Streamed> StreamTableAsync(PostgreSqlSession session, TestSchema scope, string relation)

@@ -16,6 +16,8 @@ internal sealed class FakeRowCursor(IReadOnlyList<QueryColumn> columns, long row
 	private long _current = -1;
 	private int _floor;
 	private object?[] _values = [];
+	private TextReader? _text;
+	private int _textOrdinal = -1;
 
 	public FakeRowCursor(IReadOnlyList<QueryColumn> columns, params object?[][] rows)
 		: this(columns, rows.Length, index => rows[index])
@@ -38,6 +40,7 @@ internal sealed class FakeRowCursor(IReadOnlyList<QueryColumn> columns, long row
 			await BeforeRow(_current + 1, cancellationToken).ConfigureAwait(false);
 
 		_floor = 0;
+		EndText();
 
 		if (_current + 1 >= rowCount)
 		{
@@ -56,22 +59,51 @@ internal sealed class FakeRowCursor(IReadOnlyList<QueryColumn> columns, long row
 	public ValueTask<bool> IsNullAsync(int ordinal, CancellationToken cancellationToken)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
+		EndText();
 		Touch(ordinal, passes: false);
 
 		return ValueTask.FromResult(_values[ordinal] is null);
 	}
 
-	public TextReader OpenText(int ordinal)
+	public async ValueTask<int> ReadTextAsync(int ordinal, Memory<char> buffer, CancellationToken cancellationToken)
 	{
-		Touch(ordinal, passes: true);
+		if (buffer.IsEmpty)
+			throw new ArgumentException("A piece of text needs room for at least one character.", nameof(buffer));
 
-		return _values[ordinal] switch
+		if (_textOrdinal != ordinal)
 		{
-			string text => new StringReader(text),
-			Func<TextReader> factory => factory(),
-			null => throw new InvalidOperationException("The value is NULL and has no text."),
-			var other => throw new InvalidOperationException($"A test cell must be text or a reader, not {other.GetType().Name}."),
-		};
+			EndText();
+			Touch(ordinal, passes: true);
+
+			_text = _values[ordinal] switch
+			{
+				string text => new StringReader(text),
+				Func<TextReader> factory => factory(),
+				null => throw new InvalidOperationException("The value is NULL and has no text."),
+				var other => throw new InvalidOperationException($"A test cell must be text or a reader, not {other.GetType().Name}."),
+			};
+			_textOrdinal = ordinal;
+		}
+
+		if (_text is null)
+			return 0;
+
+		int read = await _text.ReadBlockAsync(buffer, cancellationToken).ConfigureAwait(false);
+
+		if (read < buffer.Length)
+		{
+			_text.Dispose();
+			_text = null;
+		}
+
+		return read;
+	}
+
+	private void EndText()
+	{
+		_text?.Dispose();
+		_text = null;
+		_textOrdinal = -1;
 	}
 
 	private void Touch(int ordinal, bool passes)

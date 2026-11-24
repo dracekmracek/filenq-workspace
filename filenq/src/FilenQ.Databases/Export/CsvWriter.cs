@@ -85,7 +85,7 @@ internal sealed class CsvWriter
 			ReadOnlyMemory<char> name = columns[index].Name.AsMemory();
 
 			// A name is held whole, so it is written like a value that is seen whole; a name that is empty is written as the empty text, as a value is.
-			await WriteValueAsync(name, rest: null, _format.GuardFormulas, cancellationToken).ConfigureAwait(false);
+			await WriteValueAsync(name, rest: null, ordinal: 0, _format.GuardFormulas, cancellationToken).ConfigureAwait(false);
 		}
 
 		await _sink.WriteAsync(_lineEnding, cancellationToken).ConfigureAwait(false);
@@ -116,20 +116,18 @@ internal sealed class CsvWriter
 				continue;
 			}
 
-			using TextReader text = cursor.OpenText(ordinal);
+			int read = await cursor.ReadTextAsync(ordinal, _chunk.AsMemory(), cancellationToken).ConfigureAwait(false);
 
-			int read = await text.ReadBlockAsync(_chunk.AsMemory(), cancellationToken).ConfigureAwait(false);
-
-			await WriteValueAsync(_chunk.AsMemory(0, read), read < ChunkSize ? null : text, _format.GuardFormulas && guarded[ordinal], cancellationToken).ConfigureAwait(false);
+			await WriteValueAsync(_chunk.AsMemory(0, read), read < ChunkSize ? null : cursor, ordinal, _format.GuardFormulas && guarded[ordinal], cancellationToken).ConfigureAwait(false);
 		}
 
 		await _sink.WriteAsync(_lineEnding, cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>
-	/// Writes one value. <paramref name="first"/> is all of it when <paramref name="rest"/> is null, and otherwise the first chunk of a value that goes on in <paramref name="rest"/>.
+	/// Writes one value. <paramref name="first"/> is all of it when <paramref name="rest"/> is null, and otherwise the first chunk of a value that goes on in the column <paramref name="ordinal"/> of the cursor <paramref name="rest"/>.
 	/// </summary>
-	private async ValueTask WriteValueAsync(ReadOnlyMemory<char> first, TextReader? rest, bool guard, CancellationToken cancellationToken)
+	private async ValueTask WriteValueAsync(ReadOnlyMemory<char> first, IPostgreSqlRowCursor? rest, int ordinal, bool guard, CancellationToken cancellationToken)
 	{
 		bool seenWhole = rest is null;
 		bool quote = !seenWhole || first.IsEmpty || first.Span.IndexOfAny(_needsQuotes) >= 0;
@@ -160,7 +158,7 @@ internal sealed class CsvWriter
 
 			do
 			{
-				read = await rest.ReadBlockAsync(_chunk.AsMemory(), cancellationToken).ConfigureAwait(false);
+				read = await rest.ReadTextAsync(ordinal, _chunk.AsMemory(), cancellationToken).ConfigureAwait(false);
 
 				await WriteQuotedAsync(_chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
 			}
