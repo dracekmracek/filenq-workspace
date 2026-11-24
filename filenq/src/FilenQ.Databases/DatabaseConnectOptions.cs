@@ -5,8 +5,12 @@ namespace FilenQ.Databases;
 /// <summary>How a connection to a database is made. The defaults are the careful ones.</summary>
 public sealed record DatabaseConnectOptions
 {
-	/// <summary>How many connections to the server the session may hold at once. A query needs one; a second lets the next query start while the end of the last one is cleaned up.</summary>
-	public const int DefaultMaxConnections = 2;
+	/// <summary>
+	/// How many connections to the server the session may hold at once. A query needs one; a second lets the next query start while the end of the last one is cleaned up. A window that keeps
+	/// a connection of its own holds one of these for as long as it is connected, an export holds another for as long as it runs, and the lists and pages of the objects of the database need
+	/// the last: with fewer, an export that runs makes them wait.
+	/// </summary>
+	public const int DefaultMaxConnections = 3;
 
 	/// <summary>
 	/// Whether the session may change data. <see langword="false"/> (the default) makes the server's connections read-only, which is a convenience against a slip of the

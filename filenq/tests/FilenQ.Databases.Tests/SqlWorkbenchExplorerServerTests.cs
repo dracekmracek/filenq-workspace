@@ -196,9 +196,60 @@ public sealed class SqlWorkbenchExplorerServerTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
-	public async Task While_the_details_of_a_relation_wait_for_a_lock_the_other_requests_of_the_explorer_wait_behind_them_and_the_window_does_not()
+	public async Task With_the_default_pool_the_list_of_another_schema_is_answered_while_the_details_of_a_relation_wait_for_a_lock()
 	{
 		await using Window window = await Window.OpenAsync(writes: true, Token);
+		string schema = NewSchema();
+
+		try
+		{
+			await window.SucceedAsync($"create schema {schema}", Token);
+			await window.SucceedAsync($"create table {schema}.locked (id int)", Token);
+
+			ObjectExplorer explorer = window.Workbench.Explorer;
+
+			await Ready(explorer, Token);
+			await explorer.RefreshAsync();
+			await explorer.SetExpandedAsync(ObjectNodeKey.ForSchema(schema), true);
+			await Idle(explorer, Token);
+
+			_ = await window.Workbench.BeginAsync(Token);
+
+			await window.SucceedAsync($"lock table {schema}.locked in access exclusive mode", Token);
+
+			Task selecting = explorer.SelectAsync(ObjectNodeKey.ForRelation(schema, "locked"));
+
+			Assert.IsTrue(await WaitForLockWaiterAsync(window.Pg, Token));
+
+			Stopwatch statement = Stopwatch.StartNew();
+
+			await window.SucceedAsync("select 1", Token);
+			statement.Stop();
+
+			Stopwatch opening = Stopwatch.StartNew();
+
+			await explorer.SetExpandedAsync(ObjectNodeKey.ForSchema("public"), true);
+			opening.Stop();
+
+			Assert.IsFalse(selecting.IsCompleted, "the details still wait for the lock that the window holds");
+			Assert.IsLessThan(1_000, statement.ElapsedMilliseconds, "the window is not held up");
+			Assert.IsLessThan(1_000, opening.ElapsedMilliseconds, "the window keeps one connection, the details wait on another, and the list of the other schema has the third");
+
+			await selecting;
+
+			Assert.AreEqual(ObjectDetailsState.Failed, explorer.Snapshot.Details.State);
+		}
+		finally
+		{
+			await DropAsync(window, schema);
+		}
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task With_a_pool_of_two_the_other_requests_of_the_explorer_wait_behind_the_details_of_a_relation_that_wait_for_a_lock_and_the_window_does_not()
+	{
+		await using Window window = await Window.OpenAsync(writes: true, Token, maxConnections: 2);
 		string schema = NewSchema();
 
 		try
@@ -369,7 +420,7 @@ public sealed class SqlWorkbenchExplorerServerTests
 
 		public SqlWorkbench Workbench { get; }
 
-		public static async Task<Window> OpenAsync(bool writes, CancellationToken cancellationToken)
+		public static async Task<Window> OpenAsync(bool writes, CancellationToken cancellationToken, int? maxConnections = null)
 		{
 			PostgreSqlFixture pg = await SharedPostgreSql.GetAsync();
 			AuthorityFile authority = new(pg.Pki.RootCertificatePem);
@@ -378,7 +429,8 @@ public sealed class SqlWorkbenchExplorerServerTests
 
 			await harness.CountingSecrets.SaveAsync(TestDatabases.PasswordOf(profile, endpoint), pg.AppPassword, cancellationToken);
 
-			SqlWorkbench workbench = new(harness.Connector, profile, endpoint, logger: harness.Logger);
+			SqlWorkbenchOptions? options = maxConnections is { } connections ? new SqlWorkbenchOptions { MaxConnections = connections } : null;
+			SqlWorkbench workbench = new(harness.Connector, profile, endpoint, options, harness.Logger);
 			SqlWriteConsent? consent = null;
 
 			if (writes)

@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Diagnostics;
+using FilenQ.Databases.Export;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.Sql.PostgreSql;
@@ -162,7 +163,8 @@ public sealed record SqlWorkbenchOptions
 
 	/// <summary>
 	/// How many connections the session may keep. At least two: the window's own session holds one for as long as it is connected, and what runs beside it (the cancel request of
-	/// a statement that runs, and the reading of the objects of the database for the object explorer) needs another.
+	/// a statement that runs, and the reading of the objects of the database for the object explorer) needs another. An export holds one for as long as it runs, so with two the lists
+	/// and pages of the objects wait for it; the default has a third for them.
 	/// </summary>
 	public int MaxConnections { get; init; } = DatabaseConnectOptions.DefaultMaxConnections;
 }
@@ -232,6 +234,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 
 		Explorer = new ObjectExplorer(_logger);
 		Tables = new TableViewer(_logger);
+		Exports = new DataExporter(_logger);
 	}
 
 	/// <summary>The name of the host profile.</summary>
@@ -253,6 +256,13 @@ public sealed class SqlWorkbench : IAsyncDisposable
 	/// next connection. The window ends it with itself.
 	/// </summary>
 	public TableViewer Tables { get; }
+
+	/// <summary>
+	/// The export of the rows of a table, or of the result of one statement, to a CSV file. It is attached and detached with the explorer, on the same terms, and reads on a connection of the pool,
+	/// beside the window's own connection and its transaction, so it never sees what a transaction of the window has not committed: an export that is to hold what the window's transaction did must
+	/// wait for the commit. One export runs at a time, and one that is running when the connection is lost, replaced or ended is stopped, and keeps no file. The window ends it with itself.
+	/// </summary>
+	public DataExporter Exports { get; }
 
 	/// <summary>The state now. Reading it is cheap and never blocks for long.</summary>
 	public SqlWorkbenchSnapshot Snapshot
@@ -627,6 +637,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 
 		Explorer.Dispose();
 		Tables.Dispose();
+		Exports.Dispose();
 		TryCancel(operation);
 
 		if (connection is not null)
@@ -685,7 +696,7 @@ public sealed class SqlWorkbench : IAsyncDisposable
 	}
 
 	/// <summary>
-	/// Makes the object explorer and the table viewer follow the connection of the window: attached to it while it can be used, detached when there is none, when it was lost or when the
+	/// Makes the object explorer, the table viewer and the exporter follow the connection of the window: attached to it while it can be used, detached when there is none, when it was lost or when the
 	/// window ended. It asks what the connection is now instead of trusting the order in which the changes arrived, so a loss that comes between the announcement that the window is ready
 	/// and this call is not undone by it, and a connect that finished late cannot attach what a newer one has replaced. The panes are told with their own locks held, which nothing else
 	/// takes, and never with the window's: their handlers run here, as the window's do.
@@ -703,11 +714,13 @@ public sealed class SqlWorkbench : IAsyncDisposable
 			{
 				Explorer.Detach();
 				Tables.Detach();
+				Exports.Detach();
 			}
 			else
 			{
 				_ = Explorer.AttachAsync(current);
 				_ = Tables.AttachAsync(current);
+				Exports.Attach(current);
 			}
 		}
 	}

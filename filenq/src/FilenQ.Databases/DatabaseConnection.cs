@@ -79,6 +79,14 @@ public sealed class DatabaseConnection : IDatabaseConnection
 	public Task<PostgreSqlTablePage?> ReadTablePageAsync(string schema, string relation, long offset, int pageSize, CancellationToken cancellationToken = default)
 		=> _session.ReadTablePageAsync(schema, relation, offset, pageSize, cancellationToken);
 
+	/// <summary>Every row of a table or a view, as it arrives; see <see cref="PostgreSqlSession.StreamTableAsync"/> for what the call does and throws.</summary>
+	public Task<bool> StreamTableAsync(string schema, string relation, Func<IPostgreSqlRowCursor, CancellationToken, Task> consume, PostgreSqlStreamOptions? options = null, CancellationToken cancellationToken = default)
+		=> _session.StreamTableAsync(schema, relation, consume, options, cancellationToken);
+
+	/// <summary>Every row of the result of one statement, as it arrives; see <see cref="PostgreSqlSession.StreamStatementAsync"/> for what the call does and throws.</summary>
+	public Task StreamStatementAsync(string sql, Func<IPostgreSqlRowCursor, CancellationToken, Task> consume, PostgreSqlStreamOptions? options = null, CancellationToken cancellationToken = default)
+		=> _session.StreamStatementAsync(sql, consume, options, cancellationToken);
+
 	public async ValueTask DisposeAsync()
 	{
 		if (Interlocked.Exchange(ref _disposed, 1) is 1)

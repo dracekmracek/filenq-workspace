@@ -85,6 +85,13 @@ public sealed record DatabaseFailureDescription(string Title, string Message, Re
 	public static DatabaseFailureDescription DescribeTablePage(Exception failure)
 		=> DescribeRead(failure, "The rows could not be read", "Something went wrong while the rows of the table were read. Try again; if it happens again, the log tells what it was.");
 
+	/// <summary>
+	/// Describes why the rows of a table or a statement could not be read for an export. Like a page of a table the request only reads, so it is told in the same words: a failure of the server is
+	/// its own text, which can name the table and the missing privilege; every other failure of the library is told in the words of this layer.
+	/// </summary>
+	public static DatabaseFailureDescription DescribeExport(Exception failure)
+		=> DescribeRead(failure, "The rows could not be exported", "Something went wrong while the rows were read for the export. Try again; if it happens again, the log tells what it was.");
+
 	private static DatabaseFailureDescription DescribeRead(Exception failure, string otherTitle, string otherMessage)
 	{
 		ArgumentNullException.ThrowIfNull(failure);

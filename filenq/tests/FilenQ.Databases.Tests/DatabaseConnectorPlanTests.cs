@@ -271,7 +271,7 @@ public sealed class DatabaseConnectorPlanTests
 		DatabaseConnectOptions options = new();
 
 		Assert.IsFalse(options.AllowWrites, "a connection does not change data unless it is asked to");
-		Assert.AreEqual(2, options.MaxConnections);
+		Assert.AreEqual(3, options.MaxConnections);
 		Assert.AreEqual(TimeSpan.FromSeconds(15), options.ConnectTimeout);
 	}
 

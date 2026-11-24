@@ -75,6 +75,9 @@ internal sealed class FakeDatabaseConnection(DatabaseTarget target, bool allowsW
 	/// <summary>What the pages of tables of this connection answer; by default there are no tables.</summary>
 	public FakeTableReader Tables { get; } = new();
 
+	/// <summary>What the exports of this connection read; by default there are no columns and no rows.</summary>
+	public FakeExporter Exports { get; } = new();
+
 	public PostgreSqlServerInfo Server { get; } = new("PostgreSQL 17.0 (synthetic)", "TLSv1.3", "TLS_AES_256_GCM_SHA384");
 
 	/// <summary>What the connection says about its transaction; a test sets it, as the real connection would after a statement.</summary>
@@ -169,6 +172,12 @@ internal sealed class FakeDatabaseConnection(DatabaseTarget target, bool allowsW
 
 	public Task<PostgreSqlTablePage?> ReadTablePageAsync(string schema, string relation, long offset, int pageSize, CancellationToken cancellationToken = default)
 		=> Tables.ReadTablePageAsync(schema, relation, offset, pageSize, cancellationToken);
+
+	public Task<bool> StreamTableAsync(string schema, string relation, Func<IPostgreSqlRowCursor, CancellationToken, Task> consume, PostgreSqlStreamOptions? options = null, CancellationToken cancellationToken = default)
+		=> Exports.StreamTableAsync(schema, relation, consume, options, cancellationToken);
+
+	public Task StreamStatementAsync(string sql, Func<IPostgreSqlRowCursor, CancellationToken, Task> consume, PostgreSqlStreamOptions? options = null, CancellationToken cancellationToken = default)
+		=> Exports.StreamStatementAsync(sql, consume, options, cancellationToken);
 
 	public ValueTask DisposeAsync()
 	{

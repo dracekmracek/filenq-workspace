@@ -150,6 +150,152 @@ BlowfishState.cs	BF22-xl-p-index	killed			xl ^= Round(xr) ^ _p[i + 1]; => xl ^= 
 CatalogModels.cs	cm001	rejected	rejected	The analyzer refuses to compile it: a property that always gives true could be static (CA1822); cm003 changes the kinds instead.	=> Kind is not PostgreSqlRelationKind.Sequence; => => true;
 CatalogModels.cs	cm002	killed			=> Kind is not PostgreSqlRelationKind.Sequence; => => Kind is PostgreSqlRelationKind.Sequence;
 CatalogModels.cs	cm003	killed			=> Kind is not PostgreSqlRelationKind.Sequence; => => Kind is not PostgreSqlRelationKind.Sequence and not PostgreSqlRelationKind.ForeignTable;
+CsvFormat.cs	cf01	killed			CsvDelimiter.Semicolon => ';', => CsvDelimiter.Semicolon => ',',
+CsvFormat.cs	cf02	killed			CsvDelimiter.Tab => '\t', => CsvDelimiter.Tab => ' ',
+CsvFormat.cs	cf03	killed			_ => ',', => _ => ';',
+CsvFormat.cs	cf04	killed			LineEnding is CsvLineEnding.Lf ? "\n" : "\r\n" => LineEnding is CsvLineEnding.Lf ? "\r\n" : "\n"
+CsvFormat.cs	cf05	rejected	rejected	The analyzer refuses an explicit initialization to the default value (CA1805); cf05b says the same with an expression that is not a constant.	IncludeHeader { get; init; } = true; => IncludeHeader { get; init; } = false;
+CsvFormat.cs	cf05b	killed			IncludeHeader { get; init; } = true; => IncludeHeader { get; init; } = Environment.ProcessorCount < 0;
+CsvFormat.cs	cf06	rejected	rejected	The analyzer refuses an explicit initialization to the default value (CA1805); cf06b says the same with an expression that is not a constant.	GuardFormulas { get; init; } = true; => GuardFormulas { get; init; } = false;
+CsvFormat.cs	cf06b	killed			GuardFormulas { get; init; } = true; => GuardFormulas { get; init; } = Environment.ProcessorCount < 0;
+CsvFormat.cs	cf07	killed			ByteOrderMark { get; init; } => ByteOrderMark { get; init; } = true;
+CsvFormat.cs	cf08	killed			Delimiter { get; init; } = CsvDelimiter.Comma; => Delimiter { get; init; } = CsvDelimiter.Semicolon;
+CsvFormat.cs	cf09	killed			LineEnding { get; init; } = CsvLineEnding.CrLf; => LineEnding { get; init; } = CsvLineEnding.Lf;
+CsvWriter.cs	cw01	killed			"smallint", => (removed)
+CsvWriter.cs	cw02	killed			"real", => (removed)
+CsvWriter.cs	cw03	killed			"money", => (removed)
+CsvWriter.cs	cw04	killed			"boolean", => (removed)
+CsvWriter.cs	cw05	killed			"interval", => (removed)
+CsvWriter.cs	cw06	killed			"uuid", => (removed)
+CsvWriter.cs	cw07	killed			"inet", => (removed)
+CsvWriter.cs	cw08	killed			"macaddr8", => (removed)
+CsvWriter.cs	cw09	killed			"timestamp with time zone", => (removed)
+CsvWriter.cs	cw10	killed			"date", => (removed)
+CsvWriter.cs	cw11	killed			"oid", => (removed)
+CsvWriter.cs	cw12	killed			"time without time zone", => (removed)
+CsvWriter.cs	cw13	killed			ArgumentNullException.ThrowIfNull(column); return !s_formulaSafeTypes => return !s_formulaSafeTypes
+CsvWriter.cs	cw14	killed			return !s_formulaSafeTypes.Contains(WithoutModifier(column.DataTypeName)); => return s_formulaSafeTypes.Contains(WithoutModifier(column.DataTypeName));
+CsvWriter.cs	cw15	killed			return !s_formulaSafeTypes.Contains(WithoutModifier(column.DataTypeName)); => return !s_formulaSafeTypes.Contains(column.DataTypeName);
+CsvWriter.cs	cw16	killed			return dataTypeName; => return string.Empty;
+CsvWriter.cs	cw17	killed			int close = dataTypeName.IndexOf(')', open + 1); => int close = dataTypeName.IndexOf(')');
+CsvWriter.cs	cw18	killed			dataTypeName.Remove(open, close - open + 1) => dataTypeName.Remove(open, close - open)
+CsvWriter.cs	cw19	killed			return close < 0 ? dataTypeName : dataTypeName.Remove( => return close < 0 ? dataTypeName.Remove(open) : dataTypeName.Remove(
+CsvWriter.cs	cw20	killed			if (index > 0) => if (index > 1)
+CsvWriter.cs	cw21	killed			WriteValueAsync(name, rest: null, _format.GuardFormulas, cancellationToken) => WriteValueAsync(name, rest: null, false, cancellationToken)
+CsvWriter.cs	cw22	killed			WriteValueAsync(name, rest: null, _format.GuardFormulas, cancellationToken) => WriteValueAsync(name, rest: null, true, cancellationToken)
+CsvWriter.cs	cw23	killed			await _sink.WriteAsync(_lineEnding, cancellationToken).ConfigureAwait(false); } /// <summary>Writes the row the cursor is at => } /// <summary>Writes the row the cursor is at
+CsvWriter.cs	cw24	killed			ReadOnlyMemory<char> name = columns[index].Name.AsMemory(); => ReadOnlyMemory<char> name = columns[0].Name.AsMemory();
+CsvWriter.cs	cw25	killed			if (ordinal > 0) => if (ordinal > 1)
+CsvWriter.cs	cw26	killed			if (count is 1) => if (count is 2)
+CsvWriter.cs	cw27	killed			if (count is 1) => if (true)
+CsvWriter.cs	cw28	killed			continue; } using TextReader text => } using TextReader text
+CsvWriter.cs	cw29	killed			read < ChunkSize ? null : text => read <= ChunkSize ? null : text
+CsvWriter.cs	cw30	killed			read < ChunkSize ? null : text => read < ChunkSize - 1 ? null : text
+CsvWriter.cs	cw31	killed			_format.GuardFormulas && guarded[ordinal] => guarded[ordinal]
+CsvWriter.cs	cw32	killed			_format.GuardFormulas && guarded[ordinal] => _format.GuardFormulas
+CsvWriter.cs	cw33	killed			bool seenWhole = rest is null; => bool seenWhole = rest is not null;
+CsvWriter.cs	cw34	killed			bool quote = !seenWhole || first.IsEmpty || first.Span.IndexOfAny(_needsQuotes) >= 0; => bool quote = first.IsEmpty || first.Span.IndexOfAny(_needsQuotes) >= 0;
+CsvWriter.cs	cw35	killed			bool quote = !seenWhole || first.IsEmpty || first.Span.IndexOfAny(_needsQuotes) >= 0; => bool quote = !seenWhole || first.Span.IndexOfAny(_needsQuotes) >= 0;
+CsvWriter.cs	cw36	killed			bool quote = !seenWhole || first.IsEmpty || first.Span.IndexOfAny(_needsQuotes) >= 0; => bool quote = !seenWhole || first.IsEmpty;
+CsvWriter.cs	cw37	killed			if (guard && !first.IsEmpty && StartsLikeFormula(first.Span[0])) => if (!first.IsEmpty && StartsLikeFormula(first.Span[0]))
+CsvWriter.cs	cw38	killed			if (guard && !first.IsEmpty && StartsLikeFormula(first.Span[0])) => if (guard && StartsLikeFormula(first.Span[0]))
+CsvWriter.cs	cw39	killed			GuardedCells++; => (removed)
+CsvWriter.cs	cw40	killed			await _sink.WriteAsync(s_apostrophe, cancellationToken).ConfigureAwait(false); => await Task.CompletedTask.ConfigureAwait(false);
+CsvWriter.cs	cw41	killed			while (read == ChunkSize); => while (read < ChunkSize);
+CsvWriter.cs	cw42	killed			await WriteQuotedAsync(first, cancellationToken).ConfigureAwait(false); if (rest is not null) => if (rest is not null)
+CsvWriter.cs	cw43	rejected	rejected	The compiler refuses it: without the check the value that may be null is dereferenced (CS8602); cw43b says the same with a condition that the compiler cannot decide.	if (rest is not null) => if (rest is null)
+CsvWriter.cs	cw43b	killed			if (rest is not null) => if (rest is not null && _chunk.Length < 0)
+CsvWriter.cs	cw44	killed			await _sink.WriteAsync(text[..(quote + 1)], cancellationToken) => await _sink.WriteAsync(text[..quote], cancellationToken)
+CsvWriter.cs	cw45	killed			await _sink.WriteAsync(s_quote, cancellationToken).ConfigureAwait(false); } /// <summary>Writes text that is in double quotes => } /// <summary>Writes text that is in double quotes
+CsvWriter.cs	cw46	killed			if (quote) await _sink.WriteAsync(s_quote, cancellationToken).ConfigureAwait(false); => if (quote) await Task.CompletedTask.ConfigureAwait(false);
+CsvWriter.cs	cw47	killed			first is '=' or '+' or '-' or '@' or '\t' or '\r' => first is '+' or '-' or '@' or '\t' or '\r'
+CsvWriter.cs	cw48	killed			first is '=' or '+' or '-' or '@' or '\t' or '\r' => first is '=' or '-' or '@' or '\t' or '\r'
+CsvWriter.cs	cw49	killed			first is '=' or '+' or '-' or '@' or '\t' or '\r' => first is '=' or '+' or '@' or '\t' or '\r'
+CsvWriter.cs	cw50	killed			first is '=' or '+' or '-' or '@' or '\t' or '\r' => first is '=' or '+' or '-' or '\t' or '\r'
+CsvWriter.cs	cw51	killed			first is '=' or '+' or '-' or '@' or '\t' or '\r' => first is '=' or '+' or '-' or '@' or '\r'
+CsvWriter.cs	cw52	killed			first is '=' or '+' or '-' or '@' or '\t' or '\r' => first is '=' or '+' or '-' or '@' or '\t'
+CsvWriter.cs	cw53	killed			[format.DelimiterCharacter, '"', '\r', '\n'] => ['"', '\r', '\n']
+CsvWriter.cs	cw54	killed			[format.DelimiterCharacter, '"', '\r', '\n'] => [format.DelimiterCharacter, '\r', '\n']
+CsvWriter.cs	cw55	killed			[format.DelimiterCharacter, '"', '\r', '\n'] => [format.DelimiterCharacter, '"', '\n']
+CsvWriter.cs	cw56	killed			[format.DelimiterCharacter, '"', '\r', '\n'] => [format.DelimiterCharacter, '"', '\r']
+CsvWriter.cs	cw57	killed			_delimiter = new[] { format.DelimiterCharacter }; => _delimiter = new[] { ',' };
+CsvWriter.cs	cw58	killed			_lineEnding = format.LineEndingText.AsMemory(); => _lineEnding = "\r\n".AsMemory();
+CsvWriter.cs	cw59	killed			s_apostrophe = "'".AsMemory(); => s_apostrophe = "`".AsMemory();
+CsvWriter.cs	cw60	killed			s_emptyQuoted = "\"\"".AsMemory(); => s_emptyQuoted = "\"".AsMemory();
+CsvWriter.cs	cw61	survived	not-observable	The size of a chunk is a tuning value: a value that is longer than a chunk is always quoted, and a plain value between 2,048 and 4,095 characters is quoted too, which is valid CSV that differs only in two bytes. The tests take the boundary from the constant.	internal const int ChunkSize = 4096; => internal const int ChunkSize = 2048;
+DataExporter.cs	de01	killed			if (Volatile.Read(ref _disposed) is 1 || ReferenceEquals(_source, exporter)) => if (Volatile.Read(ref _disposed) is 1)
+DataExporter.cs	de02	killed			_source = exporter; stop = StopJob(ExportFailureKind.ConnectionEnded); => _source = exporter; stop = null;
+DataExporter.cs	de03	killed			changed = Change(_snapshot with { Attached = true }); => changed = Change(_snapshot with { Attached = false });
+DataExporter.cs	de04	killed			TryCancel(stop); Raise(changed); } /// <summary>Stops the export that runs, if there is one => TryCancel(stop); } /// <summary>Stops the export that runs, if there is one
+DataExporter.cs	de05	killed			TryCancel(stop); Raise(changed); } /// <summary> /// Exports every row of a table or a view. => Raise(changed); } /// <summary> /// Exports every row of a table or a view.
+DataExporter.cs	de06	killed			if (Volatile.Read(ref _disposed) is 1 || _source is null) => if (Volatile.Read(ref _disposed) is 1)
+DataExporter.cs	de07	killed			_source = null; stop = StopJob(ExportFailureKind.ConnectionEnded); changed = Change(_snapshot with { Attached = false }); => stop = StopJob(ExportFailureKind.ConnectionEnded); changed = Change(_snapshot with { Attached = false });
+DataExporter.cs	de08	killed			stop = StopJob(ExportFailureKind.ConnectionEnded); changed = Change(_snapshot with { Attached = false }); => stop = null; changed = Change(_snapshot with { Attached = false });
+DataExporter.cs	de09	killed			changed = Change(_snapshot with { Attached = false }); => changed = Change(_snapshot with { Attached = true });
+DataExporter.cs	de10	killed			ArgumentNullException.ThrowIfNull(exporter); CancellationTokenSource? stop; => CancellationTokenSource? stop;
+DataExporter.cs	de11	killed			ArgumentNullException.ThrowIfNull(schema); => (removed)
+DataExporter.cs	de12	killed			ArgumentNullException.ThrowIfNull(relation); => (removed)
+DataExporter.cs	de13	killed			if (!PostgreSqlIdentifier.IsName(schema)) throw new ArgumentException("A name must not be empty, hold a NUL character or half of a surrogat… => (removed)
+DataExporter.cs	de14	killed			if (!PostgreSqlIdentifier.IsName(relation)) throw new ArgumentException("A name must not be empty, hold a NUL character or half of a surrog… => (removed)
+DataExporter.cs	de15	killed			return RunAsync(new ExportSource(ExportSourceKind.Table, schema, relation), sql: null, request, cancellationToken); => return RunAsync(new ExportSource(ExportSourceKind.Table, relation, schema), sql: null, request, cancellationToken);
+DataExporter.cs	de16	killed			ArgumentNullException.ThrowIfNull(sql); return RunAsync => return RunAsync
+DataExporter.cs	de17	killed			return RunAsync(new ExportSource(ExportSourceKind.Statement), sql, request, cancellationToken); => return RunAsync(new ExportSource(ExportSourceKind.Table), sql, request, cancellationToken);
+DataExporter.cs	de18	killed			ArgumentNullException.ThrowIfNull(request); request.Validate(); => request.Validate();
+DataExporter.cs	de19	killed			ArgumentNullException.ThrowIfNull(request); request.Validate(); => ArgumentNullException.ThrowIfNull(request);
+DataExporter.cs	de20	killed			ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) is 1, this); => (removed)
+DataExporter.cs	de21	killed			rejection = ExportFailureKind.NotConnected; => rejection = ExportFailureKind.Busy;
+DataExporter.cs	de22	killed			rejection = ExportFailureKind.Busy; => rejection = ExportFailureKind.NotConnected;
+DataExporter.cs	de23	killed			else if (_job is not null) => else if (_job is null)
+DataExporter.cs	de24	killed			job = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken); => job = new CancellationTokenSource();
+DataExporter.cs	de25	killed			_job = job; => (removed)
+DataExporter.cs	de26	killed			_stopReason = null; => (removed)
+DataExporter.cs	de27	rejected	rejected	The compiler refuses it: the field is then never assigned (CS0649); de27b assigns it another value.	_startedAt = Stopwatch.GetTimestamp(); => (removed)
+DataExporter.cs	de27b	killed			_startedAt = Stopwatch.GetTimestamp(); => _startedAt = 0;
+DataExporter.cs	de28	killed			new ExportSnapshot { State = ExportState.Running, Attached = true, Source = source, Path = request.Path } => new ExportSnapshot { State = ExportState.Running, Attached = true, Source = source }
+DataExporter.cs	de29	killed			new ExportSnapshot { State = ExportState.Running, Attached = true, Source = source, Path = request.Path } => new ExportSnapshot { State = ExportState.Running, Attached = true, Path = request.Path }
+DataExporter.cs	de30	killed			new ExportSnapshot { State = ExportState.Running, Attached = true, Source = source, Path = request.Path } => new ExportSnapshot { State = ExportState.Running, Source = source, Path = request.Path }
+DataExporter.cs	de31	killed			ExportLog.Rejected(_logger, kind); => (removed)
+DataExporter.cs	de32	killed			return new ExportResult(ExportOutcome.Rejected, 0, 0, 0, TimeSpan.Zero, ExportFailures.For(kind)); => return new ExportResult(ExportOutcome.Failed, 0, 0, 0, TimeSpan.Zero, ExportFailures.For(kind));
+DataExporter.cs	de33	killed			Raise(started); ExportLog.Started(_logger, source.Kind); => ExportLog.Started(_logger, source.Kind);
+DataExporter.cs	de34	killed			Raise(started); ExportLog.Started(_logger, source.Kind); => Raise(started);
+DataExporter.cs	de35	killed			lock (_gate) _job = null; => GC.KeepAlive(_gate);
+DataExporter.cs	de36	killed			if (result.Outcome is ExportOutcome.Canceled && _stopReason is { } reason) => if (result.Outcome is ExportOutcome.Failed && _stopReason is { } reason)
+DataExporter.cs	de37	killed			result = result with { Outcome = ExportOutcome.Failed, Failure = ExportFailures.For(reason) }; => result = result with { Outcome = ExportOutcome.Canceled, Failure = ExportFailures.For(reason) };
+DataExporter.cs	de38	killed			Failure = ExportFailures.For(reason) }; => Failure = ExportFailures.For(ExportFailureKind.Unexpected) };
+DataExporter.cs	de39	killed			finished = Volatile.Read(ref _disposed) is 1 ? null : Change(new ExportSnapshot => finished = Change(new ExportSnapshot
+DataExporter.cs	de40	killed			Attached = _snapshot.Attached, Source = source, => Attached = false, Source = source,
+DataExporter.cs	de41	killed			Source = source, Path = request.Path, Rows = result.Rows, => Path = request.Path, Rows = result.Rows,
+DataExporter.cs	de42	killed			Path = request.Path, Rows = result.Rows, => Rows = result.Rows,
+DataExporter.cs	de43	killed			Rows = result.Rows, => (removed)
+DataExporter.cs	de44	killed			Bytes = result.Bytes, => (removed)
+DataExporter.cs	de45	killed			Elapsed = result.Elapsed, => (removed)
+DataExporter.cs	de46	killed			Result = result, => (removed)
+DataExporter.cs	de47	killed			State = ExportState.Finished, => State = ExportState.Idle,
+DataExporter.cs	de48	killed			Raise(finished); => (removed)
+DataExporter.cs	de49	survived	unreachable	A report of progress comes from the export that runs, whose state is Running until it ends, and the other states are refused by the check of the disposed exporter before it; no call reaches the line with another state.	if (Volatile.Read(ref _disposed) is 1 || _snapshot.State is not ExportState.Running) => if (Volatile.Read(ref _disposed) is 1)
+DataExporter.cs	de50	killed			changed = Change(_snapshot with { Rows = rows, Bytes = bytes, Elapsed = Stopwatch.GetElapsedTime(_startedAt) }); => changed = Change(_snapshot with { Bytes = bytes, Elapsed = Stopwatch.GetElapsedTime(_startedAt) });
+DataExporter.cs	de51	killed			changed = Change(_snapshot with { Rows = rows, Bytes = bytes, Elapsed = Stopwatch.GetElapsedTime(_startedAt) }); => changed = Change(_snapshot with { Rows = rows, Elapsed = Stopwatch.GetElapsedTime(_startedAt) });
+DataExporter.cs	de52	killed			changed = Change(_snapshot with { Rows = rows, Bytes = bytes, Elapsed = Stopwatch.GetElapsedTime(_startedAt) }); => changed = Change(_snapshot with { Rows = rows, Bytes = bytes });
+DataExporter.cs	de53	killed			_snapshot = next with { Revision = ++_revision }; => _snapshot = next with { Revision = _revision++ };
+DataExporter.cs	de54	survived	redundant	Every caller of Raise has looked at the disposed flag under the lock or passes nothing; only a Dispose between the lock and the call could tell, a window that no test can hit.	if (snapshot is null || handlers is null || Volatile.Read(ref _disposed) is 1) => if (snapshot is null || handlers is null)
+DataExporter.cs	de55	killed			try { handler(this, args); } #pragma warning disable CA1031 // A handler of the window that fails must not stop the logic: it is logged by … => handler(this, args);
+DataExporter.cs	de56	rejected	rejected	The analyzer refuses it: the variable of the catch is then not used (CS0168); de56b keeps it.	ExportLog.Unexpected(_logger, "A handler of the changed event", ex.GetType()); => ExportLog.Unexpected(_logger, "A handler of the changed event", typeof(Exception));
+DataExporter.cs	de56b	killed			ExportLog.Unexpected(_logger, "A handler of the changed event", ex.GetType()); => _ = ex; ExportLog.Unexpected(_logger, "A handler of the changed event", typeof(Exception));
+DataExporter.cs	de57	killed			if (Volatile.Read(ref _disposed) is 1 || _snapshot.State is not ExportState.Finished) => if (Volatile.Read(ref _disposed) is 1)
+DataExporter.cs	de58	killed			changed = Change(new ExportSnapshot { State = ExportState.Idle, Attached = _snapshot.Attached }); => changed = Change(new ExportSnapshot { State = ExportState.Finished, Attached = _snapshot.Attached });
+DataExporter.cs	de59	killed			changed = Change(new ExportSnapshot { State = ExportState.Idle, Attached = _snapshot.Attached }); => changed = Change(new ExportSnapshot { State = ExportState.Idle });
+DataExporter.cs	de60	killed			Raise(changed); } /// <summary>Stops the export that runs and closes the exporter. => } /// <summary>Stops the export that runs and closes the exporter.
+DataExporter.cs	de61	killed			if (Interlocked.Exchange(ref _disposed, 1) is 1) return; => if (Interlocked.Exchange(ref _disposed, 1) is 2) return;
+DataExporter.cs	de62	survived	not-observable	The exporter lets go of the connection when it is closed so that it does not keep it alive; after the close every call is refused before the connection is looked at, so nothing that a test can see depends on it.	_source = null; job = _job; _snapshot = new ExportSnapshot { Revision = ++_revision, State = ExportState.Disposed }; => job = _job; _snapshot = new ExportSnapshot { Revision = ++_revision, State = ExportState.Disposed };
+DataExporter.cs	de63	killed			job = _job; _snapshot = new ExportSnapshot { Revision = ++_revision, State = ExportState.Disposed }; => job = null; _snapshot = new ExportSnapshot { Revision = ++_revision, State = ExportState.Disposed };
+DataExporter.cs	de64	killed			Revision = ++_revision, State = ExportState.Disposed }; => Revision = ++_revision, State = ExportState.Idle };
+DataExporter.cs	de65	killed			Revision = ++_revision, State = ExportState.Disposed }; => Revision = _revision, State = ExportState.Disposed };
+DataExporter.cs	de66	killed			lock (_gate) job = _job; TryCancel(job); => lock (_gate) job = null; TryCancel(job);
+DataExporter.cs	de67	killed			public static bool CanExportStatement(string? sql) => PostgreSqlStatementText.IsOneStatement(sql); => public static bool CanExportStatement(string? sql) => true;
+DataExporter.cs	de68	killed			public static bool CanExportStatement(string? sql) => PostgreSqlStatementText.IsOneStatement(sql); => public static bool CanExportStatement(string? sql) => sql is not null;
+DataExporter.cs	de69	killed			_logger = logger ?? NullLogger.Instance; => _logger = NullLogger.Instance;
+DataExporter.cs	de70	survived	equivalent	The only reason that anything passes to StopJob is the end of the connection, so the first reason and the last are the same.	if (_job is null) return null; _stopReason ??= reason; => if (_job is null) return null; _stopReason = reason;
+DatabaseConnectOptions.cs	wb05	killed			public const int DefaultMaxConnections = 3; => public const int DefaultMaxConnections = 2;
 DatabaseConnection.cs	dc001	killed			public PostgreSqlTransactionState TransactionState => _session.TransactionState; => public PostgreSqlTransactionState TransactionState => PostgreSqlTransactionState.Idle;
 DatabaseConnection.cs	dc002	killed			public bool IsBroken => _session.IsBroken; => public bool IsBroken => false;
 DatabaseConnection.cs	dc01	killed			_session.ReadTablePageAsync(schema, relation, offset, pageSize, cancellationToken); => _session.ReadTablePageAsync(relation, schema, offset, pageSize, cancellationToken);
@@ -162,6 +308,10 @@ DatabaseConnection.cs	o2-dc003	killed			=> _session.ListRelationsAsync(schema, n
 DatabaseConnection.cs	o2-dc004	killed			=> _session.ListRelationsAsync(schema, nameContains, cancellationToken); => => _session.ListRelationsAsync(nameContains ?? schema, null, cancellationToken);
 DatabaseConnection.cs	o2-dc005	killed			=> _session.DescribeRelationAsync(schema, relation, cancellationToken); => => _session.DescribeRelationAsync(relation, schema, cancellationToken);
 DatabaseConnection.cs	o2-dc006	killed			=> _session.DescribeRelationAsync(schema, relation, cancellationToken); => => _session.DescribeRelationAsync(schema, relation, CancellationToken.None);
+DatabaseConnection.cs	o4dc01	killed			=> _session.StreamTableAsync(schema, relation, consume, options, cancellationToken); => => _session.StreamTableAsync(schema, relation, consume, null, cancellationToken);
+DatabaseConnection.cs	o4dc02	killed			=> _session.StreamTableAsync(schema, relation, consume, options, cancellationToken); => => _session.StreamTableAsync(schema, relation, consume, options, CancellationToken.None);
+DatabaseConnection.cs	o4dc03	killed			=> _session.StreamStatementAsync(sql, consume, options, cancellationToken); => => _session.StreamStatementAsync(sql, consume, null, cancellationToken);
+DatabaseConnection.cs	o4dc04	killed			=> _session.StreamStatementAsync(sql, consume, options, cancellationToken); => => _session.StreamStatementAsync(sql, consume, options, CancellationToken.None);
 DatabaseConnector.cs	co001	killed			DedicatedConnection = connect.DedicatedConnection, => DedicatedConnection = false,
 DatabaseConnector.cs	dc001	killed			previousWasSaved = passwords.UsedSaved; => previousWasSaved = true;
 DatabaseConnector.cs	dc002	killed			previousWasSaved = passwords.UsedSaved; => _ = passwords.UsedSaved;
@@ -214,6 +364,8 @@ DatabaseFailureDescription.cs	o2-df025	killed			"The connection to the database 
 DatabaseFailureDescription.cs	o2-df026	killed			_ => new DatabaseFailureDescription("The objects could not be read", "Something went wrong while the objects of the database were read. Try… => _ => new DatabaseFailureDescription("The statement could not be run", "Something went wrong while the objects of the database were read. Tr…
 DatabaseFailureDescription.cs	o2-df027	killed			"Something went wrong while the objects of the database were read. Try again; if it happens again, the log tells what it was." => "Something went wrong while the objects of the database were read."
 DatabaseFailureDescription.cs	o2-df028	killed			"Something went wrong while the objects of the database were read. Try again; if it happens again, the log tells what it was." => "Try again; if it happens again, the log tells what it was."
+DatabaseFailureDescription.cs	o4df01	killed			DescribeRead(failure, "The rows could not be exported", => DescribeRead(failure, "The rows could not be read",
+DatabaseFailureDescription.cs	o4df02	killed			Something went wrong while the rows were read for the export. Try again; => Something went wrong. Try again;
 EditJournal.cs	ej-avoid-always	killed			=> IsOwnName(name) ? "_" + name : name; => => "_" + name;
 EditJournal.cs	ej-avoid-noop	killed			=> IsOwnName(name) ? "_" + name : name; => => name;
 EditJournal.cs	ej-check-context-len	killed			if (stored.Context.Length > MaxContextLength || stored.Context.Any(char.IsControl)) => if (stored.Context.Length > MaxContextLength + 1 || stored.Context.Any(char.IsControl))
@@ -307,6 +459,220 @@ EndpointSecrets.cs	es014	killed			at every connection.")); return null; => at ev
 EndpointSecrets.cs	es015	killed			ArgumentNullException.ThrowIfNull(problems); ArgumentNullException.ThrowIfNull(writes); if (!usedByMethod => ArgumentNullException.ThrowIfNull(writes); if (!usedByMethod
 EndpointSecrets.cs	es016	killed			ArgumentNullException.ThrowIfNull(problems); ArgumentNullException.ThrowIfNull(writes); if (!usedByMethod => ArgumentNullException.ThrowIfNull(problems); if (!usedByMethod
 EndpointSecrets.cs	es017	killed			{SecretLimits.GuaranteedLength:N0} characters => {input.Typed.Length:N0} characters
+ExportFailures.cs	xf01	killed			private const string NothingKept = " Nothing was kept."; => private const string NothingKept = "";
+ExportFailures.cs	xf02	killed			ExportFailureKind.Busy => new(kind, => ExportFailureKind.Busy => new(ExportFailureKind.NotConnected,
+ExportFailures.cs	xf03	killed			Choose another folder." + NothingKept) => Choose another folder.")
+ExportFailures.cs	xf04	killed			or choose another name." + NothingKept) => or choose another name.")
+ExportFailures.cs	xf05	killed			or choose another disk." + NothingKept) => or choose another disk.")
+ExportFailures.cs	xf06	killed			what kind of error it was." + NothingKept) => what kind of error it was.")
+ExportFailures.cs	xf07	killed			Something went wrong while the rows were exported." + NothingKept + " If it happens again => Something went wrong while the rows were exported. If it happens again
+ExportFailures.cs	xf08	killed			and the export was stopped." + NothingKept + " Connect again => and the export was stopped. Connect again
+ExportFailures.cs	xf09	killed			so a file would be empty." + NothingKept) => so a file would be empty.")
+ExportFailures.cs	xf10	killed			description.Message + NothingKept) => description.Message)
+ExportFailures.cs	xf11	killed			new ExportFailure(ExportFailureKind.SourceFailed, description.Title, => new ExportFailure(ExportFailureKind.Unexpected, description.Title,
+ExportFailures.cs	xf12	killed			description.Title, description.Message => "The export failed", description.Message
+ExportFailures.cs	xf13	killed			_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A failure of the database is told by FromSource."), => _ => new(kind, "The export failed", "Something went wrong."),
+ExportFailures.cs	xf14	killed			ExportFailureKind.TableMissing => new(kind, "The table is not there any more", => ExportFailureKind.TableMissing => new(ExportFailureKind.FolderMissing, "The table is not there any more",
+ExportFile.cs	ef01	killed			if (Directory.Exists(target)) throw new ExportFileException(ExportFailureKind.TargetIsFolder); => (removed)
+ExportFile.cs	ef02	survived	redundant	A folder that is not there is refused by the system when the temporary file is made, with an exception that ExportFileErrors turns into the same failure; the check only avoids the attempt.	if (!Directory.Exists(directory)) throw new ExportFileException(ExportFailureKind.FolderMissing); => (removed)
+ExportFile.cs	ef03	rejected	rejected	The compiler refuses a condition that is the constant false: the code that follows is unreachable (CS0162); ef03b says the same with a condition that it cannot decide.	if (File.Exists(target)) { => if (false) {
+ExportFile.cs	ef03b	killed			if (File.Exists(target)) { => if (File.Exists(target) && target.Length < 0) {
+ExportFile.cs	ef04	killed			if (!overwrite) throw new ExportFileException(ExportFailureKind.TargetExists); => if (overwrite) throw new ExportFileException(ExportFailureKind.TargetExists);
+ExportFile.cs	ef05	killed			using FileStream probe = new(target, FileMode.Open, FileAccess.Write, FileShare.None); => (removed)
+ExportFile.cs	ef06	killed			new(target, FileMode.Open, FileAccess.Write, FileShare.None) => new(target, FileMode.Open, FileAccess.Read, FileShare.None)
+ExportFile.cs	ef07	killed			Path.Combine(directory, $"{Guid.NewGuid():N}{PartSuffix}") => Path.Combine(directory, $"export{PartSuffix}")
+ExportFile.cs	ef08	survived	equivalent	The name of the temporary file is a new GUID, so a file of that name is never there and CreateNew and Create do the same.	Mode = FileMode.CreateNew, => Mode = FileMode.Create,
+ExportFile.cs	ef09	killed			Share = FileShare.None, => Share = FileShare.ReadWrite,
+ExportFile.cs	ef10	rejected	rejected	The compiler refuses a condition that is the constant false: the code that follows is unreachable (CS0162); ef10b says the same with a condition that it cannot decide.	if (!OperatingSystem.IsWindows()) => if (false)
+ExportFile.cs	ef10b	killed			if (!OperatingSystem.IsWindows()) => if (!OperatingSystem.IsWindows() && target.Length < 0)
+ExportFile.cs	ef11	killed			options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite; => options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead;
+ExportFile.cs	ef12	survived	platform	Only Windows says NotSupportedException for a path whose colon is not that of a drive; the systems that ran the tests accept such a name, and nothing ran on Windows.	catch (Exception ex) when (ex is ArgumentException or NotSupportedException) => catch (Exception ex) when (ex is ArgumentException)
+ExportFile.cs	ef13	killed			File.Move(_part, _target, _overwrite); => File.Move(_part, _target, true);
+ExportFile.cs	ef14	survived	platform	A target that is open in another program and is to be replaced is refused only by Windows (a sharing violation); the systems that ran the tests replace such a file.	catch (IOException) when (!_overwrite && File.Exists(_target)) => catch (IOException) when (File.Exists(_target))
+ExportFile.cs	ef15	killed			File.Delete(_part); => GC.KeepAlive(_part);
+ExportFile.cs	ef16	killed			if (!Path.IsPathFullyQualified(path)) throw new ExportFileException(ExportFailureKind.InvalidPath); => (removed)
+ExportFile.cs	ef17	killed			if (Path.GetFileName(full).Length is 0 || Path.GetDirectoryName(full) is null) => if (Path.GetDirectoryName(full) is null)
+ExportFile.cs	ef18	survived	not-observable	The flush before it already refuses a token that fired, and a token that fires between the end of the closing of the file and its move is a window of a few instructions that no test can hit.	cancellationToken.ThrowIfCancellationRequested(); try => try
+ExportFile.cs	ef19	survived	not-observable	Whether the data are on the disk and not only in the cache of the system differs only when the machine loses power; no test can lose power.	Stream.Flush(flushToDisk: true); => Stream.Flush(flushToDisk: false);
+ExportFile.cs	ef20	survived	not-observable	The close of the stream of a file that is being dropped can throw only when the disk fails at that moment; no fixture makes a close fail.	catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException) => catch (Exception ex) when (ex is UnauthorizedAccessException or ObjectDisposedException)
+ExportFile.cs	ef21	survived	platform	Path.GetFullPath throws PathTooLongException only on Windows (for more than 32,767 characters); elsewhere a name that is too long is refused when the file is put in place and told as the same failure (the test of 300 characters), and nothing ran on Windows.	catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) => catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+ExportFile.cs	ef22	rejected	rejected	The compiler refuses it: the field is then assigned and never read (CS0414); ef22b keeps the read.	if (_committed) return; => (removed)
+ExportFile.cs	ef22b	survived	equivalent	A temporary file that was moved to its name is not there to delete, and deleting a file that is not there is not an error.	if (_committed) return; => if (_committed && _part.Length < 0) return;
+ExportFileErrors.cs	fe01	killed			UnauthorizedAccessException => ExportFailureKind.AccessDenied, => UnauthorizedAccessException => ExportFailureKind.FileError,
+ExportFileErrors.cs	fe02	killed			DirectoryNotFoundException => ExportFailureKind.FolderMissing, => DirectoryNotFoundException => ExportFailureKind.FileError,
+ExportFileErrors.cs	fe03	killed			PathTooLongException => ExportFailureKind.InvalidPath, => PathTooLongException => ExportFailureKind.FileError,
+ExportFileErrors.cs	fe04	killed			FileNotFoundException => ExportFailureKind.FileError, => FileNotFoundException => ExportFailureKind.FolderMissing,
+ExportFileErrors.cs	fe05	killed			IOException io => ClassifyInputOutput(io.HResult), => IOException io => ExportFailureKind.FileError,
+ExportFileErrors.cs	fe06	killed			ExportFileException file => file.Kind, => ExportFileException file => ExportFailureKind.FileError,
+ExportFileErrors.cs	fe07	killed			SharingViolation = unchecked((int)0x80070020); => SharingViolation = unchecked((int)0x80070022);
+ExportFileErrors.cs	fe08	killed			LockViolation = unchecked((int)0x80070021); => LockViolation = unchecked((int)0x80070023);
+ExportFileErrors.cs	fe09	killed			HandleDiskFull = unchecked((int)0x80070027); => HandleDiskFull = unchecked((int)0x80070026);
+ExportFileErrors.cs	fe10	killed			DiskFull = unchecked((int)0x80070070); => DiskFull = unchecked((int)0x80070071);
+ExportFileErrors.cs	fe11	killed			InvalidName = unchecked((int)0x8007007B); => InvalidName = unchecked((int)0x8007007C);
+ExportFileErrors.cs	fe12	killed			BadPathName = unchecked((int)0x800700A1); => BadPathName = unchecked((int)0x800700A2);
+ExportFileErrors.cs	fe13	killed			NameTooLong = unchecked((int)0x800700CE); => NameTooLong = unchecked((int)0x800700CF);
+ExportFileErrors.cs	fe14	killed			NotADirectory = unchecked((int)0x8007010B); => NotADirectory = unchecked((int)0x8007010C);
+ExportFileErrors.cs	fe15	killed			NoSpace = 28; => NoSpace = 29;
+ExportFileErrors.cs	fe16	killed			QuotaOnLinux = 122; => QuotaOnLinux = 123;
+ExportFileErrors.cs	fe17	killed			QuotaOnMac = 69; => QuotaOnMac = 70;
+ExportFileErrors.cs	fe18	killed			_ => ExportFailureKind.FileError, }; => _ => ExportFailureKind.DiskFull, };
+ExportFileErrors.cs	fe19	killed			SharingViolation or LockViolation => ExportFailureKind.FileLocked, => SharingViolation or LockViolation => ExportFailureKind.FileError,
+ExportFileErrors.cs	fe20	killed			InvalidName or BadPathName or NameTooLong or NotADirectory => ExportFailureKind.InvalidPath, => InvalidName or BadPathName or NameTooLong or NotADirectory => ExportFailureKind.FileError,
+ExportFileErrors.cs	fe21	killed			DiskFull or HandleDiskFull or NoSpace or QuotaOnLinux or QuotaOnMac => ExportFailureKind.DiskFull, => DiskFull or HandleDiskFull or NoSpace or QuotaOnLinux or QuotaOnMac => ExportFailureKind.FileError,
+ExportFileErrors.cs	fe22	killed			ArgumentNullException.ThrowIfNull(failure); => (removed)
+ExportJob.cs	ej01	killed			ArgumentNullException.ThrowIfNull(exporter); => (removed)
+ExportJob.cs	ej02	killed			ArgumentNullException.ThrowIfNull(source); => (removed)
+ExportJob.cs	ej03	killed			ArgumentNullException.ThrowIfNull(request); => (removed)
+ExportJob.cs	ej04	killed			ArgumentNullException.ThrowIfNull(logger); => (removed)
+ExportJob.cs	ej05	killed			request.Validate(); => (removed)
+ExportJob.cs	ej06	killed			new(outcome, run?.Rows ?? 0, run?.Sink?.BytesTotal ?? 0, => new(outcome, 0, run?.Sink?.BytesTotal ?? 0,
+ExportJob.cs	ej07	killed			run?.Sink?.BytesTotal ?? 0, run?.Writer?.GuardedCells ?? 0, => 0, run?.Writer?.GuardedCells ?? 0,
+ExportJob.cs	ej08	killed			run?.Writer?.GuardedCells ?? 0, stopwatch.Elapsed, failure); => 0, stopwatch.Elapsed, failure);
+ExportJob.cs	ej09	killed			run?.Writer?.GuardedCells ?? 0, stopwatch.Elapsed, failure); => run?.Writer?.GuardedCells ?? 0, TimeSpan.Zero, failure);
+ExportJob.cs	ej10	killed			ExportLog.Ended(logger, source.Kind, outcome, result.Rows, result.Bytes, result.GuardedCells, stopwatch.ElapsedMilliseconds); => (removed)
+ExportJob.cs	ej11	killed			ExportFile.Create(request.Path, request.Overwrite) => ExportFile.Create(request.Path, true)
+ExportJob.cs	ej12	killed			bool found = true; => bool found = false;
+ExportJob.cs	ej13	killed			if (source.Kind is ExportSourceKind.Table) => if (source.Kind is ExportSourceKind.Statement)
+ExportJob.cs	ej14	killed			StreamTableAsync(source.Schema!, source.Relation!, => StreamTableAsync(source.Relation!, source.Schema!,
+ExportJob.cs	ej15	killed			run.ConsumeAsync, request.StreamOptions, cancellationToken).ConfigureAwait(false); else => run.ConsumeAsync, null, cancellationToken).ConfigureAwait(false); else
+ExportJob.cs	ej16	killed			StreamStatementAsync(sql!, run.ConsumeAsync, request.StreamOptions, cancellationToken) => StreamStatementAsync(sql!, run.ConsumeAsync, null, cancellationToken)
+ExportJob.cs	ej17	killed			if (!found) return Failed(ExportFailureKind.TableMissing); => (removed)
+ExportJob.cs	ej18	rejected	rejected	The compiler refuses it: the sink that may be null is then dereferenced (CS8602).	if (run.NoColumns || run.Sink is null) => if (run.NoColumns)
+ExportJob.cs	ej19	killed			await run.Sink.CompleteAsync(cancellationToken).ConfigureAwait(false); => (removed)
+ExportJob.cs	ej20	killed			await file.CommitAsync(cancellationToken).ConfigureAwait(false); => await Task.CompletedTask.ConfigureAwait(false);
+ExportJob.cs	ej21	killed			return Ended(run.Outcome); => return Ended(ExportOutcome.Completed);
+ExportJob.cs	ej22	killed			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) => catch (OperationCanceledException)
+ExportJob.cs	ej23	killed			return Ended(ExportOutcome.Canceled); => return Ended(ExportOutcome.Failed);
+ExportJob.cs	ej24	killed			ExportLog.Failed(logger, source.Kind, ExportFailureKind.SourceFailed); => (removed)
+ExportJob.cs	ej25	rejected	rejected	The analyzer refuses it: the variable of the catch is then not used (CS0168); ej25b keeps it.	return Ended(ExportOutcome.Failed, ExportFailures.FromSource(ex)); => return Failed(ExportFailureKind.Unexpected);
+ExportJob.cs	ej25b	killed			return Ended(ExportOutcome.Failed, ExportFailures.FromSource(ex)); => _ = ex; return Ended(ExportOutcome.Failed, ExportFailures.For(ExportFailureKind.Unexpected));
+ExportJob.cs	ej26	rejected	rejected	The compiler refuses a filter that is the constant true (CS7095); ej26b is a filter that it cannot decide.	when (ex.ParamName is "sql") => when (true)
+ExportJob.cs	ej26b	killed			when (ex.ParamName is "sql") => when (ex.ParamName is not null)
+ExportJob.cs	ej27	killed			when (ex.ParamName is "sql") => when (ex.ParamName is "request")
+ExportJob.cs	ej28	killed			return Failed(ExportFailureKind.InvalidStatement); => return Failed(ExportFailureKind.Unexpected);
+ExportJob.cs	ej29	rejected	rejected	The compiler refuses a filter that is the constant false (CS8359); ej29b is a filter that it cannot decide.	catch (Exception ex) when (ExportFileErrors.Classify(ex) is { } kind) => catch (Exception ex) when (false)
+ExportJob.cs	ej29b	killed			catch (Exception ex) when (ExportFileErrors.Classify(ex) is { } kind) => catch (Exception ex) when (ExportFileErrors.Classify(ex) is { } kind && kind is not ExportFailureKind.DiskFull)
+ExportJob.cs	ej30	killed			Exception cause = ex is ExportFileException { InnerException: { } inner } ? inner : ex; => Exception cause = ex;
+ExportJob.cs	ej31	killed			if (cause is not ExportFileException) ExportLog.FileFailed(logger, cause.GetType(), cause.HResult); => ExportLog.FileFailed(logger, cause.GetType(), cause.HResult);
+ExportJob.cs	ej32	killed			if (cause is not ExportFileException) ExportLog.FileFailed(logger, cause.GetType(), cause.HResult); => (removed)
+ExportJob.cs	ej33	killed			ExportLog.FileFailed(logger, cause.GetType(), cause.HResult); => ExportLog.FileFailed(logger, cause.GetType(), 0);
+ExportJob.cs	ej34	killed			return Failed(kind); => return Failed(ExportFailureKind.FileError);
+ExportJob.cs	ej35	rejected	rejected	The analyzer refuses it: the variable of the catch is then not used (CS0168); ej35b keeps it.	ExportLog.Unexpected(logger, "An export", ex.GetType()); => (removed)
+ExportJob.cs	ej35b	killed			ExportLog.Unexpected(logger, "An export", ex.GetType()); => _ = ex;
+ExportJob.cs	ej36	killed			return Failed(ExportFailureKind.Unexpected); } #pragma warning restore CA1031 => return Failed(ExportFailureKind.FileError); } #pragma warning restore CA1031
+ExportJob.cs	ej37	killed			if (file is not null) await file.DisposeAsync().ConfigureAwait(false); => if (file is null) await Task.CompletedTask.ConfigureAwait(false);
+ExportJob.cs	ej38	killed			ExportLog.Failed(logger, source.Kind, kind); return Ended(ExportOutcome.Failed, ExportFailures.For(kind)); => return Ended(ExportOutcome.Failed, ExportFailures.For(kind));
+ExportJob.cs	ej39	killed			return Ended(ExportOutcome.Failed, ExportFailures.For(kind)); => return Ended(ExportOutcome.Failed, ExportFailures.For(ExportFailureKind.Unexpected));
+ExportJob.cs	ej40	killed			if (columns.Count is 0) => if (columns.Count is not 0)
+ExportJob.cs	ej41	killed			guarded[index] = CsvWriter.CanHoldFormula(columns[index]); => guarded[index] = true;
+ExportJob.cs	ej42	killed			guarded[index] = CsvWriter.CanHoldFormula(columns[index]); => guarded[index] = false;
+ExportJob.cs	ej43	killed			if (format.ByteOrderMark) => if (!format.ByteOrderMark)
+ExportJob.cs	ej44	killed			if (format.IncludeHeader) => if (!format.IncludeHeader)
+ExportJob.cs	ej45	killed			if (Rows >= limits.MaxRows) => if (Rows > limits.MaxRows)
+ExportJob.cs	ej46	killed			if (Rows >= limits.MaxRows) => if (Rows >= limits.MaxRows - 1)
+ExportJob.cs	ej47	killed			if (sink.BytesTotal >= limits.MaxBytes) => if (sink.BytesTotal > limits.MaxBytes)
+ExportJob.cs	ej48	killed			Outcome = ExportOutcome.StoppedAtRowLimit; => Outcome = ExportOutcome.StoppedAtByteLimit;
+ExportJob.cs	ej49	killed			Outcome = ExportOutcome.StoppedAtByteLimit; => Outcome = ExportOutcome.StoppedAtRowLimit;
+ExportJob.cs	ej50	killed			await writer.WriteRowAsync(cursor, guarded, cancellationToken).ConfigureAwait(false); => (removed)
+ExportJob.cs	ej51	killed			Rows++; => (removed)
+ExportJob.cs	ej52	killed			ReportProgress(sink); => (removed)
+ExportJob.cs	ej53	rejected	rejected	The compiler refuses it: the callback that may be null is then called (CS8602).	if (onProgress is null) return; => (removed)
+ExportJob.cs	ej54	killed			Stopwatch.GetElapsedTime(_lastProgress, now) < ProgressInterval => Stopwatch.GetElapsedTime(_lastProgress, now) > ProgressInterval
+ExportJob.cs	ej55	killed			_lastProgress = now; => (removed)
+ExportJob.cs	ej56	killed			onProgress(Rows, sink.BytesTotal); => onProgress(Rows, 0);
+ExportJob.cs	ej57	killed			onProgress(Rows, sink.BytesTotal); => onProgress(0, sink.BytesTotal);
+ExportJob.cs	ej58	rejected	rejected	The compiler refuses a condition that is the constant false: the code that follows is unreachable (CS0162); ej58b says the same with a condition that it cannot decide.	if (Rows >= limits.MaxRows) => if (false)
+ExportJob.cs	ej58b	killed			if (Rows >= limits.MaxRows) => if (Rows >= limits.MaxRows && limits.MaxRows < 0)
+ExportJob.cs	ej59	killed			CsvFormat format = request.Format; ExportLimits limits = request.Limits; => CsvFormat format = new(); ExportLimits limits = request.Limits;
+ExportJob.cs	ej60	killed			ExportLimits limits = request.Limits; => ExportLimits limits = new();
+ExportJob.cs	ej61	rejected	rejected	The analyzer refuses it: the variable of the catch is then not used (CS0168); ej61b keeps it.	ExportLog.Unexpected(logger, "An export", ex.GetType()); => ExportLog.Unexpected(logger, "An export", typeof(Exception));
+ExportJob.cs	ej61b	killed			ExportLog.Unexpected(logger, "An export", ex.GetType()); => _ = ex; ExportLog.Unexpected(logger, "An export", typeof(Exception));
+ExportJob.cs	ej62	rejected	rejected	The analyzer refuses it: a parameter of the class is then not read (CS9113); ej62b keeps the read.	Utf8Sink sink = new(file.Stream); => Utf8Sink sink = new(Stream.Null);
+ExportJob.cs	ej62b	killed			Utf8Sink sink = new(file.Stream); => Utf8Sink sink = new(file.Stream.CanWrite ? Stream.Null : file.Stream);
+ExportLimits.cs	el01	killed			LargestMaxRows = 10_000_000_000L; => LargestMaxRows = 9_999_999_999L;
+ExportLimits.cs	el02	killed			LargestMaxBytes = 1L << 40; => LargestMaxBytes = 1L << 41;
+ExportLimits.cs	el03	killed			MaxRows { get; init; } = 100_000_000L; => MaxRows { get; init; } = 10_000_000L;
+ExportLimits.cs	el04	killed			MaxBytes { get; init; } = 64L * 1024 * 1024 * 1024; => MaxBytes { get; init; } = 64L * 1024 * 1024;
+ExportLimits.cs	el05	killed			ArgumentOutOfRangeException.ThrowIfLessThan(MaxRows, 1L); => (removed)
+ExportLimits.cs	el06	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(MaxRows, LargestMaxRows); => (removed)
+ExportLimits.cs	el07	killed			ArgumentOutOfRangeException.ThrowIfLessThan(MaxBytes, 1L); => (removed)
+ExportLimits.cs	el08	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(MaxBytes, LargestMaxBytes); => (removed)
+ExportLimits.cs	el09	killed			ThrowIfLessThan(MaxRows, 1L) => ThrowIfLessThan(MaxRows, 0L)
+ExportLimits.cs	el10	killed			ThrowIfGreaterThan(MaxRows, LargestMaxRows) => ThrowIfGreaterThanOrEqual(MaxRows, LargestMaxRows)
+ExportLimits.cs	el11	killed			ThrowIfLessThan(MaxBytes, 1L) => ThrowIfLessThan(MaxBytes, 0L)
+ExportLimits.cs	el12	killed			ThrowIfGreaterThan(MaxBytes, LargestMaxBytes) => ThrowIfGreaterThanOrEqual(MaxBytes, LargestMaxBytes)
+ExportLog.cs	lg01	killed			EventId = 521 => EventId = 531
+ExportLog.cs	lg02	killed			EventId = 522 => EventId = 532
+ExportLog.cs	lg03	killed			EventId = 523 => EventId = 533
+ExportLog.cs	lg04	killed			EventId = 524 => EventId = 534
+ExportLog.cs	lg05	killed			EventId = 525 => EventId = 535
+ExportLog.cs	lg06	killed			EventId = 526 => EventId = 536
+ExportLog.cs	lg07	killed			EventId = 523, Level = LogLevel.Warning => EventId = 523, Level = LogLevel.Information
+ExportLog.cs	lg08	rejected	rejected	The analyzer refuses it: an argument that costs something is evaluated although the level may be off (CA1873); lg08b changes the level to another that the analyzer accepts.	EventId = 524, Level = LogLevel.Warning => EventId = 524, Level = LogLevel.Information
+ExportLog.cs	lg08b	killed			EventId = 524, Level = LogLevel.Warning => EventId = 524, Level = LogLevel.Error
+ExportLog.cs	lg09	killed			EventId = 525, Level = LogLevel.Error => EventId = 525, Level = LogLevel.Warning
+ExportLog.cs	lg10	killed			EventId = 526, Level = LogLevel.Warning => EventId = 526, Level = LogLevel.Information
+ExportLog.cs	lg11	killed			EventId = 521, Level = LogLevel.Information => EventId = 521, Level = LogLevel.Debug
+ExportLog.cs	lg12	killed			EventId = 522, Level = LogLevel.Information => EventId = 522, Level = LogLevel.Debug
+ExportModels.cs	em01	killed			or ExportOutcome.StoppedAtRowLimit or ExportOutcome.StoppedAtByteLimit; => or ExportOutcome.StoppedAtRowLimit;
+ExportModels.cs	em02	killed			Outcome is ExportOutcome.Completed or ExportOutcome.StoppedAtRowLimit => Outcome is ExportOutcome.Completed or ExportOutcome.StoppedAtByteLimit
+ExportModels.cs	em03	killed			public bool HasFile => Outcome is ExportOutcome.Completed or => public bool HasFile => Outcome is ExportOutcome.Canceled or ExportOutcome.Completed or
+ExportModels.cs	em04	killed			public bool HasFile => Outcome is ExportOutcome.Completed or ExportOutcome.StoppedAtRowLimit => public bool HasFile => Outcome is ExportOutcome.StoppedAtRowLimit
+ExportModels.cs	em05	killed			ShortestCommandTimeout { get; } = TimeSpan.FromSeconds(1); => ShortestCommandTimeout { get; } = TimeSpan.FromSeconds(2);
+ExportModels.cs	em06	killed			LongestCommandTimeout { get; } = TimeSpan.FromHours(1); => LongestCommandTimeout { get; } = TimeSpan.FromHours(2);
+ExportModels.cs	em07	killed			new PostgreSqlStreamOptions { CommandTimeout = timeout } : null; => new PostgreSqlStreamOptions { CommandTimeout = TimeSpan.FromSeconds(30) } : null;
+ExportModels.cs	em08	killed			ArgumentException.ThrowIfNullOrWhiteSpace(Path); => (removed)
+ExportModels.cs	em09	killed			ArgumentNullException.ThrowIfNull(Format); => (removed)
+ExportModels.cs	em10	killed			ArgumentNullException.ThrowIfNull(Limits); => (removed)
+ExportModels.cs	em11	killed			Limits.Validate(); => (removed)
+ExportModels.cs	em12	killed			timeout < ShortestCommandTimeout || => timeout <= ShortestCommandTimeout ||
+ExportModels.cs	em13	killed			|| timeout > LongestCommandTimeout) => || timeout >= LongestCommandTimeout)
+ExportModels.cs	em14	killed			timeout < ShortestCommandTimeout || timeout > LongestCommandTimeout => timeout < ShortestCommandTimeout && timeout > LongestCommandTimeout
+ExportModels.cs	em15	killed			throw new ArgumentOutOfRangeException(nameof(CommandTimeout), timeout, => throw new ArgumentOutOfRangeException("timeout", timeout,
+ExportPaths.cs	ep01	killed			return string.Empty; => return text ?? string.Empty;
+ExportPaths.cs	ep02	killed			string path = text.Trim(); => string path = text;
+ExportPaths.cs	ep03	killed			if (path.Length >= 2 && path[0] is '"' && path[^1] is '"') => if (path.Length >= 1 && path[0] is '"' && path[^1] is '"')
+ExportPaths.cs	ep04	killed			if (path.Length >= 2 && path[0] is '"' && path[^1] is '"') => if (path.Length >= 2 && path[0] is '"')
+ExportPaths.cs	ep05	killed			path = path[1..^1].Trim(); => path = path[1..^1];
+ExportPaths.cs	ep06	killed			if (path.Length is 0 || path[^1] is '\\' or '/') => if (path[^1] is '\\' or '/')
+ExportPaths.cs	ep07	survived	redundant	A path that ends with a separator of the other kind falls through to the next test, finds no name and is returned as it is, which is what the early return does.	path[^1] is '\\' or '/') => path[^1] is '\\')
+ExportPaths.cs	ep08	survived	redundant	A path that ends with a separator of the other kind falls through to the next test, finds no name and is returned as it is, which is what the early return does.	path[^1] is '\\' or '/') => path[^1] is '/')
+ExportPaths.cs	ep09	killed			path.LastIndexOfAny(['\\', '/']) => path.LastIndexOf('\\')
+ExportPaths.cs	ep10	killed			path.LastIndexOfAny(['\\', '/']) => path.LastIndexOf('/')
+ExportPaths.cs	ep11	killed			if (dot >= 0 && dot < name.Length - 1) => if (dot > 0 && dot < name.Length - 1)
+ExportPaths.cs	ep12	killed			if (dot >= 0 && dot < name.Length - 1) => if (dot >= 0 && dot < name.Length)
+ExportPaths.cs	ep13	killed			string stem = name.TrimEnd('.', ' '); => string stem = name.TrimEnd('.');
+ExportPaths.cs	ep14	killed			string stem = name.TrimEnd('.', ' '); => string stem = name.TrimEnd(' ');
+ExportPaths.cs	ep15	killed			return stem.Length is 0 ? path : string.Concat( => return string.Concat(
+ExportPaths.cs	ep16	killed			path.AsSpan(0, separator + 1), stem, DefaultExtension) => path.AsSpan(0, separator), stem, DefaultExtension)
+ExportPaths.cs	ep17	killed			string.IsNullOrEmpty(schema) || schema is "public" => schema is "public"
+ExportPaths.cs	ep18	killed			string.IsNullOrEmpty(schema) || schema is "public" => string.IsNullOrEmpty(schema)
+ExportPaths.cs	ep19	killed			: $"{schema}.{relation}"; => : $"{relation}.{schema}";
+ExportPaths.cs	ep20	killed			new char[Math.Min(name.Length, MaxSuggestedNameLength)] => new char[name.Length]
+ExportPaths.cs	ep21	killed			internal const int MaxSuggestedNameLength = 120; => internal const int MaxSuggestedNameLength = 119;
+ExportPaths.cs	ep22	killed			if (length == kept.Length) break; => (removed)
+ExportPaths.cs	ep23	killed			character < ' ' || ForbiddenInFileNames => character <= ' ' || ForbiddenInFileNames
+ExportPaths.cs	ep24	killed			kept[length++] = character < ' ' || ForbiddenInFileNames.Contains(character, StringComparison.Ordinal) ? '_' : character; => kept[length++] = character < ' ' ? '_' : character;
+ExportPaths.cs	ep25	killed			kept[length++] = character < ' ' || ForbiddenInFileNames.Contains(character, StringComparison.Ordinal) ? '_' : character; => kept[length++] = ForbiddenInFileNames.Contains(character, StringComparison.Ordinal) ? '_' : character;
+ExportPaths.cs	ep26	killed			ForbiddenInFileNames = "\\/:*?\"<>|"; => ForbiddenInFileNames = "\\/:*?\"<>";
+ExportPaths.cs	ep27	killed			ForbiddenInFileNames = "\\/:*?\"<>|"; => ForbiddenInFileNames = "\\/*?\"<>|";
+ExportPaths.cs	ep28	killed			ForbiddenInFileNames = "\\/:*?\"<>|"; => ForbiddenInFileNames = "\\/:*\"<>|";
+ExportPaths.cs	ep29	killed			ForbiddenInFileNames = "\\/:*?\"<>|"; => ForbiddenInFileNames = "/:*?\"<>|";
+ExportPaths.cs	ep30	killed			if (length == MaxSuggestedNameLength && char.IsHighSurrogate(kept[length - 1])) => if (length == MaxSuggestedNameLength && char.IsLowSurrogate(kept[length - 1]))
+ExportPaths.cs	ep31	killed			// A cut must not leave half of a character that is written as two. if (length == MaxSuggestedNameLength && char.IsHighSurrogate(kept[lengt… => (removed)
+ExportPaths.cs	ep32	killed			new string(kept, 0, length).Trim().TrimEnd('.', ' '); => new string(kept, 0, length).Trim();
+ExportPaths.cs	ep33	killed			new string(kept, 0, length).Trim().TrimEnd('.', ' '); => new string(kept, 0, length).TrimEnd('.', ' ');
+ExportPaths.cs	ep34	killed			return "export"; => return "file";
+ExportPaths.cs	ep35	killed			string.Equals(device, firstPart.TrimEnd(), StringComparison.OrdinalIgnoreCase) => string.Equals(device, firstPart.TrimEnd(), StringComparison.Ordinal)
+ExportPaths.cs	ep36	killed			string.Equals(device, firstPart.TrimEnd(), StringComparison.OrdinalIgnoreCase) => string.Equals(device, firstPart, StringComparison.OrdinalIgnoreCase)
+ExportPaths.cs	ep37	killed			? "_" + text : text; => ? text : text;
+ExportPaths.cs	ep38	rejected	rejected	The analyzer refuses it: the position of the dot is then used for nothing but a test that Contains says better (CA2249); ep38b keeps the use.	string firstPart = dot < 0 ? text : text[..dot]; => string firstPart = text;
+ExportPaths.cs	ep38b	killed			string firstPart = dot < 0 ? text : text[..dot]; => string firstPart = dot < 0 || text.Length > 0 ? text : text[..dot];
+ExportPaths.cs	ep39	killed			"COM1", => (removed)
+ExportPaths.cs	ep40	killed			"LPT9"] => "LPT8"]
+ExportPaths.cs	ep41	killed			["CON", "PRN", "AUX", "NUL", => ["PRN", "AUX", "NUL",
+ExportPaths.cs	ep42	rejected	rejected	The analyzer refuses the tests that compare the constant with the text that it must be: an assertion that always fails (MSTEST0025). The change is caught at compile time.	DefaultExtension = ".csv"; => DefaultExtension = ".txt";
+ExportPaths.cs	ep43	rejected	rejected	The analyzer refuses the tests that compare the constant with the text that it must be: an assertion that always fails (MSTEST0025). The change is caught at compile time.	StatementFileName = "query-result" + DefaultExtension; => StatementFileName = "result" + DefaultExtension;
 FileHostKeyStore.cs	add-conflict-ignored	killed			if (sameType is not null) throw new HostKeyConflictException(key.Host, sameType.Key, key.Key); => (removed)
 FileHostKeyStore.cs	add-dedupe-ignored	killed			if (trusted.Exists(existing => existing.Key.Equals(key.Key))) return false; => (removed)
 FileHostKeyStore.cs	backup-not-kept	killed			KeepBackup(); => (removed)
@@ -1468,6 +1834,11 @@ PostgreSqlSession.cs	ps3-002	killed			=> result.ResultSets.Any(static set => Has
 PostgreSqlSession.cs	ps3-003	killed			=> result.ResultSets.Any(static set => HasUnknownTypes(set)); => => result.ResultSets.Count > 0 && HasUnknownTypes(result.ResultSets[^1]);
 PostgreSqlSession.cs	ps3-004	killed			=> set.Columns.Any(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName); => => set.Columns.All(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName);
 PostgreSqlSession.cs	ps3-005	killed			=> set.Columns.Any(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName); => => set.Columns.Any(static column => column.DataTypeName != QueryColumn.UnknownDataTypeName);
+PostgreSqlStatementText.cs	pt01	rejected	rejected	The compiler refuses it: without the check the text that may be null is dereferenced (CS8602).	!string.IsNullOrWhiteSpace(sql) && !sql.Contains('\0') && SqlStatements.CountStatements(sql) is 1 => !sql.Contains('\0') && SqlStatements.CountStatements(sql) is 1
+PostgreSqlStatementText.cs	pt02	killed			!string.IsNullOrWhiteSpace(sql) && !sql.Contains('\0') && SqlStatements.CountStatements(sql) is 1 => !string.IsNullOrWhiteSpace(sql) && SqlStatements.CountStatements(sql) is 1
+PostgreSqlStatementText.cs	pt03	killed			!string.IsNullOrWhiteSpace(sql) && !sql.Contains('\0') && SqlStatements.CountStatements(sql) is 1 => !string.IsNullOrWhiteSpace(sql) && !sql.Contains('\0') && SqlStatements.CountStatements(sql) > 0
+PostgreSqlStatementText.cs	pt04	killed			!string.IsNullOrWhiteSpace(sql) && !sql.Contains('\0') && SqlStatements.CountStatements(sql) is 1 => !string.IsNullOrWhiteSpace(sql) && !sql.Contains('\0') && SqlStatements.CountStatements(sql) < 2
+PostgreSqlStatementText.cs	pt05	killed			!string.IsNullOrWhiteSpace(sql) && !sql.Contains('\0') && SqlStatements.CountStatements(sql) is 1 => string.IsNullOrWhiteSpace(sql) || sql.Contains('\0') || SqlStatements.CountStatements(sql) is not 1
 PostgreSqlStreamOptions.cs	so01	killed			TimeSpan.FromMinutes(5) => TimeSpan.FromMinutes(6)
 PostgreSqlStreamOptions.cs	so02	killed			if (CommandTimeout < TimeSpan.FromSeconds(1) || => if (CommandTimeout <= TimeSpan.FromSeconds(1) ||
 PostgreSqlStreamOptions.cs	so03	killed			|| CommandTimeout > TimeSpan.FromHours(1)) => || CommandTimeout >= TimeSpan.FromHours(1))
@@ -2825,6 +3196,7 @@ SqlWorkbench.cs	wb006	killed			if (_snapshot.Transaction is not PostgreSqlTransa
 SqlWorkbench.cs	wb007	killed			if (_snapshot.Transaction is not PostgreSqlTransactionState.Idle) throw new InvalidOperationException("A connection cannot be made while a … => if (_snapshot.Transaction is not PostgreSqlTransactionState.Idle && false) throw new InvalidOperationException("A connection cannot be made…
 SqlWorkbench.cs	wb008	killed			DedicatedConnection = true, => DedicatedConnection = false,
 SqlWorkbench.cs	wb009	killed			Transaction = connected.TransactionState, => Transaction = PostgreSqlTransactionState.Idle,
+SqlWorkbench.cs	wb01	killed			Exports = new DataExporter(_logger); => Exports = new DataExporter();
 SqlWorkbench.cs	wb010	killed			before = _snapshot.Transaction; => before = PostgreSqlTransactionState.Idle;
 SqlWorkbench.cs	wb011	killed			PostgreSqlTransactionState transaction = connection.TransactionState; => PostgreSqlTransactionState transaction = before;
 SqlWorkbench.cs	wb012	killed			bool broken = connection.IsBroken; => bool broken = false;
@@ -2835,6 +3207,7 @@ SqlWorkbench.cs	wb016	killed			_lostHadTransaction = before is not PostgreSqlTra
 SqlWorkbench.cs	wb017	killed			if (outcome is not SqlRunOutcome.Succeeded) { => if (outcome is SqlRunOutcome.Failed) {
 SqlWorkbench.cs	wb018	killed			outcome = SqlRunOutcome.Failed; } } else if (_snapshot.State is SqlWorkbenchState.Lost => _ = outcome; } } else if (_snapshot.State is SqlWorkbenchState.Lost
 SqlWorkbench.cs	wb019	killed			State = becameLost ? SqlWorkbenchState.Lost : snapshot.State is => State = false ? SqlWorkbenchState.Lost : snapshot.State is
+SqlWorkbench.cs	wb02	killed			Exports.Dispose(); => (removed)
 SqlWorkbench.cs	wb020	killed			ConnectionFailure = becameLost ? DatabaseFailureDescription.DescribeLost(_lostDetail, _lostHadTransaction) : snapshot.ConnectionFailure, => ConnectionFailure = becameLost ? DatabaseFailureDescription.DescribeLost(_lostDetail) : snapshot.ConnectionFailure,
 SqlWorkbench.cs	wb021	killed			ConnectionFailure = becameLost ? DatabaseFailureDescription.DescribeLost(_lostDetail, _lostHadTransaction) : snapshot.ConnectionFailure, => ConnectionFailure = snapshot.ConnectionFailure,
 SqlWorkbench.cs	wb022	killed			Transaction = becameLost || snapshot.State is SqlWorkbenchState.Lost ? PostgreSqlTransactionState.Idle : transaction, => Transaction = transaction,
@@ -2845,6 +3218,7 @@ SqlWorkbench.cs	wb026	killed			SqlRun run = new(number, outcome, result, failure
 SqlWorkbench.cs	wb027	killed			_lostHadTransaction = _snapshot.Transaction is not PostgreSqlTransactionState.Idle; => _lostHadTransaction = false;
 SqlWorkbench.cs	wb028	killed			ConnectionFailure = DatabaseFailureDescription.DescribeLost(e.Message, _lostHadTransaction), Transaction = PostgreSqlTransactionState.Idle, => ConnectionFailure = DatabaseFailureDescription.DescribeLost(e.Message, _lostHadTransaction), Transaction = snapshot.Transaction,
 SqlWorkbench.cs	wb029	killed			ConnectionFailure = DatabaseFailureDescription.DescribeLost(e.Message, _lostHadTransaction), => ConnectionFailure = DatabaseFailureDescription.DescribeLost(e.Message),
+SqlWorkbench.cs	wb03	killed			Exports.Detach(); => (removed)
 SqlWorkbench.cs	wb030	killed			snapshot.Transaction is PostgreSqlTransactionState.Idle ? null : SqlRejection.AlreadyInTransaction => snapshot.Transaction is PostgreSqlTransactionState.Idle ? SqlRejection.AlreadyInTransaction : null
 SqlWorkbench.cs	wb031	killed			snapshot.Transaction is PostgreSqlTransactionState.Idle ? null : SqlRejection.AlreadyInTransaction => null
 SqlWorkbench.cs	wb032	killed			PostgreSqlTransactionState.InFailedTransaction => SqlRejection.TransactionFailed, => PostgreSqlTransactionState.InFailedTransaction => null,
@@ -2855,6 +3229,7 @@ SqlWorkbench.cs	wb036	killed			RunCoreAsync("ROLLBACK", => RunCoreAsync("COMMIT"
 SqlWorkbench.cs	wb037	killed			RunCoreAsync("BEGIN", => RunCoreAsync("START TRANSACTION READ WRITE",
 SqlWorkbench.cs	wb038	killed			RunCoreAsync(sql, isTransactionControl: false, null, cancellationToken) => RunCoreAsync(sql, isTransactionControl: true, null, cancellationToken)
 SqlWorkbench.cs	wb039	killed			"COMMIT", isTransactionControl: true, => "END", isTransactionControl: true,
+SqlWorkbench.cs	wb04	killed			Exports.Attach(current); => (removed)
 SqlWorkbench.cs	wb040	killed			RunCoreAsync("BEGIN", isTransactionControl: true, => RunCoreAsync("BEGIN", isTransactionControl: false,
 SqlWorkbench.cs	wb041	killed			RunCoreAsync("ROLLBACK", isTransactionControl: true, => RunCoreAsync("ROLLBACK", isTransactionControl: false,
 SqlWorkbench.cs	wb042	killed			"COMMIT", isTransactionControl: true, => "COMMIT", isTransactionControl: false,
@@ -3682,6 +4057,18 @@ UnixSocketAgentTransport.cs	U02-long-path-not-explained	killed			catch (Argument
 UnixSocketAgentTransport.cs	U03-missing-socket-not-found-is-unreachable	killed			SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported => new SshAgentException(SshAgentFailureReason.NotFound, => SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported => new SshAgentException(SshAgentFailureReason.Unreachable,
 UnixSocketAgentTransport.cs	U04-refused-connection-is-not-found	killed			_ => new SshAgentException(SshAgentFailureReason.Unreachable, "The SSH agent could not be reached.", ex), => _ => new SshAgentException(SshAgentFailureReason.NotFound, "The SSH agent could not be reached.", ex),
 UnixSocketAgentTransport.cs	U05-socket-outlives-stream	killed			new NetworkStream(socket, ownsSocket: true) => new NetworkStream(socket, ownsSocket: false)
+Utf8Sink.cs	us01	killed			_filled += s_byteOrderMark.Length; => (removed)
+Utf8Sink.cs	us02	killed			BytesTotal += s_byteOrderMark.Length; => (removed)
+Utf8Sink.cs	us03	killed			s_byteOrderMark = [0xEF, 0xBB, 0xBF]; => s_byteOrderMark = [0xEF, 0xBB, 0xBE];
+Utf8Sink.cs	us04	killed			BytesTotal += bytesUsed; text = text[charsUsed..]; => text = text[charsUsed..];
+Utf8Sink.cs	us05	killed			private const int LeastFreeBytes = 16; => private const int LeastFreeBytes = 2;
+Utf8Sink.cs	us06	killed			int count = _filled; _filled = 0; => int count = _filled;
+Utf8Sink.cs	us07	killed			flush: true => flush: false
+Utf8Sink.cs	us08	killed			_filled += bytesUsed; BytesTotal += bytesUsed; await FlushAsync => _filled += bytesUsed; await FlushAsync
+Utf8Sink.cs	us09	killed			BytesTotal += bytesUsed; await FlushAsync(cancellationToken).ConfigureAwait(false); } } => BytesTotal += bytesUsed; } }
+Utf8Sink.cs	us10	killed			if (_buffer.Length - _filled < LeastFreeBytes) await FlushAsync(cancellationToken).ConfigureAwait(false); _encoder.Convert([], => _encoder.Convert([],
+Utf8Sink.cs	us11	killed			ArgumentNullException.ThrowIfNull(stream); => (removed)
+Utf8Sink.cs	us12	killed			public long BytesTotal { get; private set; } => public long BytesTotal { get; private set; } = 1;
 WorkArea.cs	dispose-not-recursive	killed			Directory.Delete(Path, recursive: true); => Directory.Delete(Path, recursive: false);
 WorkArea.cs	file-name-not-checked	killed			if (!string.Equals(System.IO.Path.GetFileName(fileName), fileName, StringComparison.Ordinal) || fileName is ". => if (fileName.Length == 0)
 WorkArea.cs	folder-not-private	killed			_ = Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute) => _ = Directory.CreateDirectory(path);
