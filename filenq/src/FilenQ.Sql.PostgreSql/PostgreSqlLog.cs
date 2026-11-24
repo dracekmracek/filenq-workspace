@@ -47,4 +47,8 @@ internal static partial class PostgreSqlLog
 	/// <summary>What was read from the catalog, never the names of what was found.</summary>
 	[LoggerMessage(EventId = 12, Level = LogLevel.Debug, Message = "Catalog read: {What}, {ElapsedMilliseconds} ms")]
 	public static partial void CatalogRead(ILogger logger, string what, long elapsedMilliseconds);
+
+	/// <summary>What was streamed and how many rows the caller read, never a name or a value.</summary>
+	[LoggerMessage(EventId = 13, Level = LogLevel.Debug, Message = "Rows streamed: {What}, {Rows} row(s) read, {ElapsedMilliseconds} ms")]
+	public static partial void RowsStreamed(ILogger logger, string what, long rows, long elapsedMilliseconds);
 }

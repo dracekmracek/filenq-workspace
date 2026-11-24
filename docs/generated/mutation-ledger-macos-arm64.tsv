@@ -1069,6 +1069,20 @@ PostgreSqlIdentifier.cs	pi014	killed			i++; => _ = i;
 PostgreSqlIdentifier.cs	pi015	killed			else if (char.IsSurrogate(c)) => else if (char.IsHighSurrogate(c))
 PostgreSqlIdentifier.cs	pi016	killed			else if (char.IsSurrogate(c)) => else if (char.IsLowSurrogate(c))
 PostgreSqlIdentifier.cs	pi017	killed			if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) => if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsSurrogate(text[i + 1]))
+PostgreSqlRowCursor.cs	rc01	killed			ObjectDisposedException.ThrowIf(_closed, this); // Rows that => // Rows that
+PostgreSqlRowCursor.cs	rc02	killed			cancellationToken.ThrowIfCancellationRequested(); => (removed)
+PostgreSqlRowCursor.cs	rc03	survived	equivalent	Asking for a row after the result was read to its end makes the driver say that there is none, as the early return does, and the test that the end stays the end passes either way.	if (Exhausted) return false; => (removed)
+PostgreSqlRowCursor.cs	rc04	killed			RowsRead++; => (removed)
+PostgreSqlRowCursor.cs	rc05	killed			Exhausted = true; return false; => return false;
+PostgreSqlRowCursor.cs	rc06	survived	redundant	The driver refuses to read from a reader that was disposed, with the same exception type that the cursor throws; the cursor's own check only makes the refusal independent of the driver.	ObjectDisposedException.ThrowIf(_closed, this); ArgumentOutOfRangeException.ThrowIfNegative(ordinal); => ArgumentOutOfRangeException.ThrowIfNegative(ordinal);
+PostgreSqlRowCursor.cs	rc07	killed			ArgumentOutOfRangeException.ThrowIfNegative(ordinal); => (removed)
+PostgreSqlRowCursor.cs	rc08	killed			ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(ordinal, columns.Count); => (removed)
+PostgreSqlRowCursor.cs	rc09	killed			ThrowIfGreaterThanOrEqual(ordinal, columns.Count) => ThrowIfGreaterThan(ordinal, columns.Count)
+PostgreSqlRowCursor.cs	rc10	killed			=> _closed = true; => => _closed = false;
+PostgreSqlRowCursor.cs	rc11	killed			if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) => if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+PostgreSqlRowCursor.cs	rc12	killed			new ValueTask<bool>(reader.IsDBNullAsync(ordinal, cancellationToken)) => new ValueTask<bool>(false)
+PostgreSqlRowCursor.cs	rc13	killed			return reader.GetTextReader(ordinal); => return reader.GetTextReader(ordinal == 0 ? 0 : ordinal - 1);
+PostgreSqlRowCursor.cs	rc14	killed			public IReadOnlyList<QueryColumn> Columns => columns; => public IReadOnlyList<QueryColumn> Columns => [];
 PostgreSqlSession.Catalog.cs	ct001	killed			where n.nspname <> 'pg_toast' and left( => where left(
 PostgreSqlSession.Catalog.cs	ct002	killed			left(n.nspname, 8) <> 'pg_temp_' and => (removed)
 PostgreSqlSession.Catalog.cs	ct003	killed			and left(n.nspname, 14) <> 'pg_toast_temp_' => (removed)
@@ -1291,6 +1305,78 @@ PostgreSqlSession.Dedicated.cs	dd055	survived	equivalent	A connection that was k
 PostgreSqlSession.Dedicated.cs	dd056	killed			PostgreSqlLog.ConnectionLost(_logger, hadTransaction); => _ = hadTransaction;
 PostgreSqlSession.Dedicated.cs	dd057	survived	unreachable	See dd027: the question to the server cannot be made to fail with the connection open, so the line that says so is never reached.	PostgreSqlLog.TransactionUnknown(_logger, ex.GetType()); => _ = ex;
 PostgreSqlSession.Dedicated.cs	dd058	killed			PostgreSqlLog.Connected(_logger, _options, opened.Server.ServerVersion, protocol); => _ = opened;
+PostgreSqlSession.Stream.cs	st01	killed			PostgreSqlIdentifier.ThrowIfNotAName(schema); => (removed)
+PostgreSqlSession.Stream.cs	st02	killed			PostgreSqlIdentifier.ThrowIfNotAName(relation); => (removed)
+PostgreSqlSession.Stream.cs	st03	killed			ArgumentNullException.ThrowIfNull(consume); options ??= new PostgreSqlStreamOptions(); options.Validate(); return StreamAsync("table" => options ??= new PostgreSqlStreamOptions(); options.Validate(); return StreamAsync("table"
+PostgreSqlSession.Stream.cs	st04	rejected	rejected	The compiler refuses it: without the default options the parameter, which may be null, is dereferenced (CS8602).	options ??= new PostgreSqlStreamOptions(); options.Validate(); return StreamAsync("table" => options.Validate(); return StreamAsync("table"
+PostgreSqlSession.Stream.cs	st05	killed			options ??= new PostgreSqlStreamOptions(); options.Validate(); return StreamAsync("table" => options ??= new PostgreSqlStreamOptions(); return StreamAsync("table"
+PostgreSqlSession.Stream.cs	st06	killed			ArgumentException.ThrowIfNullOrWhiteSpace(sql); => (removed)
+PostgreSqlSession.Stream.cs	st07	killed			if (sql.Contains('\0')) => if (false)
+PostgreSqlSession.Stream.cs	st08	killed			if (SqlStatements.CountStatements(sql) is not 1) => if (SqlStatements.CountStatements(sql) is 0)
+PostgreSqlSession.Stream.cs	st09	killed			if (SqlStatements.CountStatements(sql) is not 1) => if (SqlStatements.CountStatements(sql) > 1)
+PostgreSqlSession.Stream.cs	st10	killed			ArgumentNullException.ThrowIfNull(consume); options ??= new PostgreSqlStreamOptions(); options.Validate(); _ = await StreamAsync("statement" => options ??= new PostgreSqlStreamOptions(); options.Validate(); _ = await StreamAsync("statement"
+PostgreSqlSession.Stream.cs	st11	rejected	rejected	The compiler refuses it: without the default options the parameter, which may be null, is dereferenced (CS8602).	options ??= new PostgreSqlStreamOptions(); options.Validate(); _ = await StreamAsync("statement" => options.Validate(); _ = await StreamAsync("statement"
+PostgreSqlSession.Stream.cs	st12	killed			options ??= new PostgreSqlStreamOptions(); options.Validate(); _ = await StreamAsync("statement" => options ??= new PostgreSqlStreamOptions(); _ = await StreamAsync("statement"
+PostgreSqlSession.Stream.cs	st13	killed			StreamAsync("table", new StreamJob => StreamAsync("statement", new StreamJob
+PostgreSqlSession.Stream.cs	st14	killed			_ = await StreamAsync("statement", new StreamJob => _ = await StreamAsync("table", new StreamJob
+PostgreSqlSession.Stream.cs	st15	survived	redundant	A session that was disposed has disposed its shutdown source as well, and reading the token of that refuses with the same exception type; only the name of the object in the message differs.	ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) is not 0, this); => (removed)
+PostgreSqlSession.Stream.cs	st16	killed			if (_options.DedicatedConnection && _options.MaxConnections < 2) => if (_options.DedicatedConnection || _options.MaxConnections < 2)
+PostgreSqlSession.Stream.cs	st17	killed			if (_options.DedicatedConnection && _options.MaxConnections < 2) => if (_options.DedicatedConnection && _options.MaxConnections < 1)
+PostgreSqlSession.Stream.cs	st18	killed			if (_options.DedicatedConnection && _options.MaxConnections < 2) => if (!_options.DedicatedConnection && _options.MaxConnections < 2)
+PostgreSqlSession.Stream.cs	st19	killed			CreateLinkedTokenSource(cancellationToken, _shutdown.Token); => CreateLinkedTokenSource(cancellationToken);
+PostgreSqlSession.Stream.cs	st20	killed			PostgreSqlLog.RowsStreamed(_logger, what, job.RowsRead, stopwatch.ElapsedMilliseconds); => (removed)
+PostgreSqlSession.Stream.cs	st21	killed			PostgreSqlLog.RowsStreamed(_logger, what, job.RowsRead, stopwatch.ElapsedMilliseconds); => PostgreSqlLog.RowsStreamed(_logger, what, 0, stopwatch.ElapsedMilliseconds);
+PostgreSqlSession.Stream.cs	st22	killed			return found; => return true;
+PostgreSqlSession.Stream.cs	st23	survived	not-observable	The driver turns the answer of the server to its own cancel into an OperationCanceledException, so the line decides only for a failure that the driver reports in another way when the token fires; every cancel test passes without it and no test can make the driver report one on demand (see tp099).	linked.Token.ThrowIfCancellationRequested(); => (removed)
+PostgreSqlSession.Stream.cs	st24	survived	not-observable	The driver wraps what goes wrong on the wire in its own exception types, so an IOException, a SocketException or a TimeoutException that is not the caller's own would have to come from a part of the driver that does not wrap; no test provokes that, and what the caller throws (the only case that is tested) is the same object either way.	if (ReferenceEquals(ex, job.ConsumerFailure) && ex is IOException or SocketException or TimeoutException) => if (ex is IOException or SocketException or TimeoutException)
+PostgreSqlSession.Stream.cs	st25	killed			if (ReferenceEquals(ex, job.ConsumerFailure) && ex is IOException or SocketException or TimeoutException) => if (ReferenceEquals(ex, job.ConsumerFailure) && ex is SocketException or TimeoutException)
+PostgreSqlSession.Stream.cs	st26	killed			if (ReferenceEquals(ex, job.ConsumerFailure) && ex is IOException or SocketException or TimeoutException) => if (ReferenceEquals(ex, job.ConsumerFailure) && ex is IOException or TimeoutException)
+PostgreSqlSession.Stream.cs	st27	killed			if (ReferenceEquals(ex, job.ConsumerFailure) && ex is IOException or SocketException or TimeoutException) => if (ReferenceEquals(ex, job.ConsumerFailure) && ex is IOException or SocketException)
+PostgreSqlSession.Stream.cs	st28	killed			if (ReferenceEquals(ex, job.ConsumerFailure) && ex is IOException or SocketException or TimeoutException) => if (!ReferenceEquals(ex, job.ConsumerFailure) && ex is IOException or SocketException or TimeoutException)
+PostgreSqlSession.Stream.cs	st29	rejected	rejected	The compiler refuses it: the mapped failure, which may be null, is dereferenced (CS8602) once the check is gone.	if (mapped is null) throw; => (removed)
+PostgreSqlSession.Stream.cs	st30	killed			PostgreSqlLog.OperationFailed(_logger, mapped.Reason, mapped.SqlState); => (removed)
+PostgreSqlSession.Stream.cs	st31	killed			"set transaction read only; set local lock_timeout = '2s'; set local synchronize_seqscans = off" => "set local lock_timeout = '2s'; set local synchronize_seqscans = off"
+PostgreSqlSession.Stream.cs	st32	killed			"set transaction read only; set local lock_timeout = '2s'; set local synchronize_seqscans = off" => "set transaction read only; set local synchronize_seqscans = off"
+PostgreSqlSession.Stream.cs	st33	killed			"set transaction read only; set local lock_timeout = '2s'; set local synchronize_seqscans = off" => "set transaction read only; set local lock_timeout = '20s'; set local synchronize_seqscans = off"
+PostgreSqlSession.Stream.cs	st34	killed			"set transaction read only; set local lock_timeout = '2s'; set local synchronize_seqscans = off" => "set transaction read only; set local lock_timeout = '2s'"
+PostgreSqlSession.Stream.cs	st35	killed			"set transaction read only; set local lock_timeout = '2s'; set local synchronize_seqscans = off" => "set transaction read only; set local lock_timeout = '2s'; set local synchronize_seqscans = on"
+PostgreSqlSession.Stream.cs	st36	killed			schema, relation, cancellationToken).ConfigureAwait(false) is null) return false; => schema, relation, cancellationToken).ConfigureAwait(false) is not null) return false;
+PostgreSqlSession.Stream.cs	st37	killed			schema, relation, cancellationToken).ConfigureAwait(false) is null) return false; => schema, relation, cancellationToken).ConfigureAwait(false) is null) return true;
+PostgreSqlSession.Stream.cs	st38	killed			$"select * from {PostgreSqlIdentifier.Qualify(schema, relation)}" => $"select * from {PostgreSqlIdentifier.Qualify(schema, relation)} limit 1000"
+PostgreSqlSession.Stream.cs	st39	killed			$"select * from {PostgreSqlIdentifier.Qualify(schema, relation)}" => $"select 1 from {PostgreSqlIdentifier.Qualify(schema, relation)}"
+PostgreSqlSession.Stream.cs	st40	killed			when (ex.SqlState is PostgresErrorCodes.LockNotAvailable) => when (ex.SqlState is PostgresErrorCodes.QueryCanceled)
+PostgreSqlSession.Stream.cs	st41	killed			PostgreSqlFailureReason.ServerError, "Another session => PostgreSqlFailureReason.Timeout, "Another session
+PostgreSqlSession.Stream.cs	st42	killed			"Another session holds a lock on this relation, usually => "A session holds a lock on this relation, usually
+PostgreSqlSession.Stream.cs	st43	killed			ex.SqlState, ex); => null, ex);
+PostgreSqlSession.Stream.cs	st44	killed			ex.SqlState, ex); => ex.SqlState);
+PostgreSqlSession.Stream.cs	st45	killed			await ReloadIfTypesUnknownAsync(connection, job, cancellationToken).ConfigureAwait(false); return true; } private static async Task<bool> S… => return true; } private static async Task<bool> StreamStatementInTransactionAsync
+PostgreSqlSession.Stream.cs	st46	killed			await ReloadIfTypesUnknownAsync(connection, job, cancellationToken).ConfigureAwait(false); return true; } private static async Task SetUpSt… => return true; } private static async Task SetUpStreamAsync
+PostgreSqlSession.Stream.cs	st47	killed			"set transaction read only", cancellationToken => "select 1", cancellationToken
+PostgreSqlSession.Stream.cs	st48	killed			await SetUpStreamAsync(connection, transaction, "set transaction read only", cancellationToken).ConfigureAwait(false); => (removed)
+PostgreSqlSession.Stream.cs	st49	killed			_ = await setup.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false); => await Task.CompletedTask;
+PostgreSqlSession.Stream.cs	st50	killed			if (job.TypesUnknown) => if (!job.TypesUnknown)
+PostgreSqlSession.Stream.cs	st51	killed			IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false); await using (transaction.ConfigureAwait(false)) { try => IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false); await using (transaction.ConfigureAwait(false)) { try
+PostgreSqlSession.Stream.cs	st52	killed			CommandTimeout = (int)Math.Ceiling(job.Options.CommandTimeout.TotalSeconds), => CommandTimeout = 0,
+PostgreSqlSession.Stream.cs	st53	killed			CommandTimeout = (int)Math.Ceiling(job.Options.CommandTimeout.TotalSeconds), => CommandTimeout = (int)Math.Ceiling(job.Options.CommandTimeout.TotalSeconds) * 100,
+PostgreSqlSession.Stream.cs	st54	killed			AllResultTypesAreUnknown = true, => AllResultTypesAreUnknown = false,
+PostgreSqlSession.Stream.cs	st55	killed			ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken) => ExecuteReaderAsync(CommandBehavior.Default, cancellationToken)
+PostgreSqlSession.Stream.cs	st56	killed			new QueryColumn(reader.GetName(i), DataTypeNameOf(reader, i)) => new QueryColumn(reader.GetName(i), "text")
+PostgreSqlSession.Stream.cs	st57	killed			new QueryColumn(reader.GetName(i), DataTypeNameOf(reader, i)) => new QueryColumn("column", DataTypeNameOf(reader, i))
+PostgreSqlSession.Stream.cs	st58	killed			new QueryColumn[reader.FieldCount]; => new QueryColumn[reader.FieldCount + 1];
+PostgreSqlSession.Stream.cs	st59	killed			job.TypesUnknown = columns.Any(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName); => job.TypesUnknown = columns.All(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName);
+PostgreSqlSession.Stream.cs	st60	killed			job.TypesUnknown = columns.Any(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName); => job.TypesUnknown = columns.Any(static column => column.DataTypeName != QueryColumn.UnknownDataTypeName);
+PostgreSqlSession.Stream.cs	st61	killed			await job.Consume(cursor, cancellationToken).ConfigureAwait(false); => await job.Consume(cursor, CancellationToken.None).ConfigureAwait(false);
+PostgreSqlSession.Stream.cs	st62	rejected	rejected	The analyzer refuses it: the variable of the catch is no longer used (CS0168).	job.ConsumerFailure = ex; => (removed)
+PostgreSqlSession.Stream.cs	st63	killed			if (!cursor.Exhausted) => if (cursor.Exhausted)
+PostgreSqlSession.Stream.cs	st64	survived	not-observable	A cancel after a result that was read to its end finds nothing to cancel: the driver absorbs it and the same outcome comes back; it costs a round trip (see tp092).	if (!cursor.Exhausted) => if (true)
+PostgreSqlSession.Stream.cs	st65	survived	not-observable	The flag only lets a failure of the dispose of the reader pass quietly after a cancel on purpose; the dispose of this reader does not throw in any situation that was tried, because the driver absorbs the cancellation it was asked for (see tp096).	abandoned = true; await CancelQueryAsync(command).ConfigureAwait(false); } => await CancelQueryAsync(command).ConfigureAwait(false); }
+PostgreSqlSession.Stream.cs	st66	killed			abandoned = true; await CancelQueryAsync(command).ConfigureAwait(false); } => abandoned = true; }
+PostgreSqlSession.Stream.cs	st67	survived	not-observable	The flag only lets a failure of the dispose of the reader pass quietly after another failure; the dispose of this reader does not throw in any situation that was tried (see tp098).	abandoned = true; // The driver stops the statement => // The driver stops the statement
+PostgreSqlSession.Stream.cs	st68	killed			await CancelQueryAsync(command).ConfigureAwait(false); throw; => throw;
+PostgreSqlSession.Stream.cs	st69	killed			cursor?.Close(); => (removed)
+PostgreSqlSession.Stream.cs	st70	killed			job.RowsRead = cursor?.RowsRead ?? 0; => job.RowsRead = 0;
+PostgreSqlSession.Stream.cs	st71	survived	not-observable	The flag only lets a failure of the dispose of the reader pass quietly; the dispose of this reader does not throw in any situation that was tried, so turning the condition round changes nothing that is seen (see tp101).	catch (Exception) when (abandoned) => catch (Exception) when (!abandoned)
+PostgreSqlSession.Stream.cs	st72	survived	redundant	The connection is given back to the pool right after, and closing a connection ends a reader that is still open on it; the explicit dispose only makes the order clear.	await reader.DisposeAsync().ConfigureAwait(false); => await Task.CompletedTask;
 PostgreSqlSession.TablePage.cs	tp001	killed			PostgreSqlIdentifier.ThrowIfNotAName(schema); => (removed)
 PostgreSqlSession.TablePage.cs	tp002	killed			PostgreSqlIdentifier.ThrowIfNotAName(relation); => (removed)
 PostgreSqlSession.TablePage.cs	tp003	killed			ArgumentOutOfRangeException.ThrowIfNegative(offset); => (removed)
@@ -1382,6 +1468,13 @@ PostgreSqlSession.cs	ps3-002	killed			=> result.ResultSets.Any(static set => Has
 PostgreSqlSession.cs	ps3-003	killed			=> result.ResultSets.Any(static set => HasUnknownTypes(set)); => => result.ResultSets.Count > 0 && HasUnknownTypes(result.ResultSets[^1]);
 PostgreSqlSession.cs	ps3-004	killed			=> set.Columns.Any(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName); => => set.Columns.All(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName);
 PostgreSqlSession.cs	ps3-005	killed			=> set.Columns.Any(static column => column.DataTypeName == QueryColumn.UnknownDataTypeName); => => set.Columns.Any(static column => column.DataTypeName != QueryColumn.UnknownDataTypeName);
+PostgreSqlStreamOptions.cs	so01	killed			TimeSpan.FromMinutes(5) => TimeSpan.FromMinutes(6)
+PostgreSqlStreamOptions.cs	so02	killed			if (CommandTimeout < TimeSpan.FromSeconds(1) || => if (CommandTimeout <= TimeSpan.FromSeconds(1) ||
+PostgreSqlStreamOptions.cs	so03	killed			|| CommandTimeout > TimeSpan.FromHours(1)) => || CommandTimeout >= TimeSpan.FromHours(1))
+PostgreSqlStreamOptions.cs	so04	killed			if (CommandTimeout < TimeSpan.FromSeconds(1) || CommandTimeout > TimeSpan.FromHours(1)) => if (CommandTimeout < TimeSpan.FromSeconds(1) && CommandTimeout > TimeSpan.FromHours(1))
+PostgreSqlStreamOptions.cs	so05	killed			CommandTimeout < TimeSpan.FromSeconds(1) || => CommandTimeout < TimeSpan.FromSeconds(2) ||
+PostgreSqlStreamOptions.cs	so06	killed			CommandTimeout > TimeSpan.FromHours(1)) => CommandTimeout > TimeSpan.FromHours(2))
+PostgreSqlStreamOptions.cs	so07	killed			throw new ArgumentOutOfRangeException(nameof(CommandTimeout) => throw new ArgumentOutOfRangeException("timeout"
 ProfileValidator.cs	V01-agent-may-not-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null)
 ProfileValidator.cs	V02-everyone-may-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent && ssh.Authentication == SshAuthMethod.Agent)
 ProfileValidator.cs	V03-key-file-allowed-for-password	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication == SshAuthMethod.KeyboardInteractive)
@@ -2547,6 +2640,12 @@ SqlLostNotice.cs	ln004	killed			|| string.Equals(failure.Message, connection.Mes
 SqlLostNotice.cs	ln006	killed			return $"{connection.Message}{Environment.NewLine}{failure.Message}"; => return $"{failure.Message}{Environment.NewLine}{connection.Message}";
 SqlLostNotice.cs	ln007	killed			return connection?.Message ?? string.Empty; => return string.Empty;
 SqlLostNotice.cs	ln008	killed			return failure.Message; } return $ => return string.Empty; } return $
+SqlStatements.cs	ss01	killed			if (tokens > 0) statements++; => if (tokens >= 0) statements++;
+SqlStatements.cs	ss02	killed			if (tokens > 0) statements++; => if (tokens > 1) statements++;
+SqlStatements.cs	ss03	killed			statements++; } return statements; => statements += 2; } return statements;
+SqlStatements.cs	ss04	killed			ArgumentNullException.ThrowIfNull(sql); int position = 0; int statements = 0; while (position < sql.Length) { (_, int tokens) => int position = 0; int statements = 0; while (position < sql.Length) { (_, int tokens)
+SqlStatements.cs	ss05	killed			int statements = 0; while (position < sql.Length) { (_, int tokens) => int statements = 0; while (position < sql.Length - 1) { (_, int tokens)
+SqlStatements.cs	ss06	killed			return statements; => return statements + 1;
 SqlStatements.cs	st001	killed			if (tokens is 0) continue; => if (tokens is 0) _ = 0;
 SqlStatements.cs	st002	killed			controls |= Classify(words, tokens, out stateAfterSuccess); => controls = Classify(words, tokens, out stateAfterSuccess);
 SqlStatements.cs	st003	killed			statements is 1 ? stateAfterSuccess : null => statements >= 1 ? stateAfterSuccess : null

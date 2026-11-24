@@ -45,6 +45,25 @@ internal static class SqlStatements
 		return new SqlTransactionWords(controls, statements is 1 ? stateAfterSuccess : null);
 	}
 
+	/// <summary>How many statements the driver sends for <paramref name="sql"/>: the words between semicolons that are not quoted or commented out, leaving out what holds only comments and white space.</summary>
+	public static int CountStatements(string sql)
+	{
+		ArgumentNullException.ThrowIfNull(sql);
+
+		int position = 0;
+		int statements = 0;
+
+		while (position < sql.Length)
+		{
+			(_, int tokens) = ReadStatement(sql, ref position);
+
+			if (tokens > 0)
+				statements++;
+		}
+
+		return statements;
+	}
+
 	/// <summary>Reads one statement, up to and including its semicolon, and moves <paramref name="position"/> past it.</summary>
 	private static (List<string> Words, int Tokens) ReadStatement(string sql, ref int position)
 	{

@@ -194,4 +194,41 @@ public sealed class SqlStatementsTests
 	[TestMethod]
 	public void A_missing_text_is_refused()
 		=> Assert.Throws<ArgumentNullException>(static () => SqlStatements.Scan(null!));
+
+	[TestMethod]
+	[DataRow("", 0)]
+	[DataRow("   \r\n\t ", 0)]
+	[DataRow(";", 0)]
+	[DataRow(";;;", 0)]
+	[DataRow("-- only a comment", 0)]
+	[DataRow("/* only */ -- two\n-- comments", 0)]
+	[DataRow("x", 1)]
+	[DataRow("select 1", 1)]
+	[DataRow("select 1;", 1)]
+	[DataRow("select 1; ", 1)]
+	[DataRow("select 1;x", 2)]
+	[DataRow("select 1; 2", 2)]
+	[DataRow("select 1;;", 1)]
+	[DataRow("  select 1 ; -- the end", 1)]
+	[DataRow("select 1; /* the end */", 1)]
+	[DataRow("select 1; select 2", 2)]
+	[DataRow("select 1;;select 2", 2)]
+	[DataRow("select 1;\nselect 2;\nselect 3;", 3)]
+	[DataRow("begin; select 1; commit", 3)]
+	[DataRow("select ';'", 1)]
+	[DataRow("select 'it''s; fine'", 1)]
+	[DataRow("select E'\\';'", 1)]
+	[DataRow("select \"a;b\" from t", 1)]
+	[DataRow("select $$ ; $$", 1)]
+	[DataRow("select $tag$ ; $$ ; $tag$", 1)]
+	[DataRow("select /* ; */ 1", 1)]
+	[DataRow("select 1 -- ; select 2", 1)]
+	[DataRow("select 1 /* ; /* nested ; */ ; */", 1)]
+	[DataRow("create function f() returns int language plpgsql as $body$ begin return 1; end $body$; select f()", 2)]
+	public void The_statements_of_a_request_are_counted_where_the_driver_splits_it(string sql, int expected)
+		=> Assert.AreEqual(expected, SqlStatements.CountStatements(sql), sql);
+
+	[TestMethod]
+	public void A_missing_text_is_not_counted()
+		=> Assert.Throws<ArgumentNullException>(static () => SqlStatements.CountStatements(null!));
 }
