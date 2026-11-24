@@ -43,6 +43,9 @@ namespace Files.App.Workspace.Sql
 		/// <summary>Raised when the person closes the table.</summary>
 		public event EventHandler? CloseRequested;
 
+		/// <summary>Raised when the person asks to export all rows of the table that is open to a file.</summary>
+		public event EventHandler<SqlOpenTableEventArgs>? ExportRequested;
+
 		/// <summary>
 		/// Whether a transaction is open in the window. The rows of a table are read on a connection of their own, so they do not show what the transaction changed; the pane says so
 		/// for as long as a table is open.
@@ -238,6 +241,7 @@ namespace Files.App.Workspace.Sql
 			PreviousButton.IsEnabled = canGoBack;
 			NextButton.IsEnabled = canGoForward;
 			RefreshButton.IsEnabled = canRefresh;
+			ExportButton.IsEnabled = canRefresh;
 			PageSizeBox.IsEnabled = canRefresh;
 		}
 
@@ -263,6 +267,12 @@ namespace Files.App.Workspace.Sql
 
 		private async void TryAgain_Click(object sender, RoutedEventArgs e)
 			=> await RunAsync(static viewer => viewer.RefreshAsync());
+
+		private void Export_Click(object sender, RoutedEventArgs e)
+		{
+			if (_snapshot is { } snapshot && snapshot.State is not (TableViewerState.Closed or TableViewerState.NotConnected or TableViewerState.Disposed))
+				ExportRequested?.Invoke(this, new SqlOpenTableEventArgs(snapshot.Schema, snapshot.Relation));
+		}
 
 		private async void PageSize_SelectionChanged(object sender, SelectionChangedEventArgs e)
 		{

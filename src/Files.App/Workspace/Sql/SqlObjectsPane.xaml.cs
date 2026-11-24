@@ -53,6 +53,9 @@ namespace Files.App.Workspace.Sql
 		/// <summary>Raised when the person asks to see the rows of a table or a view.</summary>
 		public event EventHandler<SqlOpenTableEventArgs>? OpenRequested;
 
+		/// <summary>Raised when the person asks to export all rows of a table or a view to a file.</summary>
+		public event EventHandler<SqlOpenTableEventArgs>? ExportRequested;
+
 		/// <summary>
 		/// Makes <paramref name="explorer"/> the one that the pane draws and tells what the person does, or none with <see langword="null"/>. What the pane showed of another explorer is
 		/// forgotten, and so is what was typed into the filter: a new explorer has no filter.
@@ -311,6 +314,13 @@ namespace Files.App.Workspace.Sql
 		{
 			if (ObjectList.SelectedItem is SqlObjectItem line)
 				RequestRows(line);
+		}
+
+		/// <summary>Asks to export the rows of the selected table or view; like the rows themselves, a sequence has none worth exporting, and a schema or a message is not a table.</summary>
+		private void ExportRows_Click(object sender, RoutedEventArgs e)
+		{
+			if (ObjectList.SelectedItem is SqlObjectItem line && line.Row.Relation is { CanBrowse: true } relation)
+				ExportRequested?.Invoke(this, new SqlOpenTableEventArgs(relation.Schema, relation.Name));
 		}
 
 		/// <summary>

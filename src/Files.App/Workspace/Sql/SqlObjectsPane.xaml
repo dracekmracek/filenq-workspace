@@ -115,6 +115,7 @@
 					<ListView.ContextFlyout>
 						<MenuFlyout>
 							<MenuFlyoutItem Click="OpenRows_Click" Text="{x:Bind local:SqlTabText.OpenRows}" />
+							<MenuFlyoutItem Click="ExportRows_Click" Text="{x:Bind local:SqlTabText.ExportRows}" />
 							<MenuFlyoutItem Click="CopyName_Click" Text="{x:Bind local:SqlTabText.CopyName}" />
 						</MenuFlyout>
 					</ListView.ContextFlyout>

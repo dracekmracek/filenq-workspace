@@ -85,6 +85,14 @@
 					<FontIcon FontSize="14" Glyph="&#xE72C;" />
 				</Button>
 				<Button
+					x:Name="ExportButton"
+					AutomationProperties.Name="{x:Bind local:SqlTabText.TableExport}"
+					Click="Export_Click"
+					IsEnabled="False"
+					ToolTipService.ToolTip="{x:Bind local:SqlTabText.TableExport}">
+					<FontIcon FontSize="14" Glyph="&#xEDE1;" />
+				</Button>
+				<Button
 					x:Name="CloseButton"
 					AutomationProperties.Name="{x:Bind local:SqlTabText.TableClose}"
 					Click="Close_Click"

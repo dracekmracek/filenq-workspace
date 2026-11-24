@@ -3,6 +3,7 @@
 using Files.App.Workspace.Hosts;
 using Files.App.Workspace.Remote;
 using FilenQ.Databases;
+using FilenQ.Databases.Export;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.Profiles.Storage;
@@ -48,6 +49,13 @@ namespace Files.App.Workspace.Sql
 		private bool _selectingSet;
 		private SqlView _view = SqlView.Query;
 
+		// The statement that made the result in the grid, by the number of its run: the export of a result runs it again. Cleared with the connection, because a new one counts from the start.
+		private readonly Dictionary<long, string> _statementsByRun = [];
+		private long _resultRunNumber = -1;
+
+		private long _exportRevision = -1;
+		private string? _exportedPath;
+
 		private bool _loadedOnce;
 		private bool _connecting;
 		private bool _disposed;
@@ -62,6 +70,8 @@ namespace Files.App.Workspace.Sql
 			TablePane.NoticeRaised += Grid_NoticeRaised;
 			TablePane.CloseRequested += Table_CloseRequested;
 			ObjectsPane.OpenRequested += Objects_OpenRequested;
+			ObjectsPane.ExportRequested += Objects_ExportRequested;
+			TablePane.ExportRequested += Table_ExportRequested;
 		}
 
 		/// <inheritdoc/>
@@ -125,6 +135,7 @@ namespace Files.App.Workspace.Sql
 				workbench.Changed -= Workbench_Changed;
 				workbench.Explorer.Changed -= Explorer_Changed;
 				workbench.Tables.Changed -= Tables_Changed;
+				workbench.Exports.Changed -= Exports_Changed;
 				_ = SafetyExtensions.IgnoreExceptions(() => workbench.DisposeAsync().AsTask(), App.Logger);
 			}
 		}
@@ -329,6 +340,7 @@ namespace Files.App.Workspace.Sql
 			workbench.Changed += Workbench_Changed;
 			workbench.Explorer.Changed += Explorer_Changed;
 			workbench.Tables.Changed += Tables_Changed;
+			workbench.Exports.Changed += Exports_Changed;
 
 			ObjectsPane.Use(workbench.Explorer);
 			TablePane.Use(workbench.Tables, _options.Limits.MaxCellLength);
@@ -354,6 +366,7 @@ namespace Files.App.Workspace.Sql
 			workbench.Changed -= Workbench_Changed;
 			workbench.Explorer.Changed -= Explorer_Changed;
 			workbench.Tables.Changed -= Tables_Changed;
+			workbench.Exports.Changed -= Exports_Changed;
 			await SafetyExtensions.IgnoreExceptions(() => workbench.DisposeAsync().AsTask(), App.Logger);
 		}
 
@@ -445,6 +458,9 @@ namespace Files.App.Workspace.Sql
 
 			if (_disposed || !ReferenceEquals(workbench, _workbench))
 				return;
+
+			// The result can be drawn before or after this point; whichever comes last shows the export button.
+			RememberStatement(run, sql);
 
 			// A statement that was not sent changes nothing in the workbench, so only this call knows about it.
 			if (run.Outcome == SqlRunOutcome.Rejected)
@@ -548,6 +564,8 @@ namespace Files.App.Workspace.Sql
 
 			// A new connection takes an open transaction with it, so the mode cannot be changed before the transaction has ended.
 			WriteToggle.IsEnabled = snapshot.State == SqlWorkbenchState.Ready && snapshot.CanConnect;
+
+			RefreshExportResultButton();
 		}
 
 		/// <summary>Draws what the state asks for besides the buttons: the panel of a connection that is not there, the notices, and the result of a statement that ended.</summary>
@@ -763,6 +781,7 @@ namespace Files.App.Workspace.Sql
 			switch (run.Outcome)
 			{
 				case SqlRunOutcome.Succeeded when run.Result is { } result:
+					_resultRunNumber = run.Number;
 					ShowResult(result, snapshot.AllowsWrites);
 					break;
 
@@ -800,6 +819,7 @@ namespace Files.App.Workspace.Sql
 			}
 
 			ShowSet(result.ResultSets.Count > 0 ? 0 : -1);
+			RefreshExportResultButton();
 		}
 
 		private void ResultSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -828,6 +848,7 @@ namespace Files.App.Workspace.Sql
 		{
 			_result = null;
 			_resultAllowedWrites = false;
+			_resultRunNumber = -1;
 
 			_selectingSet = true;
 
@@ -843,6 +864,7 @@ namespace Files.App.Workspace.Sql
 
 			ResultGrid.Clear();
 			ResultNotes.IsOpen = false;
+			RefreshExportResultButton();
 		}
 
 		/// <summary>Tells what a person must know about a result besides its rows: that it was cut, and where, and that no rows came back.</summary>
@@ -912,6 +934,12 @@ namespace Files.App.Workspace.Sql
 			TablePane.Use(null);
 			RowsViewButton.Visibility = Visibility.Collapsed;
 			ShowView(SqlView.Query);
+
+			// What was exported or being exported belongs to the connection that ended.
+			_statementsByRun.Clear();
+			_exportRevision = -1;
+			_exportedPath = null;
+			ExportBar.IsOpen = false;
 		}
 
 		// ---- The list of objects, the structure and the rows of a table ----
@@ -1000,6 +1028,223 @@ namespace Files.App.Workspace.Sql
 		{
 			_workbench?.Tables.Close();
 			ShowView(SqlView.Query);
+		}
+
+		// ---- Export to a file ----
+
+		/// <summary>How many statements are remembered: the one of the result in the grid is one of the latest.</summary>
+		private const int StatementsKept = 8;
+
+		private async void Objects_ExportRequested(object? sender, SqlOpenTableEventArgs e)
+			=> await SafetyExtensions.IgnoreExceptions(() => ExportTableAsync(e.Schema, e.Relation), App.Logger);
+
+		private async void Table_ExportRequested(object? sender, SqlOpenTableEventArgs e)
+			=> await SafetyExtensions.IgnoreExceptions(() => ExportTableAsync(e.Schema, e.Relation), App.Logger);
+
+		private async void ExportResult_Click(object sender, RoutedEventArgs e)
+			=> await SafetyExtensions.IgnoreExceptions(ExportResultAsync, App.Logger);
+
+		/// <summary>Asks where to write the rows of a table and exports all of them; the progress and the end are drawn from the snapshots of the exporter.</summary>
+		private async Task ExportTableAsync(string schema, string relation)
+		{
+			var workbench = _workbench;
+
+			// While one export runs its bar is shown, with the way to stop it; a second one is not started.
+			if (_disposed || workbench is null || workbench.Exports.Snapshot.State == ExportState.Running)
+				return;
+
+			var choice = await SqlExportDialog.ShowAsync(
+				string.Format(CultureInfo.CurrentCulture, SqlTabText.ExportSourceTable, SqlNames.Qualified(schema, relation)),
+				ExportPaths.SuggestFileName(schema, relation),
+				workbench.Environment == HostEnvironment.Production);
+
+			// The connection can have ended while the dialog was open; then what was chosen belongs to nothing.
+			if (choice is null || _disposed || !ReferenceEquals(workbench, _workbench))
+				return;
+
+			var result = await workbench.Exports.ExportTableAsync(schema, relation, ToRequest(choice), _lifetime.Token);
+
+			if (!_disposed && ReferenceEquals(workbench, _workbench))
+				ShowExportRejection(result);
+		}
+
+		/// <summary>Asks where to write the rows of the result in the grid and exports all of them: the statement that made the result is run again, which the dialog says.</summary>
+		private async Task ExportResultAsync()
+		{
+			var workbench = _workbench;
+
+			if (_disposed || workbench is null || workbench.Exports.Snapshot.State == ExportState.Running || !_statementsByRun.TryGetValue(_resultRunNumber, out var sql))
+				return;
+
+			var choice = await SqlExportDialog.ShowAsync(
+				SqlTabText.ExportSourceStatement,
+				ExportPaths.StatementFileName,
+				workbench.Environment == HostEnvironment.Production);
+
+			if (choice is null || _disposed || !ReferenceEquals(workbench, _workbench))
+				return;
+
+			var result = await workbench.Exports.ExportStatementAsync(sql, ToRequest(choice), _lifetime.Token);
+
+			if (!_disposed && ReferenceEquals(workbench, _workbench))
+				ShowExportRejection(result);
+		}
+
+		private static ExportRequest ToRequest(SqlExportChoice choice)
+			=> new(choice.Path) { Overwrite = choice.Overwrite, Format = choice.Format };
+
+		/// <summary>An export that was not started (there is no connection, or another one runs) changes nothing in the exporter, so no snapshot tells of it: the notice does. Every other end is drawn from the snapshot.</summary>
+		private void ShowExportRejection(ExportResult result)
+		{
+			if (result is { Outcome: ExportOutcome.Rejected, Failure: { } failure })
+				ShowNotice(failure.Title, failure.Message, InfoBarSeverity.Warning, canConnect: failure.Kind == ExportFailureKind.NotConnected);
+		}
+
+		/// <summary>Remembers what a statement that returned a result was, so that the result can be exported; see <see cref="RefreshExportResultButton"/>.</summary>
+		private void RememberStatement(SqlRun run, string sql)
+		{
+			if (run.Outcome != SqlRunOutcome.Succeeded || run.IsTransactionControl)
+				return;
+
+			_statementsByRun[run.Number] = sql;
+
+			foreach (var number in _statementsByRun.Keys.Where(key => key <= run.Number - StatementsKept).ToArray())
+				_statementsByRun.Remove(number);
+
+			RefreshExportResultButton();
+		}
+
+		/// <summary>
+		/// Shows the button that exports the result in the grid when the statement that made it is known and is one statement that only returned rows, and enables it while the connection can
+		/// read and no export runs. What is exported is the statement run again, not the rows of the grid, which are cut at the limits of the window: the dialog and the tip say so.
+		/// </summary>
+		private void RefreshExportResultButton()
+		{
+			var exportable = _result is { RowsAffected: null, ResultSets.Count: > 0 } result
+				&& result.ResultSets[0].Columns.Count > 0
+				&& _statementsByRun.TryGetValue(_resultRunNumber, out var sql)
+				&& DataExporter.CanExportStatement(sql);
+
+			var connected = _snapshot is { State: SqlWorkbenchState.Ready or SqlWorkbenchState.Running or SqlWorkbenchState.Canceling };
+
+			ExportResultButton.Visibility = exportable ? Visibility.Visible : Visibility.Collapsed;
+			ExportResultButton.IsEnabled = exportable && connected && _workbench?.Exports.Snapshot.State != ExportState.Running;
+		}
+
+		private void Exports_Changed(object? sender, ExportChangedEventArgs e)
+		{
+			var snapshot = e.Snapshot;
+
+			// Raised on whichever thread made the change.
+			_ = _dispatcher.TryEnqueue(() =>
+			{
+				if (!_disposed && ReferenceEquals(sender, _workbench?.Exports))
+					RenderExport(snapshot);
+			});
+		}
+
+		/// <summary>Draws what the exporter is doing: the export that runs, with the way to stop it, or how the last one ended. A snapshot that is not newer than the one that was drawn is dropped.</summary>
+		private void RenderExport(ExportSnapshot snapshot)
+		{
+			if (snapshot.Revision <= _exportRevision)
+				return;
+
+			_exportRevision = snapshot.Revision;
+			_exportedPath = null;
+
+			RefreshExportResultButton();
+
+			switch (snapshot.State)
+			{
+				case ExportState.Running:
+					ShowExportBar(
+						InfoBarSeverity.Informational,
+						snapshot.Source is { Kind: ExportSourceKind.Table, Schema: { } schema, Relation: { } relation }
+							? string.Format(CultureInfo.CurrentCulture, SqlTabText.ExportRunningTable, SqlNames.Qualified(schema, relation))
+							: SqlTabText.ExportRunningStatement,
+						string.Format(CultureInfo.CurrentCulture, SqlTabText.ExportProgress, snapshot.Rows, snapshot.Bytes.ToSizeString(), SqlElapsed.Format(snapshot.Elapsed)),
+						running: true);
+					break;
+
+				case ExportState.Finished when snapshot.Result is { } result:
+					ShowExportEnd(snapshot.Path ?? string.Empty, result);
+					break;
+
+				default:
+					ExportBar.IsOpen = false;
+					break;
+			}
+		}
+
+		/// <summary>Tells how an export ended: where the file is, or why there is none, and how many values were written as text.</summary>
+		private void ShowExportEnd(string path, ExportResult result)
+		{
+			var size = result.Bytes.ToSizeString();
+			var guarded = result.GuardedCells > 0
+				? Environment.NewLine + string.Format(CultureInfo.CurrentCulture, SqlTabText.ExportGuarded, result.GuardedCells)
+				: string.Empty;
+
+			if (result.HasFile)
+				_exportedPath = path;
+
+			switch (result.Outcome)
+			{
+				case ExportOutcome.Completed:
+					ShowExportBar(InfoBarSeverity.Success, SqlTabText.ExportDone, string.Format(CultureInfo.CurrentCulture, SqlTabText.ExportDoneMessage, result.Rows, size, path) + guarded, running: false);
+					break;
+
+				case ExportOutcome.StoppedAtRowLimit:
+					ShowExportBar(InfoBarSeverity.Warning, SqlTabText.ExportStoppedAtRowsTitle, string.Format(CultureInfo.CurrentCulture, SqlTabText.ExportStoppedAtRowsMessage, result.Rows, size, path) + guarded, running: false);
+					break;
+
+				case ExportOutcome.StoppedAtByteLimit:
+					ShowExportBar(InfoBarSeverity.Warning, SqlTabText.ExportStoppedAtBytesTitle, string.Format(CultureInfo.CurrentCulture, SqlTabText.ExportStoppedAtBytesMessage, result.Rows, size, path) + guarded, running: false);
+					break;
+
+				case ExportOutcome.Canceled:
+					ShowExportBar(InfoBarSeverity.Informational, SqlTabText.ExportCanceledTitle, SqlTabText.ExportCanceledMessage, running: false);
+					break;
+
+				case ExportOutcome.Failed or ExportOutcome.Rejected when result.Failure is { } failure:
+					ShowExportBar(InfoBarSeverity.Error, failure.Title, failure.Message, running: false);
+					break;
+
+				default:
+					ExportBar.IsOpen = false;
+					break;
+			}
+		}
+
+		private void ShowExportBar(InfoBarSeverity severity, string title, string message, bool running)
+		{
+			ExportBar.Severity = severity;
+			ExportBar.Title = title;
+			ExportBar.Message = message;
+
+			ExportProgress.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+			ExportStopButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+			ExportShowButton.Visibility = !running && _exportedPath is not null ? Visibility.Visible : Visibility.Collapsed;
+			ExportCloseButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+			ExportBar.IsOpen = true;
+		}
+
+		private void ExportStop_Click(object sender, RoutedEventArgs e)
+			=> _workbench?.Exports.Cancel();
+
+		private void ExportClose_Click(object sender, RoutedEventArgs e)
+		{
+			_workbench?.Exports.Dismiss();
+
+			// The exporter tells of it with a snapshot; this is for a window that has no exporter any more.
+			ExportBar.IsOpen = false;
+		}
+
+		private async void ExportShow_Click(object sender, RoutedEventArgs e)
+		{
+			if (string.IsNullOrEmpty(_exportedPath) || SystemIO.Path.GetDirectoryName(_exportedPath) is not { Length: > 0 } folder)
+				return;
+
+			await SafetyExtensions.IgnoreExceptions(() => NavigationHelpers.OpenPathInNewTab(folder, true), App.Logger);
 		}
 
 		private void Grid_NoticeRaised(object? sender, SqlGridNoticeEventArgs e)

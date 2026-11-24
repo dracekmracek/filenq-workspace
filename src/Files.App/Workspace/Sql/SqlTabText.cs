@@ -410,5 +410,100 @@ namespace Files.App.Workspace.Sql
 		public static string TableNoteShortened => "The rows are so wide that only {0:N0} of them fit into one page. The next page goes on right after them.";
 
 		public static string TableNoteTransaction => "A transaction is open in this window. These rows are what is saved on the server; what the transaction changed is not in them.";
+
+		// ---- Export to CSV ----
+
+		public static string ExportRows => "Export to CSV...";
+
+		public static string TableExport => "Export all rows of this table to a CSV file";
+
+		public static string ExportResult => "Export";
+
+		public static string ExportResultTip => "Run the statement of this result again and write all of its rows to a CSV file, not only the rows that are shown here.";
+
+		public static string ExportTitle => "Export to CSV";
+
+		/// <summary>A format: {0} is the name of the table or view.</summary>
+		public static string ExportSourceTable => "All rows of {0}, as they are saved on the server.";
+
+		public static string ExportSourceStatement => "All rows that the statement of this result returns. The statement is run again, read-only, so the rows can differ from those in the grid if the data changed since, or if the statement is not repeatable.";
+
+		public static string ExportProductionNote => "This is a production database. Nothing is changed in it, but the rows leave the server as a file on this computer.";
+
+		public static string ExportFileHeader => "File";
+
+		public static string ExportFilePlaceholder => "C:\\Users\\you\\Documents\\rows.csv";
+
+		public static string ExportChooseFolder => "Choose folder...";
+
+		public static string ExportSeparatorHeader => "Separator";
+
+		public static string ExportSeparatorComma => "Comma (,)";
+
+		public static string ExportSeparatorSemicolon => "Semicolon (;)";
+
+		public static string ExportSeparatorTab => "Tab";
+
+		public static string ExportLineEndHeader => "Line ends";
+
+		public static string ExportLineEndWindows => "Windows (CR LF)";
+
+		public static string ExportLineEndUnix => "Unix (LF)";
+
+		public static string ExportHeaderRow => "The first row holds the names of the columns";
+
+		public static string ExportByteOrderMark => "Start the file with a byte order mark";
+
+		public static string ExportByteOrderMarkNote => "Excel needs it to show accented letters; other programs take it for a part of the first name.";
+
+		public static string ExportGuard => "Write text that starts with = + - or @ as text";
+
+		public static string ExportGuardNote => "A column of text can hold what other people typed, such as =HYPERLINK(...), which a spreadsheet would run when the file is opened. Switch this off only for programs that read the file and are not spreadsheets. Numbers and dates are never changed.";
+
+		public static string ExportStart => "Export";
+
+		public static string ExportPathEmpty => "Enter the file to write.";
+
+		public static string ExportPathNotFull => "Enter the whole path of the file, such as C:\\Users\\you\\Documents\\rows.csv.";
+
+		public static string ExportDialogFailed => "The export could not be set up. Check the path and try again; if it happens again, the log tells what it was.";
+
+		public static string ExportExists => "A file with this name exists.";
+
+		public static string ExportReplace => "Replace it when the export is complete. If the export fails, the file stays as it is.";
+
+		/// <summary>A format: {0} is the name of the table or view.</summary>
+		public static string ExportRunningTable => "Exporting {0}";
+
+		public static string ExportRunningStatement => "Exporting the result";
+
+		/// <summary>A format: {0} is the number of rows written, {1} the size written, {2} how long it has taken.</summary>
+		public static string ExportProgress => "{0:N0} rows, {1}, {2} so far.";
+
+		public static string ExportDone => "Export finished";
+
+		/// <summary>A format: {0} is the number of rows, {1} the size, {2} the path of the file.</summary>
+		public static string ExportDoneMessage => "{0:N0} rows, {1}, written to {2}.";
+
+		public static string ExportStoppedAtRowsTitle => "The export stopped at its limit of rows";
+
+		/// <summary>A format: {0} is the number of rows, {1} the size, {2} the path of the file.</summary>
+		public static string ExportStoppedAtRowsMessage => "The file has the first {0:N0} rows ({1}) and there are more. It is a whole file and is at {2}.";
+
+		public static string ExportStoppedAtBytesTitle => "The export stopped at its limit of size";
+
+		/// <summary>A format: {0} is the number of rows, {1} the size, {2} the path of the file.</summary>
+		public static string ExportStoppedAtBytesMessage => "The file has the first {0:N0} rows ({1}) and there are more. It is a whole file and is at {2}.";
+
+		/// <summary>A format: {0} is the number of values.</summary>
+		public static string ExportGuarded => "{0:N0} values that start with = + - or @ were written as text, so that a spreadsheet does not run them.";
+
+		public static string ExportCanceledTitle => "The export was stopped";
+
+		public static string ExportCanceledMessage => "No file was kept. A file that was to be replaced is as it was.";
+
+		public static string ExportShowFolder => "Show in folder";
+
+		public static string ExportClose => "Close";
 	}
 }
