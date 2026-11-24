@@ -1,0 +1,212 @@
+FilenQ.Databases export throughput and result-window latency measurement: the raw output of four runs
+
+Date: 2026-11-24. Machine: macOS 27.3, Apple silicon, 10 processors, .NET 10.0.15 (runtime), SDK 10.0.404. PostgreSQL 17.11 from Homebrew (the server that the tool starts, and the psql of the reference).
+Tool: filenq/spikes/FilenQ.Databases.Throughput, committed in aebde27c9 together with the change that runs 2 to 4 measure.
+  sha256 prefixes of the committed files: Program.cs f9f5e70ae6716afe, FilenQ.Databases.Throughput.csproj 8f9115d0811fb753. Npgsql 10.0.3 (filenq/Directory.Packages.props).
+Command of each run: dotnet <copy of filenq/spikes/FilenQ.Databases.Throughput/bin/Release/net10.0>/FilenQ.Databases.Throughput.dll <arguments>, started with nice -n 10 and with SSH_AUTH_SOCK unset.
+Each run is a separate process. The server is a throwaway PostgreSQL on loopback with TLS (verify-full against its own authority) that the tool starts itself in a temporary folder and removes afterwards; the tables are unlogged. There is no simulated link in this tool and no network at all, and the numbers show the client's own cost and flaws, not those of any link.
+The machine was not idle, and the load was not the same in each run: the lines "uptime before/after" and "busiest processes" are the sample taken by the shell script just before and just after each run (process names were replaced by their kind; nothing else in the lines was changed). A web browser used about one core in every run, and the code editor was running too (from a tenth of a core to, in one sample, almost two). Run 1 itself raised the load average of the machine from 4.6 to 13.5, because it kept seven cores busy for minutes.
+Trailing blanks were removed from the lines. The "started", "uptime", "busiest processes" and "exit code" lines were written by the shell script that ran the tool; the rest is the output of the tool as it is.
+
+These are single samples of up to three rounds, not statistics: the rounds of one measurement are consecutive in one process (the first round includes the warm-up), and the numbers depend on how busy the machine is. They were taken on a Mac against a server in the same room; Windows was not measured at all.
+"What the numbers say" is in docs/KNOWN_LIMITATIONS.md (L31); this file only holds the evidence. Reading the lines: "client CPU" is the CPU time of the tool's process during the export (both the library and the driver), "allocated" the bytes the process allocated during it, "thread pool: N work items" the work items the .NET thread pool completed during it, and the reference is psql's \copy with the server doing the formatting.
+
+====================================================================================================
+Run 1: before the change: the reading of text through the driver's TextReader
+(arguments: none, the defaults (5,000,000 rows of the narrow and of the typical table, 100,000 rows of the wide one, a value of 256 MiB, three rounds, the reference of psql))
+(build: Release build of the tool on top of commit 92c746513 (the stream of rows and the export of slices O4a to O4c, which read each value through the driver's TextReader); the tool was not committed yet. This run has no "result window" block: that measurement was added to the tool afterwards.)
+====================================================================================================
+started: 2026-11-24 15:07:51 +0100
+uptime before: 15:07  up 4 days,  5:15, 1 user, load averages: 4.55 5.32 5.56
+busiest processes before (cpu%, command):
+ 105.8 a web browser
+  61.3 macOS Spotlight indexing
+  60.5 the code editor
+  30.9 the macOS window server
+  30.5 the code editor
+----
+FilenQ.Databases export throughput on Unix 27.3.0 (Arm64), 10 processors, .NET 10.0.15
+Server: a throwaway PostgreSQL on loopback with TLS (verify-full against its own authority), the tables unlogged. Numbers are what this machine does with the server in the same room: they show the client's own cost and flaws, not any network.
+Each export goes through SqlWorkbench.Exports like the dialog's: one connection of the pool, a read-only transaction, the default format (comma, CRLF, header, formulas guarded). Nothing here fails because of a number.
+
+server: PostgreSQL 17.11 (Homebrew) on aarch64-apple-darwin27.0.0, compiled by Apple clang version 21.0.0 (clang-2100.3.34.2), 64-bit
+prepared in 5 s (a count of rows that the server has not analyzed yet may read -1 or 0):
+  thr.huge: -1 rows, 278568960 bytes
+  thr.narrow: -1 rows, 221495296 bytes
+  thr.typical: -1 rows, 516374528 bytes
+  thr.wide: -1 rows, 12664832 bytes
+
+narrow table (3 columns): 5,000,000 rows, 113 MiB of CSV in 17.5 s = 286,173 rows/s, 6.5 MiB/s; client CPU 120.6 s (1094.1 CPU-s per GiB); allocated 6,753 MiB (1,416 bytes per row); thread pool: 30,684,042 work items (6.14 per row), at most 30 threads; collections 860/2/1; peak working set 88 MiB (before: 67), peak managed heap 13 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.8 ms, largest 11.7 ms (651 statements)
+typical table (6 columns), round 1: 5,000,000 rows, 472 MiB of CSV in 36.5 s = 136,860 rows/s, 12.9 MiB/s; client CPU 269.2 s (584.0 CPU-s per GiB); allocated 12,895 MiB (2,704 bytes per row); thread pool: 60,213,806 work items (12.04 per row), at most 30 threads; collections 1639/9/0; peak working set 81 MiB (before: 80), peak managed heap 13 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.8 ms, largest 30.4 ms (1361 statements)
+typical table (6 columns), round 2: 5,000,000 rows, 472 MiB of CSV in 38.8 s = 128,705 rows/s, 12.1 MiB/s; client CPU 287.8 s (624.4 CPU-s per GiB); allocated 12,894 MiB (2,704 bytes per row); thread pool: 60,002,526 work items (12.00 per row), at most 18 threads; collections 1635/15/0; peak working set 64 MiB (before: 59), peak managed heap 12 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.6 ms, largest 39.4 ms (1451 statements)
+typical table (6 columns), round 3: 5,000,000 rows, 472 MiB of CSV in 39.4 s = 127,061 rows/s, 12.0 MiB/s; client CPU 291.6 s (632.6 CPU-s per GiB); allocated 12,894 MiB (2,704 bytes per row); thread pool: 60,129,855 work items (12.03 per row), at most 14 threads; collections 1635/15/0; peak working set 61 MiB (before: 57), peak managed heap 12 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 1.0 ms, largest 16.2 ms (1478 statements)
+typical table, formula guard off: 5,000,000 rows, 472 MiB of CSV in 40.1 s = 124,615 rows/s, 11.8 MiB/s; client CPU 300.7 s (652.4 CPU-s per GiB); allocated 12,894 MiB (2,704 bytes per row); thread pool: 60,053,676 work items (12.01 per row), at most 13 threads; collections 1635/15/0; peak working set 55 MiB (before: 52), peak managed heap 12 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.7 ms, largest 63.3 ms (1501 statements)
+wide table (a text of 4,096 characters in each row): 100,000 rows, 392 MiB of CSV in 0.8 s = 129,388 rows/s, 506.6 MiB/s; client CPU 3.5 s (9.2 CPU-s per GiB); allocated 638 MiB (6,691 bytes per row); thread pool: 332,734 work items (3.33 per row), at most 13 threads; collections 91/1/0; peak working set 55 MiB (before: 53), peak managed heap 10 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.4 ms, largest 0.4 ms (29 statements)
+one row with a text of 256 MiB: 1 rows, 256 MiB of CSV in 0.4 s = 2 rows/s, 576.8 MiB/s; client CPU 0.7 s (2.9 CPU-s per GiB); allocated 2 MiB (1,872,712 bytes per row); thread pool: 17,226 work items (17226.00 per row), at most 13 threads; collections 0/0/0; peak working set 56 MiB (before: 55), peak managed heap 5 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.4 ms, largest 0.5 ms (17 statements)
+
+stop after 2 s of the typical table: Canceled 21 ms after the stop, 246,258 rows were read, the target exists: False, part files left: 0
+
+reference, PostgreSQL's psql copying the same tables to a file with the server formatting the CSV (what the server and libpq do alone; no guard, no limits, no progress, no part file):
+  narrow: 108 MiB in 0.8 s = 142.1 MiB/s
+  typical: 467 MiB in 1.9 s = 247.5 MiB/s
+  wide: 391 MiB in 0.8 s = 488.1 MiB/s
+  huge: 256 MiB in 0.6 s = 398.3 MiB/s
+exit code: 0
+----
+finished: 2026-11-24 15:10:57 +0100
+uptime after: 15:10  up 4 days,  5:18, 1 user, load averages: 13.46 9.98 7.53
+busiest processes after (cpu%, command):
+  90.4 a web browser
+  54.2 macOS Spotlight indexing
+  29.5 macOS file system events
+  21.1 the macOS window server
+  18.1 macOS Spotlight indexing
+
+====================================================================================================
+Run 2: after the change: the text of a value decoded from the stream of its bytes
+(arguments: none, the defaults)
+(build: Release build of the working tree that became commit aebde27c9 (PostgreSqlValueText in place of the TextReader).)
+====================================================================================================
+started: 2026-11-24 16:12:10 +0100
+uptime before: 16:12  up 4 days,  6:20, 1 user, load averages: 3.58 3.93 4.05
+busiest processes before (cpu%, command):
+ 113.2 a web browser
+  17.7 the code editor
+  14.7 the macOS window server
+   7.8 the macOS audio daemon
+   5.1 the macOS wallpaper extension
+----
+FilenQ.Databases export throughput on Unix 27.3.0 (Arm64), 10 processors, .NET 10.0.15
+Server: a throwaway PostgreSQL on loopback with TLS (verify-full against its own authority), the tables unlogged. Numbers are what this machine does with the server in the same room: they show the client's own cost and flaws, not any network.
+Each export goes through SqlWorkbench.Exports like the dialog's: one connection of the pool, a read-only transaction, the default format (comma, CRLF, header, formulas guarded). Nothing here fails because of a number.
+
+server: PostgreSQL 17.11 (Homebrew) on aarch64-apple-darwin27.0.0, compiled by Apple clang version 21.0.0 (clang-2100.3.34.2), 64-bit
+prepared in 5 s (a count of rows that the server has not analyzed yet may read -1 or 0):
+  thr.huge: -1 rows, 278568960 bytes
+  thr.narrow: -1 rows, 221495296 bytes
+  thr.typical: -1 rows, 516374528 bytes
+  thr.wide: -1 rows, 12664832 bytes
+
+narrow table (3 columns): 5,000,000 rows, 113 MiB of CSV in 3.1 s = 1,615,627 rows/s, 36.5 MiB/s; client CPU 3.9 s (35.3 CPU-s per GiB); allocated 39 MiB (8 bytes per row); thread pool: 10,663 work items (0.00 per row), at most 7 threads; collections 4/1/0; peak working set 86 MiB (before: 67), peak managed heap 10 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.5 ms, largest 8.5 ms (117 statements)
+typical table (6 columns), round 1: 5,000,000 rows, 472 MiB of CSV in 3.9 s = 1,271,157 rows/s, 120.0 MiB/s; client CPU 5.3 s (11.6 CPU-s per GiB); allocated 8 MiB (1 bytes per row); thread pool: 40,306 work items (0.01 per row), at most 8 threads; collections 1/0/0; peak working set 88 MiB (before: 88), peak managed heap 10 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.3 ms, largest 0.6 ms (149 statements)
+typical table (6 columns), round 2: 5,000,000 rows, 472 MiB of CSV in 3.9 s = 1,280,701 rows/s, 120.9 MiB/s; client CPU 5.1 s (11.0 CPU-s per GiB); allocated 8 MiB (1 bytes per row); thread pool: 35,300 work items (0.01 per row), at most 8 threads; collections 1/0/0; peak working set 88 MiB (before: 88), peak managed heap 10 MiB; guarded cells 0; the window's "select 1" during the export: median 0.1 ms, 99th percentile 0.3 ms, largest 0.3 ms (147 statements)
+typical table (6 columns), round 3: 5,000,000 rows, 472 MiB of CSV in 3.9 s = 1,274,025 rows/s, 120.3 MiB/s; client CPU 5.3 s (11.5 CPU-s per GiB); allocated 8 MiB (1 bytes per row); thread pool: 40,389 work items (0.01 per row), at most 8 threads; collections 1/0/0; peak working set 89 MiB (before: 88), peak managed heap 10 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.3 ms, largest 0.8 ms (148 statements)
+typical table, formula guard off: 5,000,000 rows, 472 MiB of CSV in 3.8 s = 1,304,409 rows/s, 123.1 MiB/s; client CPU 5.0 s (10.7 CPU-s per GiB); allocated 8 MiB (1 bytes per row); thread pool: 35,842 work items (0.01 per row), at most 9 threads; collections 1/0/0; peak working set 87 MiB (before: 87), peak managed heap 10 MiB; guarded cells 0; the window's "select 1" during the export: median 0.1 ms, 99th percentile 0.2 ms, largest 0.3 ms (144 statements)
+wide table (a text of 4,096 characters in each row): 100,000 rows, 392 MiB of CSV in 0.5 s = 207,610 rows/s, 812.9 MiB/s; client CPU 1.9 s (5.1 CPU-s per GiB); allocated 8 MiB (79 bytes per row); thread pool: 43,178 work items (0.43 per row), at most 9 threads; collections 0/0/0; peak working set 87 MiB (before: 87), peak managed heap 10 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.3 ms, largest 0.3 ms (19 statements)
+one row with a text of 256 MiB: 1 rows, 256 MiB of CSV in 0.4 s = 3 rows/s, 685.5 MiB/s; client CPU 0.6 s (2.3 CPU-s per GiB); allocated 2 MiB (2,232,688 bytes per row); thread pool: 15,600 work items (15600.00 per row), at most 9 threads; collections 0/0/0; peak working set 87 MiB (before: 87), peak managed heap 5 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.2 ms, largest 0.3 ms (15 statements)
+
+stop after 2 s of the typical table: Canceled 15 ms after the stop, 2,569,114 rows were read, the target exists: False, part files left: 0
+
+result window: select * from a table, the window keeps 1,000 rows and cancels the rest (20 runs after one that is not counted):
+  narrow: 1,000 rows kept, median 4.1 ms, 99th percentile 4.6 ms, largest 9.2 ms (20 statements); thread pool work items per run 88
+  typical: 1,000 rows kept, median 4.3 ms, 99th percentile 4.7 ms, largest 5.5 ms (20 statements); thread pool work items per run 171
+
+reference, PostgreSQL's psql copying the same tables to a file with the server formatting the CSV (what the server and libpq do alone; no guard, no limits, no progress, no part file):
+  narrow: 108 MiB in 0.7 s = 148.3 MiB/s
+  typical: 467 MiB in 1.9 s = 248.9 MiB/s
+  wide: 391 MiB in 0.8 s = 506.7 MiB/s
+  huge: 256 MiB in 0.6 s = 418.8 MiB/s
+exit code: 0
+----
+finished: 2026-11-24 16:12:42 +0100
+uptime after: 16:12  up 4 days,  6:20, 1 user, load averages: 5.32 4.38 4.21
+busiest processes after (cpu%, command):
+  88.9 a web browser
+  25.4 macOS file system events
+  17.0 the code editor
+  11.8 the macOS window server
+  10.0 macOS Spotlight indexing
+
+====================================================================================================
+Run 3: after the change, 20,000,000 rows
+(arguments: --rows 20000000 --rounds 1 --skip-reference)
+(build: The same build as run 2, which was copied before the run so that a rebuild changes nothing.)
+====================================================================================================
+started: 2026-11-24 16:14:29 +0100
+uptime before: 16:14  up 4 days,  6:22, 1 user, load averages: 4.43 4.32 4.21
+busiest processes before (cpu%, command):
+ 111.6 a web browser
+  57.6 the code editor
+  14.9 the macOS window server
+  11.9 the code editor
+   7.8 the macOS audio daemon
+----
+FilenQ.Databases export throughput on Unix 27.3.0 (Arm64), 10 processors, .NET 10.0.15
+Server: a throwaway PostgreSQL on loopback with TLS (verify-full against its own authority), the tables unlogged. Numbers are what this machine does with the server in the same room: they show the client's own cost and flaws, not any network.
+Each export goes through SqlWorkbench.Exports like the dialog's: one connection of the pool, a read-only transaction, the default format (comma, CRLF, header, formulas guarded). Nothing here fails because of a number.
+
+server: PostgreSQL 17.11 (Homebrew) on aarch64-apple-darwin27.0.0, compiled by Apple clang version 21.0.0 (clang-2100.3.34.2), 64-bit
+prepared in 15 s (a count of rows that the server has not analyzed yet may read -1 or 0):
+  thr.huge: -1 rows, 278568960 bytes
+  thr.narrow: -1 rows, 885710848 bytes
+  thr.typical: -1 rows, 2065350656 bytes
+  thr.wide: -1 rows, 12664832 bytes
+
+narrow table (3 columns): 20,000,000 rows, 464 MiB of CSV in 8.4 s = 2,385,163 rows/s, 55.4 MiB/s; client CPU 10.7 s (23.5 CPU-s per GiB); allocated 30 MiB (1 bytes per row); thread pool: 49,058 work items (0.00 per row), at most 7 threads; collections 3/1/0; peak working set 83 MiB (before: 65), peak managed heap 10 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.3 ms, largest 8.2 ms (316 statements)
+typical table (6 columns), round 1: 20,000,000 rows, 1901 MiB of CSV in 15.9 s = 1,259,869 rows/s, 119.7 MiB/s; client CPU 18.5 s (10.0 CPU-s per GiB); allocated 33 MiB (1 bytes per row); thread pool: 99,667 work items (0.00 per row), at most 8 threads; collections 4/0/0; peak working set 72 MiB (before: 71), peak managed heap 10 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.5 ms, largest 4.7 ms (597 statements)
+typical table, formula guard off: 20,000,000 rows, 1901 MiB of CSV in 15.8 s = 1,263,688 rows/s, 120.1 MiB/s; client CPU 21.3 s (11.5 CPU-s per GiB); allocated 33 MiB (1 bytes per row); thread pool: 161,948 work items (0.01 per row), at most 9 threads; collections 4/0/0; peak working set 70 MiB (before: 69), peak managed heap 11 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.6 ms, largest 8.9 ms (595 statements)
+wide table (a text of 4,096 characters in each row): 100,000 rows, 392 MiB of CSV in 0.5 s = 200,768 rows/s, 786.1 MiB/s; client CPU 2.1 s (5.4 CPU-s per GiB); allocated 8 MiB (79 bytes per row); thread pool: 43,904 work items (0.44 per row), at most 9 threads; collections 0/0/0; peak working set 49 MiB (before: 47), peak managed heap 10 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.3 ms, largest 0.5 ms (19 statements)
+one row with a text of 256 MiB: 1 rows, 256 MiB of CSV in 0.3 s = 3 rows/s, 748.3 MiB/s; client CPU 0.5 s (2.0 CPU-s per GiB); allocated 2 MiB (2,170,608 bytes per row); thread pool: 13,071 work items (13071.00 per row), at most 9 threads; collections 0/0/0; peak working set 52 MiB (before: 49), peak managed heap 4 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.3 ms, largest 0.3 ms (13 statements)
+
+stop after 2 s of the typical table: Canceled 28 ms after the stop, 2,521,880 rows were read, the target exists: False, part files left: 0
+
+result window: select * from a table, the window keeps 1,000 rows and cancels the rest (20 runs after one that is not counted):
+  narrow: 1,000 rows kept, median 4.5 ms, 99th percentile 5.0 ms, largest 6.7 ms (20 statements); thread pool work items per run 74
+  typical: 1,000 rows kept, median 4.3 ms, 99th percentile 4.8 ms, largest 5.2 ms (20 statements); thread pool work items per run 103
+exit code: 0
+----
+finished: 2026-11-24 16:15:29 +0100
+uptime after: 16:15  up 4 days,  6:23, 1 user, load averages: 4.01 4.21 4.17
+busiest processes after (cpu%, command):
+  84.5 a web browser
+  22.8 macOS file system events
+  10.3 the macOS window server
+   8.8 another process
+   8.1 another process
+
+====================================================================================================
+Run 4: the result window before the change (the numbers of the exports in this run are of the new reading)
+(arguments: --rows 200000 --wide-rows 2000 --huge-mib 1 --rounds 1 --skip-reference (reconstructed from the sizes in its output; the command line itself was not kept))
+(build: A copy of the tree of commit aebde27c9 in which CellReader.cs and PostgreSqlSession.cs (the reading of the cells of a result window) were those of commit 92c746513 and everything else was new, so that only the "result window" lines show the old reading of the grid; the lines above them are of the new reading of an export and are not part of a comparison.)
+====================================================================================================
+started: 2026-11-24 16:16:43 +0100
+uptime before: 16:16  up 4 days,  6:24, 1 user, load averages: 4.32 4.30 4.21
+busiest processes before (cpu%, command):
+ 115.4 a web browser
+  23.9 the code editor
+  15.6 the code editor
+  15.4 the macOS window server
+   8.3 the macOS audio daemon
+----
+FilenQ.Databases export throughput on Unix 27.3.0 (Arm64), 10 processors, .NET 10.0.15
+Server: a throwaway PostgreSQL on loopback with TLS (verify-full against its own authority), the tables unlogged. Numbers are what this machine does with the server in the same room: they show the client's own cost and flaws, not any network.
+Each export goes through SqlWorkbench.Exports like the dialog's: one connection of the pool, a read-only transaction, the default format (comma, CRLF, header, formulas guarded). Nothing here fails because of a number.
+
+server: PostgreSQL 17.11 (Homebrew) on aarch64-apple-darwin27.0.0, compiled by Apple clang version 21.0.0 (clang-2100.3.34.2), 64-bit
+prepared in 0 s (a count of rows that the server has not analyzed yet may read -1 or 0):
+  thr.huge: -1 rows, 1155072 bytes
+  thr.narrow: -1 rows, 8863744 bytes
+  thr.typical: -1 rows, 20750336 bytes
+  thr.wide: -1 rows, 278528 bytes
+
+narrow table (3 columns): 200,000 rows, 4 MiB of CSV in 0.7 s = 280,348 rows/s, 6.0 MiB/s; client CPU 0.8 s (198.7 CPU-s per GiB); allocated 11 MiB (55 bytes per row); thread pool: 678 work items (0.00 per row), at most 5 threads; collections 1/0/0; peak working set 90 MiB (before: 79), peak managed heap 9 MiB; guarded cells 0; the window's "select 1" during the export: median 0.3 ms, 99th percentile 1.4 ms, largest 8.1 ms (27 statements)
+typical table (6 columns), round 1: 200,000 rows, 19 MiB of CSV in 0.6 s = 322,291 rows/s, 29.9 MiB/s; client CPU 0.8 s (44.8 CPU-s per GiB); allocated 5 MiB (24 bytes per row); thread pool: 1,154 work items (0.01 per row), at most 6 threads; collections 0/0/0; peak working set 98 MiB (before: 92), peak managed heap 7 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.3 ms, largest 0.3 ms (24 statements)
+typical table, formula guard off: 200,000 rows, 19 MiB of CSV in 0.2 s = 1,198,938 rows/s, 111.1 MiB/s; client CPU 0.2 s (11.8 CPU-s per GiB); allocated 0 MiB (2 bytes per row); thread pool: 1,801 work items (0.01 per row), at most 6 threads; collections 0/0/0; peak working set 98 MiB (before: 98), peak managed heap 3 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.2 ms, largest 0.2 ms (7 statements)
+wide table (a text of 4,096 characters in each row): 2,000 rows, 8 MiB of CSV in 0.0 s = 112,035 rows/s, 438.5 MiB/s; client CPU 0.0 s (4.8 CPU-s per GiB); allocated 0 MiB (168 bytes per row); thread pool: 830 work items (0.41 per row), at most 0 threads; collections 0/0/0; peak working set 0 MiB (before: 98), peak managed heap 0 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.2 ms, largest 0.2 ms (1 statements)
+one row with a text of 1 MiB: 1 rows, 1 MiB of CSV in 0.0 s = 149 rows/s, 148.7 MiB/s; client CPU 0.0 s (4.0 CPU-s per GiB); allocated 0 MiB (165,080 bytes per row); thread pool: 86 work items (86.00 per row), at most 0 threads; collections 0/0/0; peak working set 0 MiB (before: 98), peak managed heap 0 MiB; guarded cells 0; the window's "select 1" during the export: median 0.2 ms, 99th percentile 0.2 ms, largest 0.2 ms (1 statements)
+
+stop: not measured, the export of the typical table was over after 0.2 s (Completed), before the stop at 2 s; use more rows
+
+result window: select * from a table, the window keeps 1,000 rows and cancels the rest (20 runs after one that is not counted):
+  narrow: 1,000 rows kept, median 16.5 ms, 99th percentile 18.3 ms, largest 19.5 ms (20 statements); thread pool work items per run 6,196
+  typical: 1,000 rows kept, median 21.5 ms, 99th percentile 25.0 ms, largest 26.1 ms (20 statements); thread pool work items per run 12,086
+exit code: 0
+----
+finished: 2026-11-24 16:16:47 +0100
+uptime after: 16:16  up 4 days,  6:24, 1 user, load averages: 4.13 4.26 4.19
+busiest processes after (cpu%, command):
+ 179.5 the code editor
+  59.0 a web browser
+   8.8 the macOS window server
+   6.9 the code editor
+   5.3 the macOS audio daemon

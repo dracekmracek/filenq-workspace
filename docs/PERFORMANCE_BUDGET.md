@@ -1,6 +1,6 @@
 # Performance budget
 
-Last updated: 2026-11-13 (milestone M0, in progress).
+Last updated: 2026-11-24 (milestone M0, in progress; the first measurement of an export was added to section 5).
 
 **Status: no baseline measurement exists and no numeric target is set.** Nothing has been run on Windows, so there is no baseline, and the master prompt forbids inventing benchmark numbers: "Define quantitative targets
 only after baseline." This file defines what will be measured, how, and what a target must look like. The numbers get filled in only from recorded runs. The one measurement that exists is the capacity of one SSH tunnel on a Mac (section 5); it sets no target.
@@ -90,12 +90,15 @@ These are properties of the code, checked by tests or review, not performance nu
 | SFTP listing | time and memory to list a folder of 10,000 entries over a slow link (synthetic server with injected latency) |
 | Transfers | UI-thread stall during a large transfer; memory growth |
 | SQL grid | scrolling smoothness and memory on a bounded result of the maximum allowed size |
+| SQL export | rows and MiB a second, client CPU, bytes allocated and thread-pool work items for each row, and peak memory of the process, for a table of millions of rows, with `filenq/spikes/FilenQ.Databases.Throughput` |
 | Terminal | UI-thread stall and memory under sustained high-volume output |
 | RDP | longest UI-thread stall during a session (step S8 of `docs/rdp-embedding-feasibility.md`) |
 | Workspace | memory and start time with several tiles open compared with the explorer alone |
 | SSH tunnel | simultaneous connections served, connections lost, time to the first echo, and thread-pool threads held, with `filenq/spikes/FilenQ.Tunnel.Capacity` |
 
 The SFTP listing row has a first result of the library alone, on macOS arm64 only and with the machine not idle: `docs/generated/sftp-throughput-macos-arm64.txt`, summarized in `docs/KNOWN_LIMITATIONS.md`, G9. Over a simulated link with a 50 ms round trip, listing 3,000 entries took 2.6 s and a single `stat` took 2.1 round trips; on loopback 10,000 entries took 1.8 s. That is a measurement of one library against one server, with no user interface, and not a target. The transfer row has the same kind of first result for the library's throughput (G9) and none for the interface.
+
+The SQL export row has a first result of the library alone, on macOS arm64 only, on loopback with TLS and with the machine not idle: `docs/generated/export-throughput-macos-arm64.txt`, summarized in `docs/KNOWN_LIMITATIONS.md`, L31. A table of six columns and 5,000,000 rows (472 MiB of CSV) was exported in 3.9 s, which is 1.27 million rows and 120 MiB a second, with 5.3 s of client CPU, a byte allocated for each row and a peak working set that did not grow (88 MiB); 20,000,000 rows (1.9 GiB) took 15.9 s at the same speed with 72 MiB. The first measurement had found that reading the text of a value with `ReadBlockAsync` on the driver's reader handed each read to the thread pool: the same export took 36 to 39 s and 270 to 290 s of CPU before the reading was replaced, and the reading of the result window of the SQL tab (1,000 rows) took 17 to 22 ms and now takes 4 ms. PostgreSQL's own `psql` formatting the same table on the server reached 249 MiB a second. That is a sample of up to three rounds against one server on one Mac, with no user interface and no network, and not a target; the regression guards are tests that count the work items and the allocations of the reading against a real server (`PostgreSqlQueryTests`, `PostgreSqlStreamTests`, `ExportServerTests`). The SQL grid row has the reading of its cells (above) and nothing of its scrolling or memory, which are the interface.
 
 The tunnel row has a first result, on macOS arm64 only: `docs/generated/tunnel-capacity-macos-arm64.txt`, summarized in `docs/KNOWN_LIMITATIONS.md`, D5. It shows that SSH.NET's forward serves up to eight simultaneous connections in
 a few milliseconds and degrades beyond the thread pool's minimum thread count. It is a sample of five rounds per size, and it says nothing about Windows. The same tool run on the forward of the candidate library Tmds.Ssh (`docs/generated/forward-library-comparison-macos-arm64.txt`) lost no connection in bursts of up to 240 and held 5 thread-pool threads with 200 connections open; that is a measurement of one library's forward on one Mac, not a decision (`docs/KNOWN_LIMITATIONS.md`, E8).
