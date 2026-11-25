@@ -89,11 +89,12 @@ public sealed class ProfileStoreTests
 
 		Assert.AreEqual(ProfileStoreStatus.Ok, loaded.Status);
 		Samples.AssertSame(added, loaded.Profiles[0]);
-		Assert.HasCount(4, loaded.Profiles[0].Endpoints);
+		Assert.HasCount(5, loaded.Profiles[0].Endpoints);
 		Assert.IsInstanceOfType<SshEndpoint>(loaded.Profiles[0].Endpoints[0]);
 		Assert.IsInstanceOfType<RdpEndpoint>(loaded.Profiles[0].Endpoints[1]);
 		Assert.IsInstanceOfType<PostgreSqlEndpoint>(loaded.Profiles[0].Endpoints[2]);
 		Assert.IsInstanceOfType<SqlServerEndpoint>(loaded.Profiles[0].Endpoints[3]);
+		Assert.IsInstanceOfType<FtpEndpoint>(loaded.Profiles[0].Endpoints[4]);
 	}
 
 	[TestMethod]
@@ -121,6 +122,10 @@ public sealed class ProfileStoreTests
 		Assert.AreEqual("rdp", endpoints[1].GetProperty("kind").GetString());
 		Assert.AreEqual("postgresql", endpoints[2].GetProperty("kind").GetString());
 		Assert.AreEqual("sqlserver", endpoints[3].GetProperty("kind").GetString());
+		Assert.AreEqual("ftp", endpoints[4].GetProperty("kind").GetString());
+		Assert.AreEqual("ImplicitTls", endpoints[4].GetProperty("security").GetString(), "the way an FTP connection is protected is written as its name");
+		Assert.AreEqual(Samples.SyntheticPin, endpoints[4].GetProperty("certificatePin").GetString());
+		Assert.AreEqual(JsonValueKind.String, endpoints[4].GetProperty("password").ValueKind, "a reference, never the password");
 		Assert.AreEqual(JsonValueKind.String, endpoints[0].GetProperty("authentication").ValueKind, "enums are written as names, not numbers");
 		Assert.AreEqual(JsonValueKind.String, endpoints[0].GetProperty("legacyAlgorithms").ValueKind);
 		Assert.AreEqual(JsonValueKind.String, endpoints[1].GetProperty("password").ValueKind);
@@ -270,6 +275,24 @@ public sealed class ProfileStoreTests
 
 		Assert.AreEqual(before - 1, secrets.Count);
 		Assert.IsNull(await secrets.GetAsync(rdp.GetSecretReferences()[0], Token));
+	}
+
+	[TestMethod]
+	public async Task Update_that_removes_an_ftp_endpoint_deletes_its_password_and_keeps_the_others()
+	{
+		InMemorySecretStore secrets = new();
+		using StoreFixture fx = new(secrets);
+		HostProfile full = await fx.Store.AddAsync(Samples.Full(1), Token);
+		foreach (SecretRef reference in full.Endpoints.SelectMany(e => e.GetSecretReferences()))
+			await secrets.SetAsync(reference, "value", Token);
+
+		FtpEndpoint ftp = full.Endpoints.OfType<FtpEndpoint>().Single();
+		SecretRef rdpPassword = full.Endpoints.OfType<RdpEndpoint>().Single().GetSecretReferences()[0];
+
+		await fx.Store.UpdateAsync(full with { Endpoints = [.. full.Endpoints.Where(e => e.Id != ftp.Id)] }, Token);
+
+		Assert.IsNull(await secrets.GetAsync(ftp.Password!.Value, Token), "the FTP password is no longer referenced");
+		Assert.AreEqual("value", await secrets.GetAsync(rdpPassword, Token));
 	}
 
 	// ---- Remove ----

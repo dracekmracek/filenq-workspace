@@ -337,6 +337,112 @@ public sealed class ProfileValidatorTests
 		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), rdp with { Domain = new string('d', 255) })));
 	}
 
+	// ---- FTP ----
+
+	[TestMethod]
+	public void A_new_ftp_endpoint_asks_for_explicit_tls_on_the_usual_port_and_is_valid()
+	{
+		FtpEndpoint ftp = new() { Id = Samples.Id(620), Name = "files" };
+
+		Assert.AreEqual(21, ftp.Port);
+		Assert.AreEqual(FtpSecurity.ExplicitTls, ftp.Security, "encryption is what an endpoint starts with");
+		Assert.AreEqual("ftp", ftp.Kind);
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ftp)));
+	}
+
+	[TestMethod]
+	public void An_ftp_connection_security_must_be_one_of_the_known_values()
+	{
+		FtpEndpoint ftp = new() { Id = Samples.Id(620), Name = "files" };
+
+		foreach (FtpSecurity security in Enum.GetValues<FtpSecurity>())
+			Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ftp with { Security = security })), security.ToString());
+
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ftp with { Security = (FtpSecurity)3 })), "Endpoints[0].Security");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ftp with { Security = (FtpSecurity)(-1) })), "Endpoints[0].Security");
+	}
+
+	[TestMethod]
+	public void An_ftp_certificate_pin_must_look_like_a_fingerprint_and_a_certificate_name_like_an_address()
+	{
+		FtpEndpoint ftp = new() { Id = Samples.Id(620), Name = "files" };
+
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ftp with { CertificatePin = Samples.SyntheticPin, ServerName = "ftp.example.test" })));
+
+		foreach (string pin in new[] { "SHA256:short", "MD5:00:11:22", "SHA256:" + new string('A', 44), Samples.SyntheticPin.ToLowerInvariant(), "SHA256:" + new string('!', 43) })
+			Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ftp with { CertificatePin = pin })), "Endpoints[0].CertificatePin");
+
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ftp with { ServerName = "no good" })), "Endpoints[0].ServerName");
+		Samples.AssertHasProblem(ProfileValidator.Validate(Samples.WithEndpoints(Samples.Profile(1), ftp with { ServerName = "FTP.example.test" })), "Endpoints[0].ServerName");
+	}
+
+	[TestMethod]
+	public void An_ftp_endpoint_without_encryption_keeps_no_certificate_settings_that_could_never_take_effect()
+	{
+		FtpEndpoint plain = new() { Id = Samples.Id(620), Name = "files", Security = FtpSecurity.None };
+
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), plain)), "an endpoint may choose to go without encryption; it has to be a decision of its own");
+
+		ImmutableArray<ProfileProblem> problems = Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), plain with { ServerName = "ftp.example.test", RootCertificatePath = "/certs/root.pem", CertificatePin = Samples.SyntheticPin }));
+
+		Samples.AssertHasProblem(problems, "Endpoints[0].ServerName");
+		Samples.AssertHasProblem(problems, "Endpoints[0].RootCertificatePath");
+		Samples.AssertHasProblem(problems, "Endpoints[0].CertificatePin");
+		Assert.HasCount(3, problems);
+	}
+
+	[TestMethod]
+	public void An_ftp_password_is_a_password_of_that_endpoint_and_no_other()
+	{
+		HostProfile profile = Samples.Profile(1);
+		FtpEndpoint ftp = new() { Id = Samples.Id(620), Name = "files" };
+		SshEndpoint other = Samples.Ssh(1);
+
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(profile, ftp with { Password = new SecretRef(profile.Id, ftp.Id, SecretPurpose.Password) })));
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(profile, ftp with { Password = new SecretRef(profile.Id, other.Id, SecretPurpose.Password) }, other)), "Endpoints[0].Password");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(profile, ftp with { Password = new SecretRef(Samples.Id(2), ftp.Id, SecretPurpose.Password) })), "Endpoints[0].Password");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(profile, ftp with { Password = new SecretRef(profile.Id, ftp.Id, SecretPurpose.KeyPassphrase) })), "Endpoints[0].Password");
+		CollectionAssert.AreEqual(new[] { new SecretRef(profile.Id, ftp.Id, SecretPurpose.Password) }, (ftp with { Password = new SecretRef(profile.Id, ftp.Id, SecretPurpose.Password) }).GetSecretReferences().ToArray());
+		Assert.IsEmpty(ftp.GetSecretReferences());
+	}
+
+	[TestMethod]
+	public void An_ftp_endpoint_is_trimmed_and_its_names_are_canonical_after_normalization()
+	{
+		FtpEndpoint messy = new()
+		{
+			Id = Samples.Id(620),
+			Name = " files ",
+			Host = " FTP.Example.test. ",
+			UserName = " uploader ",
+			ServerName = " FTP.Example.TEST. ",
+			RootCertificatePath = " ",
+			CertificatePin = " " + Samples.SyntheticPin + " ",
+			DefaultRemoteFolder = " /incoming ",
+		};
+
+		FtpEndpoint normalized = (FtpEndpoint)ProfileValidator.Normalize(Samples.WithEndpoints(Samples.Profile(1), messy)).Endpoints[0];
+
+		Assert.AreEqual("files", normalized.Name);
+		Assert.AreEqual("ftp.example.test", normalized.Host);
+		Assert.AreEqual("uploader", normalized.UserName);
+		Assert.AreEqual("ftp.example.test", normalized.ServerName);
+		Assert.IsNull(normalized.RootCertificatePath);
+		Assert.AreEqual(Samples.SyntheticPin, normalized.CertificatePin);
+		Assert.AreEqual("/incoming", normalized.DefaultRemoteFolder);
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), messy)));
+	}
+
+	[TestMethod]
+	public void The_path_settings_of_an_ftp_endpoint_are_limited_in_length_and_free_of_control_characters()
+	{
+		FtpEndpoint ftp = new() { Id = Samples.Id(620), Name = "files" };
+
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ftp with { DefaultRemoteFolder = "/" + new string('a', ProfileLimits.MaxPathLength) })), "Endpoints[0].DefaultRemoteFolder");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ftp with { RootCertificatePath = "/certs/\nroot.pem" })), "Endpoints[0].RootCertificatePath");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), ftp with { DefaultRemoteFolder = "/in\ncoming" })), "Endpoints[0].DefaultRemoteFolder");
+	}
+
 	[TestMethod]
 	public void A_postgresql_endpoint_needs_a_database_and_a_real_tunnel_reference()
 	{

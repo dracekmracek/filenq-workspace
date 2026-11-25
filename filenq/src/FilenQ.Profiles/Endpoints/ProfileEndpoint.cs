@@ -6,7 +6,7 @@ using FilenQ.Profiles.Secrets;
 namespace FilenQ.Profiles.Endpoints;
 
 /// <summary>
-/// One way to reach a host: an SSH login, a Remote Desktop session or a database. A host profile holds any number of them, and
+/// One way to reach a host: an SSH login, an FTP login, a Remote Desktop session or a database. A host profile holds any number of them, and
 /// each carries its own account and its own secret reference: the login of one service is never assumed to work for another.
 /// </summary>
 /// <remarks>
@@ -15,6 +15,7 @@ namespace FilenQ.Profiles.Endpoints;
 /// </remarks>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind", UnknownDerivedTypeHandling = JsonUnknownDerivedTypeHandling.FailSerialization)]
 [JsonDerivedType(typeof(SshEndpoint), "ssh")]
+[JsonDerivedType(typeof(FtpEndpoint), "ftp")]
 [JsonDerivedType(typeof(RdpEndpoint), "rdp")]
 [JsonDerivedType(typeof(PostgreSqlEndpoint), "postgresql")]
 [JsonDerivedType(typeof(SqlServerEndpoint), "sqlserver")]
@@ -38,7 +39,7 @@ public abstract record ProfileEndpoint
 	/// <summary>The account name. Account names are not secrets.</summary>
 	public string? UserName { get; init; }
 
-	/// <summary>Short kind name for messages (<c>ssh</c>, <c>rdp</c>, <c>postgresql</c>, <c>sqlserver</c>). It is not a JSON property: the file's <c>kind</c> is the type discriminator.</summary>
+	/// <summary>Short kind name for messages (<c>ssh</c>, <c>ftp</c>, <c>rdp</c>, <c>postgresql</c>, <c>sqlserver</c>). It is not a JSON property: the file's <c>kind</c> is the type discriminator.</summary>
 	[JsonIgnore]
 	public string Kind
 		=> KindName;

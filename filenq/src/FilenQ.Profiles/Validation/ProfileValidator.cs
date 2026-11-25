@@ -171,6 +171,9 @@ public static partial class ProfileValidator
 				case SshEndpoint ssh:
 					CheckSsh(problems, path, profile, ssh);
 					break;
+				case FtpEndpoint ftp:
+					CheckFtp(problems, path, profile, ftp);
+					break;
 				case RdpEndpoint rdp:
 					CheckRdp(problems, path, profile, rdp);
 					break;
@@ -241,6 +244,40 @@ public static partial class ProfileValidator
 
 		if (ssh.JumpHost is { IsEmpty: true })
 			problems.Add(new($"{path}.JumpHost", "The jump host reference is empty."));
+	}
+
+	private static void CheckFtp(ImmutableArray<ProfileProblem>.Builder problems, string path, HostProfile profile, FtpEndpoint ftp)
+	{
+		if (!Enum.IsDefined(ftp.Security))
+			problems.Add(new($"{path}.Security", "The connection security is not one of the known values."));
+
+		CheckSecret(problems, $"{path}.Password", profile, ftp, ftp.Password, SecretPurpose.Password);
+		CheckOptionalText(problems, $"{path}.RootCertificatePath", ftp.RootCertificatePath, ProfileLimits.MaxPathLength);
+		CheckOptionalText(problems, $"{path}.DefaultRemoteFolder", ftp.DefaultRemoteFolder, ProfileLimits.MaxPathLength);
+
+		if (ftp.ServerName is { } serverName)
+		{
+			if (!HostAddress.TryNormalize(serverName, out string? canonicalName, out string? nameProblem))
+				problems.Add(new($"{path}.ServerName", nameProblem));
+			else if (!string.Equals(canonicalName, serverName, StringComparison.Ordinal))
+				problems.Add(new($"{path}.ServerName", "The name is not in canonical form."));
+		}
+
+		if (ftp.CertificatePin is { } pin && !HostKeyPinRegex().IsMatch(pin))
+			problems.Add(new($"{path}.CertificatePin", "The certificate pin must look like SHA256:<43 base64 characters>."));
+
+		// Without encryption there is no certificate to name, to check against an authority or to pin: what is kept for one is a decision that never takes effect.
+		if (ftp.Security == FtpSecurity.None)
+		{
+			if (ftp.ServerName is not null)
+				problems.Add(new($"{path}.ServerName", "A certificate name is kept, but the endpoint uses no encryption."));
+
+			if (ftp.RootCertificatePath is not null)
+				problems.Add(new($"{path}.RootCertificatePath", "A root certificate is kept, but the endpoint uses no encryption."));
+
+			if (ftp.CertificatePin is not null)
+				problems.Add(new($"{path}.CertificatePin", "A certificate pin is kept, but the endpoint uses no encryption."));
+		}
 	}
 
 	private static void CheckRdp(ImmutableArray<ProfileProblem>.Builder problems, string path, HostProfile profile, RdpEndpoint rdp)
@@ -453,6 +490,16 @@ public static partial class ProfileValidator
 				PrivateKeyPath = Trimmed(ssh.PrivateKeyPath),
 				HostKeyPin = Trimmed(ssh.HostKeyPin),
 				DefaultRemoteFolder = Trimmed(ssh.DefaultRemoteFolder),
+			},
+			FtpEndpoint ftp => ftp with
+			{
+				Name = name,
+				Host = host,
+				UserName = user,
+				ServerName = NormalizeOptionalAddress(ftp.ServerName),
+				RootCertificatePath = Trimmed(ftp.RootCertificatePath),
+				CertificatePin = Trimmed(ftp.CertificatePin),
+				DefaultRemoteFolder = Trimmed(ftp.DefaultRemoteFolder),
 			},
 			RdpEndpoint rdp => rdp with { Name = name, Host = host, UserName = user, Domain = Trimmed(rdp.Domain) },
 			PostgreSqlEndpoint postgres => postgres with

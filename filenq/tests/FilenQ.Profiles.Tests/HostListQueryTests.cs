@@ -152,7 +152,7 @@ public sealed class HostListQueryTests
 
 		string details = HostListQuery.DescribeDetails(profile, noConnectionsText: "none");
 
-		Assert.AreEqual($"ssh {profile.Endpoints[0].Port} \u00B7 rdp {profile.Endpoints[1].Port} \u00B7 postgresql {profile.Endpoints[2].Port} \u00B7 sqlserver {profile.Endpoints[3].Port} \u00B7 web, eu", details);
+		Assert.AreEqual($"ssh {profile.Endpoints[0].Port} \u00B7 rdp {profile.Endpoints[1].Port} \u00B7 postgresql {profile.Endpoints[2].Port} \u00B7 sqlserver {profile.Endpoints[3].Port} \u00B7 ftp {profile.Endpoints[4].Port} \u00B7 web, eu", details);
 	}
 
 	[TestMethod]

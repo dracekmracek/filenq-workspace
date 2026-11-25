@@ -40,6 +40,7 @@ internal static class Samples
 		Guid rdpId = Id(number * 100 + 2);
 		Guid postgresId = Id(number * 100 + 3);
 		Guid sqlServerId = Id(number * 100 + 4);
+		Guid ftpId = Id(number * 100 + 5);
 
 		return new HostProfile
 		{
@@ -94,6 +95,19 @@ internal static class Samples
 					Database = "erp",
 					Password = new SecretRef(profileId, sqlServerId, SecretPurpose.Password),
 					Tunnel = new EndpointRef(profileId, sshId),
+				},
+				new FtpEndpoint
+				{
+					Id = ftpId,
+					Name = "files",
+					UserName = "uploader",
+					Security = FtpSecurity.ImplicitTls,
+					Port = 990,
+					Password = new SecretRef(profileId, ftpId, SecretPurpose.Password),
+					ServerName = "ftp.example.test",
+					RootCertificatePath = "/certs/ftp-root.pem",
+					CertificatePin = SyntheticPin,
+					DefaultRemoteFolder = "/incoming",
 				},
 			],
 		};
