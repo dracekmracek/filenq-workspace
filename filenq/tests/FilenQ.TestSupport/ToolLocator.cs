@@ -39,6 +39,16 @@ public static class ToolLocator
 		}
 	}
 
+	/// <summary>The OpenSSH client, which <c>ssh -G</c> makes the oracle for what a client configuration gives a host.</summary>
+	public static string Ssh
+	{
+		get
+		{
+			EnsureFixturesSupportedOnThisOs();
+			return FindExecutable("ssh", "FILENQ_TEST_SSH", ["/usr/bin/ssh", "/usr/local/bin/ssh", "/opt/homebrew/bin/ssh"]);
+		}
+	}
+
 	public static string SshAdd
 	{
 		get
