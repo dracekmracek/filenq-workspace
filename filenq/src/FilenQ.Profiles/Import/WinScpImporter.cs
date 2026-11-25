@@ -62,11 +62,11 @@ public sealed class WinScpImporter(IImportFileSystem files)
 	/// <summary>Reads the saved sites of WinSCP from the registry of this computer.</summary>
 	[SupportedOSPlatform("windows")]
 	public static ImportScan ScanRegistry()
-	{
-		IReadOnlyList<ImportSection> sessions = WindowsRegistrySections.Read(RegistryPath);
+		=> FromRegistry(WindowsRegistrySections.Read(RegistryPath));
 
-		return sessions.Count == 0 ? new ImportScan([], [new ImportNote(ImportNoteKind.Information, "WinSCP has no saved sites in the registry of this computer.")]) : ScanSessions(sessions);
-	}
+	/// <summary>What the sites that were read from the registry offer; the part of <see cref="ScanRegistry"/> that does not need a registry.</summary>
+	internal static ImportScan FromRegistry(IReadOnlyList<ImportSection> sessions)
+		=> sessions.Count == 0 ? new ImportScan([], [new ImportNote(ImportNoteKind.Information, "WinSCP has no saved sites in the registry of this computer.")]) : ScanSessions(sessions);
 
 	internal static ImportScan ScanSessions(IReadOnlyList<ImportSection> sessions)
 	{

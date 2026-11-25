@@ -27,6 +27,11 @@ public sealed class ImportRulesTests
 	public void Percent_coding_is_undone_the_way_PuTTY_and_WinSCP_write_it(string text, string expected)
 		=> Assert.AreEqual(expected, ImportRules.PercentDecode(text));
 
+	/// <summary>Not a data row: a text with a lone surrogate does not survive the way that a test run passes the arguments of a row.</summary>
+	[TestMethod]
+	public void A_high_surrogate_at_the_end_of_a_coded_text_is_replaced_and_is_no_failure()
+		=> Assert.AreEqual("a \uFFFD", ImportRules.PercentDecode("a%20" + (char)0xD83D));
+
 	[TestMethod]
 	[DataRow(@"C:\Users\me\key.ppk", true)]
 	[DataRow("c:/Users/me/key.ppk", true)]

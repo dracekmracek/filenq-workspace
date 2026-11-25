@@ -341,6 +341,65 @@ public sealed class PuttyImporterTests
 	}
 
 	[TestMethod]
+	public void A_host_name_that_starts_with_the_at_sign_has_no_user_in_front_of_it()
+	{
+		ImportCandidate host = Single(Scan(Session("A", ("HostName", "@a.example"), ("TryAgent", "0"))));
+
+		Assert.AreEqual("a.example", host.Address);
+		Assert.IsNull(host.UserName);
+		Assert.IsEmpty(host.Notes);
+	}
+
+	[TestMethod]
+	public void A_user_name_of_the_longest_length_is_used_and_one_character_more_is_not()
+	{
+		string longest = new('u', ProfileLimits.MaxUserNameLength);
+
+		ImportCandidate fits = Single(Scan(Session("A", ("HostName", "a.example"), ("UserName", longest), ("TryAgent", "0"))));
+		ImportCandidate over = Single(Scan(Session("B", ("HostName", "b.example"), ("UserName", longest + "u"), ("TryAgent", "0"))));
+
+		Assert.AreEqual(longest, fits.UserName);
+		Assert.IsEmpty(fits.Notes);
+		Assert.IsNull(over.UserName);
+		Assert.AreEqual(ImportNoteKind.Warning, Assert.ContainsSingle(over.Notes).Kind);
+	}
+
+	[TestMethod]
+	public void A_key_file_path_of_the_longest_length_is_used_and_one_character_more_is_not()
+	{
+		string longest = "/" + new string('k', ProfileLimits.MaxPathLength - 1);
+
+		ImportCandidate fits = Single(Scan(Session("A", ("HostName", "a.example"), ("PublicKeyFile", longest))));
+		ImportCandidate over = Single(Scan(Session("B", ("HostName", "b.example"), ("PublicKeyFile", longest + "k"))));
+
+		Assert.AreEqual(longest, fits.PrivateKeyPath);
+		Assert.AreEqual(SshAuthMethod.PrivateKey, fits.Authentication);
+		Assert.IsNull(over.PrivateKeyPath);
+		Assert.AreEqual(SshAuthMethod.Password, over.Authentication);
+	}
+
+	[TestMethod]
+	[DataRow(",")]
+	[DataRow(" , ,")]
+	public void A_list_of_forwardings_with_nothing_in_it_has_no_remark(string forwardings)
+	{
+		ImportCandidate host = Single(Scan(Session("A", ("HostName", "a.example"), ("TryAgent", "0"), ("PortForwardings", forwardings))));
+
+		Assert.IsEmpty(host.Notes);
+	}
+
+	[TestMethod]
+	public void The_sessions_that_the_registry_gave_are_read_and_none_is_a_remark()
+	{
+		ImportScan none = PuttyImporter.FromRegistry([]);
+		ImportScan one = PuttyImporter.FromRegistry([Session("A", ("HostName", "a.example"))]);
+
+		Assert.IsEmpty(none.Candidates);
+		Assert.Contains("PuTTY has no saved sessions", Assert.ContainsSingle(none.Notes).Message, StringComparison.Ordinal);
+		Assert.AreEqual("a.example", Single(one).Address);
+	}
+
+	[TestMethod]
 	public void Missing_arguments_are_refused()
 	{
 		_ = Assert.Throws<ArgumentNullException>(() => PuttyImporter.ScanRegText(null!));

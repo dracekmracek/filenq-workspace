@@ -187,6 +187,27 @@ public sealed class RegFileReaderTests
 	}
 
 	[TestMethod]
+	public void A_line_that_is_no_value_does_not_make_the_next_line_a_continuation()
+	{
+		IReadOnlyList<ImportSection> sections = Read($@"[{Hive}\A]", "@=\"the default value\"", "\"HostName\"=\"a.example\"", "\"Broken\"=\"no closing quote", "\"Port\"=\"22\"");
+
+		ImportSection section = Assert.ContainsSingle(sections);
+		Assert.AreEqual("a.example", section.Get("HostName"), "the line after the default value of the key");
+		Assert.IsNull(section.Get("Broken"));
+		Assert.AreEqual("22", section.Get("Port"), "the line after a text that does not close");
+	}
+
+	[TestMethod]
+	public void A_text_that_ends_in_a_backslash_without_a_closing_quote_is_no_value_and_no_failure()
+	{
+		IReadOnlyList<ImportSection> sections = Read($@"[{Hive}\A]", "\"HostName\"=\"a.example\"", "\"Broken\"=\"ends\\");
+
+		ImportSection section = Assert.ContainsSingle(sections);
+		Assert.AreEqual("a.example", section.Get("HostName"));
+		Assert.IsNull(section.Get("Broken"));
+	}
+
+	[TestMethod]
 	public void Missing_arguments_are_refused()
 	{
 		_ = Assert.Throws<ArgumentNullException>(() => RegFileReader.ReadSections(null!, Parent));

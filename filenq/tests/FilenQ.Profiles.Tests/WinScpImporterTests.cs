@@ -334,6 +334,69 @@ public sealed class WinScpImporterTests
 	}
 
 	[TestMethod]
+	public void A_user_name_of_the_longest_length_is_used_and_one_character_more_is_not()
+	{
+		string longest = new('u', ProfileLimits.MaxUserNameLength);
+
+		ImportCandidate fits = Single(Ini("[Sessions\\A]", "HostName=a.example", $"UserName={longest}"));
+		ImportCandidate over = Single(Ini("[Sessions\\B]", "HostName=b.example", $"UserName={longest}u"));
+
+		Assert.AreEqual(longest, fits.UserName);
+		Assert.IsEmpty(fits.Notes);
+		Assert.IsNull(over.UserName);
+		Assert.AreEqual(ImportNoteKind.Warning, Assert.ContainsSingle(over.Notes).Kind);
+	}
+
+	[TestMethod]
+	public void A_key_file_path_and_a_folder_of_the_longest_length_are_used_and_one_character_more_is_not()
+	{
+		string key = "/" + new string('k', ProfileLimits.MaxPathLength - 1);
+		string folder = "/" + new string('d', ProfileLimits.MaxPathLength - 1);
+
+		ImportCandidate fits = Single(Ini("[Sessions\\A]", "HostName=a.example", $"PublicKeyFile=%2F{new string('k', ProfileLimits.MaxPathLength - 1)}", $"RemoteDirectory=%2F{new string('d', ProfileLimits.MaxPathLength - 1)}"));
+		ImportCandidate over = Single(Ini("[Sessions\\B]", "HostName=b.example", $"PublicKeyFile=%2F{new string('k', ProfileLimits.MaxPathLength)}", $"RemoteDirectory=%2F{new string('d', ProfileLimits.MaxPathLength)}"));
+
+		Assert.AreEqual(key, fits.PrivateKeyPath);
+		Assert.AreEqual(SshAuthMethod.PrivateKey, fits.Authentication);
+		Assert.AreEqual(folder, fits.RemoteFolder);
+		Assert.IsNull(over.PrivateKeyPath);
+		Assert.AreEqual(SshAuthMethod.Password, over.Authentication);
+		Assert.IsNull(over.RemoteFolder);
+	}
+
+	[TestMethod]
+	public void An_ftp_site_whose_name_is_blank_is_called_by_its_address()
+	{
+		ImportCandidate host = Single(Ini("[Sessions\\%20]", "HostName=ftp.example", "FSProtocol=5"));
+
+		Assert.AreEqual("ftp.example", host.Name);
+	}
+
+	[TestMethod]
+	public void The_settings_after_the_last_that_a_site_may_have_are_not_read()
+	{
+		string Fillers(int count) => string.Concat(Enumerable.Range(0, count).Select(static i => $"v{i}=1\n"));
+
+		ImportScan last = WinScpImporter.ScanIniText("[Sessions\\A]\n" + Fillers(ImportRules.MaxValuesPerSection - 1) + "HostName=last.example\n");
+		ImportScan beyond = WinScpImporter.ScanIniText("[Sessions\\A]\n" + Fillers(ImportRules.MaxValuesPerSection) + "HostName=beyond.example\n");
+
+		Assert.AreEqual("last.example", Single(last).Address, "the setting that makes the limit is read");
+		Assert.IsEmpty(beyond.Candidates, "the one after it is not");
+		Assert.IsTrue(beyond.Notes.Any(static note => note.Message.Contains("no host name", StringComparison.Ordinal)));
+	}
+
+	[TestMethod]
+	public void The_sites_that_the_registry_gave_are_read_and_none_is_a_remark()
+	{
+		ImportScan none = WinScpImporter.FromRegistry([]);
+		ImportScan one = WinScpImporter.FromRegistry([new ImportSection("A", new Dictionary<string, string> { ["HostName"] = "a.example" })]);
+
+		Assert.IsEmpty(none.Candidates);
+		Assert.Contains("registry", Assert.ContainsSingle(none.Notes).Message, StringComparison.Ordinal);
+		Assert.AreEqual("a.example", Single(one).Address);
+	}
+
+	[TestMethod]
 	public void Missing_arguments_are_refused()
 	{
 		_ = Assert.Throws<ArgumentNullException>(() => WinScpImporter.ScanIniText(null!));
