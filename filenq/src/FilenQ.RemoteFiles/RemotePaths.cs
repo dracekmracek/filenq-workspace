@@ -1,5 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Text;
+
 namespace FilenQ.RemoteFiles;
 
 /// <summary>
@@ -9,6 +11,9 @@ namespace FilenQ.RemoteFiles;
 public static class RemotePaths
 {
 	public const string Root = "/";
+
+	/// <summary>The longest name that a helper of this layer makes or accepts, in UTF-8 bytes: the usual limit of the servers' file systems. A session refuses what its own server cannot take.</summary>
+	public const int MaxNameBytes = 255;
 
 	public static bool IsAbsolute(string path)
 	{
@@ -44,6 +49,13 @@ public static class RemotePaths
 
 		return absolute ? "/" + joined : joined;
 	}
+
+	/// <summary>
+	/// True for a name that can safely be one segment of a path: not empty, not <c>.</c> or <c>..</c>, without <c>/</c> or NUL, and not longer than <see cref="MaxNameBytes"/>. A server could return anything
+	/// as a name; whatever is not valid here is never turned into a path, so a name can never lead out of the folder it was listed in.
+	/// </summary>
+	public static bool IsValidName(string? name)
+		=> !string.IsNullOrEmpty(name) && name is not ("." or "..") && name.AsSpan().IndexOfAny('/', '\0') < 0 && Encoding.UTF8.GetByteCount(name) <= MaxNameBytes;
 
 	/// <summary>Appends <paramref name="name"/> to <paramref name="directory"/> with one separator. The name must be one segment: not empty, not <c>.</c> or <c>..</c>, without <c>/</c> or NUL.</summary>
 	/// <exception cref="ArgumentException">The name is none that a path can end in.</exception>

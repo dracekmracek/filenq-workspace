@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 
 namespace FilenQ.Remote;
@@ -16,6 +17,9 @@ public static class RemoteFileSystemErrors
 	/// <summary>The system's <c>ERROR_ALREADY_EXISTS</c> as an <c>HRESULT</c>, which is how a file manager tells that a name is taken from other failures of <see cref="IOException"/>.</summary>
 	public const int AlreadyExistsHResult = unchecked((int)0x800700B7);
 
+	/// <summary>The system's <c>ERROR_DISK_FULL</c> as an <c>HRESULT</c>, which is how a file manager tells that the place is full from other failures of <see cref="IOException"/>.</summary>
+	public const int DiskFullHResult = unchecked((int)0x80070070);
+
 	/// <summary>
 	/// The exception that stands for <paramref name="failure"/> in a file manager. A failure that is not one of the remote ones (a canceled operation, a
 	/// problem of the local disk, a programming error) is returned as it is.
@@ -26,26 +30,27 @@ public static class RemoteFileSystemErrors
 
 		return failure switch
 		{
-			SftpOperationException operation => FromOperation(operation),
+			RemoteFileException operation => FromOperation(operation.Reason, operation.Message, operation.Path, operation),
+			SftpOperationException operation => FromOperation(SftpFailures.Neutral(operation.Reason), operation.Message, operation.Path, operation),
 			RemoteConnectionException connection => FromConnection(connection),
 			_ => failure,
 		};
 	}
 
-	private static Exception FromOperation(SftpOperationException failure)
-		=> failure.Reason switch
+	private static Exception FromOperation(RemoteFailureReason reason, string message, string? path, Exception original)
+		=> reason switch
 		{
-			SftpFailureReason.NotFound => new FileNotFoundException(failure.Message, failure.Path, failure),
-			SftpFailureReason.NotADirectory => new FileNotFoundException(failure.Message, failure.Path, failure),
-			SftpFailureReason.PermissionDenied => new UnauthorizedAccessException(failure.Message, failure),
-			SftpFailureReason.AlreadyExists => new IOException(failure.Message, failure) { HResult = AlreadyExistsHResult },
-			SftpFailureReason.OperationTimedOut => new TimeoutException(failure.Message, failure),
-			SftpFailureReason.Unsupported => new NotSupportedException(failure.Message, failure),
-			SftpFailureReason.NotAFile => new IOException(failure.Message, failure),
-			SftpFailureReason.ConnectionLost => new IOException(failure.Message, failure),
-			SftpFailureReason.Conflict => new IOException(failure.Message, failure),
-			SftpFailureReason.Failure => new IOException(failure.Message, failure),
-			_ => new IOException(failure.Message, failure),
+			RemoteFailureReason.NotFound => new FileNotFoundException(message, path, original),
+			RemoteFailureReason.NotADirectory => new FileNotFoundException(message, path, original),
+			RemoteFailureReason.PermissionDenied => new UnauthorizedAccessException(message, original),
+			RemoteFailureReason.LoginFailed => new UnauthorizedAccessException(message, original),
+			RemoteFailureReason.CertificateNotTrusted => new UnauthorizedAccessException(message, original),
+			RemoteFailureReason.AlreadyExists => new IOException(message, original) { HResult = AlreadyExistsHResult },
+			RemoteFailureReason.InsufficientStorage => new IOException(message, original) { HResult = DiskFullHResult },
+			RemoteFailureReason.OperationTimedOut => new TimeoutException(message, original),
+			RemoteFailureReason.Unsupported => new NotSupportedException(message, original),
+			RemoteFailureReason.EncryptionNotAvailable => new NotSupportedException(message, original),
+			_ => new IOException(message, original),
 		};
 
 	private static Exception FromConnection(RemoteConnectionException failure)

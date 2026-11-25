@@ -1,6 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-using FilenQ.Sftp;
+using FilenQ.RemoteFiles;
 
 namespace FilenQ.Remote;
 
@@ -35,7 +35,7 @@ public sealed class RemoteFolderListing : IAsyncDisposable
 
 	private readonly Func<CancellationToken, ValueTask<RemoteSessionLease>> _openLease;
 	private readonly string _path;
-	private readonly Func<SftpEntry, bool>? _include;
+	private readonly Func<RemoteEntry, bool>? _include;
 	private readonly TimeSpan _idleTimeout;
 	private readonly TimeProvider _time;
 	private readonly SemaphoreSlim _gate = new(1, 1);
@@ -53,7 +53,7 @@ public sealed class RemoteFolderListing : IAsyncDisposable
 	/// <param name="include">Decides which entries are listed; all of them when <see langword="null"/>.</param>
 	/// <param name="idleTimeout">How long an open listing waits for the next page; <see cref="DefaultIdleTimeout"/> when <see langword="null"/>.</param>
 	/// <param name="timeProvider">The clock of the idle time.</param>
-	public RemoteFolderListing(Func<CancellationToken, ValueTask<RemoteSessionLease>> openLease, string path, Func<SftpEntry, bool>? include = null, TimeSpan? idleTimeout = null, TimeProvider? timeProvider = null)
+	public RemoteFolderListing(Func<CancellationToken, ValueTask<RemoteSessionLease>> openLease, string path, Func<RemoteEntry, bool>? include = null, TimeSpan? idleTimeout = null, TimeProvider? timeProvider = null)
 	{
 		ArgumentNullException.ThrowIfNull(openLease);
 		ArgumentException.ThrowIfNullOrEmpty(path);
@@ -74,8 +74,8 @@ public sealed class RemoteFolderListing : IAsyncDisposable
 	/// <exception cref="ObjectDisposedException">The object was disposed.</exception>
 	/// <exception cref="OperationCanceledException">The token was canceled, the object was disposed during the read, or the person canceled a question.</exception>
 	/// <exception cref="RemoteConnectionException">The connection could not be made.</exception>
-	/// <exception cref="SftpOperationException">The folder cannot be listed (it is not there, not allowed, or the connection was lost). The next page lists the folder anew.</exception>
-	public async ValueTask<IReadOnlyList<SftpEntry>> ReadAsync(long startIndex, int maxItems, CancellationToken cancellationToken = default)
+	/// <exception cref="RemoteFileException">The folder cannot be listed (it is not there, not allowed, or the connection was lost). The next page lists the folder anew.</exception>
+	public async ValueTask<IReadOnlyList<RemoteEntry>> ReadAsync(long startIndex, int maxItems, CancellationToken cancellationToken = default)
 	{
 		ArgumentOutOfRangeException.ThrowIfNegative(startIndex);
 		ArgumentOutOfRangeException.ThrowIfLessThan(maxItems, 1);
@@ -107,7 +107,7 @@ public sealed class RemoteFolderListing : IAsyncDisposable
 
 			try
 			{
-				List<SftpEntry> page = new(Math.Min(maxItems, 512));
+				List<RemoteEntry> page = new(Math.Min(maxItems, 512));
 
 				while (!_ended && page.Count < maxItems)
 				{
@@ -118,7 +118,7 @@ public sealed class RemoteFolderListing : IAsyncDisposable
 						break;
 					}
 
-					SftpEntry entry = cursor.Entries.Current;
+					RemoteEntry entry = cursor.Entries.Current;
 
 					if (_include is not null && !_include(entry))
 						continue;
@@ -182,7 +182,8 @@ public sealed class RemoteFolderListing : IAsyncDisposable
 		CancellationTokenSource cancel = new();
 
 		// The listing starts when the first entry is asked for.
-		_cursor = new Cursor(lease, cancel, lease.Session.ListAsync(_path, cancel.Token).GetAsyncEnumerator(cancel.Token));
+		IRemoteFileSession session = lease.Session;
+		_cursor = new Cursor(lease, cancel, session.ListAsync(_path, cancel.Token).GetAsyncEnumerator(cancel.Token));
 	}
 
 	/// <summary>Moves to the next entry. A read that is canceled while the server is being waited for ends the listing: what was asked of the server is abandoned.</summary>
@@ -287,13 +288,13 @@ public sealed class RemoteFolderListing : IAsyncDisposable
 #pragma warning restore CA1031
 	}
 
-	private sealed class Cursor(RemoteSessionLease lease, CancellationTokenSource cancel, IAsyncEnumerator<SftpEntry> entries)
+	private sealed class Cursor(RemoteSessionLease lease, CancellationTokenSource cancel, IAsyncEnumerator<RemoteEntry> entries)
 	{
 		public RemoteSessionLease Lease { get; } = lease;
 
 		public CancellationTokenSource Cancel { get; } = cancel;
 
-		public IAsyncEnumerator<SftpEntry> Entries { get; } = entries;
+		public IAsyncEnumerator<RemoteEntry> Entries { get; } = entries;
 
 		public ITimer? IdleTimer { get; set; }
 	}

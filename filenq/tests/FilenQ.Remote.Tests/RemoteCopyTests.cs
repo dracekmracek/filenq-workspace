@@ -3,6 +3,7 @@
 using System.Security.Cryptography;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using FilenQ.TestSupport;
 
@@ -32,9 +33,9 @@ public sealed class RemoteCopyTests
 	}
 
 	/// <summary>Keeps what a transfer reports, in the order it reports it: unlike <see cref="Progress{T}"/> it does not hand the reports to another thread.</summary>
-	private sealed class CollectedProgress(List<SftpTransferProgress> reports) : IProgress<SftpTransferProgress>
+	private sealed class CollectedProgress(List<RemoteTransferProgress> reports) : IProgress<RemoteTransferProgress>
 	{
-		public void Report(SftpTransferProgress value)
+		public void Report(RemoteTransferProgress value)
 		{
 			lock (reports)
 				reports.Add(value);
@@ -310,7 +311,7 @@ public sealed class RemoteCopyTests
 		File.WriteAllText(remote.Combine("a.txt"), "content");
 		File.SetLastWriteTimeUtc(remote.Combine("a.txt"), LongAgo);
 
-		string path = await RemoteCopy.DownloadToFolderAsync(server.Session, SftpPath.Combine(remote.Path, "a.txt"), local.Path, "a.txt", RemoteCollision.FailIfExists, cancellationToken: Token);
+		string path = await RemoteCopy.DownloadToFolderAsync(server.Session, RemotePaths.Combine(remote.Path, "a.txt"), local.Path, "a.txt", RemoteCollision.FailIfExists, cancellationToken: Token);
 
 		Assert.AreEqual(Path.Combine(local.Path, "a.txt"), path);
 		Assert.AreEqual("content", File.ReadAllText(path));
@@ -327,7 +328,7 @@ public sealed class RemoteCopyTests
 		using TempDirectory local = new("local");
 		File.WriteAllText(remote.Combine("a.txt"), "new");
 		File.WriteAllText(local.Combine("a.txt"), "old");
-		string source = SftpPath.Combine(remote.Path, "a.txt");
+		string source = RemotePaths.Combine(remote.Path, "a.txt");
 
 		IOException refused = await Assert.ThrowsAsync<IOException>(async () => await RemoteCopy.DownloadToFolderAsync(server.Session, source, local.Path, "a.txt", RemoteCollision.FailIfExists, cancellationToken: Token));
 		Assert.AreEqual(unchecked((int)0x800700B7), refused.HResult, "the code a file manager recognizes");
@@ -358,7 +359,7 @@ public sealed class RemoteCopyTests
 		File.WriteAllText(remote.Combine("a.txt"), "new");
 		Directory.CreateDirectory(local.Combine("a.txt"));
 		File.WriteAllText(local.Combine("a.txt/inside.txt"), "inside");
-		string source = SftpPath.Combine(remote.Path, "a.txt");
+		string source = RemotePaths.Combine(remote.Path, "a.txt");
 
 		foreach (RemoteCollision collision in new[] { RemoteCollision.ReplaceExisting, RemoteCollision.OpenIfExists, RemoteCollision.FailIfExists })
 			_ = await Assert.ThrowsAsync<IOException>(async () => await RemoteCopy.DownloadToFolderAsync(server.Session, source, local.Path, "a.txt", collision, cancellationToken: Token), collision.ToString());
@@ -380,15 +381,15 @@ public sealed class RemoteCopyTests
 		File.WriteAllText(remote.Combine("CON"), "device");
 		File.WriteAllText(remote.Combine("x"), "plain");
 
-		string colon = await RemoteCopy.DownloadToFolderAsync(server.Session, SftpPath.Combine(remote.Path, "a:b.txt"), local.Path, "a:b.txt", RemoteCollision.FailIfExists, cancellationToken: Token);
-		string device = await RemoteCopy.DownloadToFolderAsync(server.Session, SftpPath.Combine(remote.Path, "CON"), local.Path, "CON", RemoteCollision.FailIfExists, cancellationToken: Token);
+		string colon = await RemoteCopy.DownloadToFolderAsync(server.Session, RemotePaths.Combine(remote.Path, "a:b.txt"), local.Path, "a:b.txt", RemoteCollision.FailIfExists, cancellationToken: Token);
+		string device = await RemoteCopy.DownloadToFolderAsync(server.Session, RemotePaths.Combine(remote.Path, "CON"), local.Path, "CON", RemoteCollision.FailIfExists, cancellationToken: Token);
 
 		Assert.AreEqual(Path.Combine(local.Path, "a_b.txt"), colon);
 		Assert.AreEqual(Path.Combine(local.Path, "_CON"), device);
 		Assert.AreEqual("colon", File.ReadAllText(colon));
 		Assert.AreEqual("device", File.ReadAllText(device));
 
-		string escaped = await RemoteCopy.DownloadToFolderAsync(server.Session, SftpPath.Combine(remote.Path, "x"), local.Path, "..\\..\\escape.txt", RemoteCollision.FailIfExists, cancellationToken: Token);
+		string escaped = await RemoteCopy.DownloadToFolderAsync(server.Session, RemotePaths.Combine(remote.Path, "x"), local.Path, "..\\..\\escape.txt", RemoteCollision.FailIfExists, cancellationToken: Token);
 
 		Assert.AreEqual(local.Path, Path.GetDirectoryName(escaped), "the backslashes are characters of the name, mapped, and never a path");
 		Assert.AreEqual("plain", File.ReadAllText(escaped));
@@ -405,14 +406,14 @@ public sealed class RemoteCopyTests
 		File.WriteAllText(remote.Combine("a.txt"), "x");
 		Directory.CreateDirectory(remote.Combine("folder"));
 
-		_ = await Assert.ThrowsAsync<DirectoryNotFoundException>(async () => await RemoteCopy.DownloadToFolderAsync(server.Session, SftpPath.Combine(remote.Path, "a.txt"), local.Combine("missing"), "a.txt", RemoteCollision.FailIfExists, cancellationToken: Token));
-		_ = await Assert.ThrowsAsync<ArgumentException>(async () => await RemoteCopy.DownloadToFolderAsync(server.Session, SftpPath.Combine(remote.Path, "a.txt"), local.Path, "a/b", RemoteCollision.FailIfExists, cancellationToken: Token));
+		_ = await Assert.ThrowsAsync<DirectoryNotFoundException>(async () => await RemoteCopy.DownloadToFolderAsync(server.Session, RemotePaths.Combine(remote.Path, "a.txt"), local.Combine("missing"), "a.txt", RemoteCollision.FailIfExists, cancellationToken: Token));
+		_ = await Assert.ThrowsAsync<ArgumentException>(async () => await RemoteCopy.DownloadToFolderAsync(server.Session, RemotePaths.Combine(remote.Path, "a.txt"), local.Path, "a/b", RemoteCollision.FailIfExists, cancellationToken: Token));
 
-		SftpOperationException notAFile = await Assert.ThrowsAsync<SftpOperationException>(async () => await RemoteCopy.DownloadToFolderAsync(server.Session, SftpPath.Combine(remote.Path, "folder"), local.Path, "folder", RemoteCollision.FailIfExists, cancellationToken: Token));
-		Assert.AreEqual(SftpFailureReason.NotAFile, notAFile.Reason);
+		RemoteFileException notAFile = await Assert.ThrowsAsync<RemoteFileException>(async () => await RemoteCopy.DownloadToFolderAsync(server.Session, RemotePaths.Combine(remote.Path, "folder"), local.Path, "folder", RemoteCollision.FailIfExists, cancellationToken: Token));
+		Assert.AreEqual(RemoteFailureReason.NotAFile, notAFile.Reason);
 
-		SftpOperationException missing = await Assert.ThrowsAsync<SftpOperationException>(async () => await RemoteCopy.DownloadToFolderAsync(server.Session, SftpPath.Combine(remote.Path, "nothing"), local.Path, "nothing", RemoteCollision.FailIfExists, cancellationToken: Token));
-		Assert.AreEqual(SftpFailureReason.NotFound, missing.Reason);
+		RemoteFileException missing = await Assert.ThrowsAsync<RemoteFileException>(async () => await RemoteCopy.DownloadToFolderAsync(server.Session, RemotePaths.Combine(remote.Path, "nothing"), local.Path, "nothing", RemoteCollision.FailIfExists, cancellationToken: Token));
+		Assert.AreEqual(RemoteFailureReason.NotFound, missing.Reason);
 		Assert.IsEmpty(Names(local.Path), "a failed download leaves nothing");
 	}
 
@@ -427,7 +428,7 @@ public sealed class RemoteCopyTests
 		using TempDirectory area = new("area");
 		byte[] data = RandomNumberGenerator.GetBytes((3 * 1024 * 1024) + 17);
 
-		SftpEntry stored = await RemoteCopy.UploadStreamAsync(server.Session, new MemoryStream(data), new WorkArea(area.Path), remote.Path, "big.bin", RemoteCollision.FailIfExists, cancellationToken: Token);
+		RemoteEntry stored = await RemoteCopy.UploadStreamAsync(server.Session, new MemoryStream(data), new WorkArea(area.Path), remote.Path, "big.bin", RemoteCollision.FailIfExists, cancellationToken: Token);
 
 		Assert.AreEqual("big.bin", stored.Name);
 		Assert.AreEqual(data.Length, stored.Size);
@@ -446,17 +447,17 @@ public sealed class RemoteCopyTests
 		File.WriteAllText(remote.Combine("b.txt"), "old");
 		WorkArea work = new(area.Path);
 
-		SftpOperationException refused = await Assert.ThrowsAsync<SftpOperationException>(async () =>
+		RemoteFileException refused = await Assert.ThrowsAsync<RemoteFileException>(async () =>
 			await RemoteCopy.UploadStreamAsync(server.Session, new MemoryStream("new"u8.ToArray()), work, remote.Path, "b.txt", RemoteCollision.FailIfExists, cancellationToken: Token));
-		Assert.AreEqual(SftpFailureReason.AlreadyExists, refused.Reason);
+		Assert.AreEqual(RemoteFailureReason.AlreadyExists, refused.Reason);
 		Assert.AreEqual("old", File.ReadAllText(remote.Combine("b.txt")));
 
-		SftpEntry unique = await RemoteCopy.UploadStreamAsync(server.Session, new MemoryStream("new"u8.ToArray()), work, remote.Path, "b.txt", RemoteCollision.GenerateUniqueName, cancellationToken: Token);
+		RemoteEntry unique = await RemoteCopy.UploadStreamAsync(server.Session, new MemoryStream("new"u8.ToArray()), work, remote.Path, "b.txt", RemoteCollision.GenerateUniqueName, cancellationToken: Token);
 		Assert.AreEqual("b (1).txt", unique.Name);
 		Assert.AreEqual("new", File.ReadAllText(remote.Combine("b (1).txt")));
 		Assert.AreEqual("old", File.ReadAllText(remote.Combine("b.txt")));
 
-		SftpEntry replaced = await RemoteCopy.UploadStreamAsync(server.Session, new MemoryStream("newer"u8.ToArray()), work, remote.Path, "b.txt", RemoteCollision.ReplaceExisting, cancellationToken: Token);
+		RemoteEntry replaced = await RemoteCopy.UploadStreamAsync(server.Session, new MemoryStream("newer"u8.ToArray()), work, remote.Path, "b.txt", RemoteCollision.ReplaceExisting, cancellationToken: Token);
 		Assert.AreEqual("b.txt", replaced.Name);
 		Assert.AreEqual("newer", File.ReadAllText(remote.Combine("b.txt")));
 		CollectionAssert.AreEqual(new[] { "b (1).txt", "b.txt" }, Names(remote.Path));
@@ -472,7 +473,7 @@ public sealed class RemoteCopyTests
 		File.WriteAllText(remote.Combine("b.txt"), "old");
 		ProbeStream stream = new(new byte[1024]);
 
-		_ = await Assert.ThrowsAsync<SftpOperationException>(async () =>
+		_ = await Assert.ThrowsAsync<RemoteFileException>(async () =>
 			await RemoteCopy.UploadStreamAsync(server.Session, stream, new WorkArea(area.Path), remote.Path, "b.txt", RemoteCollision.FailIfExists, cancellationToken: Token));
 
 		Assert.AreEqual(0, stream.ReadCalls, "a large source is not read for nothing");
@@ -489,10 +490,10 @@ public sealed class RemoteCopyTests
 		Directory.CreateDirectory(remote.Combine("b.txt"));
 		File.WriteAllText(remote.Combine("b.txt/inside.txt"), "inside");
 
-		SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(async () =>
+		RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(async () =>
 			await RemoteCopy.UploadStreamAsync(server.Session, new MemoryStream("x"u8.ToArray()), new WorkArea(area.Path), remote.Path, "b.txt", RemoteCollision.ReplaceExisting, cancellationToken: Token));
 
-		Assert.AreEqual(SftpFailureReason.AlreadyExists, failure.Reason);
+		Assert.AreEqual(RemoteFailureReason.AlreadyExists, failure.Reason);
 		Assert.AreEqual("inside", File.ReadAllText(remote.Combine("b.txt/inside.txt")));
 		Assert.IsEmpty(Names(area.Path));
 	}
@@ -563,7 +564,7 @@ public sealed class RemoteCopyTests
 		File.WriteAllBytes(fromFolder.Combine("a.bin"), data);
 		File.SetLastWriteTimeUtc(fromFolder.Combine("a.bin"), LongAgo);
 
-		SftpEntry copied = await RemoteCopy.CopyAsync(first.Session, SftpPath.Combine(fromFolder.Path, "a.bin"), second.Session, new WorkArea(area.Path), toFolder.Path, "b.bin", RemoteCollision.FailIfExists, cancellationToken: Token);
+		RemoteEntry copied = await RemoteCopy.CopyAsync(first.Session, RemotePaths.Combine(fromFolder.Path, "a.bin"), second.Session, new WorkArea(area.Path), toFolder.Path, "b.bin", RemoteCollision.FailIfExists, cancellationToken: Token);
 
 		Assert.AreEqual("b.bin", copied.Name);
 		Assert.IsTrue(data.AsSpan().SequenceEqual(File.ReadAllBytes(toFolder.Combine("b.bin"))));
@@ -585,10 +586,10 @@ public sealed class RemoteCopyTests
 		const int size = 3_000_000;
 		File.WriteAllBytes(fromFolder.Combine("a.bin"), RandomNumberGenerator.GetBytes(size));
 
-		List<SftpTransferProgress> reports = [];
+		List<RemoteTransferProgress> reports = [];
 		CollectedProgress collect = new(reports);
 
-		_ = await RemoteCopy.CopyAsync(first.Session, SftpPath.Combine(fromFolder.Path, "a.bin"), second.Session, new WorkArea(area.Path), toFolder.Path, "b.bin", RemoteCollision.FailIfExists, collect, Token);
+		_ = await RemoteCopy.CopyAsync(first.Session, RemotePaths.Combine(fromFolder.Path, "a.bin"), second.Session, new WorkArea(area.Path), toFolder.Path, "b.bin", RemoteCollision.FailIfExists, collect, Token);
 
 		Assert.IsNotEmpty(reports);
 		Assert.IsTrue(reports.All(report => report.TotalBytes == 2L * size), "every report is about the whole of both legs");
@@ -601,29 +602,29 @@ public sealed class RemoteCopyTests
 	[TestMethod]
 	public void The_two_legs_of_a_copy_are_put_side_by_side_and_what_is_unknown_is_passed_on()
 	{
-		List<SftpTransferProgress> reports = [];
+		List<RemoteTransferProgress> reports = [];
 		CollectedProgress collect = new(reports);
 		RemoteCopy.LegProgress download = new(collect, secondLeg: false);
 		RemoteCopy.LegProgress upload = new(collect, secondLeg: true);
 
-		download.Report(new SftpTransferProgress(10, 100));
-		upload.Report(new SftpTransferProgress(10, 100));
-		download.Report(new SftpTransferProgress(10, null));
-		upload.Report(new SftpTransferProgress(10, null));
-		download.Report(new SftpTransferProgress(5, long.MaxValue));
-		upload.Report(new SftpTransferProgress(5, long.MaxValue));
-		upload.Report(new SftpTransferProgress(0, 0));
+		download.Report(new RemoteTransferProgress(10, 100));
+		upload.Report(new RemoteTransferProgress(10, 100));
+		download.Report(new RemoteTransferProgress(10, null));
+		upload.Report(new RemoteTransferProgress(10, null));
+		download.Report(new RemoteTransferProgress(5, long.MaxValue));
+		upload.Report(new RemoteTransferProgress(5, long.MaxValue));
+		upload.Report(new RemoteTransferProgress(0, 0));
 
 		CollectionAssert.AreEqual(
 			new[]
 			{
-				new SftpTransferProgress(10, 200),
-				new SftpTransferProgress(110, 200),
-				new SftpTransferProgress(10, null),
-				new SftpTransferProgress(10, null),
-				new SftpTransferProgress(5, long.MaxValue),
-				new SftpTransferProgress(long.MaxValue, long.MaxValue),
-				new SftpTransferProgress(0, 0),
+				new RemoteTransferProgress(10, 200),
+				new RemoteTransferProgress(110, 200),
+				new RemoteTransferProgress(10, null),
+				new RemoteTransferProgress(10, null),
+				new RemoteTransferProgress(5, long.MaxValue),
+				new RemoteTransferProgress(long.MaxValue, long.MaxValue),
+				new RemoteTransferProgress(0, 0),
 			},
 			reports);
 	}
@@ -639,10 +640,10 @@ public sealed class RemoteCopyTests
 		File.WriteAllText(folder.Combine("b.txt"), "b");
 		WorkArea work = new(area.Combine("never-created"));
 
-		SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(async () =>
-			await RemoteCopy.CopyAsync(server.Session, SftpPath.Combine(folder.Path, "a.txt"), server.Session, work, folder.Path, "b.txt", RemoteCollision.FailIfExists, cancellationToken: Token));
+		RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(async () =>
+			await RemoteCopy.CopyAsync(server.Session, RemotePaths.Combine(folder.Path, "a.txt"), server.Session, work, folder.Path, "b.txt", RemoteCollision.FailIfExists, cancellationToken: Token));
 
-		Assert.AreEqual(SftpFailureReason.AlreadyExists, failure.Reason);
+		Assert.AreEqual(RemoteFailureReason.AlreadyExists, failure.Reason);
 		Assert.IsFalse(Directory.Exists(work.Root), "not even the work area was created");
 		Assert.AreEqual("b", File.ReadAllText(folder.Combine("b.txt")));
 	}
@@ -657,7 +658,7 @@ public sealed class RemoteCopyTests
 		File.WriteAllText(remote.Combine("a:b.txt"), "staged");
 		string path;
 
-		using (StagedFile staged = await RemoteCopy.StageAsync(server.Session, SftpPath.Combine(remote.Path, "a:b.txt"), new WorkArea(area.Path), maxBytes: 1_000, cancellationToken: Token))
+		using (StagedFile staged = await RemoteCopy.StageAsync(server.Session, RemotePaths.Combine(remote.Path, "a:b.txt"), new WorkArea(area.Path), maxBytes: 1_000, cancellationToken: Token))
 		{
 			path = staged.Path;
 
@@ -682,7 +683,7 @@ public sealed class RemoteCopyTests
 
 		foreach (bool asynchronously in new[] { false, true })
 		{
-			StagedFile staged = await RemoteCopy.StageAsync(server.Session, SftpPath.Combine(remote.Path, "a.bin"), new WorkArea(area.Path), maxBytes: 1_000_000, cancellationToken: Token);
+			StagedFile staged = await RemoteCopy.StageAsync(server.Session, RemotePaths.Combine(remote.Path, "a.bin"), new WorkArea(area.Path), maxBytes: 1_000_000, cancellationToken: Token);
 			string path = staged.Path;
 			FileStream stream = staged.OpenRead();
 
@@ -735,10 +736,10 @@ public sealed class RemoteCopyTests
 				// As it should be: the account is bound by the mode, like the server's.
 			}
 
-			SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(async () =>
-				await RemoteCopy.StageAsync(server.Session, SftpPath.Combine(remote.Path, "secret.txt"), new WorkArea(area.Path), maxBytes: 1_000, cancellationToken: Token));
+			RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(async () =>
+				await RemoteCopy.StageAsync(server.Session, RemotePaths.Combine(remote.Path, "secret.txt"), new WorkArea(area.Path), maxBytes: 1_000, cancellationToken: Token));
 
-			Assert.AreEqual(SftpFailureReason.PermissionDenied, failure.Reason);
+			Assert.AreEqual(RemoteFailureReason.PermissionDenied, failure.Reason);
 			Assert.IsEmpty(Names(area.Path), "the work folder that was made for it is gone");
 		}
 		finally
@@ -758,16 +759,16 @@ public sealed class RemoteCopyTests
 		Directory.CreateDirectory(remote.Combine("folder"));
 		WorkArea work = new(area.Combine("never-created"));
 
-		SftpOperationException tooLarge = await Assert.ThrowsAsync<SftpOperationException>(async () => await RemoteCopy.StageAsync(server.Session, SftpPath.Combine(remote.Path, "big.bin"), work, maxBytes: 1_999, cancellationToken: Token));
-		SftpOperationException folder = await Assert.ThrowsAsync<SftpOperationException>(async () => await RemoteCopy.StageAsync(server.Session, SftpPath.Combine(remote.Path, "folder"), work, maxBytes: 1_999, cancellationToken: Token));
-		SftpOperationException missing = await Assert.ThrowsAsync<SftpOperationException>(async () => await RemoteCopy.StageAsync(server.Session, SftpPath.Combine(remote.Path, "nothing"), work, maxBytes: 1_999, cancellationToken: Token));
+		RemoteFileException tooLarge = await Assert.ThrowsAsync<RemoteFileException>(async () => await RemoteCopy.StageAsync(server.Session, RemotePaths.Combine(remote.Path, "big.bin"), work, maxBytes: 1_999, cancellationToken: Token));
+		RemoteFileException folder = await Assert.ThrowsAsync<RemoteFileException>(async () => await RemoteCopy.StageAsync(server.Session, RemotePaths.Combine(remote.Path, "folder"), work, maxBytes: 1_999, cancellationToken: Token));
+		RemoteFileException missing = await Assert.ThrowsAsync<RemoteFileException>(async () => await RemoteCopy.StageAsync(server.Session, RemotePaths.Combine(remote.Path, "nothing"), work, maxBytes: 1_999, cancellationToken: Token));
 
-		Assert.AreEqual(SftpFailureReason.Unsupported, tooLarge.Reason);
-		Assert.AreEqual(SftpFailureReason.NotAFile, folder.Reason);
-		Assert.AreEqual(SftpFailureReason.NotFound, missing.Reason);
+		Assert.AreEqual(RemoteFailureReason.Unsupported, tooLarge.Reason);
+		Assert.AreEqual(RemoteFailureReason.NotAFile, folder.Reason);
+		Assert.AreEqual(RemoteFailureReason.NotFound, missing.Reason);
 		Assert.IsFalse(Directory.Exists(work.Root));
 
-		using StagedFile exactly = await RemoteCopy.StageAsync(server.Session, SftpPath.Combine(remote.Path, "big.bin"), work, maxBytes: 2_000, cancellationToken: Token);
+		using StagedFile exactly = await RemoteCopy.StageAsync(server.Session, RemotePaths.Combine(remote.Path, "big.bin"), work, maxBytes: 2_000, cancellationToken: Token);
 		Assert.AreEqual(2_000, new FileInfo(exactly.Path).Length, "a file of exactly the limit is staged");
 	}
 }

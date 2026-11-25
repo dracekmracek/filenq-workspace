@@ -2,6 +2,7 @@
 
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using FilenQ.TestSupport;
 
@@ -41,7 +42,7 @@ public sealed class RemoteMoveTests
 
 	/// <summary>The path on the server of a file or folder that is <paramref name="parts"/> below the test folder (the server sees the same file system).</summary>
 	private static string Remote(TempDirectory directory, params string[] parts)
-		=> parts.Aggregate(directory.Path, SftpPath.Combine);
+		=> parts.Aggregate(directory.Path, RemotePaths.Combine);
 
 	private static string[] Names(string folder)
 		=> [.. Directory.GetFileSystemEntries(folder).Select(entry => Path.GetFileName(entry)).Order(StringComparer.Ordinal)];
@@ -91,9 +92,9 @@ public sealed class RemoteMoveTests
 		File.WriteAllText(directory.Combine("docs/deep/a.txt"), "A");
 		File.WriteAllText(directory.Combine("docs/b.txt"), "B");
 
-		string moved = await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "docs"), directory.Path, "papers", RemoteCollision.FailIfExists, Token);
+		string moved = await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "docs"), directory.Path, "papers", RemoteCollision.FailIfExists, Token);
 
-		Assert.AreEqual(SftpPath.Combine(directory.Path, "papers"), moved);
+		Assert.AreEqual(RemotePaths.Combine(directory.Path, "papers"), moved);
 		Assert.IsFalse(Directory.Exists(directory.Combine("docs")));
 		Assert.AreEqual("A", File.ReadAllText(directory.Combine("papers/deep/a.txt")));
 		Assert.AreEqual("B", File.ReadAllText(directory.Combine("papers/b.txt")));
@@ -108,10 +109,10 @@ public sealed class RemoteMoveTests
 		File.WriteAllText(directory.Combine("a.txt"), "A");
 		File.WriteAllText(directory.Combine("b.txt"), "B");
 
-		SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(async () =>
-			await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "a.txt"), directory.Path, "b.txt", RemoteCollision.FailIfExists, Token));
+		RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(async () =>
+			await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "a.txt"), directory.Path, "b.txt", RemoteCollision.FailIfExists, Token));
 
-		Assert.AreEqual(SftpFailureReason.AlreadyExists, failure.Reason);
+		Assert.AreEqual(RemoteFailureReason.AlreadyExists, failure.Reason);
 		Assert.AreEqual("A", File.ReadAllText(directory.Combine("a.txt")));
 		Assert.AreEqual("B", File.ReadAllText(directory.Combine("b.txt")));
 	}
@@ -125,9 +126,9 @@ public sealed class RemoteMoveTests
 		File.WriteAllText(directory.Combine("a.txt"), "A");
 		File.WriteAllText(directory.Combine("b.txt"), "B");
 
-		string moved = await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "a.txt"), directory.Path, "b.txt", RemoteCollision.GenerateUniqueName, Token);
+		string moved = await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "a.txt"), directory.Path, "b.txt", RemoteCollision.GenerateUniqueName, Token);
 
-		Assert.AreEqual(SftpPath.Combine(directory.Path, "b (1).txt"), moved);
+		Assert.AreEqual(RemotePaths.Combine(directory.Path, "b (1).txt"), moved);
 		Assert.AreEqual("A", File.ReadAllText(directory.Combine("b (1).txt")));
 		Assert.AreEqual("B", File.ReadAllText(directory.Combine("b.txt")), "what was there is untouched");
 		Assert.IsFalse(File.Exists(directory.Combine("a.txt")));
@@ -142,9 +143,9 @@ public sealed class RemoteMoveTests
 		File.WriteAllText(directory.Combine("a.txt"), "A");
 		File.WriteAllText(directory.Combine("b.txt"), "B");
 
-		string moved = await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "a.txt"), directory.Path, "b.txt", RemoteCollision.ReplaceExisting, Token);
+		string moved = await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "a.txt"), directory.Path, "b.txt", RemoteCollision.ReplaceExisting, Token);
 
-		Assert.AreEqual(SftpPath.Combine(directory.Path, "b.txt"), moved);
+		Assert.AreEqual(RemotePaths.Combine(directory.Path, "b.txt"), moved);
 		Assert.AreEqual("A", File.ReadAllText(directory.Combine("b.txt")));
 		Assert.IsFalse(File.Exists(directory.Combine("a.txt")));
 	}
@@ -159,9 +160,9 @@ public sealed class RemoteMoveTests
 
 		foreach (RemoteCollision collision in Enum.GetValues<RemoteCollision>())
 		{
-			string result = await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "a.txt"), directory.Path, "a.txt", collision, Token);
+			string result = await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "a.txt"), directory.Path, "a.txt", collision, Token);
 
-			Assert.AreEqual(SftpPath.Combine(directory.Path, "a.txt"), result, collision.ToString());
+			Assert.AreEqual(RemotePaths.Combine(directory.Path, "a.txt"), result, collision.ToString());
 		}
 
 		CollectionAssert.AreEqual(new[] { "a.txt" }, Names(directory));
@@ -177,9 +178,9 @@ public sealed class RemoteMoveTests
 		File.WriteAllText(directory.Combine("target.txt"), "T");
 		File.CreateSymbolicLink(directory.Combine("link"), "target.txt");
 
-		string moved = await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "link"), directory.Path, "renamed-link", RemoteCollision.FailIfExists, Token);
+		string moved = await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "link"), directory.Path, "renamed-link", RemoteCollision.FailIfExists, Token);
 
-		Assert.AreEqual(SftpPath.Combine(directory.Path, "renamed-link"), moved);
+		Assert.AreEqual(RemotePaths.Combine(directory.Path, "renamed-link"), moved);
 		Assert.IsNotNull(new FileInfo(directory.Combine("renamed-link")).LinkTarget, "still a link");
 		Assert.AreEqual("T", File.ReadAllText(directory.Combine("target.txt")));
 		Assert.IsNull(new FileInfo(directory.Combine("link")).LinkTarget);
@@ -217,9 +218,9 @@ public sealed class RemoteMoveTests
 
 			foreach (RemoteCollision collision in Enum.GetValues<RemoteCollision>())
 			{
-				string result = await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "a.txt"), directory.Path, "a.txt", collision, Token);
+				string result = await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "a.txt"), directory.Path, "a.txt", collision, Token);
 
-				Assert.AreEqual(SftpPath.Combine(directory.Path, "a.txt"), result, collision.ToString());
+				Assert.AreEqual(RemotePaths.Combine(directory.Path, "a.txt"), result, collision.ToString());
 			}
 		}
 		finally
@@ -236,9 +237,9 @@ public sealed class RemoteMoveTests
 		using TempDirectory directory = new("move");
 		File.CreateSymbolicLink(directory.Combine("pointer"), "nothing-is-here");
 
-		string moved = await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "pointer"), directory.Path, "POINTER", RemoteCollision.FailIfExists, Token);
+		string moved = await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "pointer"), directory.Path, "POINTER", RemoteCollision.FailIfExists, Token);
 
-		Assert.AreEqual(SftpPath.Combine(directory.Path, "POINTER"), moved);
+		Assert.AreEqual(RemotePaths.Combine(directory.Path, "POINTER"), moved);
 		CollectionAssert.AreEqual(new[] { "POINTER" }, Names(directory), "it has the new case exactly and nothing else is left");
 		Assert.AreEqual("nothing-is-here", new FileInfo(directory.Combine("POINTER")).LinkTarget, "it is still the same link");
 	}
@@ -275,9 +276,9 @@ public sealed class RemoteMoveTests
 			string to = $"{collision}-README.txt";
 			File.WriteAllText(directory.Combine(from), $"content of {collision}");
 
-			string moved = await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, from), directory.Path, to, collision, Token);
+			string moved = await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, from), directory.Path, to, collision, Token);
 
-			Assert.AreEqual(SftpPath.Combine(directory.Path, to), moved, collision.ToString());
+			Assert.AreEqual(RemotePaths.Combine(directory.Path, to), moved, collision.ToString());
 			Assert.IsTrue(Names(directory).Contains(to, StringComparer.Ordinal), $"{collision}: the name has the new case exactly");
 			Assert.IsFalse(Names(directory).Contains(from, StringComparer.Ordinal), $"{collision}: the old spelling is gone");
 			Assert.AreEqual($"content of {collision}", File.ReadAllText(directory.Combine(to)), collision.ToString());
@@ -295,9 +296,9 @@ public sealed class RemoteMoveTests
 		Directory.CreateDirectory(directory.Combine("photos"));
 		File.WriteAllText(directory.Combine("photos/a.jpg"), "J");
 
-		string moved = await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "photos"), directory.Path, "Photos", RemoteCollision.ReplaceExisting, Token);
+		string moved = await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "photos"), directory.Path, "Photos", RemoteCollision.ReplaceExisting, Token);
 
-		Assert.AreEqual(SftpPath.Combine(directory.Path, "Photos"), moved);
+		Assert.AreEqual(RemotePaths.Combine(directory.Path, "Photos"), moved);
 		CollectionAssert.AreEqual(new[] { "Photos" }, Names(directory));
 		Assert.AreEqual("J", File.ReadAllText(directory.Combine("Photos/a.jpg")));
 	}
@@ -317,10 +318,10 @@ public sealed class RemoteMoveTests
 
 		foreach (RemoteCollision collision in new[] { RemoteCollision.FailIfExists, RemoteCollision.ReplaceExisting, RemoteCollision.GenerateUniqueName })
 		{
-			SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(async () =>
-				await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "readme.txt"), directory.Path, "README.txt", collision, Token));
+			RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(async () =>
+				await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "readme.txt"), directory.Path, "README.txt", collision, Token));
 
-			Assert.AreEqual(SftpFailureReason.AlreadyExists, failure.Reason, collision.ToString());
+			Assert.AreEqual(RemoteFailureReason.AlreadyExists, failure.Reason, collision.ToString());
 		}
 
 		CollectionAssert.AreEqual(new[] { "README.txt", "readme.txt" }, Names(directory), "both items are there under their own names and nothing else");
@@ -343,12 +344,12 @@ public sealed class RemoteMoveTests
 			string bad = name;
 
 			_ = await Assert.ThrowsAsync<ArgumentException>(async () =>
-				await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "a.txt"), directory.Path, bad, RemoteCollision.FailIfExists, Token));
+				await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "a.txt"), directory.Path, bad, RemoteCollision.FailIfExists, Token));
 		}
 
-		SftpOperationException missing = await Assert.ThrowsAsync<SftpOperationException>(async () =>
-			await RemoteMove.MoveAsync(server.Session, SftpPath.Combine(directory.Path, "nothing.txt"), directory.Path, "x.txt", RemoteCollision.FailIfExists, Token));
+		RemoteFileException missing = await Assert.ThrowsAsync<RemoteFileException>(async () =>
+			await RemoteMove.MoveAsync(server.Session, RemotePaths.Combine(directory.Path, "nothing.txt"), directory.Path, "x.txt", RemoteCollision.FailIfExists, Token));
 
-		Assert.AreEqual(SftpFailureReason.NotFound, missing.Reason);
+		Assert.AreEqual(RemoteFailureReason.NotFound, missing.Reason);
 	}
 }

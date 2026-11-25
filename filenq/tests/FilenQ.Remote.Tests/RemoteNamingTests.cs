@@ -3,6 +3,7 @@
 using System.Text;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using FilenQ.TestSupport;
 
@@ -56,8 +57,8 @@ public sealed class RemoteNamingTests
 		string name = new string('x', 251) + ".txt";
 		string result = RemoteNaming.WithLabel(name, "my changes", 12);
 
-		Assert.IsLessThanOrEqualTo(SftpPath.MaxNameBytes, Encoding.UTF8.GetByteCount(result));
-		Assert.IsTrue(SftpPath.IsValidName(result));
+		Assert.IsLessThanOrEqualTo(RemotePaths.MaxNameBytes, Encoding.UTF8.GetByteCount(result));
+		Assert.IsTrue(RemotePaths.IsValidName(result));
 		Assert.IsTrue(result.EndsWith(" (my changes 12).txt", StringComparison.Ordinal), "the label and the extension are kept, the stem is cut");
 	}
 
@@ -86,10 +87,10 @@ public sealed class RemoteNamingTests
 
 		string result = RemoteNaming.WithCounter(name, 1);
 
-		Assert.AreEqual(SftpPath.MaxNameBytes, Encoding.UTF8.GetByteCount(name), "the name is as long as a name may be");
+		Assert.AreEqual(RemotePaths.MaxNameBytes, Encoding.UTF8.GetByteCount(name), "the name is as long as a name may be");
 		Assert.AreEqual(new string('x', 247) + " (1).txt", result);
-		Assert.IsLessThanOrEqualTo(SftpPath.MaxNameBytes, Encoding.UTF8.GetByteCount(result), "the result is a name the server accepts");
-		Assert.IsTrue(SftpPath.IsValidName(result));
+		Assert.IsLessThanOrEqualTo(RemotePaths.MaxNameBytes, Encoding.UTF8.GetByteCount(result), "the result is a name the server accepts");
+		Assert.IsTrue(RemotePaths.IsValidName(result));
 	}
 
 	[TestMethod]
@@ -117,8 +118,8 @@ public sealed class RemoteNamingTests
 
 		foreach (string result in new[] { first, second })
 		{
-			Assert.IsLessThanOrEqualTo(SftpPath.MaxNameBytes, Encoding.UTF8.GetByteCount(result));
-			Assert.IsTrue(SftpPath.IsValidName(result));
+			Assert.IsLessThanOrEqualTo(RemotePaths.MaxNameBytes, Encoding.UTF8.GetByteCount(result));
+			Assert.IsTrue(RemotePaths.IsValidName(result));
 			_ = new UTF8Encoding(false, true).GetBytes(result);
 		}
 	}
@@ -130,9 +131,9 @@ public sealed class RemoteNamingTests
 
 		string result = RemoteNaming.WithCounter(name, 1);
 
-		Assert.AreEqual(SftpPath.MaxNameBytes, Encoding.UTF8.GetByteCount(name));
+		Assert.AreEqual(RemotePaths.MaxNameBytes, Encoding.UTF8.GetByteCount(name));
 		Assert.IsTrue(result.EndsWith(" (1)", StringComparison.Ordinal));
-		Assert.IsLessThanOrEqualTo(SftpPath.MaxNameBytes, Encoding.UTF8.GetByteCount(result));
+		Assert.IsLessThanOrEqualTo(RemotePaths.MaxNameBytes, Encoding.UTF8.GetByteCount(result));
 		Assert.IsTrue(result.StartsWith("a.eeee", StringComparison.Ordinal), "what is cut is cut from the end of the whole name");
 	}
 
@@ -154,13 +155,13 @@ public sealed class RemoteNamingTests
 	{
 		// ".ééééééé" is 8 characters and 15 bytes: counted as characters, the stem would keep 7 bytes too many.
 		string name = new string('a', 240) + ".ééééééé";
-		Assert.AreEqual(SftpPath.MaxNameBytes, Encoding.UTF8.GetByteCount(name), "setup: as long as a name may be");
+		Assert.AreEqual(RemotePaths.MaxNameBytes, Encoding.UTF8.GetByteCount(name), "setup: as long as a name may be");
 
 		string result = RemoteNaming.WithCounter(name, 1);
 
 		Assert.AreEqual(new string('a', 236) + " (1).ééééééé", result);
-		Assert.AreEqual(SftpPath.MaxNameBytes, Encoding.UTF8.GetByteCount(result));
-		Assert.IsTrue(SftpPath.IsValidName(result));
+		Assert.AreEqual(RemotePaths.MaxNameBytes, Encoding.UTF8.GetByteCount(result));
+		Assert.IsTrue(RemotePaths.IsValidName(result));
 	}
 
 	[TestMethod]
@@ -239,10 +240,10 @@ public sealed class RemoteNamingTests
 
 		foreach (string name in new[] { "taken.txt", "folder" })
 		{
-			SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(async () => await RemoteNaming.ResolveAsync(session, directory.Path, name, RemoteCollision.FailIfExists, Token));
+			RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(async () => await RemoteNaming.ResolveAsync(session, directory.Path, name, RemoteCollision.FailIfExists, Token));
 
-			Assert.AreEqual(SftpFailureReason.AlreadyExists, failure.Reason, name);
-			Assert.AreEqual(SftpPath.Combine(directory.Path, name), failure.Path, name);
+			Assert.AreEqual(RemoteFailureReason.AlreadyExists, failure.Reason, name);
+			Assert.AreEqual(RemotePaths.Combine(directory.Path, name), failure.Path, name);
 		}
 	}
 
@@ -315,10 +316,10 @@ public sealed class RemoteNamingTests
 
 		Touch(directory, $"x ({RemoteNaming.MaxUniqueNameAttempts})");
 
-		SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(async () => await RemoteNaming.ResolveAsync(session, directory.Path, "x", RemoteCollision.GenerateUniqueName, Token));
+		RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(async () => await RemoteNaming.ResolveAsync(session, directory.Path, "x", RemoteCollision.GenerateUniqueName, Token));
 
-		Assert.AreEqual(SftpFailureReason.AlreadyExists, failure.Reason);
-		Assert.AreEqual(SftpPath.Combine(directory.Path, "x"), failure.Path);
+		Assert.AreEqual(RemoteFailureReason.AlreadyExists, failure.Reason);
+		Assert.AreEqual(RemotePaths.Combine(directory.Path, "x"), failure.Path);
 	}
 
 	[TestMethod]
@@ -329,7 +330,7 @@ public sealed class RemoteNamingTests
 		SftpSession session = server.Session;
 		using TempDirectory directory = new("naming");
 
-		foreach (string? name in new[] { null, string.Empty, ".", "..", "a/b", "a\0b", new string('n', SftpPath.MaxNameBytes + 1) })
+		foreach (string? name in new[] { null, string.Empty, ".", "..", "a/b", "a\0b", new string('n', RemotePaths.MaxNameBytes + 1) })
 		{
 			ArgumentException refusal = await Assert.ThrowsAsync<ArgumentException>(async () => await RemoteNaming.ResolveAsync(session, directory.Path, name!, RemoteCollision.FailIfExists, Token));
 
@@ -388,8 +389,8 @@ public sealed class RemoteNamingTests
 
 		link.CutConnections();
 
-		SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(async () => await RemoteNaming.ResolveAsync(session, directory.Path, "taken.txt", RemoteCollision.GenerateUniqueName, Token));
+		RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(async () => await RemoteNaming.ResolveAsync(session, directory.Path, "taken.txt", RemoteCollision.GenerateUniqueName, Token));
 
-		Assert.IsTrue(failure.Reason is SftpFailureReason.ConnectionLost or SftpFailureReason.OperationTimedOut, failure.Reason.ToString());
+		Assert.IsTrue(failure.Reason is RemoteFailureReason.ConnectionLost or RemoteFailureReason.OperationTimedOut, failure.Reason.ToString());
 	}
 }

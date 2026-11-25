@@ -27,7 +27,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		return failure switch
 		{
 			RemoteConnectionException connection => FromConnection(connection),
-			SftpOperationException operation => FromOperation(Neutral(operation.Reason), operation.Message),
+			SftpOperationException operation => FromOperation(SftpFailures.Neutral(operation.Reason), operation.Message),
 			RemoteFileException file => FromOperation(file.Reason, file.Message),
 			_ => new RemoteFailureDescription("The folder cannot be shown", "Something went wrong while the folder was read. Try again; if it happens again, the log tells what it was."),
 		};
@@ -44,7 +44,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		return failure switch
 		{
 			RemoteConnectionException connection => FromConnection(connection),
-			SftpOperationException operation => FileFromOperation(Neutral(operation.Reason), operation.Message),
+			SftpOperationException operation => FileFromOperation(SftpFailures.Neutral(operation.Reason), operation.Message),
 			RemoteFileException file => FileFromOperation(file.Reason, file.Message),
 			RemoteEditException edit => FileFromEdit(edit),
 			_ => new RemoteFailureDescription("The file cannot be opened", "Something went wrong while the file was fetched or saved. Try again; if it happens again, the log tells what it was."),
@@ -61,7 +61,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		return failure switch
 		{
 			RemoteConnectionException connection => FromConnection(connection),
-			SftpOperationException operation => PermissionsFromOperation(Neutral(operation.Reason), operation.Message),
+			SftpOperationException operation => PermissionsFromOperation(SftpFailures.Neutral(operation.Reason), operation.Message),
 			RemoteFileException file => PermissionsFromOperation(file.Reason, file.Message),
 			_ => new RemoteFailureDescription("The permissions cannot be shown or changed", "Something went wrong while the permissions were read or written. Try again; if it happens again, the log tells what it was."),
 		};
@@ -77,7 +77,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		return failure switch
 		{
 			RemoteConnectionException connection => FromConnection(connection),
-			SftpOperationException operation => KeyInstallFromOperation(Neutral(operation.Reason), operation.Message),
+			SftpOperationException operation => KeyInstallFromOperation(SftpFailures.Neutral(operation.Reason), operation.Message),
 			RemoteFileException file => KeyInstallFromOperation(file.Reason, file.Message),
 			_ => new RemoteFailureDescription("The key could not be installed", "Something went wrong while the key was put on the server. The file of keys on the server is either as it was or complete with the key; look at it before you try again. If it happens again, the log tells what it was."),
 		};
@@ -152,22 +152,6 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			aboutKey ? failure.HostKeyVerdict : null,
 			CanForgetHostKey: failure.Reason is RemoteConnectionFailure.HostKeyChanged && failure.Endpoint is not null);
 	}
-
-	/// <summary>What the SFTP library's reasons are on the interface that every protocol shares. Goes when this layer works on that interface only.</summary>
-	private static RemoteFailureReason Neutral(SftpFailureReason reason)
-		=> reason switch
-		{
-			SftpFailureReason.NotFound => RemoteFailureReason.NotFound,
-			SftpFailureReason.PermissionDenied => RemoteFailureReason.PermissionDenied,
-			SftpFailureReason.AlreadyExists => RemoteFailureReason.AlreadyExists,
-			SftpFailureReason.NotAFile => RemoteFailureReason.NotAFile,
-			SftpFailureReason.NotADirectory => RemoteFailureReason.NotADirectory,
-			SftpFailureReason.ConnectionLost => RemoteFailureReason.ConnectionLost,
-			SftpFailureReason.OperationTimedOut => RemoteFailureReason.OperationTimedOut,
-			SftpFailureReason.Conflict => RemoteFailureReason.Conflict,
-			SftpFailureReason.Unsupported => RemoteFailureReason.Unsupported,
-			_ => RemoteFailureReason.Failure,
-		};
 
 	private static RemoteFailureDescription FromOperation(RemoteFailureReason reason, string text)
 	{

@@ -2,7 +2,7 @@
 
 using System.Globalization;
 using System.Text;
-using FilenQ.Sftp;
+using FilenQ.RemoteFiles;
 
 namespace FilenQ.Remote;
 
@@ -15,7 +15,7 @@ public enum RemoteCollision
 	/// <summary>The name stays; the caller replaces what is there.</summary>
 	ReplaceExisting,
 
-	/// <summary>The name stays and nothing may be there: when something is, the operation fails with <see cref="SftpFailureReason.AlreadyExists"/>.</summary>
+	/// <summary>The name stays and nothing may be there: when something is, the operation fails with <see cref="RemoteFailureReason.AlreadyExists"/>.</summary>
 	FailIfExists,
 
 	/// <summary>The name stays; when something is there, the caller uses that.</summary>
@@ -42,12 +42,12 @@ public static class RemoteNaming
 	/// <summary>
 	/// The name with a counter in front of its extension: <c>a.txt</c> becomes <c>a (1).txt</c>, <c>archive.tar.gz</c> becomes <c>archive.tar (1).gz</c>, and a name
 	/// without an extension (also <c>.bashrc</c>, whose dot starts the name) gets the counter at its end. A name that would grow beyond
-	/// <see cref="SftpPath.MaxNameBytes"/> loses characters from its stem (never half of a surrogate pair) so that the result is a name the server accepts.
+	/// <see cref="RemotePaths.MaxNameBytes"/> loses characters from its stem (never half of a surrogate pair) so that the result is a name the server accepts.
 	/// </summary>
-	/// <exception cref="ArgumentException"><paramref name="name"/> is not a valid file name (<see cref="SftpPath.IsValidName"/>).</exception>
+	/// <exception cref="ArgumentException"><paramref name="name"/> is not a valid file name (<see cref="RemotePaths.IsValidName"/>).</exception>
 	public static string WithCounter(string name, int counter)
 	{
-		if (!SftpPath.IsValidName(name))
+		if (!RemotePaths.IsValidName(name))
 			throw new ArgumentException("The name is not a valid file name on a server.", nameof(name));
 
 		ArgumentOutOfRangeException.ThrowIfLessThan(counter, 1);
@@ -60,13 +60,13 @@ public static class RemoteNaming
 	/// <c>my changes</c> give <c>report (my changes).txt</c>. From <paramref name="attempt"/> 2 on the words are followed by the number, <c>report (my changes 2).txt</c>, for
 	/// the name that is tried when the first is taken.
 	/// </summary>
-	/// <exception cref="ArgumentException"><paramref name="name"/> or <paramref name="label"/> is not a valid file name (<see cref="SftpPath.IsValidName"/>).</exception>
+	/// <exception cref="ArgumentException"><paramref name="name"/> or <paramref name="label"/> is not a valid file name (<see cref="RemotePaths.IsValidName"/>).</exception>
 	public static string WithLabel(string name, string label, int attempt = 1)
 	{
-		if (!SftpPath.IsValidName(name))
+		if (!RemotePaths.IsValidName(name))
 			throw new ArgumentException("The name is not a valid file name on a server.", nameof(name));
 
-		if (!SftpPath.IsValidName(label) || label.Trim().Length == 0 || Encoding.UTF8.GetByteCount(label) > MaxLabelBytes)
+		if (!RemotePaths.IsValidName(label) || label.Trim().Length == 0 || Encoding.UTF8.GetByteCount(label) > MaxLabelBytes)
 			throw new ArgumentException($"The label is not usable inside a file name on a server: it must be a valid name of at most {MaxLabelBytes} bytes.", nameof(label));
 
 		ArgumentOutOfRangeException.ThrowIfLessThan(attempt, 1);
@@ -81,14 +81,14 @@ public static class RemoteNaming
 		string stem = hasExtension ? name[..dot] : name;
 		string extension = hasExtension ? name[dot..] : string.Empty;
 
-		int room = SftpPath.MaxNameBytes - Encoding.UTF8.GetByteCount(suffix) - Encoding.UTF8.GetByteCount(extension);
+		int room = RemotePaths.MaxNameBytes - Encoding.UTF8.GetByteCount(suffix) - Encoding.UTF8.GetByteCount(extension);
 
 		if (room < 1)
 		{
 			// An extension that takes all the room is no extension.
 			stem = name;
 			extension = string.Empty;
-			room = SftpPath.MaxNameBytes - Encoding.UTF8.GetByteCount(suffix);
+			room = RemotePaths.MaxNameBytes - Encoding.UTF8.GetByteCount(suffix);
 		}
 
 		return Truncate(stem, room) + suffix + extension;
@@ -96,40 +96,40 @@ public static class RemoteNaming
 
 	/// <summary>
 	/// Decides the name of a new item in <paramref name="folder"/> from the one that was asked for. Nothing is created: the caller creates (or opens, or replaces)
-	/// the item under the name that is returned. What exists is found out with <see cref="SftpSession.ExistsAsync"/>, so a symbolic link that points nowhere does not
+	/// the item under the name that is returned. What exists is found out with <see cref="IRemoteFileSession.ExistsAsync"/>, so a symbolic link that points nowhere does not
 	/// count; the creation itself is what refuses a name that is taken after all.
 	/// </summary>
-	/// <exception cref="SftpOperationException"><see cref="SftpFailureReason.AlreadyExists"/>: the name is taken and <see cref="RemoteCollision.FailIfExists"/> was asked for, or no
+	/// <exception cref="RemoteFileException"><see cref="RemoteFailureReason.AlreadyExists"/>: the name is taken and <see cref="RemoteCollision.FailIfExists"/> was asked for, or no
 	/// free name was found in <see cref="MaxUniqueNameAttempts"/> tries. Other reasons: the server could not be asked.</exception>
-	public static async ValueTask<RemoteNameDecision> ResolveAsync(SftpSession session, string folder, string desiredName, RemoteCollision collision, CancellationToken cancellationToken = default)
+	public static async ValueTask<RemoteNameDecision> ResolveAsync(IRemoteFileSession session, string folder, string desiredName, RemoteCollision collision, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(session);
 		ArgumentException.ThrowIfNullOrEmpty(folder);
 
-		if (!SftpPath.IsValidName(desiredName))
+		if (!RemotePaths.IsValidName(desiredName))
 			throw new ArgumentException("The name is not a valid file name on a server.", nameof(desiredName));
 
 		if (!Enum.IsDefined(collision))
 			throw new ArgumentOutOfRangeException(nameof(collision));
 
-		string desiredPath = SftpPath.Combine(folder, desiredName);
+		string desiredPath = RemotePaths.Combine(folder, desiredName);
 		bool exists = await session.ExistsAsync(desiredPath, cancellationToken).ConfigureAwait(false);
 
 		switch (collision)
 		{
 			case RemoteCollision.FailIfExists when exists:
-				throw new SftpOperationException(SftpFailureReason.AlreadyExists, "Something with this name exists already.", desiredPath);
+				throw new RemoteFileException(RemoteFailureReason.AlreadyExists, "Something with this name exists already.", desiredPath);
 
 			case RemoteCollision.GenerateUniqueName when exists:
 				for (int counter = 1; counter <= MaxUniqueNameAttempts; counter++)
 				{
 					string candidate = WithCounter(desiredName, counter);
 
-					if (!await session.ExistsAsync(SftpPath.Combine(folder, candidate), cancellationToken).ConfigureAwait(false))
+					if (!await session.ExistsAsync(RemotePaths.Combine(folder, candidate), cancellationToken).ConfigureAwait(false))
 						return new RemoteNameDecision(candidate, Exists: false);
 				}
 
-				throw new SftpOperationException(SftpFailureReason.AlreadyExists, $"No free name was found after {MaxUniqueNameAttempts} tries.", desiredPath);
+				throw new RemoteFileException(RemoteFailureReason.AlreadyExists, $"No free name was found after {MaxUniqueNameAttempts} tries.", desiredPath);
 
 			case RemoteCollision.ReplaceExisting:
 			case RemoteCollision.OpenIfExists:

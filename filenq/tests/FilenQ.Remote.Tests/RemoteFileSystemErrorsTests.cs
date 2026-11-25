@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 
 namespace FilenQ.Remote.Tests;
@@ -20,6 +21,27 @@ public sealed class RemoteFileSystemErrorsTests
 		[SftpFailureReason.Conflict] = typeof(IOException),
 		[SftpFailureReason.Unsupported] = typeof(NotSupportedException),
 		[SftpFailureReason.Failure] = typeof(IOException),
+	};
+
+	private static readonly Dictionary<RemoteFailureReason, Type> FileDecisions = new()
+	{
+		[RemoteFailureReason.NotFound] = typeof(FileNotFoundException),
+		[RemoteFailureReason.PermissionDenied] = typeof(UnauthorizedAccessException),
+		[RemoteFailureReason.AlreadyExists] = typeof(IOException),
+		[RemoteFailureReason.NotAFile] = typeof(IOException),
+		[RemoteFailureReason.NotADirectory] = typeof(FileNotFoundException),
+		[RemoteFailureReason.ConnectionLost] = typeof(IOException),
+		[RemoteFailureReason.OperationTimedOut] = typeof(TimeoutException),
+		[RemoteFailureReason.Conflict] = typeof(IOException),
+		[RemoteFailureReason.Unsupported] = typeof(NotSupportedException),
+		[RemoteFailureReason.EncryptionNotAvailable] = typeof(NotSupportedException),
+		[RemoteFailureReason.CertificateNotTrusted] = typeof(UnauthorizedAccessException),
+		[RemoteFailureReason.LoginFailed] = typeof(UnauthorizedAccessException),
+		[RemoteFailureReason.ServiceUnavailable] = typeof(IOException),
+		[RemoteFailureReason.ConnectionFailed] = typeof(IOException),
+		[RemoteFailureReason.FolderTooLarge] = typeof(IOException),
+		[RemoteFailureReason.InsufficientStorage] = typeof(IOException),
+		[RemoteFailureReason.Failure] = typeof(IOException),
 	};
 
 	private static readonly Dictionary<RemoteConnectionFailure, Type> ConnectionDecisions = new()
@@ -48,6 +70,10 @@ public sealed class RemoteFileSystemErrorsTests
 		=> CollectionAssert.AreEquivalent(Enum.GetValues<SftpFailureReason>(), OperationDecisions.Keys.ToList(), "a new reason needs a decision here and in RemoteFileSystemErrors");
 
 	[TestMethod]
+	public void Every_reason_of_a_file_failure_has_a_decision()
+		=> CollectionAssert.AreEquivalent(Enum.GetValues<RemoteFailureReason>(), FileDecisions.Keys.ToList(), "a new reason needs a decision here and in RemoteFileSystemErrors");
+
+	[TestMethod]
 	public void Every_reason_of_a_connection_failure_has_a_decision()
 		=> CollectionAssert.AreEquivalent(Enum.GetValues<RemoteConnectionFailure>(), ConnectionDecisions.Keys.ToList(), "a new reason needs a decision here and in RemoteFileSystemErrors");
 
@@ -64,6 +90,67 @@ public sealed class RemoteFileSystemErrorsTests
 			Assert.AreEqual(original.Message, result.Message, $"{reason}: the words that are shown stay");
 			Assert.AreSame(original, result.InnerException, $"{reason}: the original is kept");
 		}
+	}
+
+	[TestMethod]
+	public void A_file_failure_of_any_protocol_becomes_the_failure_of_a_local_drive_that_means_the_same()
+	{
+		foreach ((RemoteFailureReason reason, Type expected) in FileDecisions)
+		{
+			RemoteFileException original = new(reason, $"message of {reason}", "/some/path");
+
+			Exception result = RemoteFileSystemErrors.Translate(original);
+
+			Assert.AreEqual(expected, result.GetType(), reason.ToString());
+			Assert.AreEqual(original.Message, result.Message, $"{reason}: the words that are shown stay");
+			Assert.AreSame(original, result.InnerException, $"{reason}: the original is kept");
+		}
+	}
+
+	[TestMethod]
+	public void An_sftp_failure_and_the_file_failure_it_stands_for_become_the_same_failure()
+	{
+		(SftpFailureReason Sftp, RemoteFailureReason File)[] pairs =
+		[
+			(SftpFailureReason.NotFound, RemoteFailureReason.NotFound),
+			(SftpFailureReason.PermissionDenied, RemoteFailureReason.PermissionDenied),
+			(SftpFailureReason.AlreadyExists, RemoteFailureReason.AlreadyExists),
+			(SftpFailureReason.NotAFile, RemoteFailureReason.NotAFile),
+			(SftpFailureReason.NotADirectory, RemoteFailureReason.NotADirectory),
+			(SftpFailureReason.ConnectionLost, RemoteFailureReason.ConnectionLost),
+			(SftpFailureReason.OperationTimedOut, RemoteFailureReason.OperationTimedOut),
+			(SftpFailureReason.Conflict, RemoteFailureReason.Conflict),
+			(SftpFailureReason.Unsupported, RemoteFailureReason.Unsupported),
+			(SftpFailureReason.Failure, RemoteFailureReason.Failure),
+		];
+
+		CollectionAssert.AreEquivalent(Enum.GetValues<SftpFailureReason>(), pairs.Select(pair => pair.Sftp).ToList(), "a new reason of the SFTP library needs its partner here");
+
+		foreach ((SftpFailureReason sftp, RemoteFailureReason file) in pairs)
+		{
+			Exception fromSftp = RemoteFileSystemErrors.Translate(new SftpOperationException(sftp, "same", "/p"));
+			Exception fromFile = RemoteFileSystemErrors.Translate(new RemoteFileException(file, "same", "/p"));
+
+			Assert.AreEqual(fromFile.GetType(), fromSftp.GetType(), sftp.ToString());
+			Assert.AreEqual(fromFile.HResult, fromSftp.HResult, sftp.ToString());
+			Assert.AreEqual((fromFile as FileNotFoundException)?.FileName, (fromSftp as FileNotFoundException)?.FileName, sftp.ToString());
+		}
+	}
+
+	[TestMethod]
+	public void A_server_that_is_full_is_the_failure_with_the_code_for_a_full_disk_and_no_other_is()
+	{
+		foreach (RemoteFailureReason reason in Enum.GetValues<RemoteFailureReason>())
+		{
+			Exception result = RemoteFileSystemErrors.Translate(new RemoteFileException(reason, "x", "/p"));
+
+			if (reason is RemoteFailureReason.InsufficientStorage)
+				Assert.AreEqual(RemoteFileSystemErrors.DiskFullHResult, result.HResult);
+			else
+				Assert.AreNotEqual(RemoteFileSystemErrors.DiskFullHResult, result.HResult, reason.ToString());
+		}
+
+		Assert.AreEqual(RemoteFileSystemErrors.DiskFullHResult, Convert.ToInt32("80070070", 16), "ERROR_DISK_FULL (0x70) as an HRESULT of the Win32 facility");
 	}
 
 	[TestMethod]
@@ -90,6 +177,13 @@ public sealed class RemoteFileSystemErrorsTests
 
 			Assert.AreEqual("/data/x", result.FileName, reason.ToString());
 		}
+
+		foreach (RemoteFailureReason reason in new[] { RemoteFailureReason.NotFound, RemoteFailureReason.NotADirectory })
+		{
+			FileNotFoundException result = (FileNotFoundException)RemoteFileSystemErrors.Translate(new RemoteFileException(reason, "gone", "/data/x"));
+
+			Assert.AreEqual("/data/x", result.FileName, reason.ToString());
+		}
 	}
 
 	[TestMethod]
@@ -112,6 +206,9 @@ public sealed class RemoteFileSystemErrorsTests
 	public void A_refusal_is_an_access_failure_whoever_refuses()
 	{
 		Assert.IsInstanceOfType<UnauthorizedAccessException>(RemoteFileSystemErrors.Translate(new SftpOperationException(SftpFailureReason.PermissionDenied, "no")));
+		Assert.IsInstanceOfType<UnauthorizedAccessException>(RemoteFileSystemErrors.Translate(new RemoteFileException(RemoteFailureReason.PermissionDenied, "no")));
+		Assert.IsInstanceOfType<UnauthorizedAccessException>(RemoteFileSystemErrors.Translate(new RemoteFileException(RemoteFailureReason.LoginFailed, "no")));
+		Assert.IsInstanceOfType<UnauthorizedAccessException>(RemoteFileSystemErrors.Translate(new RemoteFileException(RemoteFailureReason.CertificateNotTrusted, "no")));
 		Assert.IsInstanceOfType<UnauthorizedAccessException>(RemoteFileSystemErrors.Translate(new RemoteConnectionException(RemoteConnectionFailure.AuthenticationFailed, "no")));
 		Assert.IsInstanceOfType<UnauthorizedAccessException>(RemoteFileSystemErrors.Translate(new RemoteConnectionException(RemoteConnectionFailure.HostKeyChanged, "no")));
 	}
@@ -146,9 +243,11 @@ public sealed class RemoteFileSystemErrorsTests
 	{
 		SftpOperationException operation = new((SftpFailureReason)999, "from the future");
 		RemoteConnectionException connection = new((RemoteConnectionFailure)999, "from the future");
+		RemoteFileException file = new((RemoteFailureReason)999, "from the future");
 
 		Exception first = RemoteFileSystemErrors.Translate(operation);
 		Exception second = RemoteFileSystemErrors.Translate(connection);
+		Exception third = RemoteFileSystemErrors.Translate(file);
 
 		Assert.AreEqual(typeof(IOException), first.GetType());
 		Assert.AreEqual("from the future", first.Message);
@@ -156,5 +255,8 @@ public sealed class RemoteFileSystemErrorsTests
 		Assert.AreEqual(typeof(IOException), second.GetType());
 		Assert.AreEqual("from the future", second.Message);
 		Assert.AreSame(connection, second.InnerException);
+		Assert.AreEqual(typeof(IOException), third.GetType());
+		Assert.AreEqual("from the future", third.Message);
+		Assert.AreSame(file, third.InnerException);
 	}
 }

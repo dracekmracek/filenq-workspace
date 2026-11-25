@@ -4,6 +4,7 @@ using System.Diagnostics;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using FilenQ.TestSupport;
 
@@ -22,7 +23,7 @@ public sealed class RemoteFolderListingTests
 	private CancellationToken Token
 		=> TestContext.CancellationToken;
 
-	private static string[] Names(IReadOnlyList<SftpEntry> page)
+	private static string[] Names(IReadOnlyList<RemoteEntry> page)
 		=> [.. page.Select(entry => entry.Name)];
 
 	private static void CreateFiles(TempDirectory folder, int count)
@@ -93,7 +94,7 @@ public sealed class RemoteFolderListingTests
 			});
 		}
 
-		public RemoteFolderListing Listing(string path, Func<SftpEntry, bool>? include = null, TimeSpan? idleTimeout = null, TimeProvider? time = null)
+		public RemoteFolderListing Listing(string path, Func<RemoteEntry, bool>? include = null, TimeSpan? idleTimeout = null, TimeProvider? time = null)
 			=> new(OpenAsync, path, include, idleTimeout, time);
 
 		/// <summary>The names in the order the server lists them, read in one go on a lease of its own.</summary>
@@ -102,8 +103,9 @@ public sealed class RemoteFolderListingTests
 			await using RemoteSessionLease lease = await _sessions.LeaseBrowsingAsync(Target, cancellationToken);
 
 			List<string> names = [];
+			IRemoteFileSession session = lease.Session;
 
-			await foreach (SftpEntry entry in lease.Session.ListAsync(path, cancellationToken))
+			await foreach (RemoteEntry entry in session.ListAsync(path, cancellationToken))
 				names.Add(entry.Name);
 
 			return [.. names];
@@ -174,7 +176,7 @@ public sealed class RemoteFolderListingTests
 
 		for (int i = 0; i < asked.Length; i++)
 		{
-			IReadOnlyList<SftpEntry> page = await listing.ReadAsync(start, asked[i], Token);
+			IReadOnlyList<RemoteEntry> page = await listing.ReadAsync(start, asked[i], Token);
 
 			Assert.HasCount(expected[i], page, $"page {i}");
 			all.AddRange(Names(page));
@@ -202,7 +204,7 @@ public sealed class RemoteFolderListingTests
 		Assert.HasCount(8, await listing.ReadAsync(0, 8, Token));
 
 		File.WriteAllText(folder.Combine("zzz-new.txt"), "x");
-		IReadOnlyList<SftpEntry> all = await listing.ReadAsync(0, 1000, Token);
+		IReadOnlyList<RemoteEntry> all = await listing.ReadAsync(0, 1000, Token);
 
 		Assert.HasCount(301, all, "a refresh sees what came meanwhile");
 		Assert.Contains("zzz-new.txt", Names(all));
@@ -315,7 +317,7 @@ public sealed class RemoteFolderListingTests
 
 		for (int i = 0; i < asked.Length; i++)
 		{
-			IReadOnlyList<SftpEntry> page = await listing.ReadAsync(start, asked[i], Token);
+			IReadOnlyList<RemoteEntry> page = await listing.ReadAsync(start, asked[i], Token);
 
 			Assert.HasCount(expected[i], page, $"page {i}");
 			all.AddRange(Names(page));
@@ -347,9 +349,9 @@ public sealed class RemoteFolderListingTests
 		string later = folder.Combine("later");
 		await using RemoteFolderListing listing = rig.Listing(later);
 
-		SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(() => listing.ReadAsync(0, 8, Token).AsTask());
+		RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(() => listing.ReadAsync(0, 8, Token).AsTask());
 
-		Assert.AreEqual(SftpFailureReason.NotFound, failure.Reason);
+		Assert.AreEqual(RemoteFailureReason.NotFound, failure.Reason);
 		Assert.AreEqual(1, rig.Opened);
 		Assert.AreEqual(1, rig.Released, "a listing that failed has given its session back");
 
@@ -375,9 +377,9 @@ public sealed class RemoteFolderListingTests
 		rig.Link!.CutConnections();
 
 		// More than the listing can have read ahead, so the server must be asked.
-		SftpOperationException lost = await Assert.ThrowsAsync<SftpOperationException>(() => listing.ReadAsync(8, 4000, Token).AsTask());
+		RemoteFileException lost = await Assert.ThrowsAsync<RemoteFileException>(() => listing.ReadAsync(8, 4000, Token).AsTask());
 
-		Assert.AreEqual(SftpFailureReason.ConnectionLost, lost.Reason);
+		Assert.AreEqual(RemoteFailureReason.ConnectionLost, lost.Reason);
 		Assert.AreEqual(rig.Opened, rig.Released, "the session of the lost listing was given back");
 
 		CollectionAssert.AreEqual(reference[8..308], Names(await listing.ReadAsync(8, 300, Token)), "the next page connects again and skips what was delivered");
@@ -627,7 +629,7 @@ public sealed class RemoteFolderListingTests
 
 		// A page is being read when the idle time of the page before it runs out.
 		Volatile.Write(ref block, 1);
-		Task<IReadOnlyList<SftpEntry>> second = Task.Run(() => listing.ReadAsync(8, 8, Token).AsTask(), Token);
+		Task<IReadOnlyList<RemoteEntry>> second = Task.Run(() => listing.ReadAsync(8, 8, Token).AsTask(), Token);
 
 		Assert.IsTrue(reading.Wait(TimeSpan.FromSeconds(30), Token), "the page is being read");
 
@@ -705,9 +707,9 @@ public sealed class RemoteFolderListingTests
 
 		// A read that fails: what is thrown is the failure of the read, not that of the release that follows it.
 		await using RemoteFolderListing failing = rig.Listing(folder.Combine("nowhere"));
-		SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(() => failing.ReadAsync(0, 8, Token).AsTask());
+		RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(() => failing.ReadAsync(0, 8, Token).AsTask());
 
-		Assert.AreEqual(SftpFailureReason.NotFound, failure.Reason);
+		Assert.AreEqual(RemoteFailureReason.NotFound, failure.Reason);
 		Assert.AreEqual(3, rig.Released);
 	}
 
@@ -738,12 +740,12 @@ public sealed class RemoteFolderListingTests
 		await using RemoteFolderListing listing = new(async token => await never.Task.WaitAsync(token), "/");
 
 		using CancellationTokenSource cancel = new();
-		Task<IReadOnlyList<SftpEntry>> canceled = listing.ReadAsync(0, 8, cancel.Token).AsTask();
+		Task<IReadOnlyList<RemoteEntry>> canceled = listing.ReadAsync(0, 8, cancel.Token).AsTask();
 
 		await cancel.CancelAsync();
 		await Assert.ThrowsAsync<OperationCanceledException>(() => canceled);
 
-		Task<IReadOnlyList<SftpEntry>> disposed = listing.ReadAsync(0, 8, Token).AsTask();
+		Task<IReadOnlyList<RemoteEntry>> disposed = listing.ReadAsync(0, 8, Token).AsTask();
 
 		await listing.DisposeAsync();
 		await Assert.ThrowsAsync<OperationCanceledException>(() => disposed);
@@ -763,17 +765,17 @@ public sealed class RemoteFolderListingTests
 		}, "/");
 
 		// The first read is inside, waiting for a lease that does not come; the next ones wait for it.
-		Task<IReadOnlyList<SftpEntry>> holding = listing.ReadAsync(0, 8, Token).AsTask();
+		Task<IReadOnlyList<RemoteEntry>> holding = listing.ReadAsync(0, 8, Token).AsTask();
 		await asked.Task.WaitAsync(Token);
 
 		using CancellationTokenSource cancel = new();
-		Task<IReadOnlyList<SftpEntry>> canceled = listing.ReadAsync(0, 8, cancel.Token).AsTask();
+		Task<IReadOnlyList<RemoteEntry>> canceled = listing.ReadAsync(0, 8, cancel.Token).AsTask();
 
 		await cancel.CancelAsync();
 		await Assert.ThrowsAsync<OperationCanceledException>(() => canceled);
 		Assert.IsFalse(holding.IsCompleted, "the read that was inside is still waiting for its lease");
 
-		Task<IReadOnlyList<SftpEntry>> disposed = listing.ReadAsync(0, 8, Token).AsTask();
+		Task<IReadOnlyList<RemoteEntry>> disposed = listing.ReadAsync(0, 8, Token).AsTask();
 
 		await listing.DisposeAsync();
 		await Assert.ThrowsAsync<OperationCanceledException>(() => disposed);

@@ -144,6 +144,30 @@ public sealed class RemotePathsTests
 	}
 
 	[TestMethod]
+	[DataRow("a", true)]
+	[DataRow("příliš žluťoučký.txt", true)]
+	[DataRow("x\\y", true)]
+	[DataRow(".hidden", true)]
+	[DataRow("...", true)]
+	[DataRow("", false)]
+	[DataRow(".", false)]
+	[DataRow("..", false)]
+	[DataRow("a/b", false)]
+	[DataRow("a\0b", false)]
+	public void A_name_is_valid_when_it_is_one_segment_that_cannot_lead_out_of_its_folder(string name, bool valid)
+		=> Assert.AreEqual(valid, RemotePaths.IsValidName(name));
+
+	[TestMethod]
+	public void A_name_is_limited_by_its_utf8_length_not_by_its_characters()
+	{
+		Assert.IsFalse(RemotePaths.IsValidName(null));
+		Assert.IsTrue(RemotePaths.IsValidName(new string('a', RemotePaths.MaxNameBytes)));
+		Assert.IsFalse(RemotePaths.IsValidName(new string('a', RemotePaths.MaxNameBytes + 1)));
+		Assert.IsTrue(RemotePaths.IsValidName(new string('\u00e1', RemotePaths.MaxNameBytes / 2)), "127 two-byte characters are 254 bytes");
+		Assert.IsFalse(RemotePaths.IsValidName(new string('\u00e1', (RemotePaths.MaxNameBytes / 2) + 1)), "128 two-byte characters are 256 bytes");
+	}
+
+	[TestMethod]
 	public void A_missing_name_or_folder_is_refused_with_the_exception_of_its_kind()
 	{
 		_ = Assert.Throws<ArgumentNullException>(() => RemotePaths.Combine(null!, "b"));

@@ -7,6 +7,8 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\FilenQ.RemoteFiles\FilenQ.RemoteFiles.csproj" />
+		<!--  The helpers that sit on top of a session (naming, moving, copying) work on the interface only; their contract is proved here, on both protocols.  -->
+		<ProjectReference Include="..\..\src\FilenQ.Remote\FilenQ.Remote.csproj" />
 		<ProjectReference Include="..\..\src\FilenQ.Sftp\FilenQ.Sftp.csproj" />
 		<ProjectReference Include="..\..\src\FilenQ.Ftp\FilenQ.Ftp.csproj" />
 		<ProjectReference Include="..\FilenQ.TestSupport\FilenQ.TestSupport.csproj" />

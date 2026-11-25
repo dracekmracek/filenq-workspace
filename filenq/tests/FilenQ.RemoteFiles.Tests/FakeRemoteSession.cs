@@ -53,6 +53,9 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 	/// <summary>When set, the entries that a listing of the path returns, in place of the tree: for a server that lists what no honest server does.</summary>
 	public Func<string, IReadOnlyList<RemoteEntry>?>? ListingOverride { get; set; }
 
+	/// <summary>When set, a stat does not say how large a file is, as a server that lists no sizes does not.</summary>
+	public bool ReportNoSizes { get; set; }
+
 	/// <summary>The size of the blocks in which a transfer moves its data, so that a file of a few kilobytes is moved in several steps.</summary>
 	public int BlockBytes { get; set; } = 1024;
 
@@ -226,8 +229,9 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 		{
 			string normalized = Normalize(path);
 			Node node = Resolve(normalized) ?? throw NotFound(path);
+			RemoteEntry entry = Entry(normalized, node);
 
-			return Task.FromResult(Entry(normalized, node));
+			return Task.FromResult(ReportNoSizes ? entry with { Size = null } : entry);
 		}
 	}
 
