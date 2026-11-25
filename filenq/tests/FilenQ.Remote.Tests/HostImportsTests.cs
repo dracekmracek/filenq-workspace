@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Collections.Immutable;
+using System.Text;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
@@ -82,7 +83,8 @@ public sealed class HostImportsTests
 	{
 		using Fixture fx = new();
 
-		_ = await Assert.ThrowsAsync<ArgumentException>(() => fx.Imports.ScanAsync(kind, path, Token));
+		ArgumentException refused = await Assert.ThrowsExactlyAsync<ArgumentException>(() => fx.Imports.ScanAsync(kind, path, Token));
+		Assert.AreEqual("path", refused.ParamName);
 	}
 
 	[TestMethod]
@@ -329,6 +331,60 @@ public sealed class HostImportsTests
 	}
 
 	[TestMethod]
+	public async Task A_known_hosts_file_that_starts_with_a_byte_order_mark_is_read_from_its_first_line()
+	{
+		using Fixture fx = new();
+		HostPublicKey key = TestKeys.Key(1);
+		string knownHosts = fx.KnownHostsPath;
+		await File.WriteAllTextAsync(knownHosts, $"web.example {OpenSshLine(key)}\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), Token);
+
+		HostKeyImportPreview preview = await fx.Imports.PlanHostKeysAsync([Profile("web", "web.example", 22, "u")], knownHosts, Token);
+
+		Assert.AreEqual(key, Assert.ContainsSingle(Assert.ContainsSingle(preview.Plan!.Items).ToAdd));
+		Assert.AreEqual(0, preview.UnreadableLines);
+	}
+
+	[TestMethod]
+	public async Task A_key_that_the_list_of_trusted_keys_has_is_planned_as_trusted_already()
+	{
+		using Fixture fx = new();
+		HostPublicKey key = TestKeys.Key(1);
+		HostEndpoint web = new("web.example", 22);
+		string knownHosts = Fixture.Write(fx.KnownHostsPath, $"web.example {OpenSshLine(key)}\n");
+		await fx.HostKeys.AddAsync(new TrustedHostKey(web, key, DateTimeOffset.UnixEpoch), Token);
+
+		HostKeyImportPreview preview = await fx.Imports.PlanHostKeysAsync([Profile("web", "web.example", 22, "u")], knownHosts, Token);
+
+		KnownHostsImportItem item = Assert.ContainsSingle(preview.Plan!.Items);
+		Assert.IsEmpty(item.ToAdd);
+		Assert.AreEqual(key, Assert.ContainsSingle(item.AlreadyTrusted));
+	}
+
+	[TestMethod]
+	public async Task A_cancel_ends_the_search_for_host_keys_even_when_no_host_has_an_ssh_login()
+	{
+		using Fixture fx = new();
+		string knownHosts = Fixture.Write(fx.KnownHostsPath, $"web.example {OpenSshLine(TestKeys.Key(1))}\n");
+		using CancellationTokenSource canceled = new();
+		await canceled.CancelAsync();
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => fx.Imports.PlanHostKeysAsync([], knownHosts, canceled.Token));
+	}
+
+	[TestMethod]
+	public async Task A_profile_whose_list_of_logins_was_never_set_has_no_host_keys_to_look_for()
+	{
+		using Fixture fx = new();
+		string knownHosts = Fixture.Write(fx.KnownHostsPath, $"none.example {OpenSshLine(TestKeys.Key(1))}\n");
+		HostProfile unset = Profile("none", "none.example", 22, "u") with { Endpoints = default };
+
+		HostKeyImportPreview preview = await fx.Imports.PlanHostKeysAsync([unset], knownHosts, Token);
+
+		Assert.IsEmpty(preview.Plan!.Items);
+		Assert.IsEmpty(preview.Plan.NotInFile);
+	}
+
+	[TestMethod]
 	public async Task A_key_that_another_key_took_the_place_of_since_the_plan_was_made_is_reported_and_does_not_replace_it()
 	{
 		using Fixture fx = new();
@@ -411,7 +467,62 @@ public sealed class HostImportsTests
 		Assert.HasCount(4, log.Messages, log.All);
 		Assert.DoesNotContain("secret", log.All, StringComparison.OrdinalIgnoreCase);
 		Assert.DoesNotContain(fx.Home, log.All, StringComparison.Ordinal);
-		Assert.Contains("1 of 1", log.All, StringComparison.Ordinal);
+		Assert.Contains("Read 1 host(s) to import from OpenSshConfig, with 0 remark(s).", log.All, StringComparison.Ordinal);
+		Assert.Contains("Imported 1 of 1 planned host(s).", log.All, StringComparison.Ordinal);
+		Assert.Contains("Took over 1 host key(s) from a known_hosts file; 0 key(s)", log.All, StringComparison.Ordinal);
+		Assert.Contains("stopped after 0 of 1 planned host(s)", log.All, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	public async Task A_host_list_that_another_process_holds_ends_the_import_as_busy_and_nothing_is_written()
+	{
+		using Fixture fx = new(lockTimeout: TimeSpan.FromMilliseconds(250));
+		Fixture.Write(fx.ConfigPath, "Host a\n\tHostName a.example\n");
+		ImportScan scan = await fx.Imports.ScanAsync(HostImportKind.OpenSshConfig, null, Token);
+		ImportPlan plan = await fx.Imports.PlanAsync(HostImportKind.OpenSshConfig, null, scan, scan.Candidates, Token);
+
+		await using FileStream foreign = new(fx.ProfilePath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, Token);
+
+		_ = Assert.IsInstanceOfType<ProfileStoreBusyException>(result.Failure);
+		Assert.IsEmpty(result.Added);
+		Assert.IsFalse(File.Exists(fx.ProfilePath), "nothing was written while the lock was held elsewhere");
+	}
+
+	[TestMethod]
+	public async Task A_host_list_that_the_system_does_not_let_the_import_write_ends_it_with_that_failure()
+	{
+		if (OperatingSystem.IsWindows())
+		{
+			Assert.Inconclusive("The right to write is taken away here with the permissions of a Unix folder.");
+			return;
+		}
+
+		using Fixture fx = new();
+		Fixture.Write(fx.ConfigPath, "Host a\n\tHostName a.example\n");
+		ImportScan scan = await fx.Imports.ScanAsync(HostImportKind.OpenSshConfig, null, Token);
+		ImportPlan plan = await fx.Imports.PlanAsync(HostImportKind.OpenSshConfig, null, scan, scan.Candidates, Token);
+		string folder = Path.GetDirectoryName(fx.ProfilePath)!;
+
+		File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+		try
+		{
+			if (CanCreateFileIn(folder))
+			{
+				Assert.Inconclusive("This account can write to a folder that has no right to write (it is a privileged account).");
+				return;
+			}
+
+			HostImportResult result = await fx.Imports.ApplyAsync(plan, Token);
+
+			_ = Assert.IsInstanceOfType<UnauthorizedAccessException>(result.Failure);
+			Assert.IsEmpty(result.Added);
+		}
+		finally
+		{
+			File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+		}
 	}
 
 	[TestMethod]
@@ -472,17 +583,33 @@ public sealed class HostImportsTests
 			Endpoints = [new SshEndpoint { Id = HostProfile.NewId(), Port = port, UserName = user }],
 		};
 
+	private static bool CanCreateFileIn(string folder)
+	{
+		try
+		{
+			string probe = Path.Combine(folder, Path.GetRandomFileName());
+			File.WriteAllText(probe, string.Empty);
+			File.Delete(probe);
+
+			return true;
+		}
+		catch (UnauthorizedAccessException)
+		{
+			return false;
+		}
+	}
+
 	/// <summary>A temporary home folder with the ssh folder, a host list over a temporary file and a store of trusted keys that remembers when keys were added.</summary>
 	private sealed class Fixture : IDisposable
 	{
 		private readonly TempDirectory _directory = new("filenq-hostimport");
 
-		public Fixture(TimeProvider? time = null, ILogger? logger = null)
+		public Fixture(TimeProvider? time = null, ILogger? logger = null, TimeSpan? lockTimeout = null)
 		{
 			Home = _directory.Combine("home");
 			_ = Directory.CreateDirectory(Path.Combine(Home, ".ssh"));
 			ProfilePath = _directory.Combine(ProfileStore.DefaultFileName);
-			Store = new ProfileStore(ProfilePath, new ScriptedSecretStore());
+			Store = new ProfileStore(ProfilePath, new ScriptedSecretStore()) { LockTimeout = lockTimeout ?? TimeSpan.FromSeconds(10) };
 			HostKeys = new RecordingHostKeyStore();
 			Imports = new HostImports(Store, HostKeys, new LocalImportFileSystem(), Home, "tester", time, logger);
 		}
