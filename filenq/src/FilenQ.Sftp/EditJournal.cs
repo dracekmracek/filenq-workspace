@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FilenQ.RemoteFiles;
 
 namespace FilenQ.Sftp;
 

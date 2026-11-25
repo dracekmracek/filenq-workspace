@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using FilenQ.RemoteFiles;
 using Renci.SshNet;
 using Renci.SshNet.Sftp;
 

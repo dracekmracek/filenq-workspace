@@ -3,7 +3,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace FilenQ.Sftp;
+namespace FilenQ.RemoteFiles;
 
 /// <summary>Why a remote file name is not used as it is on the local side.</summary>
 [Flags]
@@ -64,7 +64,8 @@ public static class LocalFileName
 	private const int MaxUniqueAttempts = 10_000;
 
 	/// <summary>
-	/// The local name for a remote name that is valid on the remote side (<see cref="SftpPath.IsValidName"/>).
+	/// The local name for a remote name that is valid on the remote side (<see cref="IRemoteFileSession.IsValidName"/>): not empty, not <c>.</c> or <c>..</c>, without <c>/</c> or NUL, and at most
+	/// <see cref="MaxBytes"/> bytes of UTF-8.
 	/// </summary>
 	/// <exception cref="ArgumentException"><paramref name="remoteName"/> is not a valid name, which would mean the listing that delivered it was not checked.</exception>
 	public static LocalFileNameResult Map(string remoteName)
@@ -81,7 +82,7 @@ public static class LocalFileName
 		ArgumentOutOfRangeException.ThrowIfLessThan(maxBytes, MinMaxBytes);
 		ArgumentOutOfRangeException.ThrowIfGreaterThan(maxBytes, MaxBytes);
 
-		if (!SftpPath.IsValidName(remoteName))
+		if (!IsPlausibleRemoteName(remoteName))
 			throw new ArgumentException("Not a valid file name.", nameof(remoteName));
 
 		LocalFileNameChange changes = LocalFileNameChange.None;
@@ -124,7 +125,14 @@ public static class LocalFileName
 
 	/// <summary>True when <see cref="Map"/> would use <paramref name="name"/> as it is.</summary>
 	public static bool IsSafe(string name)
-		=> SftpPath.IsValidName(name) && !Map(name).IsChanged;
+		=> IsPlausibleRemoteName(name) && !Map(name).IsChanged;
+
+	/// <summary>True when <see cref="Map(string)"/> takes <paramref name="name"/>: what every protocol requires of the name of an entry (a name, not a way to another folder, no longer than a file system takes).</summary>
+	public static bool CanMap(string? name)
+		=> IsPlausibleRemoteName(name);
+
+	private static bool IsPlausibleRemoteName(string? name)
+		=> !string.IsNullOrEmpty(name) && name is not ("." or "..") && name.AsSpan().IndexOfAny('/', '\0') < 0 && Encoding.UTF8.GetByteCount(name) <= MaxBytes;
 
 	/// <summary>
 	/// A name that <paramref name="isTaken"/> does not know, made from <paramref name="name"/> by a number before its extension (<c>a (2).txt</c>). The caller says what taken
@@ -237,7 +245,7 @@ public static class LocalFileName
 	}
 
 	/// <summary>The longest beginning of <paramref name="text"/> that has at most <paramref name="maxBytes"/> bytes in UTF-8, cut between characters (never inside a surrogate pair).</summary>
-	internal static string CutToBytes(string text, int maxBytes)
+	public static string CutToBytes(string text, int maxBytes)
 	{
 		if (maxBytes <= 0)
 			return string.Empty;

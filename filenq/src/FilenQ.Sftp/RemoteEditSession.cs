@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Security.Cryptography;
+using FilenQ.RemoteFiles;
 
 namespace FilenQ.Sftp;
 

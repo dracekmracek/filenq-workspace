@@ -3,7 +3,7 @@
 using System.Buffers;
 using System.Text;
 
-namespace FilenQ.Sftp.Tests;
+namespace FilenQ.RemoteFiles.Tests;
 
 /// <summary>The mapping of a remote name to a local one: the Windows rules, on every platform, proven by names that are valid on the remote side and not on the local one.</summary>
 [TestClass]
@@ -154,7 +154,7 @@ public sealed class LocalFileNameTests
 			// A name with the character in front, in the middle and at the end.
 			foreach (string remote in new[] { $"{c}name", $"na{c}me", $"name{c}" })
 			{
-				if (c is '/' || !SftpPath.IsValidName(remote))
+				if (c is '/' || !IsValidRemoteName(remote))
 					continue;
 
 				LocalFileNameResult result = LocalFileName.Map(remote);
@@ -292,7 +292,7 @@ public sealed class LocalFileNameTests
 				{
 					string remote = string.Concat(Enumerable.Repeat(stem, repeat)) + suffix;
 
-					if (!SftpPath.IsValidName(remote))
+					if (!IsValidRemoteName(remote))
 						continue;
 
 					LocalFileNameResult result = LocalFileName.Map(remote, maxBytes);
@@ -412,6 +412,10 @@ public sealed class LocalFileNameTests
 		Assert.IsFalse(LocalFileName.IsSafe(notAName));
 		Assert.Throws<ArgumentException>(() => LocalFileName.Map(notAName));
 	}
+
+	/// <summary>The rule that a listing of a server obeys, stated here once more for the tests that choose names by it: a name, no way to another folder, no longer than a file system takes.</summary>
+	private static bool IsValidRemoteName(string name)
+		=> name.Length > 0 && name is not ("." or "..") && !name.Contains('/', StringComparison.Ordinal) && !name.Contains('\0', StringComparison.Ordinal) && Encoding.UTF8.GetByteCount(name) <= LocalFileName.MaxBytes;
 
 	private static void AssertSafeOnWindows(string name, string context, int maxBytes = LocalFileName.MaxBytes)
 	{

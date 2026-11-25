@@ -317,4 +317,108 @@ public sealed class FtpCancellationTests
 		// A command that had been left unfinished would leave its reply to be read by this one.
 		Assert.AreEqual("tree", (await session.StatAsync("/tree", Token)).Name);
 	}
+
+	// ------------------------------------------------------------------ a canceled upload and a session that is closed at once
+
+	/// <summary>Makes the server take what an upload sends slowly (16 KiB every 5 ms), so that the caller has time to cancel. The task ends when the first data has arrived.</summary>
+	private Task ServeSlowUploads(FakeFtpServer server)
+	{
+		TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		server.OnStor = async transfer =>
+		{
+			byte[] buffer = new byte[16 * 1024];
+
+			while (await transfer.Data.ReadAsync(buffer, transfer.Token).ConfigureAwait(false) > 0)
+			{
+				started.TrySetResult();
+				await Task.Delay(5, Token).ConfigureAwait(false);
+			}
+		};
+
+		return started.Task;
+	}
+
+	/// <summary>Cancels an upload that has started, and returns when the call has ended with the cancellation.</summary>
+	private async Task CancelAnUploadAsync(FtpSession session, Task started, string localFile)
+	{
+		using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+		Task<FtpEntry> upload = session.UploadFileAsync(localFile, "/big.bin", cancellationToken: cancel.Token);
+
+		await started.WaitAsync(s_patience, Token);
+		await cancel.CancelAsync();
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => upload);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task Closing_the_session_right_after_a_canceled_upload_waits_for_the_removal_of_its_temporary_file()
+	{
+		await using FakeFtpServer server = FakeFtpServer.Start();
+		using TempDirectory local = new("filenq-ftp-local");
+		await File.WriteAllBytesAsync(local.Combine("big.bin"), new byte[8 * 1024 * 1024], Token);
+		Task started = ServeSlowUploads(server);
+		TaskCompletionSource removed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		server.OnDelete = async _ =>
+		{
+			await Task.Delay(500, Token).ConfigureAwait(false);
+			removed.TrySetResult();
+		};
+		FtpSession session = await server.ConnectAsync(Token, FtpTestServer.QuietOptions);
+
+		await CancelAnUploadAsync(session, started, local.Combine("big.bin"));
+
+		// The caller is let go at once; the removal is on its way, and the server takes half a second for it.
+		await session.DisposeAsync();
+
+		string[] deletes = Sent(server, "DELE");
+
+		Assert.HasCount(1, deletes, string.Join(" | ", deletes));
+		Assert.StartsWith("DELE /.filenq-", deletes[0], StringComparison.Ordinal);
+		Assert.EndsWith(".tmp", deletes[0], StringComparison.Ordinal);
+		Assert.IsTrue(removed.Task.IsCompleted, "The session was closed before the temporary file was removed.");
+		Assert.AreEqual(FtpSessionState.Closed, session.State);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task Closing_the_session_waits_for_the_removal_of_the_temporary_file_for_no_longer_than_the_grace()
+	{
+		await using FakeFtpServer server = FakeFtpServer.Start();
+		using TempDirectory local = new("filenq-ftp-local");
+		await File.WriteAllBytesAsync(local.Combine("big.bin"), new byte[8 * 1024 * 1024], Token);
+		Task started = ServeSlowUploads(server);
+		server.OnDelete = _ => Task.Delay(TimeSpan.FromSeconds(60), Token);
+		FtpSession session = await server.ConnectAsync(Token, FtpTestServer.QuietOptions);
+		session.WindDownGrace = TimeSpan.FromMilliseconds(400);
+		session.DisposeTimeout = TimeSpan.FromMilliseconds(500);
+
+		await CancelAnUploadAsync(session, started, local.Combine("big.bin"));
+
+		Stopwatch watch = Stopwatch.StartNew();
+		await session.DisposeAsync();
+		watch.Stop();
+
+		Assert.HasCount(1, Sent(server, "DELE"), "The removal was not even tried.");
+		Assert.IsGreaterThanOrEqualTo(300L, watch.ElapsedMilliseconds, "The session was closed without giving the removal its moment.");
+		Assert.IsLessThan(10_000L, watch.ElapsedMilliseconds, "The session waited for a removal that does not end.");
+		Assert.AreEqual(FtpSessionState.Closed, session.State);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task Closing_a_session_whose_upload_was_not_canceled_does_not_wait_for_anything()
+	{
+		await using FakeFtpServer server = FakeFtpServer.Start();
+		FtpSession session = await server.ConnectAsync(Token, FtpTestServer.QuietOptions);
+		session.WindDownGrace = TimeSpan.FromSeconds(30);
+
+		Stopwatch watch = Stopwatch.StartNew();
+		await session.DisposeAsync();
+
+		Assert.IsLessThan(5_000L, watch.ElapsedMilliseconds);
+		Assert.AreEqual(FtpSessionState.Closed, session.State);
+	}
 }

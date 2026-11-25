@@ -338,6 +338,30 @@ public sealed class FtpUploadTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task Closing_the_session_right_after_a_canceled_upload_does_not_leave_the_temporary_file_on_the_server()
+	{
+		await using FtpTestServer server = await Integration.RequireAsync(() => FtpTestServer.StartAsync(s_slow));
+		using TempDirectory local = new("filenq-ftp-local");
+		_ = FtpTestServer.WriteRandomFile(local.Combine("big.bin"), 64 * 1024 * 1024, seed: 16);
+		FtpSession session = await server.ConnectAsync(Token);
+		using CancellationTokenSource cancel = new();
+
+		Task<FtpEntry> upload = session.UploadFileAsync(local.Combine("big.bin"), "/big.bin", cancellationToken: cancel.Token);
+
+		Assert.IsTrue(await TestWait.UntilAsync(() => LargestFile(server.Root, ".filenq-*.tmp") > 1024 * 1024, TimeSpan.FromSeconds(20)), "The data did not start to arrive.");
+
+		cancel.Cancel();
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => upload);
+
+		// Nobody waits for the clean-up of the canceled call, and closing the session must not cut it short.
+		await session.DisposeAsync();
+
+		Assert.IsEmpty(LocalNames(server.Root), "The temporary file stayed on the server: " + string.Join(", ", LocalNames(server.Root)));
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
 	public async Task A_version_that_was_read_must_still_be_the_one_there_before_the_file_is_replaced()
 	{
 		await using FtpTestServer server = await Integration.RequireAsync(() => FtpTestServer.StartAsync(s_plain));

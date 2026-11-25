@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using FilenQ.Connections.HostKeys;
+using FilenQ.RemoteFiles;
 using Microsoft.Extensions.Logging;
 
 namespace FilenQ.Sftp;

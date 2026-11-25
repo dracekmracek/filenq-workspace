@@ -91,6 +91,9 @@ public sealed partial class FtpSession : IAsyncDisposable
 	// wait handle, and a call that races the closing must still be able to read its token.
 	private readonly CancellationTokenSource _lifetime = new();
 
+	// The call of a canceled transfer that is still ending in the background: an upload removes its temporary file when it has. Closing the session gives it a moment to do so.
+	private Task? _windingDown;
+
 	private int _state = Opening;
 
 	private FtpSession(FtpConnectionOptions connection, FtpOptions options)
@@ -127,6 +130,9 @@ public sealed partial class FtpSession : IAsyncDisposable
 
 	/// <summary>How long <see cref="DisposeAsync"/> waits for the connection to shut down; a connection that is stuck is left to finish in the background. Test seam: short.</summary>
 	internal TimeSpan DisposeTimeout { get; set; } = TimeSpan.FromSeconds(5);
+
+	/// <summary>How long <see cref="DisposeAsync"/> waits for a canceled upload to finish removing its temporary file, when the session is still in order. Test seam: short.</summary>
+	internal TimeSpan WindDownGrace { get; set; } = TimeSpan.FromSeconds(5);
 
 	/// <summary>Test seam: the client library's own client, to pin down what the library does by itself.</summary>
 	internal AsyncFtpClient RawClient
@@ -345,10 +351,13 @@ public sealed partial class FtpSession : IAsyncDisposable
 
 	/// <summary>
 	/// Closes the session: whatever is waiting for the server stops waiting (it fails with <see cref="ObjectDisposedException"/>), and the connection is shut
-	/// down. A connection that does not shut down in <see cref="DisposeTimeout"/> is left to finish in the background.
+	/// down. A connection that does not shut down in <see cref="DisposeTimeout"/> is left to finish in the background. A canceled upload that is still removing its
+	/// temporary file gets <see cref="WindDownGrace"/> to finish first, so that cancelling and closing at once does not leave the file on the server.
 	/// </summary>
 	public async ValueTask DisposeAsync()
 	{
+		await WaitForWindDownAsync().ConfigureAwait(false);
+
 		if (Interlocked.Exchange(ref _state, (int)FtpSessionState.Closed) is (int)FtpSessionState.Closed)
 			return;
 
@@ -364,6 +373,23 @@ public sealed partial class FtpSession : IAsyncDisposable
 		}
 
 		FtpLog.Closed(_logger, _endpoint);
+	}
+
+	/// <summary>
+	/// Waits, for at most <see cref="WindDownGrace"/>, for the canceled transfer whose caller has gone. Only a session that is in order can still remove anything: one that ended with the
+	/// cancel (a download does) has nothing to wait for.
+	/// </summary>
+	private async Task WaitForWindDownAsync()
+	{
+		if (Volatile.Read(ref _windingDown) is not { IsCompleted: false } winding || State is not FtpSessionState.Connected)
+			return;
+
+		using CancellationTokenSource waiting = new();
+
+		_ = await Task.WhenAny(winding, Task.Delay(WindDownGrace, waiting.Token)).ConfigureAwait(false);
+
+		// The timer goes with the wait, whichever way it ended.
+		await waiting.CancelAsync().ConfigureAwait(false);
 	}
 
 	/// <summary>Shuts the connection down. Never throws: it runs on its own, nobody awaits it for long, and a failing shutdown is not news.</summary>
@@ -547,6 +573,14 @@ public sealed partial class FtpSession : IAsyncDisposable
 		{
 			// The caller is let go at once, the request is not.
 			_ = EndGivenUpRequestAsync(work, scope);
+
+			throw;
+		}
+		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && stopWithCaller)
+		{
+			// The caller is let go at once and the transfer is told to stop; it ends in order in the background, and closing the session waits for it for a moment.
+			if (!work.IsCompleted)
+				Volatile.Write(ref _windingDown, work);
 
 			throw;
 		}
