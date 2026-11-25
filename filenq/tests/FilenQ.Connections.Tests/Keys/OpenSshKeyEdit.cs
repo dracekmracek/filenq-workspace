@@ -16,6 +16,13 @@ internal static class OpenSshKeyEdit
 	/// not encrypted again, so the key does not open with it.
 	/// </summary>
 	public static byte[] WithBcryptRounds(byte[] file, uint rounds, string? kdfName = null)
+		=> Armor(ContainerWithBcryptRounds(file, rounds, kdfName));
+
+	/// <summary>
+	/// The container of the same file (the bytes that the armor holds) with another number of rounds. With <paramref name="declaredOptionsLength"/> the options are written after that length
+	/// and not after their own: SSH.NET reads the salt and the rounds from what follows the length, and does not look at how large the length says they are.
+	/// </summary>
+	public static byte[] ContainerWithBcryptRounds(byte[] file, uint rounds, string? kdfName = null, uint? declaredOptionsLength = null)
 	{
 		OpenSshKeyContainer container = OpenSshKeyContainer.Parse(file);
 		Assert.AreEqual("bcrypt", container.KdfName, "the file must be encrypted: it needs a derivation to change");
@@ -23,17 +30,18 @@ internal static class OpenSshKeyEdit
 		byte[] salt = new SshWireReader(container.KdfOptions).ReadString();
 		byte[] options = new SshWireWriter().WriteString(salt).WriteUInt32(rounds).ToArray();
 
-		byte[] blob = new SshWireWriter()
+		SshWireWriter blob = new SshWireWriter()
 			.WriteRaw("openssh-key-v1\0"u8)
 			.WriteString(container.CipherName)
-			.WriteString(kdfName ?? container.KdfName)
-			.WriteString(options)
+			.WriteString(kdfName ?? container.KdfName);
+
+		_ = declaredOptionsLength is { } declared ? blob.WriteUInt32(declared).WriteRaw(options) : blob.WriteString(options);
+
+		return blob
 			.WriteUInt32(1)
 			.WriteString(container.PublicBlob)
 			.WriteString(container.PrivateSection)
 			.ToArray();
-
-		return Armor(blob);
 	}
 
 	/// <summary>A container in the armor of an OpenSSH file: the header, lines of 70 characters, the footer.</summary>

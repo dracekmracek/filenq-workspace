@@ -1,7 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Globalization;
-using System.Text;
+using System.Security.Cryptography;
 using FilenQ.Connections.Keys;
 
 namespace FilenQ.Connections.Ssh;
@@ -9,19 +9,24 @@ namespace FilenQ.Connections.Ssh;
 /// <summary>
 /// What a private key file may ask of this computer before it is handed to SSH.NET. SSH.NET reads a file whole and does what the file says: a key file of a gigabyte is read into memory, and a
 /// key that names the cost of its own key derivation is derived at that cost, however large (a PuTTY file can ask for terabytes of memory or years of passes, an OpenSSH file for billions of
-/// rounds). A file that was damaged or was never a key, or one that somebody else made, then holds a thread, or the whole machine, for as long as it likes. The limits are far above what the
-/// tools that write keys choose (PuTTYgen: 8 MiB, 13 passes; <c>ssh-keygen</c>: 16 rounds), and are in <c>docs/KNOWN_LIMITATIONS.md</c>, G14. They bound the formats whose cost the file
-/// states and that this guard reads (PuTTY version 3 and OpenSSH); the cost of an encrypted PKCS#8 file (iterations of PBKDF2, the parameters of scrypt) is not looked at.
+/// rounds). A file that was damaged or was never a key, or one that somebody else made, then holds a thread, or the whole machine, for as long as it likes. The limits are far above what
+/// <c>ssh-keygen</c> chooses (16 rounds) and are in <c>docs/KNOWN_LIMITATIONS.md</c>, G14. They bound the formats whose cost the file states and that this guard reads (PuTTY version 3
+/// and OpenSSH); the cost of an encrypted PKCS#8 file (iterations of PBKDF2, the parameters of scrypt) is not looked at.
+/// <para>
+/// The guard must see what SSH.NET sees, in the form in which SSH.NET sees it: it reads the text as SSH.NET does (a byte order mark makes a file UTF-16 or UTF-32 text), and for OpenSSH it
+/// does not follow the rules of the armor, which SSH.NET keeps loose (any number of dashes and blanks, a comment line, another opening in front of the real one, lines of any length). A guard
+/// that learned those rules would miss the form that it did not learn, so it looks for the start of the container itself, wherever it stands.
+/// </para>
 /// </summary>
 internal static class PrivateKeyFileGuard
 {
 	/// <summary>The most bytes that a key file may have. The largest keys that exist (RSA with 16,384 bits, in any format) take about 14 KiB.</summary>
 	internal const int MaxFileBytes = 256 * 1024;
 
-	/// <summary>The most memory that the Argon2 derivation of a PuTTY file may ask for, in KiB (1 GiB). PuTTYgen writes 8 MiB.</summary>
+	/// <summary>The most memory that the Argon2 derivation of a PuTTY file may ask for, in KiB (1 GiB; the files of the tests ask for 8 MiB).</summary>
 	internal const ulong MaxArgon2Kibibytes = 1024UL * 1024;
 
-	/// <summary>The most lanes that the Argon2 derivation of a PuTTY file may ask for. PuTTYgen writes one.</summary>
+	/// <summary>The most lanes that the Argon2 derivation of a PuTTY file may ask for (the files of the tests use one).</summary>
 	internal const ulong MaxArgon2Lanes = 64;
 
 	/// <summary>
@@ -34,8 +39,9 @@ internal static class PrivateKeyFileGuard
 	internal const uint MaxBcryptRounds = 1000;
 
 	private const string PuttyVersion3 = "PuTTY-User-Key-File-3:";
-	private const string OpenSshBegin = "-----BEGIN OPENSSH PRIVATE KEY-----";
-	private const string OpenSshEnd = "-----END OPENSSH PRIVATE KEY-----";
+
+	/// <summary>The base 64 of <c>openssh-key-v1\0</c>, with which the container of every OpenSSH key begins (15 bytes, so these 20 characters do not depend on what follows).</summary>
+	private const string OpenSshContainerStart = "b3BlbnNzaC1rZXktdjEA";
 
 	/// <summary>Reads a key file, which is refused when it is larger than <see cref="MaxFileBytes"/>.</summary>
 	/// <exception cref="SshConnectionFailedException">The file is too large; the reason is <see cref="SshConnectionFailureReason.KeyLoadFailed"/>.</exception>
@@ -66,9 +72,27 @@ internal static class PrivateKeyFileGuard
 	/// </summary>
 	internal static string? FindExcessiveCost(ReadOnlySpan<byte> file)
 	{
-		string text = Encoding.UTF8.GetString(file);
+		string text = ReadText(file);
 
 		return FindExcessivePuttyCost(text) ?? FindExcessiveOpenSshCost(text);
+	}
+
+	/// <summary>The text of a file as SSH.NET reads it, with the same reader: a byte order mark makes the file UTF-8, UTF-16 or UTF-32 text, and anything else is UTF-8.</summary>
+	private static string ReadText(ReadOnlySpan<byte> file)
+	{
+		byte[] copy = file.ToArray();
+
+		try
+		{
+			using MemoryStream stream = new(copy, writable: false);
+			using StreamReader reader = new(stream);
+
+			return reader.ReadToEnd();
+		}
+		finally
+		{
+			CryptographicOperations.ZeroMemory(copy);
+		}
 	}
 
 	private static string? FindExcessivePuttyCost(string text)
@@ -95,57 +119,77 @@ internal static class PrivateKeyFileGuard
 
 	private static string? FindExcessiveOpenSshCost(string text)
 	{
-		int from = 0;
+		// The line breaks are taken out so that a container whose first characters are on two lines is found as well.
+		char[] squeezed = new char[text.Length];
+		int length = 0;
 
-		while (text.IndexOf(OpenSshBegin, from, StringComparison.Ordinal) is int begin and >= 0)
+		foreach (char character in text)
 		{
-			int bodyStart = begin + OpenSshBegin.Length;
-			int end = text.IndexOf(OpenSshEnd, bodyStart, StringComparison.Ordinal);
-			ReadOnlySpan<char> body = end < 0 ? text.AsSpan(bodyStart) : text.AsSpan(bodyStart, end - bodyStart);
-
-			if (BcryptRoundsOf(body) is uint rounds && rounds > MaxBcryptRounds)
-				return string.Create(CultureInfo.InvariantCulture, $"its key derivation wants {rounds} rounds of bcrypt and at most {MaxBcryptRounds} are allowed");
-
-			if (end < 0)
-				return null;
-
-			from = end + OpenSshEnd.Length;
+			if (character is not ('\r' or '\n'))
+				squeezed[length++] = character;
 		}
-
-		return null;
-	}
-
-	/// <summary>The rounds of <c>bcrypt_pbkdf</c> that the container of an OpenSSH key names, or null when it names none or cannot be read here.</summary>
-	private static uint? BcryptRoundsOf(ReadOnlySpan<char> body)
-	{
-		byte[] container;
 
 		try
 		{
-			// The conversion skips the line breaks and the blanks.
-			container = Convert.FromBase64String(body.ToString());
+			ReadOnlySpan<char> all = squeezed.AsSpan(0, length);
+			int from = 0;
+
+			while (all[from..].IndexOf(OpenSshContainerStart, StringComparison.Ordinal) is int found and >= 0)
+			{
+				int start = from + found;
+				int end = start;
+
+				while (end < all.Length && IsBase64(all[end]))
+					end++;
+
+				if (BcryptRoundsOf(all[start..end]) is uint rounds && rounds > MaxBcryptRounds)
+					return string.Create(CultureInfo.InvariantCulture, $"its key derivation wants {rounds} rounds of bcrypt and at most {MaxBcryptRounds} are allowed");
+
+				from = end;
+			}
+
+			return null;
 		}
-		catch (FormatException)
+		finally
 		{
-			return null;
+			Array.Clear(squeezed);
 		}
+	}
 
-		ReadOnlySpan<byte> magic = "openssh-key-v1\0"u8;
+	private static bool IsBase64(char character)
+		=> char.IsAsciiLetterOrDigit(character) || character is '+' or '/' or '=';
 
-		if (!container.AsSpan().StartsWith(magic))
-			return null;
+	/// <summary>The rounds of <c>bcrypt_pbkdf</c> that the container of an OpenSSH key names, or null when it names none or cannot be read here.</summary>
+	private static uint? BcryptRoundsOf(ReadOnlySpan<char> base64)
+	{
+		byte[] container = new byte[(base64.Length / 4 * 3) + 3];
 
-		SshBlobReader reader = new(container.AsSpan(magic.Length));
+		try
+		{
+			return Convert.TryFromBase64Chars(base64, container, out int written) ? BcryptRoundsOf(container.AsSpan(0, written)) : null;
+		}
+		finally
+		{
+			CryptographicOperations.ZeroMemory(container);
+		}
+	}
 
-		if (!reader.TryReadString(out _) || !reader.TryReadString(out ReadOnlySpan<byte> kdfName) || !reader.TryReadString(out ReadOnlySpan<byte> kdfOptions))
+	private static uint? BcryptRoundsOf(ReadOnlySpan<byte> container)
+	{
+		// The text that was found is the base 64 of the magic, so the container begins with those 15 bytes, which hold nothing else.
+		SshBlobReader reader = new(container["openssh-key-v1\0"u8.Length..]);
+
+		if (!reader.TryReadString(out _) || !reader.TryReadString(out ReadOnlySpan<byte> kdfName) || !reader.TryReadUInt32(out uint optionsLength))
 			return null;
 
 		if (!kdfName.SequenceEqual("bcrypt"u8))
 			return null;
 
-		SshBlobReader options = new(kdfOptions);
+		// SSH.NET does not cut the options out by their length: it reads the salt and the rounds from the container that follows, whenever the length, as a signed number, is above zero.
+		if (unchecked((int)optionsLength) <= 0 || !reader.TryReadString(out _) || !reader.TryReadUInt32(out uint rounds))
+			return null;
 
-		return options.TryReadString(out _) && options.TryReadUInt32(out uint rounds) ? rounds : null;
+		return rounds;
 	}
 
 	/// <summary>The largest number that follows a label in the text, wherever it stands; a number that does not fit in 64 bits counts as the largest there is.</summary>

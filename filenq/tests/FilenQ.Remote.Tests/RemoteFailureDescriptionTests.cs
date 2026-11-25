@@ -36,6 +36,20 @@ public sealed class RemoteFailureDescriptionTests
 	}
 
 	[TestMethod]
+	public void A_private_key_that_could_not_be_used_is_told_with_the_ways_out_that_exist()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteConnectionFailure.KeyLoadFailed, "The private key could not be used.", Server));
+
+		Assert.AreEqual("The private key could not be used", description.Title);
+		StringAssert.StartsWith(description.Message, "The private key could not be used.");
+		Assert.Contains("passphrase may be wrong", description.Message);
+		Assert.Contains("ECDSA key in the PEM format", description.Message);
+		Assert.Contains("PKCS#8", description.Message);
+		Assert.Contains("ssh-keygen -p -o -f", description.Message);
+		Assert.Contains("OpenSSH format", description.Message);
+	}
+
+	[TestMethod]
 	public void An_agent_that_cannot_be_used_and_a_server_that_gave_up_on_the_keys_of_an_agent_are_told_apart_and_the_second_says_what_to_do()
 	{
 		const string message = "The details of this failure.";

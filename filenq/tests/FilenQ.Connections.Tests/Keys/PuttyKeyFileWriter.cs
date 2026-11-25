@@ -24,7 +24,7 @@ public enum PuttyArgon2Type
 	Argon2d,
 }
 
-/// <summary>The key derivation of a version 3 file. The default is what PuTTYgen writes: Argon2id, 8 MiB, 13 passes and one lane.</summary>
+/// <summary>The key derivation of a version 3 file. The default is Argon2id, 8 MiB, 13 passes and one lane, which is what the author remembers PuTTYgen to write; that was not checked against a file that PuTTYgen made.</summary>
 internal readonly record struct PuttyArgon2Settings(int MemoryKibibytes, int Passes, int Parallelism, PuttyArgon2Type Type = PuttyArgon2Type.Argon2id)
 {
 	public static PuttyArgon2Settings Default { get; } = new(8192, 13, 1);

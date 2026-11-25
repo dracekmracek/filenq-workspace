@@ -300,6 +300,37 @@ public sealed class PrivateKeyOpeningTests
 	}
 
 	[TestMethod]
+	[DataRow("four dashes")]
+	[DataRow("a comment line")]
+	[DataRow("another opening in front")]
+	[DataRow("UTF-16 little endian")]
+	[DataRow("UTF-32 big endian")]
+	[DataRow(OpenSshKeyForms.OptionsLengthOfOne)]
+	public async Task An_openssh_file_in_a_form_that_ssh_keygen_does_not_write_is_refused_at_once_all_the_same(string form)
+	{
+		using TempDirectory directory = new("filenq-hostile-form");
+		string path = Path.Combine(directory.Path, "form.key");
+		await File.WriteAllBytesAsync(path, OpenSshKeyForms.Make(form, SshKeyGeneratorTests.SharedKey(SshKeyKind.Ed25519).ExportPrivateKey(Passphrase, kdfRounds: 2), 4000000000), TestContext.CancellationToken);
+
+		SshConnectionFailedException failure = await RefusedAsync(new PrivateKeyAuthentication(path, _ => ValueTask.FromResult<string?>(Passphrase)));
+
+		Assert.Contains("4000000000 rounds of bcrypt", failure.Message);
+	}
+
+	[TestMethod]
+	public async Task A_putty_file_in_utf_16_that_asks_for_terabytes_of_memory_is_refused_at_once_all_the_same()
+	{
+		using TempDirectory directory = new("filenq-hostile-form");
+		string path = Path.Combine(directory.Path, "form.ppk");
+		string hostile = Encoding.UTF8.GetString(PuttyKeyFileWriter.Write(SshKeyGeneratorTests.SharedKey(SshKeyKind.Ed25519), PuttyKeyVersion.Version3, Passphrase, "form")).Replace("Argon2-Memory: 8192", "Argon2-Memory: 2147483647", StringComparison.Ordinal);
+		await File.WriteAllBytesAsync(path, OpenSshKeyForms.WithMark(new UnicodeEncoding(bigEndian: false, byteOrderMark: true), hostile), TestContext.CancellationToken);
+
+		SshConnectionFailedException failure = await RefusedAsync(new PrivateKeyAuthentication(path, _ => ValueTask.FromResult<string?>(Passphrase)));
+
+		Assert.Contains("2147483647 KiB of memory", failure.Message);
+	}
+
+	[TestMethod]
 	public async Task A_file_that_is_too_large_to_be_a_key_is_refused_without_being_read_into_ssh_net()
 	{
 		using TempDirectory directory = new("filenq-large");

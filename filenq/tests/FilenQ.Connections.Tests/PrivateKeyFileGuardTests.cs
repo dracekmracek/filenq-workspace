@@ -6,6 +6,8 @@ using FilenQ.Connections.Keys;
 using FilenQ.Connections.Ssh;
 using FilenQ.Connections.Tests.Keys;
 using FilenQ.TestSupport;
+using Renci.SshNet;
+using Renci.SshNet.Common;
 
 namespace FilenQ.Connections.Tests;
 
@@ -42,6 +44,7 @@ public sealed class PrivateKeyFileGuardTests
 		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
 		Assert.Contains("'too-large.key'", failure.Message);
 		Assert.Contains(PrivateKeyFileGuard.MaxFileBytes.ToString(CultureInfo.InvariantCulture), failure.Message);
+		Assert.Contains("so it is not a key", failure.Message);
 		Assert.DoesNotContain(directory.Path, failure.Message);
 	}
 
@@ -78,23 +81,25 @@ public sealed class PrivateKeyFileGuardTests
 		_ = Assert.Throws<DirectoryNotFoundException>(() => PrivateKeyFileGuard.ReadFile(Path.Combine(directory.Path, "no-folder", "none.key")));
 	}
 
-	// What PuTTYgen writes (8 MiB, 13 passes, one lane) and the limits, one on each side.
+	// What the test writer writes by default (8 MiB, 13 passes, one lane) and the limits, one on each side.
 	[TestMethod]
 	[DataRow("8192", "13", "1", null)]
 	[DataRow("1048576", "1", "1", null)]
 	[DataRow("1048577", "1", "1", "KiB of memory")]
-	[DataRow("18446744073709551616", "1", "1", "KiB of memory")]
+	[DataRow("18446744073709551616", "1", "1", "18446744073709551615 KiB of memory")]
 	[DataRow("1048576", "16", "1", null)]
 	[DataRow("1048576", "17", "1", "17 passes over 1048576 KiB")]
 	[DataRow("1024", "16384", "1", null)]
 	[DataRow("1024", "16385", "1", "16385 passes over 1024 KiB")]
 	[DataRow("1", "16777216", "1", null)]
 	[DataRow("1", "16777217", "1", "16777217 passes over 1 KiB")]
-	[DataRow("8192", "18446744073709551615", "1", "passes over 8192 KiB")]
-	[DataRow("8192", "18446744073709551616", "1", "passes over 8192 KiB")]
+	[DataRow("8192", "18446744073709551615", "1", "18446744073709551615 passes over 8192 KiB")]
+	[DataRow("8192", "18446744073709551616", "1", "18446744073709551615 passes over 8192 KiB")]
+	[DataRow("8192", "2251799813685248", "1", "passes over 8192 KiB")]
+	[DataRow("1024", "18014398509481984", "1", "passes over 1024 KiB")]
 	[DataRow("8192", "13", "64", null)]
 	[DataRow("8192", "13", "65", "65 lanes")]
-	[DataRow("8192", "13", "99999999999999999999999", "lanes")]
+	[DataRow("8192", "13", "99999999999999999999999", "18446744073709551615 lanes")]
 	[DataRow("0", "99999999999", "1", null)]
 	public void The_cost_that_a_putty_file_names_is_refused_when_it_is_past_the_limits(string memory, string passes, string lanes, string? refusal)
 	{
@@ -246,6 +251,77 @@ public sealed class PrivateKeyFileGuardTests
 		string withoutFooter = armored[..armored.IndexOf("-----END", StringComparison.Ordinal)];
 
 		Assert.IsNotNull(PrivateKeyFileGuard.FindExcessiveCost(Encoding.UTF8.GetBytes(withoutFooter)));
+	}
+
+	// SSH.NET reads the salt and the rounds from the container after the length of the options, and reads them when that length, as a signed number, is above zero: it does not cut the
+	// options out by their length. The guard reads the same fields in the same places.
+	[TestMethod]
+	[DataRow(1u, true)]
+	[DataRow(24u, true)]
+	[DataRow(2147483647u, true)]
+	[DataRow(0u, false)]
+	[DataRow(2147483648u, false)]
+	[DataRow(4294967295u, false)]
+	public void The_options_of_the_derivation_are_read_where_ssh_net_reads_them(uint declaredLength, bool refused)
+	{
+		byte[] file = OpenSshKeyEdit.Armor(OpenSshKeyEdit.ContainerWithBcryptRounds(EncryptedOpenSshKey(), 4294967295, declaredOptionsLength: declaredLength));
+
+		string? found = PrivateKeyFileGuard.FindExcessiveCost(file);
+
+		if (refused)
+			Assert.Contains("4294967295 rounds of bcrypt", found ?? string.Empty);
+		else
+			Assert.IsNull(found);
+	}
+
+	// The other half of the proof that the guard may say nothing for those lengths: SSH.NET takes what follows for other fields and stops at the first of them that is wrong, without a derivation.
+	[TestMethod]
+	[DataRow(0u)]
+	[DataRow(2147483648u)]
+	[DataRow(4294967295u)]
+	public void SSH_NET_reads_no_options_when_their_length_is_not_above_zero_and_refuses_the_key_at_once(uint declaredLength)
+	{
+		byte[] file = OpenSshKeyEdit.Armor(OpenSshKeyEdit.ContainerWithBcryptRounds(EncryptedOpenSshKey(), 2, declaredOptionsLength: declaredLength));
+		using MemoryStream stream = new(file, writable: false);
+
+		_ = Assert.Throws<SshException>(() => new PrivateKeyFile(stream, Passphrase));
+	}
+
+	// Text that uses all 64 characters of base 64 and every kind of padding, so that a container is read to its end whatever its characters are. The cipher name is of the length that puts the salt on
+	// a boundary of three bytes, so that the salt of the test is the base 64 text "++++////".
+	[TestMethod]
+	[DataRow(0, 0)]
+	[DataRow(1, 2)]
+	[DataRow(2, 1)]
+	public void A_container_that_uses_every_kind_of_character_of_base_64_is_read_to_its_end(int extraBytes, int padding)
+	{
+		byte[] container = new SshWireWriter()
+			.WriteRaw("openssh-key-v1\0"u8)
+			.WriteString("aes256-ctr!")
+			.WriteString("bcrypt")
+			.WriteString(new SshWireWriter().WriteString([0xFB, 0xEF, 0xBE, 0xFF, 0xFF, 0xFF]).WriteUInt32(4294967295).ToArray())
+			.WriteUInt32(1)
+			.WriteString(new byte[extraBytes])
+			.ToArray();
+		string base64 = Convert.ToBase64String(container);
+
+		Assert.Contains("++++////", base64);
+		Assert.AreEqual(padding, base64.Count(static character => character == '='), "the padding of the data of this test");
+		Assert.Contains("4294967295 rounds of bcrypt", PrivateKeyFileGuard.FindExcessiveCost(OpenSshKeyEdit.Armor(container)) ?? string.Empty);
+	}
+
+	[TestMethod]
+	public void A_container_that_ends_right_after_the_rounds_is_read_as_far_as_the_rounds()
+	{
+		byte[] container = new SshWireWriter()
+			.WriteRaw("openssh-key-v1\0"u8)
+			.WriteString("aes256-ctr")
+			.WriteString("bcrypt")
+			.WriteString(new SshWireWriter().WriteString(new byte[16]).WriteUInt32(4294967295).ToArray())
+			.ToArray();
+
+		Assert.Contains("4294967295 rounds of bcrypt", PrivateKeyFileGuard.FindExcessiveCost(OpenSshKeyEdit.Armor(container)) ?? string.Empty);
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(OpenSshKeyEdit.Armor(container[..^1])), "one byte short of the rounds");
 	}
 
 	private static byte[] EncryptedOpenSshKey()
