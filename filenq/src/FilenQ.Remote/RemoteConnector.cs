@@ -6,6 +6,7 @@ using FilenQ.Connections.Ssh;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.Profiles.Secrets;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using FilenQ.Terminal;
 using Microsoft.Extensions.Logging;
@@ -184,10 +185,19 @@ public sealed class RemoteConnector
 	}
 
 	/// <summary>
-	/// Opens a session for <see cref="RemoteSessions"/>: the same questions and the same rules as <see cref="ConnectSftpAsync(HostProfile, SshEndpoint, SftpOptions?, CancellationToken)"/>,
+	/// Opens a session for <see cref="RemoteSessions"/>, whatever protocol the login speaks: the same questions and the same rules as <see cref="ConnectSftpAsync(HostProfile, SshEndpoint, SftpOptions?, CancellationToken)"/>,
 	/// no start folder (the caller navigates itself), and the secrets that the person typed for an earlier connection of the same login are tried before the person is asked again.
 	/// </summary>
-	internal async Task<SftpSession> ConnectSessionAsync(RemoteTarget target, SftpOptions? options, RemoteCredentialCache credentials, CancellationToken cancellationToken)
+	internal async Task<IRemoteFileSession> ConnectFilesAsync(RemoteTarget target, RemoteSessionsOptions options, RemoteCredentialCache credentials, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(target);
+		ArgumentNullException.ThrowIfNull(options);
+
+		return await ConnectSftpSessionAsync(target, options.Sftp, credentials, cancellationToken).ConfigureAwait(false);
+	}
+
+	/// <summary>The SFTP session of a login that speaks SSH, opened as <see cref="ConnectFilesAsync"/> does.</summary>
+	internal async Task<SftpSession> ConnectSftpSessionAsync(RemoteTarget target, SftpOptions? options, RemoteCredentialCache credentials, CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(target);
 		ArgumentNullException.ThrowIfNull(credentials);
@@ -340,8 +350,8 @@ public sealed class RemoteConnector
 	{
 		string folder = requested.Trim();
 
-		if (SftpPath.IsAbsolute(folder))
-			return SftpPath.Normalize(folder);
+		if (RemotePaths.IsAbsolute(folder))
+			return RemotePaths.Normalize(folder);
 
 		if (folder == "~")
 			return initialDirectory;
@@ -349,7 +359,7 @@ public sealed class RemoteConnector
 		string relative = folder.StartsWith("~/", StringComparison.Ordinal) ? folder[2..] : folder;
 		string joined = initialDirectory.EndsWith('/') ? initialDirectory + relative : $"{initialDirectory}/{relative}";
 
-		return SftpPath.Normalize(joined);
+		return RemotePaths.Normalize(joined);
 	}
 
 	private static SecretRef? Usable(SecretRef? reference)
@@ -734,11 +744,11 @@ public sealed class RemoteConnector
 
 	/// <summary>Whether a failure of looking at the start folder only means that the folder cannot be shown (it is not there, not allowed, not a folder, or no path a server could take), so that the session is fine.</summary>
 	internal static bool IsFolderProblem(Exception failure)
-		=> failure is ArgumentException or SftpOperationException { Reason: SftpFailureReason.NotFound or SftpFailureReason.PermissionDenied or SftpFailureReason.NotADirectory or SftpFailureReason.Failure or SftpFailureReason.Unsupported };
+		=> failure is ArgumentException or RemoteFileException { Reason: RemoteFailureReason.NotFound or RemoteFailureReason.PermissionDenied or RemoteFailureReason.NotADirectory or RemoteFailureReason.Failure or RemoteFailureReason.Unsupported };
 
 	/// <summary>The reason to report when the connection was lost, or the server stopped answering, while the start folder was looked at.</summary>
-	internal static RemoteConnectionFailure LostConnectionReason(SftpFailureReason reason)
-		=> reason is SftpFailureReason.OperationTimedOut ? RemoteConnectionFailure.ConnectTimeout : RemoteConnectionFailure.ConnectionFailed;
+	internal static RemoteConnectionFailure LostConnectionReason(RemoteFailureReason reason)
+		=> reason is RemoteFailureReason.OperationTimedOut ? RemoteConnectionFailure.ConnectTimeout : RemoteConnectionFailure.ConnectionFailed;
 
 	private async Task<RemoteSftpConnection> ResolveStartAsync(SftpSession session, Plan plan, CancellationToken cancellationToken)
 	{
@@ -748,7 +758,7 @@ public sealed class RemoteConnector
 		{
 			start = await RemoteStart.ResolveAsync(session, plan.StartFolder, cancellationToken).ConfigureAwait(false);
 		}
-		catch (SftpOperationException ex)
+		catch (RemoteFileException ex)
 		{
 			throw LoggedFailure(LostConnectionReason(ex.Reason), $"The connection to {plan.Address} was lost.", plan.Address, ex);
 		}

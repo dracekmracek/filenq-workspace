@@ -279,12 +279,12 @@ public sealed class RemoteConnectorJumpHostTests
 		RemoteTarget login = RemoteTarget.ForProfile(targetHost, targetLogin);
 		RemoteCredentialCache cache = new();
 
-		await using SftpSession first = await harness.Connector.ConnectSessionAsync(login, null, cache, Token);
+		await using SftpSession first = await harness.Connector.ConnectSftpSessionAsync(login, null, cache, Token);
 
 		Assert.HasCount(1, harness.Interaction.PassphrasePrompts);
 		Assert.IsFalse(cache.IsEmpty, "what was typed for the jump host is kept with the login");
 
-		await using SftpSession second = await harness.Connector.ConnectSessionAsync(login, null, cache, Token);
+		await using SftpSession second = await harness.Connector.ConnectSftpSessionAsync(login, null, cache, Token);
 
 		Assert.HasCount(1, harness.Interaction.PassphrasePrompts, "the next connection of the login does not ask again");
 
@@ -292,11 +292,11 @@ public sealed class RemoteConnectorJumpHostTests
 
 		Assert.IsTrue(cache.IsEmpty, "clearing the login clears what was kept for its jump hosts");
 
-		await using SftpSession third = await harness.Connector.ConnectSessionAsync(login, null, cache, Token);
+		await using SftpSession third = await harness.Connector.ConnectSftpSessionAsync(login, null, cache, Token);
 
 		Assert.HasCount(2, harness.Interaction.PassphrasePrompts, "a forgotten passphrase is asked for again");
 
-		await using SftpSession other = await harness.Connector.ConnectSessionAsync(login, null, new RemoteCredentialCache(), Token);
+		await using SftpSession other = await harness.Connector.ConnectSftpSessionAsync(login, null, new RemoteCredentialCache(), Token);
 
 		Assert.HasCount(3, harness.Interaction.PassphrasePrompts, "another login that goes through the same jump host has a memory of its own");
 	}

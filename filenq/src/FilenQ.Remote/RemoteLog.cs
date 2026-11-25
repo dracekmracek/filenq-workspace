@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Connections.HostKeys;
+using FilenQ.RemoteFiles;
 using Microsoft.Extensions.Logging;
 
 namespace FilenQ.Remote;
@@ -35,17 +36,21 @@ internal static partial class RemoteLog
 	[LoggerMessage(EventId = 308, Level = LogLevel.Information, Message = "The user canceled the question for the {Credential} of {Endpoint}.")]
 	public static partial void CredentialCanceled(ILogger logger, HostEndpoint endpoint, string credential);
 
-	[LoggerMessage(EventId = 309, Level = LogLevel.Information, Message = "Opened a {Kind} SFTP session to {Endpoint}.")]
-	public static partial void SessionOpened(ILogger logger, HostEndpoint endpoint, string kind);
+	/// <summary>The protocol as the person knows it, for a log line.</summary>
+	public static string Name(RemoteProtocol protocol)
+		=> protocol is RemoteProtocol.Sftp ? "SFTP" : "FTP";
 
-	[LoggerMessage(EventId = 310, Level = LogLevel.Warning, Message = "The {Kind} SFTP session to {Endpoint} lost its connection.")]
-	public static partial void SessionLost(ILogger logger, HostEndpoint endpoint, string kind);
+	[LoggerMessage(EventId = 309, Level = LogLevel.Information, Message = "Opened a {Kind} {Protocol} session to {Endpoint}.")]
+	public static partial void SessionOpened(ILogger logger, string endpoint, string protocol, string kind);
 
-	[LoggerMessage(EventId = 311, Level = LogLevel.Information, Message = "Closed {Count} SFTP session(s) to {Endpoint} on request.")]
-	public static partial void LoginClosed(ILogger logger, HostEndpoint endpoint, int count);
+	[LoggerMessage(EventId = 310, Level = LogLevel.Warning, Message = "The {Kind} {Protocol} session to {Endpoint} lost its connection.")]
+	public static partial void SessionLost(ILogger logger, string endpoint, string protocol, string kind);
+
+	[LoggerMessage(EventId = 311, Level = LogLevel.Information, Message = "Closed {Count} {Protocol} session(s) to {Endpoint} on request.")]
+	public static partial void LoginClosed(ILogger logger, string endpoint, string protocol, int count);
 
 	[LoggerMessage(EventId = 312, Level = LogLevel.Error, Message = "A handler of the session-lost event for {Endpoint} threw {ErrorType}; it was ignored.")]
-	public static partial void SessionLostHandlerFailed(ILogger logger, HostEndpoint endpoint, Type errorType);
+	public static partial void SessionLostHandlerFailed(ILogger logger, string endpoint, Type errorType);
 
 	[LoggerMessage(EventId = 313, Level = LogLevel.Information, Message = "The changes of a remote file that is edited were saved to the server.")]
 	public static partial void EditSaved(ILogger logger);

@@ -3,6 +3,7 @@
 using FilenQ.Connections.HostKeys;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using FilenQ.TestSupport;
 
@@ -193,19 +194,40 @@ public sealed class RemoteConnectorHardeningTests
 		}
 	}
 
+	public static IEnumerable<(RemoteFailureReason Reason, bool LeavesSessionFine)> FolderFailures
+		=>
+		[
+			(RemoteFailureReason.NotFound, true),
+			(RemoteFailureReason.PermissionDenied, true),
+			(RemoteFailureReason.NotADirectory, true),
+			(RemoteFailureReason.Failure, true),
+			(RemoteFailureReason.Unsupported, true),
+			(RemoteFailureReason.AlreadyExists, false),
+			(RemoteFailureReason.NotAFile, false),
+			(RemoteFailureReason.ConnectionLost, false),
+			(RemoteFailureReason.OperationTimedOut, false),
+			(RemoteFailureReason.Conflict, false),
+			(RemoteFailureReason.EncryptionNotAvailable, false),
+			(RemoteFailureReason.CertificateNotTrusted, false),
+			(RemoteFailureReason.LoginFailed, false),
+			(RemoteFailureReason.ServiceUnavailable, false),
+			(RemoteFailureReason.ConnectionFailed, false),
+			(RemoteFailureReason.FolderTooLarge, false),
+			(RemoteFailureReason.InsufficientStorage, false),
+		];
+
 	[TestMethod]
-	[DataRow(SftpFailureReason.NotFound, true)]
-	[DataRow(SftpFailureReason.PermissionDenied, true)]
-	[DataRow(SftpFailureReason.NotADirectory, true)]
-	[DataRow(SftpFailureReason.Failure, true)]
-	[DataRow(SftpFailureReason.Unsupported, true)]
-	[DataRow(SftpFailureReason.AlreadyExists, false)]
-	[DataRow(SftpFailureReason.NotAFile, false)]
-	[DataRow(SftpFailureReason.ConnectionLost, false)]
-	[DataRow(SftpFailureReason.OperationTimedOut, false)]
-	[DataRow(SftpFailureReason.Conflict, false)]
-	public void Only_a_failure_about_the_folder_leaves_the_session_fine(SftpFailureReason reason, bool leavesSessionFine)
-		=> Assert.AreEqual(leavesSessionFine, RemoteConnector.IsFolderProblem(new SftpOperationException(reason, "failure", "/x")), reason.ToString());
+	[DynamicData(nameof(FolderFailures))]
+	public void Only_a_failure_about_the_folder_leaves_the_session_fine(RemoteFailureReason reason, bool leavesSessionFine)
+		=> Assert.AreEqual(leavesSessionFine, RemoteConnector.IsFolderProblem(new RemoteFileException(reason, "failure", "/x")), reason.ToString());
+
+	[TestMethod]
+	public void Every_failure_reason_is_decided_in_the_table_so_that_a_new_one_is_noticed()
+		=> CollectionAssert.AreEquivalent(Enum.GetValues<RemoteFailureReason>(), FolderFailures.Select(row => row.Reason).ToArray(), "A new reason of failure must be added to the table, with whether it leaves the session fine.");
+
+	[TestMethod]
+	public void A_failure_of_the_old_kind_is_not_a_failure_about_the_folder()
+		=> Assert.IsFalse(RemoteConnector.IsFolderProblem(new SftpOperationException(SftpFailureReason.NotFound, "failure", "/x")), "the neutral session reports neutral failures only");
 
 	[TestMethod]
 	public void A_path_no_server_could_take_leaves_the_session_fine_and_other_failures_do_not()
@@ -220,9 +242,9 @@ public sealed class RemoteConnectorHardeningTests
 	[TestMethod]
 	public void A_server_that_stops_answering_is_a_timeout_and_a_lost_connection_is_a_failure()
 	{
-		foreach (SftpFailureReason reason in Enum.GetValues<SftpFailureReason>())
+		foreach (RemoteFailureReason reason in Enum.GetValues<RemoteFailureReason>())
 		{
-			RemoteConnectionFailure expected = reason is SftpFailureReason.OperationTimedOut ? RemoteConnectionFailure.ConnectTimeout : RemoteConnectionFailure.ConnectionFailed;
+			RemoteConnectionFailure expected = reason is RemoteFailureReason.OperationTimedOut ? RemoteConnectionFailure.ConnectTimeout : RemoteConnectionFailure.ConnectionFailed;
 
 			Assert.AreEqual(expected, RemoteConnector.LostConnectionReason(reason), reason.ToString());
 		}

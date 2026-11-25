@@ -1,6 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-using FilenQ.Sftp;
+using FilenQ.RemoteFiles;
 
 namespace FilenQ.Remote;
 
@@ -8,13 +8,13 @@ namespace FilenQ.Remote;
 /// <param name="Target">The login the session belonged to.</param>
 /// <param name="IsTransfer">True when it was a session of its own for a transfer, whose transfer fails; false for the shared session, which the next lease replaces.</param>
 /// <param name="Exception">Why the session ended.</param>
-public sealed class RemoteSessionLostEventArgs(RemoteTarget target, bool isTransfer, SftpOperationException exception) : EventArgs
+public sealed class RemoteSessionLostEventArgs(RemoteTarget target, bool isTransfer, RemoteFileException exception) : EventArgs
 {
 	public RemoteTarget Target { get; } = target;
 
 	public bool IsTransfer { get; } = isTransfer;
 
-	public SftpOperationException Exception { get; } = exception;
+	public RemoteFileException Exception { get; } = exception;
 }
 
 /// <summary>What is open for one login, for a status display.</summary>

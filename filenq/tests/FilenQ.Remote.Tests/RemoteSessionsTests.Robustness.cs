@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Connections.HostKeys;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using FilenQ.TestSupport;
 
@@ -24,7 +25,7 @@ public sealed partial class RemoteSessionsTests
 		{
 			Interlocked.Increment(ref connections);
 			link.CutConnections();
-			await WaitUntilAsync(() => session.State is not SftpSessionState.Connected, "the cut connection was not noticed");
+			await WaitUntilAsync(() => session.State is not RemoteSessionState.Connected, "the cut connection was not noticed");
 		};
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(async () => await sessions.LeaseBrowsingAsync(target, Token));
@@ -36,7 +37,7 @@ public sealed partial class RemoteSessionsTests
 		sessions.AfterConnected = null;
 		await using RemoteSessionLease later = await sessions.LeaseBrowsingAsync(target, Token);
 
-		Assert.AreEqual(SftpSessionState.Connected, later.Session.State, "the next lease starts again");
+		Assert.AreEqual(RemoteSessionState.Connected, later.Session.State, "the next lease starts again");
 	}
 
 	[TestMethod]
@@ -68,7 +69,7 @@ public sealed partial class RemoteSessionsTests
 
 		await using RemoteSessionLease later = await sessions.LeaseBrowsingAsync(target, Token);
 
-		Assert.AreEqual(SftpSessionState.Connected, later.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, later.Session.State);
 		await WaitForLoginsAsync(sshd, 2);
 	}
 
@@ -108,7 +109,7 @@ public sealed partial class RemoteSessionsTests
 		(RemoteTarget target, _) = await TargetAsync(sshd, harness);
 		await using RemoteSessions sessions = new(harness.Connector);
 
-		SftpSession? made = null;
+		IRemoteFileSession? made = null;
 		sessions.AfterConnected = session =>
 		{
 			made = session;
@@ -119,13 +120,13 @@ public sealed partial class RemoteSessionsTests
 		await Assert.ThrowsAsync<InvalidOperationException>(async () => await sessions.LeaseBrowsingAsync(target, Token));
 
 		Assert.IsNotNull(made);
-		Assert.AreEqual(SftpSessionState.Closed, made.State, "the connection that nobody got was closed");
+		Assert.AreEqual(RemoteSessionState.Closed, made.State, "the connection that nobody got was closed");
 		Assert.IsEmpty(sessions.GetLogins());
 
 		sessions.AfterConnected = null;
 		await using RemoteSessionLease later = await sessions.LeaseBrowsingAsync(target, Token);
 
-		Assert.AreEqual(SftpSessionState.Connected, later.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, later.Session.State);
 	}
 
 	[TestMethod]
@@ -138,7 +139,7 @@ public sealed partial class RemoteSessionsTests
 		await using RemoteSessions sessions = new(harness.Connector, new RemoteSessionsOptions { MaxTransferSessions = 1 });
 		await using RemoteSessionLease shared = await sessions.LeaseBrowsingAsync(target, Token);
 
-		SftpSession? made = null;
+		IRemoteFileSession? made = null;
 		sessions.AfterConnected = session =>
 		{
 			made = session;
@@ -149,13 +150,13 @@ public sealed partial class RemoteSessionsTests
 		await Assert.ThrowsAsync<InvalidOperationException>(async () => await sessions.LeaseTransferAsync(target, Token));
 
 		Assert.IsNotNull(made);
-		Assert.AreEqual(SftpSessionState.Closed, made.State);
+		Assert.AreEqual(RemoteSessionState.Closed, made.State);
 		Assert.AreEqual(0, Assert.ContainsSingle(sessions.GetLogins()).TransferSessions);
 
 		sessions.AfterConnected = null;
 		await using RemoteSessionLease again = await sessions.LeaseTransferAsync(target, Token);
 
-		Assert.AreEqual(SftpSessionState.Connected, again.Session.State, "the only place was given back");
+		Assert.AreEqual(RemoteSessionState.Connected, again.Session.State, "the only place was given back");
 	}
 
 	[TestMethod]
@@ -188,7 +189,7 @@ public sealed partial class RemoteSessionsTests
 		{
 			await using RemoteSessionLease second = await sessions.LeaseBrowsingAsync(target, Token).AsTask().WaitAsync(TimeSpan.FromSeconds(30), Token);
 
-			Assert.AreEqual(SftpSessionState.Connected, second.Session.State, "it did not wait for the connection that was stopped");
+			Assert.AreEqual(RemoteSessionState.Connected, second.Session.State, "it did not wait for the connection that was stopped");
 			Assert.AreEqual(2, Volatile.Read(ref questions), "and it asked what the login needs for itself");
 		}
 		finally
@@ -270,7 +271,7 @@ public sealed partial class RemoteSessionsTests
 		try
 		{
 			RemoteSessionLease lease = await sessions.LeaseBrowsingAsync(target, Token);
-			SftpSession session = lease.Session;
+			IRemoteFileSession session = lease.Session;
 			await lease.DisposeAsync();
 
 			// Nobody holds the session, so the loss of its connection starts its closing at once, and the seam holds that closing.
@@ -285,7 +286,7 @@ public sealed partial class RemoteSessionsTests
 			proceed.SetResult();
 			await ending.WaitAsync(TimeSpan.FromSeconds(30), Token);
 
-			Assert.AreEqual(SftpSessionState.Closed, session.State);
+			Assert.AreEqual(RemoteSessionState.Closed, session.State);
 		}
 		finally
 		{
@@ -326,7 +327,7 @@ public sealed partial class RemoteSessionsTests
 		TaskCompletionSource lost = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		sessions.SessionLost += (_, _) => lost.TrySetResult();
 
-		SftpSession faulted;
+		IRemoteFileSession faulted;
 		int closings = 0;
 
 		try
@@ -344,13 +345,13 @@ public sealed partial class RemoteSessionsTests
 
 			link.CutConnections();
 			Assert.IsTrue(await reported.WaitAsync(TimeSpan.FromSeconds(30), Token), "the loss of the connection was not noticed");
-			Assert.AreEqual(SftpSessionState.Faulted, faulted.State);
+			Assert.AreEqual(RemoteSessionState.Faulted, faulted.State);
 
 			await using RemoteSessionLease second = await sessions.LeaseBrowsingAsync(target, Token);
 
 			Assert.AreNotSame(faulted, second.Session, "a session that is known to be broken is not leased, reported or not");
-			Assert.AreEqual(SftpSessionState.Connected, second.Session.State);
-			await WaitUntilAsync(() => faulted.State is SftpSessionState.Closed, "the broken session was taken out of use and closed at once");
+			Assert.AreEqual(RemoteSessionState.Connected, second.Session.State);
+			await WaitUntilAsync(() => faulted.State is RemoteSessionState.Closed, "the broken session was taken out of use and closed at once");
 
 			release.Set();
 			await lost.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);

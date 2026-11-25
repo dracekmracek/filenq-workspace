@@ -3,6 +3,7 @@
 using FilenQ.Connections.HostKeys;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using FilenQ.TestSupport;
 
@@ -106,15 +107,15 @@ public sealed partial class RemoteSessionsTests
 		await using RemoteSessions sessions = new(harness.Connector);
 
 		RemoteSessionLease first = await sessions.LeaseBrowsingAsync(target, Token);
-		SftpSession session = first.Session;
+		IRemoteFileSession session = first.Session;
 		await first.DisposeAsync();
 
-		Assert.AreEqual(SftpSessionState.Connected, session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, session.State);
 
 		await using RemoteSessionLease second = await sessions.LeaseBrowsingAsync(target, Token);
 
 		Assert.AreSame(session, second.Session);
-		Assert.AreEqual(SftpEntryKind.Directory, (await second.Session.StatAsync(second.Session.InitialDirectory, Token)).Kind);
+		Assert.AreEqual(RemoteEntryKind.Directory, (await second.Session.StatAsync(second.Session.InitialDirectory, Token)).Kind);
 		await WaitForLoginsAsync(sshd, 1);
 	}
 
@@ -128,7 +129,7 @@ public sealed partial class RemoteSessionsTests
 		await using RemoteSessions sessions = new(harness.Connector);
 
 		RemoteSessionLease lease = await sessions.LeaseBrowsingAsync(target, Token);
-		SftpSession session = lease.Session;
+		IRemoteFileSession session = lease.Session;
 		await lease.DisposeAsync();
 		await lease.DisposeAsync();
 
@@ -138,7 +139,7 @@ public sealed partial class RemoteSessionsTests
 
 		await using RemoteSessionLease next = await sessions.LeaseBrowsingAsync(target, Token);
 		Assert.AreSame(session, next.Session, "ending a lease twice did not take another lease's session away");
-		Assert.AreEqual(SftpSessionState.Connected, next.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, next.Session.State);
 	}
 
 	[TestMethod]
@@ -151,13 +152,13 @@ public sealed partial class RemoteSessionsTests
 		await using RemoteSessions sessions = new(harness.Connector);
 
 		RemoteSessionLease first = await sessions.LeaseBrowsingAsync(target, Token);
-		SftpSession closedByHolder = first.Session;
+		IRemoteFileSession closedByHolder = first.Session;
 		await closedByHolder.DisposeAsync();
 
 		await using RemoteSessionLease second = await sessions.LeaseBrowsingAsync(target, Token);
 
 		Assert.AreNotSame(closedByHolder, second.Session);
-		Assert.AreEqual(SftpSessionState.Connected, second.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, second.Session.State);
 		await first.DisposeAsync();
 	}
 
@@ -175,28 +176,28 @@ public sealed partial class RemoteSessionsTests
 		sessions.SessionLost += (_, e) => lost.TrySetResult(e);
 
 		RemoteSessionLease first = await sessions.LeaseBrowsingAsync(target, Token);
-		SftpSession firstSession = first.Session;
-		Assert.AreEqual(SftpEntryKind.Directory, (await firstSession.StatAsync(firstSession.InitialDirectory, Token)).Kind);
+		IRemoteFileSession firstSession = first.Session;
+		Assert.AreEqual(RemoteEntryKind.Directory, (await firstSession.StatAsync(firstSession.InitialDirectory, Token)).Kind);
 
 		link.CutConnections();
 
 		RemoteSessionLostEventArgs args = await lost.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
 		Assert.AreEqual(target, args.Target);
 		Assert.IsFalse(args.IsTransfer);
-		Assert.AreEqual(SftpFailureReason.ConnectionLost, args.Exception.Reason);
-		Assert.AreEqual(SftpSessionState.Faulted, firstSession.State, "the holder still has the session that was lost, not a closed one");
-		SftpOperationException afterwards = await Assert.ThrowsAsync<SftpOperationException>(() => firstSession.StatAsync("/", Token));
-		Assert.AreEqual(SftpFailureReason.ConnectionLost, afterwards.Reason);
+		Assert.AreEqual(RemoteFailureReason.ConnectionLost, args.Exception.Reason);
+		Assert.AreEqual(RemoteSessionState.Faulted, firstSession.State, "the holder still has the session that was lost, not a closed one");
+		RemoteFileException afterwards = await Assert.ThrowsAsync<RemoteFileException>(() => firstSession.StatAsync("/", Token));
+		Assert.AreEqual(RemoteFailureReason.ConnectionLost, afterwards.Reason);
 
 		await using RemoteSessionLease second = await sessions.LeaseBrowsingAsync(target, Token);
 
 		Assert.AreNotSame(firstSession, second.Session);
-		Assert.AreEqual(SftpSessionState.Connected, second.Session.State);
-		Assert.AreEqual(SftpEntryKind.Directory, (await second.Session.StatAsync(second.Session.InitialDirectory, Token)).Kind);
+		Assert.AreEqual(RemoteSessionState.Connected, second.Session.State);
+		Assert.AreEqual(RemoteEntryKind.Directory, (await second.Session.StatAsync(second.Session.InitialDirectory, Token)).Kind);
 		Assert.AreEqual(0, harness.Interaction.Questions, "the new connection asked nobody");
 
 		await first.DisposeAsync();
-		Assert.AreEqual(SftpSessionState.Closed, firstSession.State, "closed when the last lease on it ended");
+		Assert.AreEqual(RemoteSessionState.Closed, firstSession.State, "closed when the last lease on it ended");
 	}
 
 	[TestMethod]
@@ -214,7 +215,7 @@ public sealed partial class RemoteSessionsTests
 
 		RemoteSessionLease first = await sessions.LeaseBrowsingAsync(target, Token);
 		RemoteSessionLease second = await sessions.LeaseBrowsingAsync(target, Token);
-		SftpSession session = first.Session;
+		IRemoteFileSession session = first.Session;
 		Assert.AreSame(session, second.Session);
 
 		await first.DisposeAsync();
@@ -222,11 +223,11 @@ public sealed partial class RemoteSessionsTests
 		link.CutConnections();
 		await lost.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
 
-		Assert.AreEqual(SftpSessionState.Faulted, session.State, "the second lease still holds it; ending the first one twice did not end the second");
+		Assert.AreEqual(RemoteSessionState.Faulted, session.State, "the second lease still holds it; ending the first one twice did not end the second");
 
 		await second.DisposeAsync();
 
-		Assert.AreEqual(SftpSessionState.Closed, session.State, "closed with the last lease");
+		Assert.AreEqual(RemoteSessionState.Closed, session.State, "closed with the last lease");
 	}
 
 	[TestMethod]
@@ -248,12 +249,12 @@ public sealed partial class RemoteSessionsTests
 				return;
 
 			link.CutConnections();
-			await WaitUntilAsync(() => session.State is not SftpSessionState.Connected, "the cut connection was not noticed");
+			await WaitUntilAsync(() => session.State is not RemoteSessionState.Connected, "the cut connection was not noticed");
 		};
 
 		await using RemoteSessionLease lease = await sessions.LeaseBrowsingAsync(target, Token);
 
-		Assert.AreEqual(SftpSessionState.Connected, lease.Session.State, "what the caller gets works");
+		Assert.AreEqual(RemoteSessionState.Connected, lease.Session.State, "what the caller gets works");
 		Assert.AreEqual(2, connections, "the session that was lost on arrival was replaced by a second connection");
 		await lost.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
 		await WaitForLoginsAsync(sshd, 2);
@@ -273,13 +274,13 @@ public sealed partial class RemoteSessionsTests
 		sessions.SessionLost += (_, e) => lost.TrySetResult(e);
 
 		RemoteSessionLease lease = await sessions.LeaseBrowsingAsync(target, Token);
-		SftpSession session = lease.Session;
+		IRemoteFileSession session = lease.Session;
 		await lease.DisposeAsync();
 
 		link.CutConnections();
 
 		await lost.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
-		await WaitUntilAsync(() => session.State is SftpSessionState.Closed, "the lost session was never closed");
+		await WaitUntilAsync(() => session.State is RemoteSessionState.Closed, "the lost session was never closed");
 		Assert.IsEmpty(sessions.GetLogins());
 	}
 
@@ -337,7 +338,7 @@ public sealed partial class RemoteSessionsTests
 
 		await using RemoteSessionLease later = await sessions.LeaseBrowsingAsync(target, Token);
 
-		Assert.AreEqual(SftpSessionState.Connected, later.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, later.Session.State);
 		Assert.HasCount(2, harness.Interaction.HostKeyPrompts, "the next lease started again and asked again");
 	}
 
@@ -372,7 +373,7 @@ public sealed partial class RemoteSessionsTests
 		release.Set();
 		await using RemoteSessionLease lease = await waiter.WaitAsync(TimeSpan.FromSeconds(30), Token);
 
-		Assert.AreEqual(SftpSessionState.Connected, lease.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, lease.Session.State);
 		Assert.IsLessThanOrEqualTo(2, harness.Interaction.HostKeyPrompts.Count, "at most the one extra question that the canceled attempt may have cost");
 	}
 
@@ -431,13 +432,13 @@ public sealed partial class RemoteSessionsTests
 		await using RemoteSessionLease shared = await sessions.LeaseBrowsingAsync(target, Token);
 
 		RemoteSessionLease transfer = await sessions.LeaseTransferAsync(target, Token);
-		SftpSession transferSession = transfer.Session;
+		IRemoteFileSession transferSession = transfer.Session;
 
 		Assert.IsTrue(transfer.IsTransfer);
 		Assert.AreNotSame(shared.Session, transferSession);
-		Assert.AreEqual(SftpSessionState.Connected, transferSession.State);
-		Assert.AreEqual(SftpEntryKind.Directory, (await transferSession.StatAsync(transferSession.InitialDirectory, Token)).Kind);
-		Assert.AreEqual(SftpEntryKind.Directory, (await shared.Session.StatAsync(shared.Session.InitialDirectory, Token)).Kind, "both work at the same time");
+		Assert.AreEqual(RemoteSessionState.Connected, transferSession.State);
+		Assert.AreEqual(RemoteEntryKind.Directory, (await transferSession.StatAsync(transferSession.InitialDirectory, Token)).Kind);
+		Assert.AreEqual(RemoteEntryKind.Directory, (await shared.Session.StatAsync(shared.Session.InitialDirectory, Token)).Kind, "both work at the same time");
 		await WaitForLoginsAsync(sshd, 2);
 
 		RemoteLoginInfo info = Assert.ContainsSingle(sessions.GetLogins());
@@ -449,8 +450,8 @@ public sealed partial class RemoteSessionsTests
 		await transfer.DisposeAsync();
 		await transfer.DisposeAsync();
 
-		Assert.AreEqual(SftpSessionState.Closed, transferSession.State);
-		Assert.AreEqual(SftpSessionState.Connected, shared.Session.State, "the shared session is not touched");
+		Assert.AreEqual(RemoteSessionState.Closed, transferSession.State);
+		Assert.AreEqual(RemoteSessionState.Connected, shared.Session.State, "the shared session is not touched");
 		Assert.AreEqual(0, Assert.ContainsSingle(sessions.GetLogins()).TransferSessions);
 	}
 
@@ -481,7 +482,7 @@ public sealed partial class RemoteSessionsTests
 		await using RemoteSessions sessions = new(harness.Connector, new RemoteSessionsOptions { MaxTransferSessions = 2 });
 
 		RemoteSessionLease first = await sessions.LeaseTransferAsync(target, Token);
-		SftpSession firstSession = first.Session;
+		IRemoteFileSession firstSession = first.Session;
 		await using RemoteSessionLease second = await sessions.LeaseTransferAsync(target, Token);
 
 		Task<RemoteSessionLease> third = sessions.LeaseTransferAsync(target, Token).AsTask();
@@ -494,9 +495,9 @@ public sealed partial class RemoteSessionsTests
 
 		await using RemoteSessionLease thirdLease = await third.WaitAsync(TimeSpan.FromSeconds(30), Token);
 
-		Assert.AreEqual(SftpSessionState.Closed, firstSession.State);
+		Assert.AreEqual(RemoteSessionState.Closed, firstSession.State);
 		Assert.AreNotSame(firstSession, thirdLease.Session);
-		Assert.AreEqual(SftpSessionState.Connected, thirdLease.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, thirdLease.Session.State);
 		await WaitForLoginsAsync(sshd, 4);
 	}
 
@@ -518,7 +519,7 @@ public sealed partial class RemoteSessionsTests
 
 		await using RemoteSessionLease again = await sessions.LeaseTransferAsync(target, Token);
 
-		Assert.AreEqual(SftpSessionState.Connected, again.Session.State, "the place that the canceled call waited for is still there");
+		Assert.AreEqual(RemoteSessionState.Connected, again.Session.State, "the place that the canceled call waited for is still there");
 	}
 
 	[TestMethod]
@@ -545,7 +546,7 @@ public sealed partial class RemoteSessionsTests
 
 		await using RemoteSessionLease later = await sessions.LeaseTransferAsync(target, Token);
 
-		Assert.AreEqual(SftpSessionState.Connected, later.Session.State, "the place was given back, and the login starts again");
+		Assert.AreEqual(RemoteSessionState.Connected, later.Session.State, "the place was given back, and the login starts again");
 		Assert.HasCount(2, harness.Interaction.PassphrasePrompts, "the new login asks for the passphrase again");
 	}
 
@@ -559,7 +560,7 @@ public sealed partial class RemoteSessionsTests
 		await using RemoteSessions sessions = new(harness.Connector, new RemoteSessionsOptions { MaxTransferSessions = 1 });
 		await using RemoteSessionLease shared = await sessions.LeaseBrowsingAsync(target, Token);
 
-		TaskCompletionSource<SftpSession> connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		TaskCompletionSource<IRemoteFileSession> connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		TaskCompletionSource proceed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		sessions.AfterConnected = async session =>
 		{
@@ -568,19 +569,19 @@ public sealed partial class RemoteSessionsTests
 		};
 
 		Task<RemoteSessionLease> leasing = sessions.LeaseTransferAsync(target, Token).AsTask();
-		SftpSession opened = await connected.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+		IRemoteFileSession opened = await connected.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
 
 		Assert.IsTrue(await sessions.DisconnectAsync(target));
 		proceed.SetResult();
 
 		await Assert.ThrowsAsync<OperationCanceledException>(() => leasing);
-		Assert.AreEqual(SftpSessionState.Closed, opened.State, "the connection that nobody wants was closed");
+		Assert.AreEqual(RemoteSessionState.Closed, opened.State, "the connection that nobody wants was closed");
 		Assert.IsEmpty(sessions.GetLogins());
 
 		sessions.AfterConnected = null;
 		await using RemoteSessionLease again = await sessions.LeaseTransferAsync(target, Token);
 
-		Assert.AreEqual(SftpSessionState.Connected, again.Session.State, "the only place was given back");
+		Assert.AreEqual(RemoteSessionState.Connected, again.Session.State, "the only place was given back");
 	}
 
 	[TestMethod]
@@ -603,12 +604,12 @@ public sealed partial class RemoteSessionsTests
 		sessions.AfterConnected = async session =>
 		{
 			link.CutConnections();
-			await WaitUntilAsync(() => session.State is not SftpSessionState.Connected, "the cut connection was not noticed");
+			await WaitUntilAsync(() => session.State is not RemoteSessionState.Connected, "the cut connection was not noticed");
 		};
 
 		await using RemoteSessionLease transfer = await sessions.LeaseTransferAsync(target, Token);
 
-		Assert.AreNotEqual(SftpSessionState.Connected, transfer.Session.State, "the lease is given out, and its operations fail");
+		Assert.AreNotEqual(RemoteSessionState.Connected, transfer.Session.State, "the lease is given out, and its operations fail");
 		await WaitUntilAsync(() =>
 		{
 			lock (events)
@@ -666,16 +667,16 @@ public sealed partial class RemoteSessionsTests
 		};
 
 		RemoteSessionLease browsing = await sessions.LeaseBrowsingAsync(target, Token);
-		SftpSession sharedSession = browsing.Session;
+		IRemoteFileSession sharedSession = browsing.Session;
 		await browsing.DisposeAsync();
 
 		RemoteSessionLease transfer = await sessions.LeaseTransferAsync(target, Token);
-		SftpSession transferSession = transfer.Session;
+		IRemoteFileSession transferSession = transfer.Session;
 
 		link.CutConnections();
 
-		await WaitUntilAsync(() => transferSession.State is SftpSessionState.Faulted, "the transfer session never noticed the loss");
-		await WaitUntilAsync(() => sharedSession.State is SftpSessionState.Closed, "the shared session that nobody holds was not closed after it was lost");
+		await WaitUntilAsync(() => transferSession.State is RemoteSessionState.Faulted, "the transfer session never noticed the loss");
+		await WaitUntilAsync(() => sharedSession.State is RemoteSessionState.Closed, "the shared session that nobody holds was not closed after it was lost");
 		await WaitUntilAsync(() =>
 		{
 			lock (events)
@@ -689,10 +690,10 @@ public sealed partial class RemoteSessionsTests
 		}
 
 		await transfer.DisposeAsync();
-		Assert.AreEqual(SftpSessionState.Closed, transferSession.State);
+		Assert.AreEqual(RemoteSessionState.Closed, transferSession.State);
 
 		await using RemoteSessionLease shared = await sessions.LeaseBrowsingAsync(target, Token);
-		Assert.AreEqual(SftpSessionState.Connected, shared.Session.State, "the next lease of the login connects again");
+		Assert.AreEqual(RemoteSessionState.Connected, shared.Session.State, "the next lease of the login connects again");
 	}
 
 	// ---- What is remembered, and what a disconnect forgets ----
@@ -714,8 +715,8 @@ public sealed partial class RemoteSessionsTests
 		await using RemoteSessionLease secondTransfer = await sessions.LeaseTransferAsync(target, Token);
 
 		Assert.HasCount(1, harness.Interaction.PassphrasePrompts, "the sessions for the transfers asked nobody");
-		Assert.AreEqual(SftpSessionState.Connected, firstTransfer.Session.State);
-		Assert.AreEqual(SftpSessionState.Connected, secondTransfer.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, firstTransfer.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, secondTransfer.Session.State);
 	}
 
 	[TestMethod]
@@ -730,13 +731,13 @@ public sealed partial class RemoteSessionsTests
 
 		RemoteSessionLease shared = await sessions.LeaseBrowsingAsync(target, Token);
 		RemoteSessionLease transfer = await sessions.LeaseTransferAsync(target, Token);
-		SftpSession sharedSession = shared.Session;
-		SftpSession transferSession = transfer.Session;
+		IRemoteFileSession sharedSession = shared.Session;
+		IRemoteFileSession transferSession = transfer.Session;
 
 		Assert.IsTrue(await sessions.DisconnectAsync(target));
 
-		Assert.AreEqual(SftpSessionState.Closed, sharedSession.State);
-		Assert.AreEqual(SftpSessionState.Closed, transferSession.State);
+		Assert.AreEqual(RemoteSessionState.Closed, sharedSession.State);
+		Assert.AreEqual(RemoteSessionState.Closed, transferSession.State);
 		Assert.IsEmpty(sessions.GetLogins());
 		Assert.IsFalse(await sessions.DisconnectAsync(target), "nothing was left to close");
 
@@ -746,7 +747,7 @@ public sealed partial class RemoteSessionsTests
 		await using RemoteSessionLease again = await sessions.LeaseBrowsingAsync(target, Token);
 
 		Assert.HasCount(2, harness.Interaction.PassphrasePrompts, "what was typed was forgotten with the login");
-		Assert.AreEqual(SftpSessionState.Connected, again.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, again.Session.State);
 	}
 
 	[TestMethod]
@@ -811,7 +812,7 @@ public sealed partial class RemoteSessionsTests
 		await using RemoteSessionLease again = await sessions.LeaseBrowsingAsync(target, Token);
 
 		Assert.HasCount(2, harness.Interaction.PassphrasePrompts, "what was typed for a login that was closed in the meantime was not kept");
-		Assert.AreEqual(SftpSessionState.Connected, again.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, again.Session.State);
 	}
 
 	[TestMethod]
@@ -868,7 +869,7 @@ public sealed partial class RemoteSessionsTests
 		(RemoteTarget target, _) = await TargetAsync(sshd, harness);
 		await using RemoteSessions sessions = new(harness.Connector);
 
-		TaskCompletionSource<SftpSession> connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		TaskCompletionSource<IRemoteFileSession> connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		TaskCompletionSource proceed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 		sessions.AfterConnected = async session =>
 		{
@@ -877,18 +878,18 @@ public sealed partial class RemoteSessionsTests
 		};
 
 		Task<RemoteSessionLease> leasing = sessions.LeaseBrowsingAsync(target, Token).AsTask();
-		SftpSession opened = await connected.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+		IRemoteFileSession opened = await connected.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
 
 		Assert.IsTrue(await sessions.DisconnectAsync(target));
 		proceed.SetResult();
 
 		await Assert.ThrowsAsync<OperationCanceledException>(() => leasing);
-		Assert.AreEqual(SftpSessionState.Closed, opened.State, "the connection that nobody wants was closed");
+		Assert.AreEqual(RemoteSessionState.Closed, opened.State, "the connection that nobody wants was closed");
 		Assert.IsEmpty(sessions.GetLogins());
 
 		sessions.AfterConnected = null;
 		await using RemoteSessionLease later = await sessions.LeaseBrowsingAsync(target, Token);
-		Assert.AreEqual(SftpSessionState.Connected, later.Session.State);
+		Assert.AreEqual(RemoteSessionState.Connected, later.Session.State);
 	}
 
 	// ---- The end ----
@@ -904,13 +905,13 @@ public sealed partial class RemoteSessionsTests
 
 		RemoteSessionLease shared = await sessions.LeaseBrowsingAsync(target, Token);
 		RemoteSessionLease transfer = await sessions.LeaseTransferAsync(target, Token);
-		SftpSession sharedSession = shared.Session;
-		SftpSession transferSession = transfer.Session;
+		IRemoteFileSession sharedSession = shared.Session;
+		IRemoteFileSession transferSession = transfer.Session;
 
 		await sessions.DisposeAsync();
 
-		Assert.AreEqual(SftpSessionState.Closed, sharedSession.State);
-		Assert.AreEqual(SftpSessionState.Closed, transferSession.State);
+		Assert.AreEqual(RemoteSessionState.Closed, sharedSession.State);
+		Assert.AreEqual(RemoteSessionState.Closed, transferSession.State);
 		await Assert.ThrowsAsync<ObjectDisposedException>(async () => await sessions.LeaseBrowsingAsync(target, Token));
 		await Assert.ThrowsAsync<ObjectDisposedException>(async () => await sessions.LeaseTransferAsync(target, Token));
 		Assert.IsFalse(await sessions.DisconnectAsync(target));

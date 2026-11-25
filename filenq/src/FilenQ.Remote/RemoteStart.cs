@@ -1,6 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-using FilenQ.Sftp;
+using FilenQ.RemoteFiles;
 
 namespace FilenQ.Remote;
 
@@ -18,9 +18,9 @@ public static class RemoteStart
 	/// </summary>
 	/// <param name="session">An open session of the login.</param>
 	/// <param name="requested">The folder that was asked for, or <see langword="null"/> or blank for none.</param>
-	/// <exception cref="SftpOperationException">The connection was lost, or the server stopped answering, while the folder was looked at. A folder that cannot be shown is not a failure.</exception>
+	/// <exception cref="RemoteFileException">The connection was lost, or the server stopped answering, while the folder was looked at. A folder that cannot be shown is not a failure.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
-	public static async Task<RemoteStartFolder> ResolveAsync(SftpSession session, string? requested, CancellationToken cancellationToken = default)
+	public static async Task<RemoteStartFolder> ResolveAsync(IRemoteFileSession session, string? requested, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(session);
 
@@ -33,9 +33,9 @@ public static class RemoteStart
 
 		try
 		{
-			SftpEntry entry = await session.StatAsync(folder, cancellationToken).ConfigureAwait(false);
+			RemoteEntry entry = await session.StatAsync(folder, cancellationToken).ConfigureAwait(false);
 
-			if (entry.Kind is SftpEntryKind.Directory)
+			if (entry.Kind is RemoteEntryKind.Directory)
 				return new RemoteStartFolder(folder, FellBack: false);
 		}
 		catch (Exception ex) when (RemoteConnector.IsFolderProblem(ex))

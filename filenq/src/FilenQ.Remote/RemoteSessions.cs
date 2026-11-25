@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -7,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace FilenQ.Remote;
 
 /// <summary>
-/// The open SFTP sessions of an application, one login at a time: the shared session that browsing and small operations use (opened on first use,
+/// The open sessions (SFTP or FTP) of an application, one login at a time: the shared session that browsing and small operations use (opened on first use,
 /// replaced by the next lease when it was lost), and sessions of their own for big transfers (bounded, closed when the transfer is done), so that a
 /// large upload does not make a folder listing wait behind it.
 /// </summary>
@@ -36,7 +37,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 	internal const int MaxLostOnArrival = 3;
 
 	private readonly RemoteConnector _connector;
-	private readonly SftpOptions? _sftpOptions;
+	private readonly RemoteSessionsOptions _options;
 	private readonly int _maxTransferSessions;
 	private readonly ILogger _logger;
 	private readonly object _gate = new();
@@ -52,7 +53,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 		options.Validate();
 
 		_connector = connector;
-		_sftpOptions = options.Sftp;
+		_options = options;
 		_maxTransferSessions = options.MaxTransferSessions;
 		_logger = logger ?? NullLogger.Instance;
 	}
@@ -61,13 +62,13 @@ public sealed class RemoteSessions : IAsyncDisposable
 	public event EventHandler<RemoteSessionLostEventArgs>? SessionLost;
 
 	/// <summary>Test seam: runs when a connection (of the shared session or of a transfer) was made and before it is put to use, to close the login at exactly that moment.</summary>
-	internal Func<SftpSession, Task>? AfterConnected { get; set; }
+	internal Func<IRemoteFileSession, Task>? AfterConnected { get; set; }
 
 	/// <summary>Test seam: runs when the connection that a lease waited for is complete and before the lease is counted on the session, to close the login at exactly that moment.</summary>
 	internal Func<Task>? AfterAttemptCompleted { get; set; }
 
 	/// <summary>Test seam: runs in the background closing of a session that was lost or replaced, before the session is disposed, to make that closing take as long as the test needs.</summary>
-	internal Func<SftpSession, Task>? BeforeClosedInBackground { get; set; }
+	internal Func<IRemoteFileSession, Task>? BeforeClosedInBackground { get; set; }
 
 	/// <summary>Test seam: the cache that holds what was typed for the login right now (<see langword="null"/> when the login is not known), to check that what a closed login held is emptied.</summary>
 	internal RemoteCredentialCache? CredentialsOf(RemoteTarget target)
@@ -119,7 +120,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 
 		await login.TransferGate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-		SftpSession? session = null;
+		IRemoteFileSession? session = null;
 
 		try
 		{
@@ -130,7 +131,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 					throw new OperationCanceledException("The login was closed while the session was waited for.");
 			}
 
-			session = await _connector.ConnectSessionAsync(target, _sftpOptions, credentials, cancellationToken).ConfigureAwait(false);
+			session = await _connector.ConnectFilesAsync(target, _options, credentials, cancellationToken).ConfigureAwait(false);
 
 			if (AfterConnected is { } afterConnected)
 				await afterConnected(session).ConfigureAwait(false);
@@ -149,9 +150,11 @@ public sealed class RemoteSessions : IAsyncDisposable
 				throw new OperationCanceledException("The login was closed while the session was being opened.");
 
 			Watch(login, session, isTransfer: true);
-			RemoteLog.SessionOpened(_logger, session.Endpoint, "transfer");
+			string protocol = RemoteLog.Name(session.Protocol);
+			string endpoint = Describe(target, session);
+			RemoteLog.SessionOpened(_logger, endpoint, protocol, "transfer");
 
-			SftpSession opened = session;
+			IRemoteFileSession opened = session;
 			session = null;
 
 			return new RemoteSessionLease(target, opened, isTransfer: true, () => ReleaseTransferAsync(login, opened));
@@ -181,7 +184,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 	{
 		ArgumentNullException.ThrowIfNull(target);
 
-		List<SftpSession> toClose = [];
+		List<IRemoteFileSession> toClose = [];
 		Attempt? toCancel;
 		RemoteCredentialCache forgotten;
 
@@ -198,7 +201,11 @@ public sealed class RemoteSessions : IAsyncDisposable
 		await CloseAllAsync(toClose).ConfigureAwait(false);
 
 		if (toClose.Count > 0)
-			RemoteLog.LoginClosed(_logger, toClose[0].Endpoint, toClose.Count);
+		{
+			string protocol = RemoteLog.Name(toClose[0].Protocol);
+			string endpoint = Describe(target, toClose[0]);
+			RemoteLog.LoginClosed(_logger, endpoint, protocol, toClose.Count);
+		}
 
 		return toClose.Count > 0 || toCancel is not null;
 	}
@@ -218,7 +225,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 	/// <summary>Closes everything and stops every connection that is being made. Whatever is leased fails on its next use.</summary>
 	public async ValueTask DisposeAsync()
 	{
-		List<SftpSession> toClose = [];
+		List<IRemoteFileSession> toClose = [];
 		List<Attempt> attempts = [];
 		List<RemoteCredentialCache> caches = [];
 
@@ -257,7 +264,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 	}
 
 	/// <summary>Takes everything of a login out of the books (under the lock) and returns what has to be closed and canceled outside of it.</summary>
-	private static (Attempt? Attempt, RemoteCredentialCache Forgotten) Detach(Login login, List<SftpSession> toClose)
+	private static (Attempt? Attempt, RemoteCredentialCache Forgotten) Detach(Login login, List<IRemoteFileSession> toClose)
 	{
 		login.Generation++;
 
@@ -317,7 +324,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 
 				if (login.Shared is { } current)
 				{
-					if (current.Session.State is SftpSessionState.Connected)
+					if (current.Session.State is RemoteSessionState.Connected)
 					{
 						current.Leases++;
 
@@ -374,7 +381,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 
 			// Lost before this caller got to it: look again, but not for ever with a server that drops every connection it accepts.
 			if (++lostOnArrival >= MaxLostOnArrival)
-				throw new RemoteConnectionException(RemoteConnectionFailure.ConnectionFailed, "The connection was lost again and again as soon as it was made.", shared.Session.Endpoint);
+				throw new RemoteConnectionException(RemoteConnectionFailure.ConnectionFailed, "The connection was lost again and again as soon as it was made.", target.Server);
 		}
 	}
 
@@ -384,12 +391,12 @@ public sealed class RemoteSessions : IAsyncDisposable
 	/// </summary>
 	private async Task RunAttemptAsync(Login login, RemoteTarget target, Attempt attempt, RemoteCredentialCache credentials, int generation)
 	{
-		SftpSession? session = null;
+		IRemoteFileSession? session = null;
 		Exception? failure = null;
 
 		try
 		{
-			session = await _connector.ConnectSessionAsync(target, _sftpOptions, credentials, attempt.Token).ConfigureAwait(false);
+			session = await _connector.ConnectFilesAsync(target, _options, credentials, attempt.Token).ConfigureAwait(false);
 
 			if (AfterConnected is { } afterConnected)
 				await afterConnected(session).ConfigureAwait(false);
@@ -426,7 +433,9 @@ public sealed class RemoteSessions : IAsyncDisposable
 		if (shared is not null)
 		{
 			Watch(login, shared);
-			RemoteLog.SessionOpened(_logger, session!.Endpoint, "shared");
+			string protocol = RemoteLog.Name(session!.Protocol);
+			string endpoint = Describe(target, session);
+			RemoteLog.SessionOpened(_logger, endpoint, protocol, "shared");
 			attempt.Completion.TrySetResult(shared);
 
 			return;
@@ -479,7 +488,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 		return true;
 	}
 
-	private async ValueTask ReleaseTransferAsync(Login login, SftpSession session)
+	private async ValueTask ReleaseTransferAsync(Login login, IRemoteFileSession session)
 	{
 		lock (_gate)
 			login.Transfers.Remove(session);
@@ -496,29 +505,31 @@ public sealed class RemoteSessions : IAsyncDisposable
 
 	private void Watch(Login login, SharedSession shared)
 	{
-		SftpSession session = shared.Session;
+		IRemoteFileSession session = shared.Session;
 		session.Faulted += (_, e) => OnFaulted(login, shared, session, isTransfer: false, e.Exception);
 
 		// A session that was lost before the handler was in place raises nothing later.
-		if (session.State is not SftpSessionState.Connected)
-			OnFaulted(login, shared, session, isTransfer: false, new SftpOperationException(SftpFailureReason.ConnectionLost, "The connection was lost."));
+		if (session.State is not RemoteSessionState.Connected)
+			OnFaulted(login, shared, session, isTransfer: false, new RemoteFileException(RemoteFailureReason.ConnectionLost, "The connection was lost."));
 	}
 
-	private void Watch(Login login, SftpSession session, bool isTransfer)
+	private void Watch(Login login, IRemoteFileSession session, bool isTransfer)
 	{
 		session.Faulted += (_, e) => OnFaulted(login, shared: null, session, isTransfer, e.Exception);
 
-		if (session.State is not SftpSessionState.Connected)
-			OnFaulted(login, shared: null, session, isTransfer, new SftpOperationException(SftpFailureReason.ConnectionLost, "The connection was lost."));
+		if (session.State is not RemoteSessionState.Connected)
+			OnFaulted(login, shared: null, session, isTransfer, new RemoteFileException(RemoteFailureReason.ConnectionLost, "The connection was lost."));
 	}
 
 	/// <summary>Runs on a thread of SSH.NET or of the pool: nothing here blocks, and nothing runs under the lock that calls out.</summary>
-	private void OnFaulted(Login login, SharedSession? shared, SftpSession session, bool isTransfer, SftpOperationException failure)
+	private void OnFaulted(Login login, SharedSession? shared, IRemoteFileSession session, bool isTransfer, RemoteFileException failure)
 	{
 		if (shared is not null)
 			Retire(login, shared);
 
-		RemoteLog.SessionLost(_logger, session.Endpoint, isTransfer ? "transfer" : "shared");
+		string protocol = RemoteLog.Name(session.Protocol);
+		string endpoint = Describe(login.Target, session);
+		RemoteLog.SessionLost(_logger, endpoint, protocol, isTransfer ? "transfer" : "shared");
 
 		EventHandler<RemoteSessionLostEventArgs>? handlers = SessionLost;
 
@@ -538,16 +549,20 @@ public sealed class RemoteSessions : IAsyncDisposable
 			{
 				Type errorType = ex.GetType();
 
-				RemoteLog.SessionLostHandlerFailed(_logger, session.Endpoint, errorType);
+				RemoteLog.SessionLostHandlerFailed(_logger, endpoint, errorType);
 			}
 #pragma warning restore CA1031
 		}
 	}
 
-	private void CloseInBackground(SftpSession session)
+	/// <summary>The server of a session as the other lines of the log write it: the endpoint of the login, and the session's own words when the login has none.</summary>
+	private static string Describe(RemoteTarget target, IRemoteFileSession session)
+		=> target.Server?.ToString() ?? session.Endpoint;
+
+	private void CloseInBackground(IRemoteFileSession session)
 	{
 		// DisposeAsync does not throw; it can take a while when a connection is stuck, and it is never done on the thread that noticed the loss.
-		Func<SftpSession, Task>? before = BeforeClosedInBackground;
+		Func<IRemoteFileSession, Task>? before = BeforeClosedInBackground;
 		Task closing = Task.Run(async () =>
 		{
 			if (before is not null)
@@ -563,7 +578,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 		}
 	}
 
-	private static Task CloseAllAsync(List<SftpSession> sessions)
+	private static Task CloseAllAsync(List<IRemoteFileSession> sessions)
 		=> Task.WhenAll(sessions.Select(session => session.DisposeAsync().AsTask()));
 
 	private static void CancelQuietly(Attempt? attempt)
@@ -593,9 +608,9 @@ public sealed class RemoteSessions : IAsyncDisposable
 	}
 
 	/// <summary>The shared session of a login and who is using it; the fields are guarded by the lock of the owner.</summary>
-	private sealed class SharedSession(SftpSession session)
+	private sealed class SharedSession(IRemoteFileSession session)
 	{
-		public SftpSession Session { get; } = session;
+		public IRemoteFileSession Session { get; } = session;
 
 		public int Leases { get; set; }
 
@@ -638,7 +653,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 
 		public Attempt? Connecting { get; set; }
 
-		public List<SftpSession> Transfers { get; } = [];
+		public List<IRemoteFileSession> Transfers { get; } = [];
 
 		/// <summary>Counts the times the login was closed, so that a connection that was being made then knows that nobody wants its result any more.</summary>
 		public int Generation { get; set; }
