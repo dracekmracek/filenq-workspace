@@ -179,6 +179,10 @@ public sealed class FileCertificateStoreTests
 		CollectionAssert.AreEqual(afterFirst, await File.ReadAllBytesAsync(store.FilePath + ".bak", Token));
 		CollectionAssert.AreNotEqual(afterFirst, afterSecond);
 		Assert.HasCount(1, await new FileCertificateStore(store.FilePath + ".bak").ListAsync(Token), "the backup is a file that reads like the original");
+
+		await store.AddAsync(TestCertificateData.Trusted(new HostEndpoint("third.example", 21), 3), Token);
+
+		CollectionAssert.AreEqual(afterSecond, await File.ReadAllBytesAsync(store.FilePath + ".bak", Token), "a backup that is there is replaced by the list before the next change");
 	}
 
 	[TestMethod]

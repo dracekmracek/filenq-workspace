@@ -17,6 +17,10 @@ internal static class TestCertificateData
 	public static string Fingerprint(int seed)
 		=> "SHA256:" + Convert.ToBase64String(SHA256.HashData(BitConverter.GetBytes(seed))).TrimEnd('=');
 
+	/// <summary>The same fingerprint with the case of every letter of the digest swapped: still a fingerprint, and another digest.</summary>
+	public static string WithOtherCase(string fingerprint)
+		=> "SHA256:" + string.Concat(fingerprint["SHA256:".Length..].Select(character => char.IsUpper(character) ? char.ToLowerInvariant(character) : char.ToUpperInvariant(character)));
+
 	public static TrustedCertificate Trusted(HostEndpoint host, int seed = 1, string subject = "CN=ftp.example.test", DateTimeOffset? addedAtUtc = null, DateTimeOffset? notAfterUtc = null)
 		=> new(host, Fingerprint(seed), subject, notAfterUtc ?? NotAfter, addedAtUtc ?? Added);
 }

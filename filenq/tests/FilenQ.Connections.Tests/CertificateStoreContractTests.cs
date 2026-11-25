@@ -131,6 +131,33 @@ public abstract class CertificateStoreContractTests
 	}
 
 	[TestMethod]
+	public async Task Hosts_are_ordered_by_the_code_of_their_characters_and_not_by_a_rule_of_the_alphabet()
+	{
+		// "_" lies between the capital letters and the small ones: by code it comes before "b", by a case-blind rule after it.
+		await Store.AddAsync(TestCertificateData.Trusted(new HostEndpoint("ab.example", 21), 1), Token);
+		await Store.AddAsync(TestCertificateData.Trusted(new HostEndpoint("a_b.example", 21), 2), Token);
+		await Store.AddAsync(TestCertificateData.Trusted(new HostEndpoint("a-b.example", 21), 3), Token);
+
+		CollectionAssert.AreEqual(
+			new[] { "a-b.example", "a_b.example", "ab.example" },
+			(await Store.ListAsync(Token)).Select(certificate => certificate.Host.Host).ToArray());
+	}
+
+	[TestMethod]
+	public async Task A_fingerprint_that_differs_only_in_the_case_of_its_letters_is_another_certificate()
+	{
+		// Base64 tells a small letter from a capital one, so this is a different digest and not another way of writing the same one.
+		TrustedCertificate trusted = TestCertificateData.Trusted(Host, 1);
+		TrustedCertificate offered = new(Host, TestCertificateData.WithOtherCase(trusted.FingerprintSha256), trusted.Subject, trusted.NotAfterUtc, trusted.AddedAtUtc);
+		Assert.AreNotEqual(trusted.FingerprintSha256, offered.FingerprintSha256);
+		await Store.AddAsync(trusted, Token);
+
+		_ = await Assert.ThrowsAsync<CertificateConflictException>(async () => await Store.AddAsync(offered, Token));
+
+		CollectionAssert.AreEqual(new[] { trusted }, (await Store.ListAsync(Token)).ToArray());
+	}
+
+	[TestMethod]
 	public async Task A_canceled_call_does_nothing()
 	{
 		using CancellationTokenSource canceled = new();
