@@ -67,6 +67,8 @@ env:
   FILENQ_PROFILES_TESTS: filenq/tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj
   FILENQ_SECRETS_TESTS: filenq/tests/FilenQ.Secrets.Windows.Tests/FilenQ.Secrets.Windows.Tests.csproj
   FILENQ_SFTP_TESTS: filenq/tests/FilenQ.Sftp.Tests/FilenQ.Sftp.Tests.csproj
+  FILENQ_FTP_TESTS: filenq/tests/FilenQ.Ftp.Tests/FilenQ.Ftp.Tests.csproj
+  FILENQ_FTP_ORACLE_REQUIREMENTS: filenq/tests/FilenQ.TestSupport/Oracles/ftp-oracle-requirements.txt
   FILENQ_REMOTE_TESTS: filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj
   FILENQ_TERMINAL_TESTS: filenq/tests/FilenQ.Terminal.Tests/FilenQ.Terminal.Tests.csproj
   FILENQ_UPSTREAM_TESTS: filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj
@@ -106,6 +108,15 @@ jobs:
           dpkg-query --show --showformat='${Package} ${Version}\n' openssh-server lsof postgresql-16 clang zlib1g-dev
           ls /usr/lib/postgresql/*/bin/initdb /usr/sbin/sshd /usr/bin/ssh-keygen
           command -v lsof
+
+      # The FTP test server is a Python program (pyftpdlib with pyOpenSSL). Its packages are pinned with hashes and installed into a throwaway environment that only the tests use.
+      - name: Install the FTP test server (pinned, hash-checked packages in a throwaway environment)
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/ftp-venv"
+          "$RUNNER_TEMP/ftp-venv/bin/pip" install --disable-pip-version-check --require-hashes --no-deps -r "$FILENQ_FTP_ORACLE_REQUIREMENTS"
+          "$RUNNER_TEMP/ftp-venv/bin/python" -c "import pyftpdlib, OpenSSL; print('pyftpdlib', pyftpdlib.__ver__, 'pyOpenSSL', OpenSSL.__version__)"
+          echo "FILENQ_TEST_FTP_PYTHON=$RUNNER_TEMP/ftp-venv/bin/python" >> "$GITHUB_ENV"
 
       - name: Setup .NET (version from global.json)
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
@@ -157,6 +168,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_SFTP_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Sftp.Tests.trx --results-directory "$RESULTS_DIR/sftp"
 
+      - name: Test - FilenQ.Ftp (real FTP and FTPS server on loopback - TLS and certificates, browsing, operations, transfers, resume, failures; a server that misbehaves on purpose)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project "$FILENQ_FTP_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Ftp.Tests.trx --results-directory "$RESULTS_DIR/ftp"
+
       - name: Test - FilenQ.Remote (real sshd - host-key questions, secrets, session registry, listing, naming)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_REMOTE_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Remote.Tests.trx --results-directory "$RESULTS_DIR/remote"
@@ -187,6 +202,11 @@ jobs:
       - name: Gate - every SFTP test must have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/sftp" -Title 'FilenQ.Sftp on Linux' -FailOnNotExecuted
+
+      # Own directory and own strict gate: a skipped FTP test would hide that the real FTP server did not run.
+      - name: Gate - every FTP test must have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/ftp" -Title 'FilenQ.Ftp on Linux' -FailOnNotExecuted
 
       # Own directory and own strict gate, for the same reason: a skipped test would hide that the real sshd did not run.
       - name: Gate - every remote layer test must have run
@@ -282,6 +302,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_SFTP_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Sftp.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'sftp')
 
+      - name: Test - FilenQ.Ftp (tests that need no real server - a server that misbehaves on purpose, paths, part files, streams; tests that need the real FTP server are not executed on Windows yet)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project $env:FILENQ_FTP_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Ftp.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'ftp')
+
       - name: Test - FilenQ.Remote (server-free tests; tests that need sshd are not executed on Windows yet)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_REMOTE_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Remote.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'remote')
@@ -358,6 +382,12 @@ jobs:
         run: |
           $explanation = 'Every SFTP test that needs a server (listing, transfers, links, permissions, connection loss) is not executed here: the sshd fixture has not been ported to Windows. What runs is the logic that needs no server (paths, permission bits, versions, progress throttling, status mapping). It does not show SFTP behavior against any server on Windows.'
           ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'sftp') -Title 'FilenQ.Sftp on Windows' -NotExecutedExplanation $explanation
+
+      - name: Gate - the FTP tests that ran must pass, and what was not executed is stated
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          $explanation = 'Every FTP test that needs the real FTP server (TLS and certificates, browsing, operations, transfers, resume, connection loss) is not executed here: the Python test server has not been set up on Windows. What runs is the logic that needs no real server (paths, part files, versions, progress throttling, streams, the error mapping, and the transfers against a server that misbehaves on purpose). It does not show FTP behavior against a real server on Windows.'
+          ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'ftp') -Title 'FilenQ.Ftp on Windows' -NotExecutedExplanation $explanation
 
       - name: Gate - the remote layer tests that ran must pass, and what was not executed is stated
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

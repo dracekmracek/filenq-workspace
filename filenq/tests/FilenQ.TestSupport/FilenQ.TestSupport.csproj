@@ -27,4 +27,9 @@
 		<PackageReference Include="MSTest.TestFramework" />
 	</ItemGroup>
 
+	<!--  The independent FTP server (pyftpdlib) that the FTP tests start; written to a temporary directory by the fixture.  -->
+	<ItemGroup>
+		<EmbeddedResource Include="Oracles\ftp_oracle.py" LogicalName="ftp_oracle.py" />
+	</ItemGroup>
+
 </Project>

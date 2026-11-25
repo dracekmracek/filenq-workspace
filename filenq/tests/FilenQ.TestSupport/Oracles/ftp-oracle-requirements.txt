@@ -1,0 +1,23 @@
+# The Python packages of the FTP test server (ftp_oracle.py), pinned with the hashes of the files that were used.
+# Install in a virtual environment with:   pip install --require-hashes --no-deps -r ftp-oracle-requirements.txt
+# (scripts/dev/bootstrap-tools.sh does it for .tools/ftp-venv; the Linux job of the CI workflow does it for a throwaway environment.)
+#
+# Several hashes of one package are alternatives: the file for macOS arm64 (Python 3.14) and the file for Linux x86_64 (Python 3.12).
+# pyftpdlib is published as a source archive only; pip builds it with an isolated build environment whose build tools are not covered by these hashes.
+# The server is a test tool: it is never shipped and never runs against anything but loopback.
+pyftpdlib==2.2.0 \
+    --hash=sha256:4ba0642078792df63dd3b2e9c8f838f2a3ecf428c7518d5921c0530d53512acf
+pyasynchat==1.0.5 \
+    --hash=sha256:35b7859515693e479e8d95ebe9f32cbf4d6312ab7599ced39fc24699e51de46f
+pyasyncore==1.0.5 \
+    --hash=sha256:269bbc5252671827387636822841a1fb721ec6e858b23a3e12cf92eb1f97da2a
+pyOpenSSL==26.4.0 \
+    --hash=sha256:f0eb0cb2d581d3ad2b9c489468485e7f2ab6727d08401bcf9d824c3caddf3c1c
+cryptography==50.0.2 \
+    --hash=sha256:fa8f5efb344d6908a1ce62f4a24e2e5780f825d6f53f5f50ec5ffacac72936cb \
+    --hash=sha256:4061c0079120205fb760c58acab6443e217307dcf05e3702cf970e0689972856
+cffi==2.1.1 \
+    --hash=sha256:661c298b4821edebead0c91edd2b00374d67ad7c5a1f7a91d4442633b79d6a72 \
+    --hash=sha256:c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf
+pycparser==3.12 \
+    --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e

@@ -731,6 +731,364 @@ FileHostKeyStore.cs	type-unchecked	killed			if (!string.Equals(stored.Type, key.
 FileHostKeyStore.cs	version-zero-allowed	killed			if (version < 1) throw Corrupt("the version is not valid"); => (removed)
 FileHostKeyStore.cs	write-no-host-order	killed			.OrderBy(entry => entry.Key.Host, StringComparer.Ordinal) .ThenBy(entry => entry.Key.Port) => (removed)
 FileHostKeyStore.cs	write-no-key-order	killed			.OrderBy(trusted => trusted.Key.KeyType, StringComparer.Ordinal) => (removed)
+FtpCertificate.cs	fp01	killed			return Prefix + Convert.ToBase64String(digest).TrimEnd('='); => return Prefix + Convert.ToBase64String(digest);
+FtpCertificate.cs	fp02	killed			public const string Prefix = "SHA256:"; => public const string Prefix = "sha256:";
+FtpCertificate.cs	fp03	killed			if (certificate.IsEmpty) throw new ArgumentException("The certificate has no data.", nameof(certificate)); Span<byte> digest = stackalloc b… => Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes]; SHA256.HashData(certificate, digest); return Prefix
+FtpCertificate.cs	fp04	killed			builder.Append(digest[i].ToString("X2", CultureInfo.InvariantCulture)); => builder.Append(digest[i].ToString("x2", CultureInfo.InvariantCulture));
+FtpCertificate.cs	fp05	killed			if (i > 0) builder.Append(':'); => if (i >= 0) builder.Append(':');
+FtpCertificate.cs	fp06	killed			"^SHA256:[A-Za-z0-9+/]{43}$" => "^SHA256:[A-Za-z0-9+/]{43,44}$"
+FtpCertificate.cs	fp07	killed			"^SHA256:[A-Za-z0-9+/]{43}$" => "^SHA256:[A-Za-z0-9+/]{42,43}$"
+FtpCertificate.cs	fp08	killed			"^SHA256:[A-Za-z0-9+/]{43}$" => "^SHA256:[A-Za-z0-9]{43}$"
+FtpCertificate.cs	fp09	killed			"^SHA256:[A-Za-z0-9+/]{43}$" => "SHA256:[A-Za-z0-9+/]{43}"
+FtpCertificate.cs	fp10	killed			certificate.Subject, certificate.Issuer, => certificate.Issuer, certificate.Subject,
+FtpCertificate.cs	fp11	killed			new DateTimeOffset(certificate.NotBefore.ToUniversalTime(), TimeSpan.Zero), new DateTimeOffset(certificate.NotAfter.ToUniversalTime(), Time… => new DateTimeOffset(certificate.NotAfter.ToUniversalTime(), TimeSpan.Zero), new DateTimeOffset(certificate.NotBefore.ToUniversalTime(), Time…
+FtpCertificateValidator.cs	cv01	killed			return new FtpCertificateVerdict(false, null, FtpCertificateProblems.NotPresented); => return new FtpCertificateVerdict(true, null, FtpCertificateProblems.None);
+FtpCertificateValidator.cs	cv02	killed			if (control is not null && !string.Equals(control, info.FingerprintSha256, StringComparison.Ordinal)) => if (control is not null && string.Equals(control, info.FingerprintSha256, StringComparison.Ordinal))
+FtpCertificateValidator.cs	cv03	killed			if (control is not null && !string.Equals(control, info.FingerprintSha256, StringComparison.Ordinal)) => if (control is null && !string.Equals(control, info.FingerprintSha256, StringComparison.Ordinal))
+FtpCertificateValidator.cs	cv04	killed			if (isDataConnection) { string? control; => if (!isDataConnection) { string? control;
+FtpCertificateValidator.cs	cv05	killed			if (_pinned.Contains(info.FingerprintSha256)) => if (!_pinned.Contains(info.FingerprintSha256))
+FtpCertificateValidator.cs	cv06	killed			problems |= FtpCertificateProblems.NameMismatch; => problems = FtpCertificateProblems.NameMismatch;
+FtpCertificateValidator.cs	cv07	killed			if (!FtpServerName.Matches(leaf, _serverName)) => if (FtpServerName.Matches(leaf, _serverName))
+FtpCertificateValidator.cs	cv08	killed			return new FtpCertificateVerdict(problems is FtpCertificateProblems.None, info, problems); => return new FtpCertificateVerdict((problems & ~FtpCertificateProblems.NameMismatch) is FtpCertificateProblems.None, info, problems);
+FtpCertificateValidator.cs	cv09	killed			policy.VerificationFlags = X509VerificationFlags.NoFlag; => policy.VerificationFlags = X509VerificationFlags.AllFlags;
+FtpCertificateValidator.cs	cv10	killed			policy.VerificationTime = _time.GetUtcNow().UtcDateTime; => (removed)
+FtpCertificateValidator.cs	cv11	killed			policy.ApplicationPolicy.Add(new Oid("1.3.6.1.5.5.7.3.1", "Server Authentication")); => (removed)
+FtpCertificateValidator.cs	cv12	killed			policy.TrustMode = X509ChainTrustMode.CustomRootTrust; => (removed)
+FtpCertificateValidator.cs	cv13	killed			foreach (X509Certificate2 root in _roots) policy.CustomTrustStore.Add(root); => (removed)
+FtpCertificateValidator.cs	cv14	killed			foreach (X509ChainElement element in presentedChain.ChainElements) policy.ExtraStore.Add(element.Certificate); => (removed)
+FtpCertificateValidator.cs	cv15	killed			X509ChainStatusFlags.UntrustedRoot or X509ChainStatusFlags.PartialChain => FtpCertificateProblems.UnknownAuthority, => X509ChainStatusFlags.UntrustedRoot => FtpCertificateProblems.UnknownAuthority,
+FtpCertificateValidator.cs	cv16	killed			X509ChainStatusFlags.NotTimeValid or X509ChainStatusFlags.NotTimeNested => FtpCertificateProblems.OutsideValidity, => X509ChainStatusFlags.NotTimeValid => FtpCertificateProblems.OutsideValidity,
+FtpCertificateValidator.cs	cv17	killed			return problems is FtpCertificateProblems.None ? FtpCertificateProblems.Untrustworthy : problems; => return problems;
+FtpCertificateValidator.cs	cv18	killed			else if (!isDataConnection && verdict.Certificate is not null) => else if (verdict.Certificate is not null)
+FtpCertificateValidator.cs	cv19	killed			if (!verdict.Accepted) _lastRejected = verdict; => if (verdict.Accepted) _lastRejected = verdict;
+FtpCertificateValidator.cs	cv20	killed			if (!ReferenceEquals(leaf, certificate)) leaf.Dispose(); => leaf.Dispose();
+FtpCertificateValidator.cs	cv21	killed			_pinned = new HashSet<string>(pinnedFingerprints ?? [], StringComparer.Ordinal); => _pinned = new HashSet<string>(pinnedFingerprints ?? [], StringComparer.OrdinalIgnoreCase);
+FtpCertificateValidator.cs	cv22	survived	equivalent	Both sides are SHA-256 fingerprints written in base64, which tells upper from lower case; two different certificates whose fingerprints differ only in the case of their letters cannot be made.	if (control is not null && !string.Equals(control, info.FingerprintSha256, StringComparison.Ordinal)) => if (control is not null && !string.Equals(control, info.FingerprintSha256, StringComparison.OrdinalIgnoreCase))
+FtpCertificateValidator.cs	cv23	killed			X509ChainStatusFlags.NoError => FtpCertificateProblems.None, => X509ChainStatusFlags.NoError => FtpCertificateProblems.Untrustworthy,
+FtpCertificateValidator.cs	cv24	killed			_ => FtpCertificateProblems.Untrustworthy, => _ => FtpCertificateProblems.None,
+FtpCertificateValidator.cs	cv25	killed			problems |= status switch => problems = status switch
+FtpConnectionOptions.cs	op01	killed			Encryption is FtpEncryption.Implicit ? DefaultImplicitPort : DefaultPort => Encryption is FtpEncryption.Explicit ? DefaultImplicitPort : DefaultPort
+FtpConnectionOptions.cs	op02	killed			string.IsNullOrWhiteSpace(ServerName) ? Host : ServerName => ServerName is null ? Host : ServerName
+FtpConnectionOptions.cs	op03	killed			ArgumentException.ThrowIfNullOrWhiteSpace(Host); ArgumentException.ThrowIfNullOrWhiteSpace(UserName); => ArgumentNullException.ThrowIfNull(Host); ArgumentException.ThrowIfNullOrWhiteSpace(UserName);
+FtpConnectionOptions.cs	op04	killed			ArgumentException.ThrowIfNullOrWhiteSpace(Host); ArgumentException.ThrowIfNullOrWhiteSpace(UserName); => ArgumentException.ThrowIfNullOrWhiteSpace(Host); ArgumentNullException.ThrowIfNull(UserName);
+FtpConnectionOptions.cs	op05	killed			ThrowIfNotPlain(Host, nameof(Host)); => (removed)
+FtpConnectionOptions.cs	op06	killed			ThrowIfNotPlain(UserName, nameof(UserName)); => (removed)
+FtpConnectionOptions.cs	op07	killed			ThrowIfNotPlain(Password, nameof(Password)); => (removed)
+FtpConnectionOptions.cs	op08	killed			if (ServerName is not null) ThrowIfNotPlain(ServerName, nameof(ServerName)); => (removed)
+FtpConnectionOptions.cs	op09	killed			if (!Enum.IsDefined(Encryption)) throw new ArgumentOutOfRangeException(nameof(Encryption), "The encryption is not one of the defined values… => (removed)
+FtpConnectionOptions.cs	op10	killed			ArgumentOutOfRangeException.ThrowIfLessThan(Port, 0); => ArgumentOutOfRangeException.ThrowIfLessThan(Port, -1);
+FtpConnectionOptions.cs	op11	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(Port, 65535); => ArgumentOutOfRangeException.ThrowIfGreaterThan(Port, 65536);
+FtpConnectionOptions.cs	op12	killed			if (ConnectTimeout <= TimeSpan.Zero || ConnectTimeout > TimeSpan.FromMinutes(5)) => if (ConnectTimeout < TimeSpan.Zero || ConnectTimeout > TimeSpan.FromMinutes(5))
+FtpConnectionOptions.cs	op13	killed			if (ConnectTimeout <= TimeSpan.Zero || ConnectTimeout > TimeSpan.FromMinutes(5)) => if (ConnectTimeout <= TimeSpan.Zero || ConnectTimeout >= TimeSpan.FromMinutes(5))
+FtpConnectionOptions.cs	op14	killed			if (!FtpCertificateFingerprint.IsValid(pin)) => if (pin is null)
+FtpConnectionOptions.cs	op15	killed			if (OperationTimeout <= TimeSpan.Zero || OperationTimeout > TimeSpan.FromHours(1)) => if (OperationTimeout < TimeSpan.Zero || OperationTimeout > TimeSpan.FromHours(1))
+FtpConnectionOptions.cs	op16	killed			if (OperationTimeout <= TimeSpan.Zero || OperationTimeout > TimeSpan.FromHours(1)) => if (OperationTimeout <= TimeSpan.Zero || OperationTimeout >= TimeSpan.FromHours(1))
+FtpConnectionOptions.cs	op17	killed			if (KeepAliveInterval < TimeSpan.Zero || (KeepAliveInterval > TimeSpan.Zero && KeepAliveInterval < TimeSpan.FromSeconds(1))) => if (KeepAliveInterval <= TimeSpan.Zero || (KeepAliveInterval > TimeSpan.Zero && KeepAliveInterval < TimeSpan.FromSeconds(1)))
+FtpConnectionOptions.cs	op18	killed			if (KeepAliveInterval < TimeSpan.Zero || (KeepAliveInterval > TimeSpan.Zero && KeepAliveInterval < TimeSpan.FromSeconds(1))) => if (KeepAliveInterval < TimeSpan.Zero || (KeepAliveInterval > TimeSpan.Zero && KeepAliveInterval <= TimeSpan.FromSeconds(1)))
+FtpConnectionOptions.cs	op19	killed			ArgumentOutOfRangeException.ThrowIfLessThan(MaxEntriesPerFolder, MinEntriesPerFolder); => ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(MaxEntriesPerFolder, MinEntriesPerFolder);
+FtpConnectionOptions.cs	op20	killed			ArgumentOutOfRangeException.ThrowIfLessThan(BufferSize, MinBufferSize); => ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(BufferSize, MinBufferSize);
+FtpConnectionOptions.cs	op21	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(BufferSize, MaxBufferSize); => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(BufferSize, MaxBufferSize);
+FtpConnectionOptions.cs	op22	killed			public FtpEncryption Encryption { get; init; } = FtpEncryption.Explicit; => public FtpEncryption Encryption { get; init; } = FtpEncryption.None;
+FtpEntryMapper.cs	em01	killed			if (item.SubType is FtpObjectSubType.ParentDirectory or FtpObjectSubType.SelfDirectory) => if (item.SubType is FtpObjectSubType.ParentDirectory)
+FtpEntryMapper.cs	em02	killed			name ??= item.Name; => name = item.Name;
+FtpEntryMapper.cs	em03	killed			if (!FtpPath.IsValidName(name)) return false; => (removed)
+FtpEntryMapper.cs	em04	killed			FtpObjectType.Link => FtpEntryKind.SymbolicLink, => (removed)
+FtpEntryMapper.cs	em05	killed			Size = item.Size >= 0 ? item.Size : null, => Size = item.Size > 0 ? item.Size : null,
+FtpEntryMapper.cs	em06	killed			if (time == DateTime.MinValue || time.Year < 1970) => if (time == DateTime.MinValue || time.Year <= 1970)
+FtpEntryMapper.cs	em07	killed			IsModifiedExact = item.Modified.Kind is DateTimeKind.Utc, => IsModifiedExact = true,
+FtpEntryMapper.cs	em08	killed			IsModifiedExact = item.Modified.Kind is DateTimeKind.Utc, => IsModifiedExact = false,
+FtpEntryMapper.cs	em09	killed			(Bits(item.GroupPermissions) << 3) => (Bits(item.GroupPermissions) << 2)
+FtpEntryMapper.cs	em10	killed			(Bits(item.OwnerPermissions) << 6) => (Bits(item.OwnerPermissions) << 5)
+FtpEntryMapper.cs	em11	killed			mode |= 0b100_000_000_000; => mode |= 0b010_000_000_000;
+FtpEntryMapper.cs	em12	killed			mode |= 0b010_000_000_000; => mode |= 0b100_000_000_000;
+FtpEntryMapper.cs	em13	killed			mode |= 0b001_000_000_000; => mode |= 0b001_000_000_001;
+FtpEntryMapper.cs	em14	killed			(permission.HasFlag(FtpPermission.Read) ? 4 : 0) => (permission.HasFlag(FtpPermission.Read) ? 2 : 0)
+FtpEntryMapper.cs	em15	killed			(permission.HasFlag(FtpPermission.Execute) ? 1 : 0) => (permission.HasFlag(FtpPermission.Execute) ? 2 : 0)
+FtpEntryMapper.cs	em16	killed			if (string.IsNullOrEmpty(item.RawPermissions)) return null; => (removed)
+FtpEntryMapper.cs	em17	killed			&& !FtpPath.HasControlCharacter(item.LinkTarget) ? item.LinkTarget : null, => ? item.LinkTarget : null,
+FtpEntryMapper.cs	em18	killed			string.IsNullOrWhiteSpace(name) || FtpPath.HasControlCharacter(name) ? null : name; => string.IsNullOrWhiteSpace(name) ? null : name;
+FtpEntryMapper.cs	em19	killed			string.IsNullOrWhiteSpace(name) || FtpPath.HasControlCharacter(name) ? null : name; => string.IsNullOrEmpty(name) || FtpPath.HasControlCharacter(name) ? null : name;
+FtpErrors.cs	er01	killed			452 or 552 => FtpFailureReason.InsufficientStorage, => 552 => FtpFailureReason.InsufficientStorage,
+FtpErrors.cs	er02	killed			530 or 532 => FtpFailureReason.LoginFailed, => 530 => FtpFailureReason.LoginFailed,
+FtpErrors.cs	er03	killed			421 => FtpFailureReason.ServiceUnavailable, => (removed)
+FtpErrors.cs	er04	killed			534 or 535 or 536 => FtpFailureReason.EncryptionNotAvailable, => 534 or 535 => FtpFailureReason.EncryptionNotAvailable,
+FtpErrors.cs	er05	killed			500 or 502 or 504 => FtpFailureReason.Unsupported, => 500 or 502 => FtpFailureReason.Unsupported,
+FtpErrors.cs	er06	killed			550 or 553 => FtpFailureReason.PermissionDenied, => 550 => FtpFailureReason.PermissionDenied,
+FtpErrors.cs	er07	killed			case FtpMissingObjectException: return Create(FtpFailureReason.NotFound, endpoint, path, null, null, exception); => (removed)
+FtpErrors.cs	er08	killed			case FtpSecurityNotAvailableException: return Create(FtpFailureReason.EncryptionNotAvailable, endpoint, path, null, null, exception); => (removed)
+FtpErrors.cs	er09	killed			case TimeoutException: return Create(FtpFailureReason.OperationTimedOut, endpoint, path, null, null, exception); => (removed)
+FtpErrors.cs	er10	killed			case FtpException { InnerException: { } inner }: return FromException(inner, endpoint, path, libraryConnected); => (removed)
+FtpErrors.cs	er11	killed			return marker >= 0 ? message[(marker + "Message:".Length)..] : message; => return marker > 0 ? message[(marker + "Message:".Length)..] : message;
+FtpErrors.cs	er12	killed			return marker >= 0 ? message[(marker + "Message:".Length)..] : message; => return marker >= 0 ? message[marker..] : message;
+FtpErrors.cs	er13	killed			if (builder.Length >= FtpOperationException.MaxServerMessageLength) break; => if (builder.Length > FtpOperationException.MaxServerMessageLength) break;
+FtpErrors.cs	er14	killed			pendingSpace = builder.Length > 0; => pendingSpace = true;
+FtpErrors.cs	er15	killed			if (char.IsControl(c) || char.IsWhiteSpace(c)) => if (char.IsWhiteSpace(c))
+FtpErrors.cs	er16	killed			code is > 0 ? code : null, CleanServerMessage(serverMessage)); => code, CleanServerMessage(serverMessage));
+FtpErrors.cs	er17	killed			int.TryParse(code, NumberStyles.None, CultureInfo.InvariantCulture, out int value) ? value : 0; => int.TryParse(code, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : 0;
+FtpErrors.cs	er18	survived	equivalent	A text of white space only is cleaned to the empty text, and the code that follows answers null for that too.	if (string.IsNullOrWhiteSpace(text)) return null; StringBuilder builder => if (string.IsNullOrEmpty(text)) return null; StringBuilder builder
+FtpErrors.cs	er19	killed			case IOException or SocketException or ObjectDisposedException or AuthenticationException or NullReferenceException or InvalidOperationExce… => case IOException or SocketException or ObjectDisposedException or NullReferenceException or InvalidOperationException:
+FtpErrors.cs	kb17	killed			return Create(libraryConnected ? FtpFailureReason.Failure : FtpFailureReason.ConnectionLost, endpoint, path, null, null, exception); => return Create(libraryConnected ? FtpFailureReason.ConnectionLost : FtpFailureReason.Failure, endpoint, path, null, null, exception);
+FtpErrors.cs	kb18	killed			return Create(libraryConnected ? FtpFailureReason.Failure : FtpFailureReason.ConnectionLost, endpoint, path, null, null, exception); => return Create(FtpFailureReason.Failure, endpoint, path, null, null, exception);
+FtpErrors.cs	kb19	killed			return Create(libraryConnected ? FtpFailureReason.Failure : FtpFailureReason.ConnectionLost, endpoint, path, null, null, exception); => return Create(FtpFailureReason.ConnectionLost, endpoint, path, null, null, exception);
+FtpErrors.cs	kb20	killed			return FromException(inner, endpoint, path, libraryConnected); => return FromException(inner, endpoint, path);
+FtpErrors.cs	kb21	killed			string? path, bool libraryConnected = true) => string? path, bool libraryConnected = false)
+FtpPartFile.cs	pf01	killed			if (!resume || part.Length > size) => if (!resume || part.Length >= size)
+FtpPartFile.cs	pf02	killed			if (!resume || part.Length > size) => if (part.Length > size)
+FtpPartFile.cs	pf03	killed			if (Encoding.UTF8.GetByteCount(fileName) <= FullPrefixBytes) => if (Encoding.UTF8.GetByteCount(fileName) < FullPrefixBytes)
+FtpPartFile.cs	pf04	killed			SHA256.HashData(Encoding.UTF8.GetBytes(fileName)).AsSpan(0, 8) => SHA256.HashData(Encoding.UTF8.GetBytes(fileName)).AsSpan(0, 4)
+FtpPartFile.cs	pf05	killed			if (bytes + size > maxBytes) => if (bytes + size >= maxBytes)
+FtpPartFile.cs	pf06	killed			&& !string.Equals(candidate, keepPath, comparison)) => )
+FtpPartFile.cs	pf07	survived	equivalent	The check of the shape of the rest of the name reads it at the length of the prefix: a name that contains the prefix anywhere but at its start has letters of the prefix or of what is before it there, and the shape (digits, a hyphen, digits, ".part") never matches them.	if (name.StartsWith(prefix, comparison) => if (name.Contains(prefix, comparison)
+FtpPartFile.cs	pf08	killed			@"^\d+-\d+\.part$" => @"^\d*-\d*\.part$"
+FtpPartFile.cs	pf09	killed			version.Modified.ToUnixTimeMilliseconds() => version.Modified.ToUnixTimeSeconds()
+FtpPartFile.cs	pf10	killed			StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal; => StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+FtpPartFile.cs	pf11	killed			int step = char.IsHighSurrogate(text[length]) && length + 1 < text.Length ? 2 : 1; => int step = 1;
+FtpPartFile.cs	pf12	survived	equivalent	A limit of zero bytes gives the empty text also without the early return: no character fits, and the loop stops at the first.	if (maxBytes <= 0) return string.Empty; => if (maxBytes < 0) return string.Empty;
+FtpPath.cs	pa01	killed			|| char.IsWhiteSpace(text[^1])); => );
+FtpPath.cs	pa02	killed			text.Contains('\\', StringComparison.Ordinal) || char.IsWhiteSpace(text[^1]) => char.IsWhiteSpace(text[^1])
+FtpPath.cs	pa03	killed			if (!IsAbsolute(path)) throw new ArgumentException("A path must be absolute => if (!IsAbsolute(path) && path.Length < 0) throw new ArgumentException("A path must be absolute
+FtpPath.cs	pa04	killed			if (IsChangedByLibrary(Normalize(path))) => if (IsChangedByLibrary(path))
+FtpPath.cs	pa05	killed			if (char.IsControl(c) || c is '\u2028' or '\u2029') => if (char.IsControl(c) || c is '\u2028')
+FtpPath.cs	pa06	killed			|| HasControlCharacter(name) || IsChangedByLibrary(name)) => || HasControlCharacter(name))
+FtpPath.cs	pb01	killed			return directory[^1] == '/' ? directory + name : directory + '/' + name; => return directory + '/' + name;
+FtpPath.cs	pb02	killed			if (directory.Length is 0) return name; => (removed)
+FtpPath.cs	pb03	killed			if (!IsValidName(name)) throw new ArgumentException("The name is not a valid file name on a server.", nameof(name)); => (removed)
+FtpPath.cs	pb04	killed			if (path.Length is 0) return path; => (removed)
+FtpPath.cs	pb05	killed			if (segment is not ".") segments.Add(segment); => segments.Add(segment);
+FtpPath.cs	pb06	killed			return absolute ? Root : "."; => return absolute ? Root : "";
+FtpPath.cs	pb07	killed			0 => Root, => 0 => null,
+FtpPath.cs	pb08	killed			if (normalized is Root or "." or "") return null; => if (normalized is "." or "") return null;
+FtpPath.cs	pb09	killed			return slash < 0 ? normalized : normalized[(slash + 1)..]; => return slash < 0 ? normalized : normalized[slash..];
+FtpPath.cs	pb10	killed			if (HasControlCharacter(path)) throw new ArgumentException("A path must not contain a control character.", parameterName); => (removed)
+FtpPath.cs	pb11	killed			if (!IsAbsolute(path)) throw new ArgumentException("A path must be absolute (begin with '/').", parameterName); => (removed)
+FtpPath.cs	pb12	killed			if (Utf8Length(path) > MaxPathBytes) => if (Utf8Length(path) >= MaxPathBytes)
+FtpPath.cs	pb13	killed			if (last.IsEmpty || last is "." or "..") => if (last is "." or "..")
+FtpPath.cs	pb14	killed			if (last.IsEmpty || last is "." or "..") => if (last.IsEmpty || last is ".")
+FtpPath.cs	pb15	killed			if (string.IsNullOrEmpty(name) || name is "." or "..") => if (string.IsNullOrEmpty(name) || name is ".")
+FtpPath.cs	pb16	killed			return Utf8Length(name) <= maxBytes; => return Utf8Length(name) < maxBytes;
+FtpPath.cs	pb17	killed			if (name.Contains('/', StringComparison.Ordinal) || HasControlCharacter(name) || IsChangedByLibrary(name)) => if (HasControlCharacter(name) || IsChangedByLibrary(name))
+FtpPath.cs	pb18	killed			ReadOnlySpan<char> trimmed = path.AsSpan().TrimEnd('/'); => ReadOnlySpan<char> trimmed = path.AsSpan();
+FtpServerName.cs	sn01	survived	equivalent	Without the early return an empty name is split into one empty label, and the comparison of labels refuses an empty label of the name itself, so the answer is the same.	if (host.Length is 0) return false; => (removed)
+FtpServerName.cs	sn02	killed			if (extension is null) return false; => if (extension is null) return true;
+FtpServerName.cs	sn03	killed			if (listed.Equals(address)) => if (listed.AddressFamily == address.AddressFamily)
+FtpServerName.cs	sn04	killed			// An address is never matched against a DNS name: a certificate for "10.0.0.1" written as a name would be the certificate of whoever regis… => (removed)
+FtpServerName.cs	sn05	killed			if (patternLabels.Length != hostLabels.Length) => if (patternLabels.Length > hostLabels.Length)
+FtpServerName.cs	sn06	killed			if (label.Length is 0 || hostLabels[i].Length is 0) => if (label.Length is 0)
+FtpServerName.cs	sn07	survived	equivalent	An empty label of the pattern could only equal an empty label of the name, and that is refused by the second half of the condition, so the first half changes no answer.	if (label.Length is 0 || hostLabels[i].Length is 0) => if (hostLabels[i].Length is 0)
+FtpServerName.cs	sn08	killed			if (i != 0 || label != "*" || patternLabels.Length < 3) => if (i != 0 || label != "*" || patternLabels.Length < 2)
+FtpServerName.cs	sn09	killed			if (i != 0 || label != "*" || patternLabels.Length < 3) => if (label != "*" || patternLabels.Length < 3)
+FtpServerName.cs	sn10	killed			if (i != 0 || label != "*" || patternLabels.Length < 3) => if (i != 0 || patternLabels.Length < 3)
+FtpServerName.cs	sn11	killed			if (!string.Equals(label, hostLabels[i], StringComparison.OrdinalIgnoreCase)) => if (!string.Equals(label, hostLabels[i], StringComparison.Ordinal))
+FtpServerName.cs	sn12	killed			if (value.Length > 2 && value[0] is '[' && value[^1] is ']') => if (value.Length > 2 && (value[0] is '[' || value[^1] is ']'))
+FtpServerName.cs	sn13	killed			return value.TrimEnd('.'); => return value;
+FtpServerName.cs	sn14	killed			string value = name.Trim(); => string value = name;
+FtpServerName.cs	sn15	killed			extension.Oid?.Value is "2.5.29.17" => extension.Oid?.Value is not "2.5.29.17"
+FtpServerName.cs	sn16	killed			foreach (IPAddress address in extension.EnumerateIPAddresses()) names.Add(address.ToString()); => (removed)
+FtpServerName.cs	sn17	killed			List<string> names = [.. extension.EnumerateDnsNames()]; => List<string> names = [];
+FtpSession.Browsing.cs	bw01	killed			bool withHidden = includeHidden && !machine; => bool withHidden = includeHidden;
+FtpSession.Browsing.cs	bw02	killed			FtpListOption option = forceList ? FtpListOption.ForceList : FtpListOption.Auto; => FtpListOption option = FtpListOption.Auto;
+FtpSession.Browsing.cs	bw03	killed			if (withHidden) option |= FtpListOption.AllFiles; => (removed)
+FtpSession.Browsing.cs	bw04	survived	redundant	Three checks refuse the entries of the folder itself and of its parent (the sub-type that the library gives them, this check of the name, and the check of the name when an entry is made); any one of them is enough.	|| item.Name is "." or ".." => (removed)
+FtpSession.Browsing.cs	bw05	survived	redundant	Three checks refuse the entries of the folder itself and of its parent (the sub-type that the library gives them, the check of the name here, and the check of the name when an entry is made); any one of them is enough.	item.SubType is FtpObjectSubType.ParentDirectory or FtpObjectSubType.SelfDirectory || => (removed)
+FtpSession.Browsing.cs	bw06	killed			if (entries.Count >= _options.MaxEntriesPerFolder) => if (entries.Count > _options.MaxEntriesPerFolder)
+FtpSession.Browsing.cs	bw07	survived	equivalent	After the limit every further entry takes the same branch (it is not added and the flag is set again), so going on instead of leaving the loop gives the same list and the same flag; it only looks at entries that the library has read already.	truncated = true; break; => truncated = true; continue;
+FtpSession.Browsing.cs	bw08	survived	equivalent	The library reads a whole listing before it hands out an entry, so the last reply is the one that ends the data (a success) also when the list is cut at the limit, and the extra condition changes no answer.	if (refusedCode is 0 && !truncated) => if (refusedCode is 0)
+FtpSession.Browsing.cs	bw09	killed			if (!reply.Success) (refusedCode, refusedMessage) => if (reply.Success) (refusedCode, refusedMessage)
+FtpSession.Browsing.cs	bw10	killed			&& only.Name == FtpPath.GetName(directory) => (removed)
+FtpSession.Browsing.cs	bw11	killed			Kind: not (FtpEntryKind.Directory or FtpEntryKind.SymbolicLink) }) => Kind: not FtpEntryKind.Directory })
+FtpSession.Browsing.cs	bw12	killed			throw new FtpOperationException(FtpFailureReason.NotADirectory, "The path is a file, not a folder.", directory); => throw new FtpOperationException(FtpFailureReason.NotFound, "The path is a file, not a folder.", directory);
+FtpSession.Browsing.cs	bw13	killed			if (reason is FtpFailureReason.PermissionDenied or FtpFailureReason.Failure) { FtpEntry? existing => if (reason is FtpFailureReason.PermissionDenied) { FtpEntry? existing
+FtpSession.Browsing.cs	bw14	killed			null => FtpFailureReason.NotFound, { Kind: FtpEntryKind.Directory or FtpEntryKind.SymbolicLink } => reason, => null => reason, { Kind: FtpEntryKind.Directory or FtpEntryKind.SymbolicLink } => reason,
+FtpSession.Browsing.cs	bw15	killed			{ Kind: FtpEntryKind.Directory or FtpEntryKind.SymbolicLink } => reason, => { Kind: FtpEntryKind.Directory } => reason,
+FtpSession.Browsing.cs	bw16	killed			_ => FtpFailureReason.NotADirectory, }; } return FtpErrors.FromCode => _ => reason, }; } return FtpErrors.FromCode
+FtpSession.Browsing.cs	bw17	killed			if (path is FtpPath.Root) return new FtpEntry { Name = FtpPath.Root, FullPath = FtpPath.Root, Kind = FtpEntryKind.Directory }; => (removed)
+FtpSession.Browsing.cs	bw18	killed			client.GetObjectInfo(path, false, token) => client.GetObjectInfo(path, true, token)
+FtpSession.Browsing.cs	bw19	killed			item.Modified.Kind is not DateTimeKind.Utc && client.HasFeature(FtpCapability.MDTM) => client.HasFeature(FtpCapability.MDTM)
+FtpSession.Browsing.cs	bw20	killed			item is { Type: FtpObjectType.File } && item.Modified.Kind => item is not null && item.Modified.Kind
+FtpSession.Browsing.cs	bw21	killed			if (exact != DateTime.MinValue) => if (exact == DateTime.MinValue)
+FtpSession.Browsing.cs	bw22	survived	gap	No test reaches the catch: FluentFTP 55.1.0 returns nothing from the lookup for every refused reply (550, 501, 500 and 504 were tried against the scripted server, and a missing folder with and without MLST against pyftpdlib), so the arm cannot be driven from outside the library; it stays for a version of the library that throws.	when (FtpErrors.ParseCode(ex.CompletionCode) is 550 or 501) => when (FtpErrors.ParseCode(ex.CompletionCode) is 550)
+FtpSession.Browsing.cs	bw23	killed			throw new FtpOperationException(FtpFailureReason.FolderTooLarge, $"The folder holds more than {_options.MaxEntriesPerFolder} entries; the f… => throw new FtpOperationException(FtpFailureReason.Failure, $"The folder holds more than {_options.MaxEntriesPerFolder} entries; the first on…
+FtpSession.KeepAlive.cs	ka01	killed			if (_options.KeepAliveInterval > TimeSpan.Zero) _ = Task.Run => if (_options.KeepAliveInterval >= TimeSpan.Zero) _ = Task.Run
+FtpSession.KeepAlive.cs	ka02	killed			if (Environment.TickCount64 - Volatile.Read(ref _lastActivity) < interval) => if (Environment.TickCount64 - Volatile.Read(ref _lastActivity) > interval)
+FtpSession.KeepAlive.cs	ka03	survived	not-observable	Waiting for the connection instead of skipping the turn sends the keep-alive when the busy request has ended, which is one NOOP after activity at most; the connection is alive either way and no answer, state or time differs.	if (!await _gate.WaitAsync(0, _lifetime.Token).ConfigureAwait(false)) continue; => await _gate.WaitAsync(_lifetime.Token).ConfigureAwait(false);
+FtpSession.KeepAlive.cs	ka04	killed			timeout.CancelAfter(_options.OperationTimeout); => (removed)
+FtpSession.KeepAlive.cs	ka05	killed			await KeepAliveRequest(_client, timeout.Token).ConfigureAwait(false); TouchActivity(); => await KeepAliveRequest(_client, timeout.Token).ConfigureAwait(false);
+FtpSession.KeepAlive.cs	ka06	killed			LoseConnection(new TimeoutException("The server did not answer the keep-alive request.")); => (removed)
+FtpSession.KeepAlive.cs	ka07	killed			LoseConnection(ex); return false; => return false;
+FtpSession.KeepAlive.cs	kb06	killed			_ = Translate(cause, null); EndSessionOfFailedKeepAlive(cause); => _ = Translate(cause, null);
+FtpSession.KeepAlive.cs	kb07	killed			catch (Exception ex) { EndSessionOfFailedKeepAlive(ex); } => catch (Exception) { }
+FtpSession.KeepAlive.cs	kb08	killed			new(FtpFailureReason.ConnectionLost, $"The connection to FTP server {_endpoint} could not be kept alive.", null, cause); => new(FtpFailureReason.Failure, $"The connection to FTP server {_endpoint} could not be kept alive.", null, cause);
+FtpSession.KeepAlive.cs	kb09	killed			new(FtpFailureReason.ConnectionLost, $"The connection to FTP server {_endpoint} could not be kept alive.", null, cause); => new(FtpFailureReason.ConnectionLost, $"The connection to FTP server {_endpoint} could not be kept alive.", null, null);
+FtpSession.KeepAlive.cs	kb10	killed			if (Fault(failure)) FtpLog.Faulted(_logger, _endpoint, cause.GetType()); => _ = Fault(failure);
+FtpSession.KeepAlive.cs	kb11	killed			FtpLog.Faulted(_logger, _endpoint, cause.GetType()); => FtpLog.Faulted(_logger, _endpoint, typeof(Exception));
+FtpSession.KeepAlive.cs	kb12	killed			client.Execute("NOOP", cancellationToken); => client.Execute("PWD", cancellationToken);
+FtpSession.KeepAlive.cs	kb13	killed			_ = Translate(cause, null); EndSessionOfFailedKeepAlive(cause); => EndSessionOfFailedKeepAlive(cause);
+FtpSession.KeepAlive.cs	kb22	killed			LoseConnection(new TimeoutException("The server did not answer the keep-alive request.")); => LoseConnection(new IOException("The server did not answer the keep-alive request."));
+FtpSession.Operations.cs	cx12	killed			while (work.Count > 0) { scope.Caller.ThrowIfCancellationRequested(); (string path, bool emptied => while (work.Count > 0) { (string path, bool emptied
+FtpSession.Operations.cs	cx13	killed			scope.Caller.ThrowIfCancellationRequested(); await RemoveFileAsync(client, child.FullPath, token) => await RemoveFileAsync(client, child.FullPath, token)
+FtpSession.Operations.cs	cx14	killed			await DeleteEntryAsync(client, scope, normalized, recursive, token).ConfigureAwait(false); return true; }, watch: null, stopWithCaller: fal… => await DeleteEntryAsync(client, scope, normalized, recursive, token).ConfigureAwait(false); return true; }, watch: null, stopWithCaller: tru…
+FtpSession.Operations.cs	ox01	killed			if (depth > MaxDeleteDepth) => if (depth >= MaxDeleteDepth)
+FtpSession.Operations.cs	ox02	killed			if (existing.Kind is not (FtpEntryKind.Directory or FtpEntryKind.SymbolicLink)) => if (existing.Kind is not FtpEntryKind.Directory)
+FtpSession.Operations.cs	ox03	killed			continue; } await MakeDirectoryAsync(client, prefix, token) => } await MakeDirectoryAsync(client, prefix, token)
+FtpSession.Operations.cs	ox04	killed			FtpPath.ThrowIfNamesNoEntry(path, nameof(path)); string normalized = FtpPath.Normalize(path); await RunAsync( normalized, => string normalized = FtpPath.Normalize(path); await RunAsync( normalized,
+FtpSession.Operations.cs	ox05	killed			FtpPath.ThrowIfNamesNoEntry(oldPath, nameof(oldPath)); => (removed)
+FtpSession.Operations.cs	ox06	killed			FtpPath.ThrowIfNamesNoEntry(newPath, nameof(newPath)); => (removed)
+FtpSession.Operations.cs	ox07	killed			if (!FtpPath.IsValidName(FtpPath.GetName(target))) throw new ArgumentException("The new path must name a file or folder.", nameof(newPath)); => (removed)
+FtpSession.Operations.cs	ox08	killed			if (mode is < 0 or > 0xFFF) => if (mode is < 0 or >= 0xFFF)
+FtpSession.Operations.cs	ox09	killed			if (mode is < 0 or > 0xFFF) => if (mode is <= 0 or > 0xFFF)
+FtpSession.Operations.cs	ox10	killed			PadLeft(3, '0') => PadLeft(4, '0')
+FtpSession.Operations.cs	ox11	killed			if (utc.Year is < 1970 or > 9999) => if (utc.Year is <= 1970 or > 9999)
+FtpSession.Operations.cs	ox12	killed			if (utc.Year is < 1970 or > 9999) => if (utc.Year is < 1970 or >= 9999)
+FtpSession.Operations.cs	ox13	killed			utc.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture) => utc.ToString("yyyyMMddHHmm", CultureInfo.InvariantCulture)
+FtpSession.Operations.cs	ox14	killed			(client, token) => Features.HasFlag(FtpServerFeatures.SetModifiedTime) ? ExecuteCheckedAsync => (client, token) => Features.HasFlag(FtpServerFeatures.None) ? ExecuteCheckedAsync
+FtpSession.Operations.cs	ox15	killed			if (reason is FtpFailureReason.PermissionDenied or FtpFailureReason.Failure) { if (await TryStatAsync(client, path, token) => if (reason is FtpFailureReason.PermissionDenied) { if (await TryStatAsync(client, path, token)
+FtpSession.Operations.cs	ox16	killed			reason = FtpFailureReason.AlreadyExists; } else if (FtpPath.GetParent(path) => reason = FtpFailureReason.Failure; } else if (FtpPath.GetParent(path)
+FtpSession.Operations.cs	ox17	killed			null => FtpFailureReason.NotFound, { Kind: FtpEntryKind.File } => FtpFailureReason.NotADirectory, => null => reason, { Kind: FtpEntryKind.File } => FtpFailureReason.NotADirectory,
+FtpSession.Operations.cs	ox18	killed			{ Kind: FtpEntryKind.File } => FtpFailureReason.NotADirectory, _ => reason, => { Kind: FtpEntryKind.File } => reason, _ => reason,
+FtpSession.Operations.cs	ox19	killed			if (itself is { Kind: FtpEntryKind.SymbolicLink }) => if (itself is { Kind: FtpEntryKind.File })
+FtpSession.Operations.cs	ox20	killed			if (itself is null) throw new FtpOperationException(FtpFailureReason.Unsupported => if (itself is null && !recursive) throw new FtpOperationException(FtpFailureReason.Unsupported
+FtpSession.Operations.cs	ox21	killed			if (listing.Truncated) throw new FtpOperationException(FtpFailureReason.FolderTooLarge, $"The folder holds more than {_options.MaxEntriesPe… => (removed)
+FtpSession.Operations.cs	ox22	killed			if (child.Kind is FtpEntryKind.Directory) { work.Push => if (child.Kind is not FtpEntryKind.File) { work.Push
+FtpSession.Operations.cs	ox23	killed			if (reason is FtpFailureReason.PermissionDenied or FtpFailureReason.Failure && await TryStatAsync(client, path, token).ConfigureAwait(false… => if (reason is FtpFailureReason.PermissionDenied or FtpFailureReason.Failure)
+FtpSession.Operations.cs	ox24	killed			if (existing is not null && (!overwrite || existing.Kind is FtpEntryKind.Directory)) => if (existing is not null && !overwrite)
+FtpSession.Operations.cs	ox25	killed			if (existing is not null && (!overwrite || existing.Kind is FtpEntryKind.Directory)) => if (existing is not null && existing.Kind is FtpEntryKind.Directory)
+FtpSession.Operations.cs	ox26	killed			if (existing is not null) failure = FtpFailureReason.Unsupported; => if (existing is not null) failure = FtpFailureReason.AlreadyExists;
+FtpSession.Operations.cs	ox27	killed			failure = FtpFailureReason.AlreadyExists; else if (FtpPath.GetParent(target) => failure = FtpFailureReason.Failure; else if (FtpPath.GetParent(target)
+FtpSession.Operations.cs	ox28	killed			else if (FtpPath.GetParent(target) is { } parent && await TryStatAsync(client, parent, token).ConfigureAwait(false) is null) failure = FtpF… => (removed)
+FtpSession.Operations.cs	ox29	killed			if (reason is FtpFailureReason.PermissionDenied or FtpFailureReason.Failure && await TryStatAsync(client, source, token).ConfigureAwait(fal… => if (reason is FtpFailureReason.PermissionDenied or FtpFailureReason.Failure)
+FtpSession.Operations.cs	ox30	killed			current.Length is 0 && !absolute ? segment : current + "/" + segment => current.Length is 0 ? segment : current + "/" + segment
+FtpSession.Transfers.cs	dl01	killed			bool canResume = options.Resume && Features.HasFlag => bool canResume = Features.HasFlag
+FtpSession.Transfers.cs	dl02	killed			Features.HasFlag(FtpServerFeatures.Resume) && version is => version is
+FtpSession.Transfers.cs	dl03	killed			version is { IsExact: true } && size is not null; => version is not null && size is not null;
+FtpSession.Transfers.cs	dl04	killed			FtpPartFile.DeleteStale(target, partPath); => (removed)
+FtpSession.Transfers.cs	dl05	killed			if (size is null || resumeFrom < size) => if (size is null || resumeFrom <= size)
+FtpSession.Transfers.cs	dl06	survived	equivalent	The sink refuses what comes beyond the size that the server named, so a download never ends longer than that size; the check of the final length with != and with < gives the same answer for every length that can occur.	if (size is { } expected && finalLength != expected) => if (size is { } expected && finalLength < expected)
+FtpSession.Transfers.cs	dl07	killed			Modified: { } modified, IsModifiedExact: true }) File.SetLastWriteTimeUtc => Modified: { } modified }) File.SetLastWriteTimeUtc
+FtpSession.Transfers.cs	dl08	killed			bool changed = actual > expected || started is null; => bool changed = actual > expected;
+FtpSession.Transfers.cs	dl09	killed			changed = now is null || FtpFileVersion.Of(now) is not { } current || !started!.Value.Matches(current); => changed = now is null;
+FtpSession.Transfers.cs	dl10	killed			if (changed) { FtpPartFile.TryDelete(partPath); => if (changed) {
+FtpSession.Transfers.cs	dl11	killed			return new FtpOperationException(FtpFailureReason.ConnectionLost, "The server ended the data before => return new FtpOperationException(FtpFailureReason.Failure, "The server ended the data before
+FtpSession.Transfers.cs	dl12	killed			if (localFailure is null && transferred is 0 && FtpErrors.CauseOf(failure) is FtpCommandException) => if (localFailure is null && FtpErrors.CauseOf(failure) is FtpCommandException)
+FtpSession.Transfers.cs	dl13	rejected	rejected	The compiler refuses it (CS8603): the exception that the check of a failed transfer returns is then possibly null.	if (localFailure is null) return failure; => if (localFailure is not null) return failure;
+FtpSession.Transfers.cs	dl14	killed			scope.IsLocalFailure = true; return localFailure; => scope.IsLocalFailure = false; return localFailure;
+FtpSession.Transfers.cs	dl15	killed			if (new FileInfo(partPath) is { Exists: true, Length: 0 }) => if (new FileInfo(partPath) is { Exists: true })
+FtpSession.Transfers.cs	dl16	survived	gap	The call passes on the failure of the local file that the sink recorded. Such a failure during a download (a full disk) cannot be caused on this machine; the check of a failed transfer and the sink are each tested with one, the line that joins them is not.	AfterFailedTransfer(scope, ex, sink.LocalFailure, sink.Written); => AfterFailedTransfer(scope, ex, null, sink.Written);
+FtpSession.Transfers.cs	dl17	killed			if (entry.Kind is FtpEntryKind.Directory) throw new FtpOperationException(FtpFailureReason.NotAFile, "The remote path is not a regular file… => if (entry.Kind is FtpEntryKind.Directory && false) throw new FtpOperationException(FtpFailureReason.NotAFile, "The remote path is not a reg…
+FtpSession.Transfers.cs	dl18	killed			if (File.Exists(target) && !options.Overwrite) => if (File.Exists(target) && options.Overwrite)
+FtpSession.Transfers.cs	ov04	killed			// The server sent more than the size it named: the file is not the one that was asked for, and what was written is of no use. FtpPartFile.… => throw;
+FtpSession.Transfers.cs	ov05	killed			DownloadSink sink = new(local, resumeFrom, report, size); => DownloadSink sink = new(local, resumeFrom, report, null);
+FtpSession.Transfers.cs	ov06	killed			if (sink.Overflowed) throw new FtpOperationException(FtpFailureReason.Conflict, "The server sent more data than the size that it named.", r… => (removed)
+FtpSession.Transfers.cs	ul01	killed			bool direct = options.WriteDirectly || itself is { Kind: FtpEntryKind.SymbolicLink }; => bool direct = options.WriteDirectly;
+FtpSession.Transfers.cs	ul02	killed			int? mode = options.Permissions ?? (existing is not null ? itself?.Mode : null); => int? mode = options.Permissions;
+FtpSession.Transfers.cs	ul03	killed			FtpEntry stored = await ReadBackAsync(client, remote, direct ? length : null, forced) => FtpEntry stored = await ReadBackAsync(client, remote, null, forced)
+FtpSession.Transfers.cs	ul04	killed			if (actual is { } count && count != sent) => if (actual is { } count && count > sent)
+FtpSession.Transfers.cs	ul05	killed			if (existing is not null && !options.Overwrite) throw => if (existing is not null && options.Overwrite) throw
+FtpSession.Transfers.cs	ul06	rejected	rejected	The compiler refuses it (CS8604): the entry that the version is made of is then possibly null.	if (existing is null) throw new FtpOperationException(FtpFailureReason.Conflict, "The remote file was removed => if (existing is not null) throw new FtpOperationException(FtpFailureReason.Conflict, "The remote file was removed
+FtpSession.Transfers.cs	ul07	killed			if (FtpFileVersion.Of(existing) is not { } found || !expected.Matches(found)) => if (FtpFileVersion.Of(existing) is not { } found)
+FtpSession.Transfers.cs	ul08	killed			if (now is null || FtpFileVersion.Of(now) is not { } current || !expected.Matches(current)) throw new FtpOperationException(FtpFailureReaso… => if (now is null) throw new FtpOperationException(FtpFailureReason.Conflict, "The remote file was changed while
+FtpSession.Transfers.cs	ul09	killed			_ = await ReadBackAsync(client, temporary.Path, length, forced) => _ = await ReadBackAsync(client, temporary.Path, null, forced)
+FtpSession.Transfers.cs	ul10	killed			await ReplaceAsync(client, temporary, target, targetExists).ConfigureAwait(false); => await ReplaceAsync(client, temporary, target, false).ConfigureAwait(false);
+FtpSession.Transfers.cs	ul11	killed			catch (FtpOperationException ex) when (targetExists && ex.Reason is FtpFailureReason.Unsupported) => catch (FtpOperationException ex) when (ex.Reason is FtpFailureReason.Unsupported)
+FtpSession.Transfers.cs	ul12	killed			if (!temporary.Keep) await DeleteTemporaryFileAsync => if (temporary.Keep) await DeleteTemporaryFileAsync
+FtpSession.Transfers.cs	ul13	killed			temporary.Keep = true; => temporary.Keep = false;
+FtpSession.Transfers.cs	ul14	killed			FtpCommandException { CompletionCode: "550" or "553" } => FtpCommandException { CompletionCode: "550" }
+FtpSession.Transfers.cs	ul15	killed			FtpErrors.ParseCode(reply.Code) >= 400) => FtpErrors.ParseCode(reply.Code) >= 500)
+FtpSession.Transfers.cs	ul16	killed			data.ThrowIfEnded(); verifySource(); => verifySource();
+FtpSession.Transfers.cs	ul17	killed			data.ThrowIfEnded(); verifySource(); => data.ThrowIfEnded();
+FtpSession.Transfers.cs	ul18	killed			Convert.ToString(mode, 8).PadLeft(3, '0') => Convert.ToString(mode, 10).PadLeft(3, '0')
+FtpSession.Transfers.cs	ul19	killed			utc.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture) => utc.ToString("yyyyMMddHHmm", CultureInfo.InvariantCulture)
+FtpSession.Transfers.cs	ul20	killed			=> utc.Year is >= 1970 and <= 9998; => => utc.Year is >= 1971 and <= 9998;
+FtpSession.Transfers.cs	ul21	killed			null => new FtpOperationException(FtpFailureReason.NotFound, "The folder does not exist on the server.", directory), => null => null,
+FtpSession.Transfers.cs	ul22	killed			{ Kind: FtpEntryKind.File } => new FtpOperationException(FtpFailureReason.NotADirectory => { Kind: FtpEntryKind.Directory } => new FtpOperationException(FtpFailureReason.NotADirectory
+FtpSession.Transfers.cs	ul23	withdrawn	withdrawn	The text that the mutant changes (a kind of entry that is neither file nor folder nor link) does not exist: FluentFTP has no such kind.	if (existing is { Kind: FtpEntryKind.Other }) throw new FtpOperationException(FtpFailureReason.NotAFile => if (existing is { Kind: FtpEntryKind.Directory }) throw new FtpOperationException(FtpFailureReason.NotAFile
+FtpSession.Transfers.cs	ul24	killed			if (found is null && listing.Entries.Where(entry => string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase)).ToList() is [var o… => if (found is null && listing.Entries.Where(entry => string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase)).ToList() is [var o…
+FtpSession.Transfers.cs	ul25	killed			if (existing is { Kind: FtpEntryKind.Directory }) throw new FtpOperationException(FtpFailureReason.AlreadyExists, "A folder with this name … => if (existing is { Kind: FtpEntryKind.Directory } && false) throw new FtpOperationException(FtpFailureReason.AlreadyExists, "A folder with t…
+FtpSession.Transfers.cs	ul26	killed			if (found is null && listing.Entries.Where(entry => string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase)).ToList() is [var o… => if (found is null && listing.Entries.Where(entry => string.Equals(entry.Name, name, StringComparison.Ordinal)).ToList() is [var only])
+FtpSession.cs	cx01	killed			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && !stopWithCaller) => catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && stopWithCaller)
+FtpSession.cs	cx02	killed			_ = EndGivenUpRequestAsync(work, scope); throw; => throw;
+FtpSession.cs	cx03	killed			Task.Delay(_options.OperationTimeout + StallGrace, waiting.Token) => Task.Delay(_options.OperationTimeout, waiting.Token)
+FtpSession.cs	cx04	killed			Task.Delay(_options.OperationTimeout + StallGrace, waiting.Token) => Task.Delay(StallGrace, waiting.Token)
+FtpSession.cs	cx05	survived	not-observable	Without the cancellation of the timer the wait for the end of the request leaves a timer pending until it fires (at most the time limit plus the grace), and it then does nothing; a pending timer is not visible from outside the process.	// The timer goes with the wait, whichever way it ended. await waiting.CancelAsync().ConfigureAwait(false); => (removed)
+FtpSession.cs	cx06	killed			if (work.IsCompleted || _lifetime.IsCancellationRequested) return; => if (_lifetime.IsCancellationRequested) return;
+FtpSession.cs	cx07	survived	not-observable	The check closes a window of a few microseconds between the test whether the request has ended and the fault of the session; a test cannot make a request end inside it on purpose.	FtpOperationException failure = new(FtpFailureReason.OperationTimedOut, $"FTP server {_endpoint} did not end a request that was given up.")… => FtpOperationException failure = new(FtpFailureReason.OperationTimedOut, $"FTP server {_endpoint} did not end a request that was given up.");
+FtpSession.cs	cx08	killed			FtpFailureReason.OperationTimedOut, $"FTP server {_endpoint} did not end a request that was given up." => FtpFailureReason.ConnectionLost, $"FTP server {_endpoint} did not end a request that was given up."
+FtpSession.cs	cx09	killed			if (Fault(failure, scope)) FtpLog.GivenUpRequestEnded(_logger, _endpoint); => Fault(failure, scope);
+FtpSession.cs	cx10	survived	not-observable	Without the link to the lifetime the timer of the wait is not canceled when the session is closed, but the check after the wait looks at the lifetime anyway, so the only difference is a timer that stays pending until it fires.	using CancellationTokenSource waiting = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token); => using CancellationTokenSource waiting = new();
+FtpSession.cs	cx11	killed			CallScope scope = new() { Caller = cancellationToken }; => CallScope scope = new();
+FtpSession.cs	kb01	killed			FtpErrors.FromException(exception, _endpoint, path, IsLibraryConnected()) => FtpErrors.FromException(exception, _endpoint, path)
+FtpSession.cs	kb02	killed			return _client.IsConnected; => return !_client.IsConnected;
+FtpSession.cs	kb03	rejected	rejected	The build refuses it (CA1822, an analyzer that is an error here): a probe that always answers true reads nothing of the session and would have to be static; the same defect with a probe that is never asked is kb01, which was killed.	return _client.IsConnected; => return true;
+FtpSession.cs	kb04	survived	not-observable	The catch is for the moment when the session tears the library down while a failure is still being translated. A throwaway experiment found that `IsConnected` answers false without throwing after Dispose and after Disconnect, so the library was not made to throw there and no test can show which answer the catch gives.	catch (Exception ex) when (ex is ObjectDisposedException or NullReferenceException or InvalidOperationException) { // The connection is bei… => catch (Exception ex) when (ex is ObjectDisposedException or NullReferenceException or InvalidOperationException) { // The connection is bei…
+FtpSession.cs	kb05	survived	not-observable	Narrowing the filter of the catch changes the answer only when the library throws a NullReferenceException or an InvalidOperationException from `IsConnected`, which a throwaway experiment (after Dispose and after Disconnect) did not make it do; no test can show it, as for kb04.	catch (Exception ex) when (ex is ObjectDisposedException or NullReferenceException or InvalidOperationException) { // The connection is bei… => catch (Exception ex) when (ex is ObjectDisposedException) { // The connection is being shut down
+FtpSession.cs	ss01	killed			config.DataConnectionEncryption = encrypted; => config.DataConnectionEncryption = false;
+FtpSession.cs	ss02	killed			config.EncryptAuthenticationOnly = false; => config.EncryptAuthenticationOnly = true;
+FtpSession.cs	ss03	killed			config.ValidateAnyCertificate = false; => config.ValidateAnyCertificate = true;
+FtpSession.cs	ss04	killed			config.SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13; => config.SslProtocols = SslProtocols.None;
+FtpSession.cs	ss05	killed			config.SelfConnectMode = FtpSelfConnectMode.Never; => config.SelfConnectMode = FtpSelfConnectMode.Always;
+FtpSession.cs	ss06	killed			config.SanitizeMode = FtpSanitize.Disabled; => (removed)
+FtpSession.cs	ss07	killed			config.LogPassword = false; => config.LogPassword = true;
+FtpSession.cs	ss08	killed			config.LogUserName = false; => config.LogUserName = true;
+FtpSession.cs	ss09	killed			config.LogHost = false; => config.LogHost = true;
+FtpSession.cs	ss10	killed			FtpEncryption.Explicit => FtpEncryptionMode.Explicit, => FtpEncryption.Explicit => FtpEncryptionMode.Implicit,
+FtpSession.cs	ss11	killed			FtpEncryption.Implicit => FtpEncryptionMode.Implicit, => FtpEncryption.Implicit => FtpEncryptionMode.Explicit,
+FtpSession.cs	ss12	killed			_ => FtpEncryptionMode.None, => _ => FtpEncryptionMode.Explicit,
+FtpSession.cs	ss13	killed			e.Accept = validator.Evaluate(e.Certificate, e.Chain, e.IsDataConnection).Accepted; => e.Accept = true;
+FtpSession.cs	ss14	killed			validator.Evaluate(e.Certificate, e.Chain, e.IsDataConnection) => validator.Evaluate(e.Certificate, e.Chain, false)
+FtpSession.cs	ss15	killed			bool encrypted = connection.Encryption is not FtpEncryption.None; => bool encrypted = connection.Encryption is FtpEncryption.Explicit;
+FtpSession.cs	ss16	killed			config.TransferChunkSize = options.BufferSize; => (removed)
+FtpSession.cs	ss17	killed			config.Noop = options.KeepAliveInterval > TimeSpan.Zero; => config.Noop = true;
+FtpSession.cs	ss18	killed			config.ReadTimeout = operationMilliseconds; => (removed)
+FtpSession.cs	ss19	killed			config.DataConnectionReadTimeout = operationMilliseconds; => (removed)
+FtpSession.cs	ss20	killed			IsEncrypted = _client.IsEncrypted; => IsEncrypted = true;
+FtpSession.cs	ss21	killed			Features = ReadFeatures(); => (removed)
+FtpSession.cs	ss22	killed			? FtpDataConnectionType.EPSV : FtpDataConnectionType.PASVEX; => ? FtpDataConnectionType.EPSV : FtpDataConnectionType.PASV;
+FtpSession.cs	ss23	survived	redundant	The client library asks for EPSV on an IPv6 connection by itself, so the scripted server that listens on the IPv6 loopback address and refuses PASV is served without this part of the condition.	bool extended = _client.HasFeature(FtpCapability.EPSV) || _client.SocketRemoteEndPoint?.AddressFamily is AddressFamily.InterNetworkV6; => bool extended = _client.HasFeature(FtpCapability.EPSV);
+FtpSession.cs	ss24	killed			&& !FtpPath.HasControlCharacter(directory) ? directory => ? directory
+FtpSession.cs	ss25	killed			directory.Length > 0 && FtpPath.IsAbsolute(directory) && => directory.Length > 0 &&
+FtpSession.cs	ss26	killed			directory.Length > 0 && FtpPath.IsAbsolute(directory) => FtpPath.IsAbsolute(directory)
+FtpSession.cs	ss27	killed			catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) => catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+FtpSession.cs	ss28	survived	platform	A connect that times out needs a network that drops the first packet, which the loopback address of this machine cannot do; a server that accepts and never greets ends in the other path (the wait for the greeting) and is told as a timeout, which is what the test expects.	SocketException or TimeoutException => new FtpOperationException(FtpFailureReason.ConnectionFailed => SocketException => new FtpOperationException(FtpFailureReason.ConnectionFailed
+FtpSession.cs	ss29	killed			AuthenticationException => new FtpOperationException(FtpFailureReason.EncryptionNotAvailable => AuthenticationException => new FtpOperationException(FtpFailureReason.ConnectionFailed
+FtpSession.cs	ss30	killed			FtpCommandException when IsEncryptionCommand(_client.LastReply.Command) => FtpCommandException when !IsEncryptionCommand(_client.LastReply.Command)
+FtpSession.cs	ss31	killed			|| command.StartsWith("PBSZ", StringComparison.OrdinalIgnoreCase) => (removed)
+FtpSession.cs	ss32	killed			|| command.StartsWith("PROT", StringComparison.OrdinalIgnoreCase) => (removed)
+FtpSession.cs	ss33	survived	redundant	FluentFTP raises its own FtpSecurityNotAvailableException when AUTH is refused, which is mapped to the same reason, so the check for AUTH is never reached (a throwaway experiment that refused AUTH, PBSZ and PROT in turn showed that exception for AUTH and none for the other two, which come by the command exception); it stays for a version of the library that raises the command exception for AUTH too.	command.StartsWith("AUTH", StringComparison.OrdinalIgnoreCase) || => (removed)
+FtpSession.cs	ss34	killed			if (translated.Reason is FtpFailureReason.ConnectionLost) translated = new FtpOperationException(FtpFailureReason.ConnectionFailed, => if (translated.Reason is FtpFailureReason.ConnectionLost) translated = new FtpOperationException(FtpFailureReason.Failure,
+FtpSession.cs	ss35	killed			if (Interlocked.Exchange(ref _state, (int)FtpSessionState.Closed) is (int)FtpSessionState.Closed) return; => Interlocked.Exchange(ref _state, (int)FtpSessionState.Closed);
+FtpSession.cs	ss36	killed			await _teardown.Value.WaitAsync(DisposeTimeout).ConfigureAwait(false); => await _teardown.Value.ConfigureAwait(false);
+FtpSession.cs	ss37	survived	gap	No test can make the shutdown of the library's client throw (it did not in any situation that the tests make); the type is in the filter so that a failing shutdown never reaches a caller.	or NullReferenceException or FtpException) { Type errorType => or NullReferenceException) { Type errorType
+FtpSession.cs	ss38	killed			scope?.CausedFault = true; => (removed)
+FtpSession.cs	ss39	killed			CancelLifetime(); _ = _teardown.Value; => _ = _teardown.Value;
+FtpSession.cs	ss40	survived	redundant	The library shuts its control and data connections down itself when the call in flight is canceled, which the fault does at once (the tests of an endless listing and of an unanswered keep-alive see the connection close with the teardown removed); the teardown that the fault also starts adds only what the library holds on to, which nothing outside the process sees.	_ = _teardown.Value; RaiseFaulted(failure); => CancelLifetime(); RaiseFaulted(failure);
+FtpSession.cs	ss41	killed			RaiseFaulted(failure); return true; => return true;
+FtpSession.cs	ss42	killed			private static readonly TimeSpan StallGrace = TimeSpan.FromSeconds(2); => private static readonly TimeSpan StallGrace = TimeSpan.Zero;
+FtpSession.cs	ss43	survived	redundant	A call on a session that has faulted gets the same exception from the handler of the canceled lifetime in the call itself, so the early refusal only saves starting the request.	case FtpSessionState.Faulted: throw ConnectionLost(null); => (removed)
+FtpSession.cs	ss44	survived	redundant	A call with a token that is canceled already still sends nothing: the wait for the connection refuses a canceled token at once, so the early check changes no answer.	cancellationToken.ThrowIfCancellationRequested(); switch (State) => switch (State)
+FtpSession.cs	ss45	killed			=> State is FtpSessionState.Closed ? new ObjectDisposedException(nameof(FtpSession)) : ConnectionLost(null); => => State is FtpSessionState.Faulted ? new ObjectDisposedException(nameof(FtpSession)) : ConnectionLost(null);
+FtpSession.cs	ss46	killed			if (scope.Stall is { } stall) throw stall; => (removed)
+FtpSession.cs	ss47	killed			if (scope.CausedFault) return await work.ConfigureAwait(false); => (removed)
+FtpSession.cs	ss48	survived	not-observable	A call that waited for its turn while the session ended is let go by the end of the session either way, and without the check the call goes on to the library, which sends nothing on the canceled lifetime and the disposed client: a recording proxy in front of the server sees no byte of it with or without the check.	// The session may have ended while this call waited for its turn. BeginOperation(CancellationToken.None); => (removed)
+FtpSession.cs	ss49	survived	redundant	When the call returns, the local file is closed, so the next read or write of the transfer fails and ends it as a failure of the local file; the token of the caller only makes the transfer stop at once and not at the next block.	return await operation(_client, scope, stop?.Token ?? _lifetime.Token).ConfigureAwait(false); => return await operation(_client, scope, _lifetime.Token).ConfigureAwait(false);
+FtpSession.cs	ss50	killed			catch (Exception ex) when (!scope.IsLocalFailure && IsFailureOfServerOrConnection(ex)) => catch (Exception ex) when (IsFailureOfServerOrConnection(ex))
+FtpSession.cs	ss51	killed			TouchActivity(); _gate.Release(); => _gate.Release();
+FtpSession.cs	ss52	killed			TimeSpan limit = _options.OperationTimeout + StallGrace; => TimeSpan limit = _options.OperationTimeout;
+FtpSession.cs	ss53	survived	not-observable	The check closes a window of a few microseconds between the test whether the transfer has finished and the fault of the session; a test cannot make a transfer finish inside it on purpose.	FtpOperationException failure = new(FtpFailureReason.OperationTimedOut, $"FTP server {_endpoint} stopped moving data."); if (!scope.TryStal… => FtpOperationException failure = new(FtpFailureReason.OperationTimedOut, $"FTP server {_endpoint} stopped moving data."); _ = scope.TryStall…
+FtpSession.cs	ss54	survived	equivalent	A cancellation is not matched by any other arm of the filter either (it is neither an exception of the library nor of the network), so it falls to the default and is no failure with or without its own arm.	FtpOperationException or OperationCanceledException or ObjectDisposedException { ObjectName: nameof(FtpSession) } => false, => FtpOperationException or ObjectDisposedException { ObjectName: nameof(FtpSession) } => false,
+FtpSession.cs	ss55	killed			FtpException or TimeoutException or IOException or SocketException or AuthenticationException => true, => FtpException or IOException or SocketException or AuthenticationException => true,
+FtpSession.cs	ss56	killed			FtpException or TimeoutException or IOException or SocketException or AuthenticationException => true, => FtpException or TimeoutException or SocketException or AuthenticationException => true,
+FtpSession.cs	ss57	killed			FtpException or TimeoutException or IOException or SocketException or AuthenticationException => true, => FtpException or TimeoutException or IOException or AuthenticationException => true,
+FtpSession.cs	ss58	killed			FtpException or TimeoutException or IOException or SocketException or AuthenticationException => true, => FtpException or TimeoutException or IOException or SocketException => true,
+FtpSession.cs	ss59	killed			ObjectDisposedException or NullReferenceException or InvalidOperationException => true, => ObjectDisposedException or NullReferenceException => true,
+FtpSession.cs	ss60	killed			_ => false, }; /// <summary> /// Whether the library still has => _ => true, }; /// <summary> /// Whether the library still has
+FtpSession.cs	ss61	survived	not-observable	The caller of a call in flight is let go by the end of the session with the exception for a closed session before the translated failure of the abandoned request could reach anybody, so the translation is dropped unseen.	if (State is FtpSessionState.Closed) throw new ObjectDisposedException(nameof(FtpSession), exception); => (removed)
+FtpSession.cs	ss62	killed			translated.Reason is FtpFailureReason.ConnectionLost or FtpFailureReason.OperationTimedOut && Fault(translated, scope) => translated.Reason is FtpFailureReason.ConnectionLost && Fault(translated, scope)
+FtpSession.cs	ss63	killed			translated.Reason is FtpFailureReason.ConnectionLost or FtpFailureReason.OperationTimedOut && Fault(translated, scope) => translated.Reason is FtpFailureReason.OperationTimedOut && Fault(translated, scope)
+FtpTransfers.cs	fv01	killed			Size == other.Size && IsExact == other.IsExact && Modified == other.Modified => Size == other.Size && Modified == other.Modified
+FtpTransfers.cs	fv02	killed			Size == other.Size && IsExact == other.IsExact && Modified == other.Modified => IsExact == other.IsExact && Modified == other.Modified
+FtpTransfers.cs	fv03	killed			Size == other.Size && IsExact == other.IsExact && Modified == other.Modified => Size == other.Size && IsExact == other.IsExact && Modified.Date == other.Modified.Date
+FtpTransfers.cs	fv04	killed			new FtpFileVersion(size, modified, entry.IsModifiedExact) : null => new FtpFileVersion(size, modified, true) : null
+FtpTransfers.cs	fv05	killed			=> TotalBytes is > 0 ? Math.Min(1.0, (double)BytesTransferred / TotalBytes.Value) => => TotalBytes is > 0 ? (double)BytesTransferred / TotalBytes.Value
+FtpTransfers.cs	fv06	killed			(TotalBytes is 0 ? 1.0 : null) => (TotalBytes is 0 ? 0.0 : null)
 GeneratedSshKey.cs	GK01-min-passphrase-4	rejected	rejected	MSTEST0025: the test that names the constant becomes an assertion that always fails; the same defect is made where the constant is used (GK01b).	MinimumPassphraseLength = 5; => MinimumPassphraseLength = 4;
 GeneratedSshKey.cs	GK01b-min-passphrase-4-at-use	killed			!string.IsNullOrEmpty(passphrase) && passphrase.Length < MinimumPassphraseLength => !string.IsNullOrEmpty(passphrase) && passphrase.Length < MinimumPassphraseLength - 1
 GeneratedSshKey.cs	GK02-passphrase-le	killed			passphrase.Length < MinimumPassphraseLength => passphrase.Length <= MinimumPassphraseLength
@@ -4136,6 +4494,24 @@ TransferGuard.cs	guard2-grace-wait-result-ignored	killed			if (await Task.WhenAn
 TransferGuard.cs	guard2-no-completed-check-grace	killed			// As above: the transfer may have ended while the clock was read. if (transfer.IsCompleted) { await transfer. => (removed)
 TransferGuard.cs	guard2-no-completed-check-stall	killed			// A transfer that has just ended is not stalled, whatever the clock says. Asked here, after the clock was rea => (removed)
 TransferGuard.cs	guard2-stall-boundary	killed			if (remaining <= TimeSpan.Zero) => if (remaining < TimeSpan.Zero)
+TransferProgress.cs	tp01	killed			if (absolute <= _lastReported) return; => if (absolute < _lastReported) return;
+TransferProgress.cs	tp02	killed			_time.GetElapsedTime(_lastTimestamp, now) < interval => _time.GetElapsedTime(_lastTimestamp, now) <= interval
+TransferProgress.cs	tp03	killed			public void Report(long transferred) { Touch(); => public void Report(long transferred) {
+TransferProgress.cs	tp04	killed			public void ReportFinal(long absolute) { Touch(); => public void ReportFinal(long absolute) {
+TransferProgress.cs	tp05	killed			long absolute = _baseOffset + transferred; if (absolute <= _lastReported) => long absolute = transferred; if (absolute <= _lastReported)
+TransferStreams.cs	ds01	rejected	rejected	The compiler refuses it (CS9113): the offset that the sink starts at is then read nowhere.	public long Written => file.Position - baseOffset; => public long Written => file.Position;
+TransferStreams.cs	ds02	rejected	rejected	The compiler refuses it (CS0649): the field that holds the failure of the local file is then never assigned.	_failure = ExceptionDispatchInfo.Capture(ex); throw; => throw;
+TransferStreams.cs	ds03	rejected	rejected	The compiler refuses it (CS9113): the progress report is then read nowhere in the sink.	report.Report(Written); => (removed)
+TransferStreams.cs	es01	killed			public override long Length => throw new NotSupportedException("The length of the data is not known to the library."); => public override long Length => source.Length;
+TransferStreams.cs	es02	killed			if (_ended || stop.IsCancellationRequested) => if (_ended)
+TransferStreams.cs	es03	killed			_read += read; => _read = read;
+TransferStreams.cs	es04	killed			_failure?.Throw(); if (_ended) throw new OperationCanceledException(stop); => if (_ended) throw new OperationCanceledException(stop); _failure?.Throw();
+TransferStreams.cs	es05	rejected	rejected	The compiler refuses it (CS9113): the progress report is then read nowhere in the stream of an upload.	_read += read; report.Report(_read); => _read += read;
+TransferStreams.cs	es06	killed			_failure = ExceptionDispatchInfo.Capture(ex); _ended = true; return 0; => _failure = ExceptionDispatchInfo.Capture(ex); return 0;
+TransferStreams.cs	es07	killed			catch (OperationCanceledException) when (stop.IsCancellationRequested) { _ended = true; => catch (OperationCanceledException) when (stop.IsCancellationRequested) {
+TransferStreams.cs	ov01	killed			file.Position + buffer.Length > max) => file.Position + buffer.Length >= max)
+TransferStreams.cs	ov02	killed			file.Position + buffer.Length > max) => file.Position + buffer.Length > max * 2)
+TransferStreams.cs	ov03	killed			Overflowed = true; => (removed)
 UnixSocketAgentTransport.cs	U01-blank-path-taken	killed			ArgumentException.ThrowIfNullOrWhiteSpace(path); try => try
 UnixSocketAgentTransport.cs	U02-long-path-not-explained	killed			catch (ArgumentOutOfRangeException ex) => catch (InvalidCastException ex)
 UnixSocketAgentTransport.cs	U03-missing-socket-not-found-is-unreachable	killed			SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported => new SshAgentException(SshAgentFailureReason.NotFound, => SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported => new SshAgentException(SshAgentFailureReason.Unreachable,
