@@ -69,4 +69,7 @@ internal static partial class FtpLog
 
 	[LoggerMessage(EventId = 620, Level = LogLevel.Warning, Message = "A request on {Endpoint} that its caller had given up was still going on after the time limit of the operations; the session was closed.")]
 	public static partial void GivenUpRequestEnded(ILogger logger, string endpoint);
+
+	[LoggerMessage(EventId = 621, Level = LogLevel.Information, Message = "The certificate of {Endpoint} ({Fingerprint}) was checked and accepted without a login.")]
+	public static partial void CertificateChecked(ILogger logger, string endpoint, string fingerprint);
 }

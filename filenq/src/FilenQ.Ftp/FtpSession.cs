@@ -168,7 +168,7 @@ public sealed partial class FtpSession : IAsyncDisposable
 		}
 	}
 
-	private static string FormatEndpoint(string host, int port)
+	internal static string FormatEndpoint(string host, int port)
 		=> host.Contains(':', StringComparison.Ordinal) && host[0] is not '[' ? $"[{host}]:{port}" : $"{host}:{port}";
 
 	/// <summary>
