@@ -3529,6 +3529,12 @@ RemoteFolderPlanner.cs	rp-L87-no41	killed			if (!session.IsValidName(entry.Name)
 RemoteFolderPlanner.cs	rp-L87-or41	killed			if (!session.IsValidName(entry.Name) || !LocalFileName.CanMap(entry.Name)) => if (!session.IsValidName(entry.Name) && !LocalFileName.CanMap(entry.Name))
 RemoteFolderPlanner.cs	rp-L89-yd5	killed			yield return new EntryFailed(entry.FullPath, new RemoteFileException(RemoteFailureReason.Failure, "The server… => _ = new EntryFailed(entry.FullPath, new RemoteFileException(RemoteFailureReason.Failure, "___________________…
 RemoteFolderPlanner.cs	rp-L96-yd6	killed			yield return new EntrySkipped(entry.FullPath, RemoteSkipReason.SymbolicLink); => _ = new EntrySkipped(entry.FullPath, RemoteSkipReason.SymbolicLink);
+RemoteFolderSync.cs	ma-arg-local	killed			ArgumentException.ThrowIfNullOrWhiteSpace(localFolder); => ArgumentException.ThrowIfNullOrEmpty(localFolder);
+RemoteFolderSync.cs	ma-arg-remote	killed			ArgumentException.ThrowIfNullOrEmpty(remoteFolder); => ArgumentNullException.ThrowIfNull(remoteFolder);
+RemoteFolderSync.cs	ma-exec-cancel	withdrawn	withdrawn	The check of the token in ExecuteSyncAsync moved into SyncExecutor.RunAsync, which checks at the top and before every action and has its own rows.	cancellationToken.ThrowIfCancellationRequested(); => _ = cancellationToken;
+RemoteFolderSync.cs	ma-exec-plan	killed			ArgumentNullException.ThrowIfNull(plan); => _ = plan;
+RemoteFolderSync.cs	ma-plan-session	killed			ArgumentNullException.ThrowIfNull(session); ArgumentException.ThrowIfNullOrWhiteSpace(localFolder); => ArgumentException.ThrowIfNullOrWhiteSpace(localFolder);
+RemoteFolderSync.cs	ma-validate	killed			options.Validate(); => _ = options;
 RemoteFolderTransfer.cs	rt-L108-and88	killed			catch (RemoteFileException ex) when (ex.Reason is RemoteFailureReason.AlreadyExists && options.ExistingFiles … => catch (RemoteFileException ex) when (ex.Reason is RemoteFailureReason.AlreadyExists || options.ExistingFiles …
 RemoteFolderTransfer.cs	rt-L127-f199	killed			RemoteFileException { Reason: RemoteFailureReason.ConnectionLost or RemoteFailureReason.OperationTimedOut or … => RemoteFileException { Reason: RemoteFailureReason.ConnectionLost or RemoteFailureReason.OperationTimedOut or …
 RemoteFolderTransfer.cs	rt-L128-f201	killed			RemoteFileException { Reason: RemoteFailureReason.ConnectionFailed or RemoteFailureReason.LoginFailed or Remo… => RemoteFileException { Reason: RemoteFailureReason.ConnectionFailed or RemoteFailureReason.LoginFailed or Remo…
@@ -5282,6 +5288,230 @@ SshWireWriter.cs	WW13-clear-keeps-bytes	survived	not-observable	Zeroing of memor
 SshWireWriter.cs	WW14-uint-little-endian	killed			WriteUInt32BigEndian(_buffer => WriteUInt32LittleEndian(_buffer
 SshWireWriter.cs	WW15-raw-without-advance	killed			value.CopyTo(_buffer.AsSpan(_length)); _length += value.Length; => value.CopyTo(_buffer.AsSpan(_length));
 SshWireWriter.cs	WW16-string-length-prefix-missing	killed			WriteUInt32((uint)value.Length); return WriteRaw(value); => return WriteRaw(value);
+SyncDecision.cs	md-both-conflict	killed			return new SyncDecisionResult(SyncVerdict.Conflict, SyncReason.Missing, timesNotCompared); => return new SyncDecisionResult(SyncVerdict.SendLocal, SyncReason.Missing, timesNotCompared);
+SyncDecision.cs	md-both-local	killed			if (order > 0) return new SyncDecisionResult(SyncVerdict.SendLocal, SyncReason.Newer, timesNotCompared); => if (order >= 0) return new SyncDecisionResult(SyncVerdict.SendLocal, SyncReason.Newer, timesNotCompared);
+SyncDecision.cs	md-both-local-verdict	killed			if (order > 0) return new SyncDecisionResult(SyncVerdict.SendLocal, SyncReason.Newer, timesNotCompared); => if (order > 0) return new SyncDecisionResult(SyncVerdict.SendRemote, SyncReason.Newer, timesNotCompared);
+SyncDecision.cs	md-both-remote-verdict	killed			if (order < 0) return new SyncDecisionResult(SyncVerdict.SendRemote, SyncReason.Newer, timesNotCompared); => if (order < 0) return new SyncDecisionResult(SyncVerdict.SendLocal, SyncReason.Newer, timesNotCompared);
+SyncDecision.cs	md-ignore	killed			wantsTime && !ignoreTimes && local is => wantsTime && local is
+SyncDecision.cs	md-local-usable	killed			local is { Modified: not null, TimeUsable: true } => local is { Modified: not null }
+SyncDecision.cs	md-ltr-order	killed			if (order < 0) { return options.OverwriteNewer ? new SyncDecisionResult(SyncVerdict.SendLocal => if (order <= 0) { return options.OverwriteNewer ? new SyncDecisionResult(SyncVerdict.SendLocal
+SyncDecision.cs	md-ltr-overwrite	killed			? new SyncDecisionResult(SyncVerdict.SendLocal, SyncReason.ReplacesNewer, timesNotCompared) => ? new SyncDecisionResult(SyncVerdict.DestinationNewer, SyncReason.Missing, timesNotCompared)
+SyncDecision.cs	md-ltr-reason	killed			order > 0 ? SyncReason.Newer : SyncReason.SizeDiffers => order > 0 ? SyncReason.SizeDiffers : SyncReason.Newer
+SyncDecision.cs	md-notcompared	killed			bool timesNotCompared = wantsTime && !timesUsable; => bool timesNotCompared = !timesUsable;
+SyncDecision.cs	md-order-sign	killed			delta > options.TimeTolerance ? 1 : delta < -options.TimeTolerance ? -1 : 0 => delta > options.TimeTolerance ? -1 : delta < -options.TimeTolerance ? 1 : 0
+SyncDecision.cs	md-remote-usable	killed			remote is { Modified: not null, TimeUsable: true }; => remote is { Modified: not null };
+SyncDecision.cs	md-rtl-destnewer	killed			? new SyncDecisionResult(SyncVerdict.SendRemote, SyncReason.ReplacesNewer, timesNotCompared) : new SyncDecisi… => ? new SyncDecisionResult(SyncVerdict.SendRemote, SyncReason.ReplacesNewer, timesNotCompared) : new SyncDecisi…
+SyncDecision.cs	md-rtl-order	killed			default: if (order > 0) => default: if (order >= 0)
+SyncDecision.cs	md-rtl-overwrite	killed			? new SyncDecisionResult(SyncVerdict.SendRemote, SyncReason.ReplacesNewer, timesNotCompared) => ? new SyncDecisionResult(SyncVerdict.DestinationNewer, SyncReason.Missing, timesNotCompared)
+SyncDecision.cs	md-rtl-reason	killed			order < 0 ? SyncReason.Newer : SyncReason.SizeDiffers => order < 0 ? SyncReason.SizeDiffers : SyncReason.Newer
+SyncDecision.cs	md-same-or	killed			if (!sizeDiffers && order is 0) => if (!sizeDiffers || order is 0)
+SyncDecision.cs	md-size-differs	killed			local.Size != remote.Size => local.Size > remote.Size
+SyncDecision.cs	md-size-fallback	killed			((options.Compare & SyncCompare.Size) is not 0 || timesNotCompared) => ((options.Compare & SyncCompare.Size) is not 0)
+SyncDecision.cs	md-size-nulls	killed			local.Size is not null && remote.Size is not null => local.Size is not null || remote.Size is not null
+SyncDecision.cs	md-tol-gt	killed			delta > options.TimeTolerance ? 1 => delta >= options.TimeTolerance ? 1
+SyncDecision.cs	md-tol-lt	killed			delta < -options.TimeTolerance ? -1 => delta <= -options.TimeTolerance ? -1
+SyncDecision.cs	md-wantstime	killed			bool wantsTime = (options.Compare & SyncCompare.Time) is not 0; => bool wantsTime = (options.Compare & SyncCompare.Time) is 0;
+SyncExecutor.cs	me-alreadyexists	killed			catch (RemoteFileException ex) when (ex.Reason is RemoteFailureReason.AlreadyExists) => catch (RemoteFileException)
+SyncExecutor.cs	me-cancel	killed			cancellationToken.ThrowIfCancellationRequested(); tally.Begin(action.RelativePath); => tally.Begin(action.RelativePath);
+SyncExecutor.cs	me-catch-filter	killed			catch (Exception ex) when (RemoteFolderTransfer.IsFailureOfOneEntry(ex)) => catch (Exception ex)
+SyncExecutor.cs	me-createparents-false	killed			createParents: action.RelativePath.Length is 0 => createParents: false
+SyncExecutor.cs	me-createparents-true	killed			createParents: action.RelativePath.Length is 0 => createParents: true
+SyncExecutor.cs	me-del-folder-flag	killed			tally.Deleted(folder); => tally.Deleted(!folder);
+SyncExecutor.cs	me-del-folderversion	killed			if (!folder && action.RemoteVersion is { } planned => if (folder && action.RemoteVersion is { } planned
+SyncExecutor.cs	me-del-kind	killed			(current.Kind is RemoteEntryKind.Directory) != folder => (current.Kind is RemoteEntryKind.Directory) == folder
+SyncExecutor.cs	me-del-kinds	killed			current.Kind is not (RemoteEntryKind.Directory or RemoteEntryKind.File) || => false ||
+SyncExecutor.cs	me-del-notfound	killed			catch (RemoteFileException ex) when (ex.Reason is RemoteFailureReason.NotFound) => catch (RemoteFileException)
+SyncExecutor.cs	me-del-recursive	killed			recursive: false, cancellationToken => recursive: true, cancellationToken
+SyncExecutor.cs	me-del-version	killed			!now.Matches(planned) => now.Matches(planned)
+SyncExecutor.cs	me-down-bytes	killed			tally.Downloaded(downloaded.Bytes); => tally.Downloaded(action.Size);
+SyncExecutor.cs	me-down-check	killed			if (action.LocalVersion is { } planned && !IsSameLocalFile(action.LocalPath, planned)) => if (action.LocalVersion is { } planned && IsSameLocalFile(action.LocalPath, planned))
+SyncExecutor.cs	me-down-overwrite-false	killed			Overwrite = action.LocalVersion is not null, PreserveModifiedTime = true => Overwrite = false, PreserveModifiedTime = true
+SyncExecutor.cs	me-down-overwrite-true	killed			Overwrite = action.LocalVersion is not null, PreserveModifiedTime = true => Overwrite = true, PreserveModifiedTime = true
+SyncExecutor.cs	me-down-preserve	killed			Overwrite = action.LocalVersion is not null, PreserveModifiedTime = true => Overwrite = action.LocalVersion is not null, PreserveModifiedTime = false
+SyncExecutor.cs	me-existing-dir	killed			if (existing.Kind is not RemoteEntryKind.Directory) => if (existing.Kind is RemoteEntryKind.Directory)
+SyncExecutor.cs	me-existing-skipped	killed			tally.Skipped(); return; } tally.FolderCreated(); => tally.FolderCreated(); return; } tally.FolderCreated();
+SyncExecutor.cs	me-ldd-flag	killed			tally.Deleted(folder: true); => tally.Deleted(folder: false);
+SyncExecutor.cs	me-ldd-link	killed			if (info.LinkTarget is not null) throw new IOException("The folder on this computer is a link now => if (info.LinkTarget is null) throw new IOException("The folder on this computer is a link now
+SyncExecutor.cs	me-ldd-recursive	killed			info.Delete(recursive: false); => info.Delete(recursive: true);
+SyncExecutor.cs	me-ldf-exists	killed			if (!info.Exists && info.LinkTarget is null) => if (!info.Exists || info.LinkTarget is null)
+SyncExecutor.cs	me-ldf-flag	killed			tally.Deleted(folder: false); => tally.Deleted(folder: true);
+SyncExecutor.cs	me-ldf-link	survived	redundant	The check for a link in IsSameLocalFile, which follows at once, refuses the same file; both stay on purpose.	if (info.LinkTarget is not null || (action.LocalVersion is { } planned && !IsSameLocalFile(action.LocalPath, … => if (action.LocalVersion is { } planned && !IsSameLocalFile(action.LocalPath, planned))
+SyncExecutor.cs	me-ldf-version	killed			if (info.LinkTarget is not null || (action.LocalVersion is { } planned && !IsSameLocalFile(action.LocalPath, … => if (info.LinkTarget is not null)
+SyncExecutor.cs	me-same-exists	killed			return info.Exists && info.LinkTarget is null => return info.LinkTarget is null
+SyncExecutor.cs	me-same-length	killed			&& info.Length == planned.Size && new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero).UtcTicks == planne… => && new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero).UtcTicks == planned.Modified.UtcTicks;
+SyncExecutor.cs	me-same-link	survived	redundant	The caller checks for a link before it asks IsSameLocalFile; both stay on purpose.	&& info.LinkTarget is null && info.Length == planned.Size => && info.Length == planned.Size
+SyncExecutor.cs	me-same-time	killed			&& info.Length == planned.Size && new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero).UtcTicks == planne… => && info.Length == planned.Size;
+SyncExecutor.cs	me-stoponerror	killed			if (stopOnError) throw; => if (!stopOnError) throw;
+SyncExecutor.cs	me-up-bytes	killed			tally.Uploaded(uploaded.Size ?? action.Size); => tally.Uploaded(action.Size);
+SyncExecutor.cs	me-up-expected	killed			? new RemoteUploadOptions { ExpectedRemoteVersion = expected } => ? new RemoteUploadOptions { Overwrite = true }
+SyncExecutor.cs	me-up-overwrite	killed			Overwrite = action.Reason is not SyncReason.Missing => Overwrite = true
+SyncExecutor.cs	me-up-overwrite-missing	killed			Overwrite = action.Reason is not SyncReason.Missing => Overwrite = false
+SyncExecutor.cs	mt-begin-bytes	killed			_current = relativePath; _currentBytes = 0; => _current = relativePath;
+SyncExecutor.cs	mt-begin-current	killed			_current = relativePath; => _current = null;
+SyncExecutor.cs	mt-bytes-total	killed			plan.BytesToUpload + plan.BytesToDownload => plan.BytesToUpload
+SyncExecutor.cs	mt-created-count	killed			_foldersCreated++; => _foldersCreated += 0;
+SyncExecutor.cs	mt-deleted-folder	killed			if (folder) _foldersDeleted++; => if (!folder) _foldersDeleted++;
+SyncExecutor.cs	mt-downloaded-bytes	killed			_downloaded++; _bytesCompleted += bytes; => _downloaded++;
+SyncExecutor.cs	mt-downloaded-count	killed			_downloaded++; => _downloaded += 0;
+SyncExecutor.cs	mt-failed-count	killed			_failed++; => _failed += 0;
+SyncExecutor.cs	mt-failed-current	killed			_failed++; _currentBytes = 0; => _failed++;
+SyncExecutor.cs	mt-failed-done	killed			_done++; _failed++; => _failed++;
+SyncExecutor.cs	mt-failed-kept	killed			_failures.Count < SyncOptions.MaxProblemsKept => _failures.Count <= SyncOptions.MaxProblemsKept
+SyncExecutor.cs	mt-fileprogress	killed			_currentBytes = bytes; => _ = bytes;
+SyncExecutor.cs	mt-finish-force	killed			Report(force: true); => Report();
+SyncExecutor.cs	mt-report-current-bytes	killed			_bytesCompleted + _currentBytes, _bytesTotal, _current) => _bytesCompleted, _bytesTotal, _current)
+SyncExecutor.cs	mt-report-failed	killed			new SyncProgress(_done, plan.Actions.Count, _failed, => new SyncProgress(_done, plan.Actions.Count, _done,
+SyncExecutor.cs	mt-report-force	killed			if (!force && _lastReport is { } last => if (_lastReport is { } last
+SyncExecutor.cs	mt-report-gt	killed			Stopwatch.GetElapsedTime(last, now) < interval => Stopwatch.GetElapsedTime(last, now) > interval
+SyncExecutor.cs	mt-skipped-done	killed			lock (_gate) _done++; Report(); => lock (_gate) _ = _done; Report();
+SyncExecutor.cs	mt-uploaded-bytes	killed			_uploaded++; _bytesCompleted += bytes; => _uploaded++;
+SyncExecutor.cs	mt-uploaded-count	killed			_uploaded++; => _uploaded += 0;
+SyncExecutor.cs	mt-uploaded-current	killed			_bytesCompleted += bytes; _currentBytes = 0; } Report(); } public void Downloaded => _bytesCompleted += bytes; } Report(); } public void Downloaded
+SyncMasks.cs	my-anchored	killed			bool anchored = text.Length > 0 && text[0] is '/'; => bool anchored = false;
+SyncMasks.cs	my-anyone-slash	killed			case SyncMaskTokenKind.AnyOne: if (character is not '/') => case SyncMaskTokenKind.AnyOne: if (character is not '\\')
+SyncMasks.cs	my-case-compile	killed			char.ToUpperInvariant(text[i]) => text[i]
+SyncMasks.cs	my-case-match	killed			char.ToUpperInvariant(character) => character
+SyncMasks.cs	my-close-initial	killed			current[0] = true; Close(current); => current[0] = true;
+SyncMasks.cs	my-close-next	killed			Close(next); => _ = next.Length;
+SyncMasks.cs	my-close-star-only	killed			tokens[j].Kind is SyncMaskTokenKind.Star or SyncMaskTokenKind.DoubleStar => tokens[j].Kind is SyncMaskTokenKind.Star
+SyncMasks.cs	my-dironly-end	killed			if (text[^1] is '/') => if (text[0] is '/')
+SyncMasks.cs	my-dironly-flag	killed			directoriesOnly = true; => directoriesOnly = false;
+SyncMasks.cs	my-double-one	killed			default: next[j] = true; => default: next[j + 1] = true;
+SyncMasks.cs	my-final	killed			return current[count]; => return AnyState(current);
+SyncMasks.cs	my-ispath	killed			bool isPath = anchored || text.Contains('/'); => bool isPath = anchored;
+SyncMasks.cs	my-ispath-anchored	killed			bool isPath = anchored || text.Contains('/'); => bool isPath = text.Contains('/');
+SyncMasks.cs	my-len	killed			mask.Length > SyncOptions.MaxMaskLength => mask.Length >= SyncOptions.MaxMaskLength
+SyncMasks.cs	my-literal	killed			if (tokens[j].Character == upper) next[j + 1] = true; => if (tokens[j].Character != upper) next[j + 1] = true;
+SyncMasks.cs	my-nul	killed			mask.Contains('\0', StringComparison.Ordinal) => mask.Contains('\u0001', StringComparison.Ordinal)
+SyncMasks.cs	my-path-or-name	killed			mask.Matches(mask.IsPath ? relativePath : name) => mask.Matches(mask.IsPath ? name : relativePath)
+SyncMasks.cs	my-run	killed			run > 1 ? SyncMaskTokenKind.DoubleStar => run > 2 ? SyncMaskTokenKind.DoubleStar
+SyncMasks.cs	my-skip-dironly	killed			if (mask.DirectoriesOnly && !isDirectory) => if (mask.DirectoriesOnly && isDirectory)
+SyncMasks.cs	my-star-one	killed			case SyncMaskTokenKind.Star: if (character is not '/') next[j] = true; => case SyncMaskTokenKind.Star: if (character is not '/') next[j + 1] = true;
+SyncMasks.cs	my-star-slash	killed			case SyncMaskTokenKind.Star: if (character is not '/') => case SyncMaskTokenKind.Star: if (character is not '\\')
+SyncMasks.cs	my-validate-count	killed			masks.Count > SyncOptions.MaxMasks => masks.Count >= SyncOptions.MaxMasks
+SyncMasks.cs	my-whitespace	killed			string.IsNullOrWhiteSpace(mask) => string.IsNullOrEmpty(mask)
+SyncModels.cs	mv-actions-min	killed			ThrowIfLessThan(MaxActions, 1) => ThrowIfLessThan(MaxActions, 0)
+SyncModels.cs	mv-both-delete	killed			if (Direction is SyncDirection.Both && DeleteOrphans) => if (Direction is SyncDirection.Both || DeleteOrphans)
+SyncModels.cs	mv-compare-bits	killed			if (Compare is 0 || (Compare & ~(SyncCompare.Size | SyncCompare.Time)) is not 0) => if ((Compare & ~(SyncCompare.Size | SyncCompare.Time)) is not 0)
+SyncModels.cs	mv-compare-zero	killed			if (Compare is 0 || (Compare & ~(SyncCompare.Size | SyncCompare.Time)) is not 0) => if (Compare is 0)
+SyncModels.cs	mv-const-masklen	rejected	rejected	The compiler or an analyzer refuses it (MSTEST0025: Use 'Assert.Fail' instead of an always-failing 'Assert.AreEqual' assert).	MaxMaskLength = 512; => MaxMaskLength = 513;
+SyncModels.cs	mv-const-masks	rejected	rejected	The compiler or an analyzer refuses it (MSTEST0025: Use 'Assert.Fail' instead of an always-failing 'Assert.AreEqual' assert).	MaxMasks = 1000; => MaxMasks = 1001;
+SyncModels.cs	mv-const-problems	rejected	rejected	The compiler or an analyzer refuses it (MSTEST0025: Use 'Assert.Fail' instead of an always-failing 'Assert.AreEqual' assert).	MaxProblemsKept = 1000; => MaxProblemsKept = 1001;
+SyncModels.cs	mv-count-bytes-down	killed			BytesToDownload += action.Size; => BytesToDownload += 1;
+SyncModels.cs	mv-count-bytes-up	killed			BytesToUpload += action.Size; => BytesToUpload += 1;
+SyncModels.cs	mv-count-files	killed			case SyncActionKind.DeleteRemoteFile: case SyncActionKind.DeleteLocalFile: FilesToDelete++; => case SyncActionKind.DeleteRemoteFile: FilesToDelete++;
+SyncModels.cs	mv-count-folders	killed			case SyncActionKind.CreateRemoteFolder: case SyncActionKind.CreateLocalFolder: FoldersToCreate++; => case SyncActionKind.CreateRemoteFolder: FoldersToCreate++;
+SyncModels.cs	mv-def-actions	killed			MaxActions { get; init; } = 200_000; => MaxActions { get; init; } = 200_001;
+SyncModels.cs	mv-def-compare	killed			SyncCompare Compare { get; init; } = SyncCompare.Size | SyncCompare.Time; => SyncCompare Compare { get; init; } = SyncCompare.Size;
+SyncModels.cs	mv-def-depth	killed			MaxDepth { get; init; } = 100; => MaxDepth { get; init; } = 101;
+SyncModels.cs	mv-def-direction	killed			SyncDirection Direction { get; init; } = SyncDirection.LocalToRemote; => SyncDirection Direction { get; init; } = SyncDirection.RemoteToLocal;
+SyncModels.cs	mv-def-folders	killed			MaxFolders { get; init; } = 100_000; => MaxFolders { get; init; } = 100_001;
+SyncModels.cs	mv-def-tolerance	killed			TimeTolerance { get; init; } = TimeSpan.FromSeconds(2); => TimeTolerance { get; init; } = TimeSpan.FromSeconds(3);
+SyncModels.cs	mv-depth-min	killed			ThrowIfLessThan(MaxDepth, 1) => ThrowIfLessThan(MaxDepth, 0)
+SyncModels.cs	mv-direction	killed			if (!Enum.IsDefined(Direction)) => if (Direction < SyncDirection.LocalToRemote)
+SyncModels.cs	mv-exclude-null	killed			ArgumentNullException.ThrowIfNull(Exclude); => _ = Exclude;
+SyncModels.cs	mv-folders-min	killed			ThrowIfLessThan(MaxFolders, 1) => ThrowIfLessThan(MaxFolders, 0)
+SyncModels.cs	mv-interval-min	killed			ThrowIfLessThan(ProgressInterval, TimeSpan.Zero) => ThrowIfLessThanOrEqual(ProgressInterval, TimeSpan.Zero)
+SyncModels.cs	mv-isdelete	killed			=> Kind is SyncActionKind.DeleteRemoteFile or SyncActionKind.DeleteLocalFile or SyncActionKind.DeleteRemoteFo… => => Kind is SyncActionKind.DeleteRemoteFile or SyncActionKind.DeleteLocalFile or SyncActionKind.DeleteRemoteFo…
+SyncModels.cs	mv-isempty	killed			=> Actions.Count is 0; => => Actions.Count is 1;
+SyncModels.cs	mv-istransfer	killed			=> Kind is SyncActionKind.Upload or SyncActionKind.Download; => => Kind is SyncActionKind.Upload;
+SyncModels.cs	mv-rank-changed	killed			{ IsTransfer: true, Reason: not SyncReason.Missing } => 2, => { IsTransfer: true, Reason: not SyncReason.Missing } => 3,
+SyncModels.cs	mv-rank-delete	killed			{ IsDelete: true } => 0, => { IsDelete: true } => 3,
+SyncModels.cs	mv-rank-new	killed			{ IsTransfer: true } => 3, => { IsTransfer: true } => 4,
+SyncModels.cs	mv-rank-replaces	killed			{ IsTransfer: true, Reason: SyncReason.ReplacesNewer } => 1, => { IsTransfer: true, Reason: SyncReason.ReplacesNewer } => 2,
+SyncModels.cs	mv-succeeded	killed			=> FailuresTotal == 0; => => FailuresTotal <= 1;
+SyncModels.cs	mv-tol-max	killed			ThrowIfGreaterThan(TimeTolerance, TimeSpan.FromDays(1)) => ThrowIfGreaterThanOrEqual(TimeTolerance, TimeSpan.FromDays(1))
+SyncModels.cs	mv-tol-min	killed			ThrowIfLessThan(TimeTolerance, TimeSpan.Zero) => ThrowIfLessThanOrEqual(TimeTolerance, TimeSpan.Zero)
+SyncPlanner.cs	mp-add-count	killed			_actionCount++; => _actionCount += 0;
+SyncPlanner.cs	mp-add-max	killed			_actionCount >= _options.MaxActions => _actionCount > _options.MaxActions
+SyncPlanner.cs	mp-block-chain	killed			current = slash < 0 ? string.Empty : current[..slash]; => current = string.Empty;
+SyncPlanner.cs	mp-block-orphan	killed			if (!frame.Orphan) return; => if (frame.Orphan) return;
+SyncPlanner.cs	mp-both-depth	killed			if (frame.Depth + 1 > _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); return; => if (frame.Depth + 1 >= _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); return;
+SyncPlanner.cs	mp-both-dir	killed			if (_options.Direction is SyncDirection.Both && (_session.Features => if (_options.Direction is SyncDirection.LocalToRemote && (_session.Features
+SyncPlanner.cs	mp-both-dirs	killed			if (local.Kind is ItemKind.Directory && remote.Kind is ItemKind.Directory) => if (local.Kind is ItemKind.Directory || remote.Kind is ItemKind.Directory)
+SyncPlanner.cs	mp-both-leftout	killed			_leftOut++; return; => return;
+SyncPlanner.cs	mp-both-other	killed			if (local.Kind is ItemKind.Other || remote.Kind is ItemKind.Other) => if (local.Kind is ItemKind.Other && remote.Kind is ItemKind.Other)
+SyncPlanner.cs	mp-both-unsupported	killed			(_session.Features & RemoteFeatures.SetModifiedTime) is 0) => (_session.Features & RemoteFeatures.SetModifiedTime) is not 0)
+SyncPlanner.cs	mp-build-blocked	killed			.Where(folder => !_blocked.Contains(folder.RelativePath)) => .Where(folder => folder.RelativePath.Length >= 0)
+SyncPlanner.cs	mp-build-deepest	killed			OrderByDescending(static folder => DepthOf(folder.RelativePath)) => OrderBy(static folder => DepthOf(folder.RelativePath))
+SyncPlanner.cs	mp-build-empty-or	killed			_sourceEmpty && actions.Exists(static action => action.IsDelete) => _sourceEmpty || actions.Exists(static action => action.IsDelete)
+SyncPlanner.cs	mp-build-order	killed			List<SyncAction> actions = [.. _steps, .. _fileDeletes]; => List<SyncAction> actions = [.. _fileDeletes, .. _steps];
+SyncPlanner.cs	mp-child	killed			relative.Length is 0 ? name : relative + "/" + name => relative + "/" + name
+SyncPlanner.cs	mp-collide-block	killed			AddProblem(SyncProblemKind.NameCollision, relative); Block(frame); => AddProblem(SyncProblemKind.NameCollision, relative);
+SyncPlanner.cs	mp-copy-l2r	killed			_copyLocalToRemote = options.Direction is SyncDirection.LocalToRemote or SyncDirection.Both; => _copyLocalToRemote = options.Direction is SyncDirection.LocalToRemote;
+SyncPlanner.cs	mp-copy-r2l	killed			_copyRemoteToLocal = options.Direction is SyncDirection.RemoteToLocal or SyncDirection.Both; => _copyRemoteToLocal = options.Direction is SyncDirection.RemoteToLocal;
+SyncPlanner.cs	mp-create-local-root	killed			if (!localExists) Add(_steps, new SyncAction { Kind = SyncActionKind.CreateLocalFolder => if (localExists) Add(_steps, new SyncAction { Kind = SyncActionKind.CreateLocalFolder
+SyncPlanner.cs	mp-create-remote-root	killed			if (!remoteExists) Add(_steps, new SyncAction { Kind = SyncActionKind.CreateRemoteFolder => if (remoteExists) Add(_steps, new SyncAction { Kind = SyncActionKind.CreateRemoteFolder
+SyncPlanner.cs	mp-del-local-flag	killed			_deleteLocalOrphans = options.Direction is SyncDirection.RemoteToLocal && options.DeleteOrphans; => _deleteLocalOrphans = options.Direction is SyncDirection.RemoteToLocal && !options.DeleteOrphans;
+SyncPlanner.cs	mp-del-local-or	killed			_deleteLocalOrphans = options.Direction is SyncDirection.RemoteToLocal && options.DeleteOrphans; => _deleteLocalOrphans = options.Direction is SyncDirection.RemoteToLocal || options.DeleteOrphans;
+SyncPlanner.cs	mp-del-remote-flag	killed			_deleteRemoteOrphans = options.Direction is SyncDirection.LocalToRemote && options.DeleteOrphans; => _deleteRemoteOrphans = options.Direction is SyncDirection.LocalToRemote && !options.DeleteOrphans;
+SyncPlanner.cs	mp-del-remote-or	killed			_deleteRemoteOrphans = options.Direction is SyncDirection.LocalToRemote && options.DeleteOrphans; => _deleteRemoteOrphans = options.Direction is SyncDirection.LocalToRemote || options.DeleteOrphans;
+SyncPlanner.cs	mp-depthof	survived	equivalent	The depth only orders the deletion of folders from the deepest, and one more for every depth gives the same order.	relative.Count(static c => c is '/') + 1 => relative.Count(static c => c is '/')
+SyncPlanner.cs	mp-down-localversion	killed			Size = remote.Size ?? 0, LocalVersion = local.Version, RemoteVersion = remote.Version, => Size = remote.Size ?? 0, RemoteVersion = remote.Version,
+SyncPlanner.cs	mp-down-remoteversion	killed			Size = remote.Size ?? 0, LocalVersion = local.Version, RemoteVersion = remote.Version, => Size = remote.Size ?? 0, LocalVersion = local.Version,
+SyncPlanner.cs	mp-down-size	killed			Size = remote.Size ?? 0, => Size = 0,
+SyncPlanner.cs	mp-empty-depth	killed			if (frame.Depth is 0) => if (frame.Depth is not 0)
+SyncPlanner.cs	mp-empty-local	killed			(_deleteRemoteOrphans && local.Count is 0) => (_deleteRemoteOrphans && remote.Count is 0)
+SyncPlanner.cs	mp-empty-or	killed			|| (_deleteLocalOrphans && remote.Count is 0) => && (_deleteLocalOrphans && remote.Count is 0)
+SyncPlanner.cs	mp-empty-remote	killed			(_deleteLocalOrphans && remote.Count is 0) => (_deleteLocalOrphans && local.Count is 0)
+SyncPlanner.cs	mp-entries	killed			_entries += local.Count + remote.Count; => _entries += local.Count;
+SyncPlanner.cs	mp-excl-block	killed			_excluded++; Block(frame); => _excluded++;
+SyncPlanner.cs	mp-excl-count	killed			_excluded++; => _excluded += 0;
+SyncPlanner.cs	mp-file-root	killed			if (!localExists && File.Exists(_localRoot)) => if (!localExists || File.Exists(_localRoot))
+SyncPlanner.cs	mp-fold-comparer	killed			Dictionary<string, string> folded = new(StringComparer.OrdinalIgnoreCase); => Dictionary<string, string> folded = new(StringComparer.Ordinal);
+SyncPlanner.cs	mp-ignore-and	killed			options.Direction is SyncDirection.LocalToRemote && (session.Features & RemoteFeatures.SetModifiedTime) is 0; => options.Direction is SyncDirection.LocalToRemote || (session.Features & RemoteFeatures.SetModifiedTime) is 0;
+SyncPlanner.cs	mp-ignore-dir	killed			options.Direction is SyncDirection.LocalToRemote && (session.Features => (session.Features
+SyncPlanner.cs	mp-ignore-flag	killed			(session.Features & RemoteFeatures.SetModifiedTime) is 0; => (session.Features & RemoteFeatures.SetModifiedTime) is not 0;
+SyncPlanner.cs	mp-index-dup	killed			if (!byName.TryAdd(item.Name, item)) _ = collided.Add(item.Name); => _ = byName.TryAdd(item.Name, item);
+SyncPlanner.cs	mp-index-first	killed			_ = collided.Add(first); _ = collided.Add(item.Name); => _ = collided.Add(item.Name);
+SyncPlanner.cs	mp-index-fold	killed			else if (!string.Equals(first, item.Name, StringComparison.Ordinal)) => else if (string.Equals(first, item.Name, StringComparison.Ordinal))
+SyncPlanner.cs	mp-isdir	killed			ItemKind.Directory) || (hasRemote => ItemKind.Directory) && (hasRemote
+SyncPlanner.cs	mp-local-missing	killed			if (!localExists && !_copyRemoteToLocal) => if (!localExists || !_copyRemoteToLocal)
+SyncPlanner.cs	mp-maxfolders	killed			++_folders > _options.MaxFolders => ++_folders >= _options.MaxFolders
+SyncPlanner.cs	mp-mismatch-kind	killed			AddProblem(SyncProblemKind.TypeMismatch, relative); => AddProblem(SyncProblemKind.Conflict, relative);
+SyncPlanner.cs	mp-neither	killed			if (!localExists && !remoteExists) => if (!localExists || !remoteExists)
+SyncPlanner.cs	mp-notcompared	killed			_timesNotCompared |= decision.TimesNotCompared; => _timesNotCompared = decision.TimesNotCompared;
+SyncPlanner.cs	mp-ol-copy-flag	killed			if (_copyLocalToRemote) { if (!_session.IsValidName => if (_copyLocalToRemote || _copyRemoteToLocal) { if (!_session.IsValidName
+SyncPlanner.cs	mp-ol-copy-version	killed			Reason = SyncReason.Missing, Size = item.Size ?? 0, LocalVersion = item.Version }); => Reason = SyncReason.Missing, Size = item.Size ?? 0 });
+SyncPlanner.cs	mp-ol-del-version	killed			Reason = SyncReason.NotOnSource, Size = item.Size ?? 0, LocalVersion = item.Version }); => Reason = SyncReason.NotOnSource, Size = item.Size ?? 0 });
+SyncPlanner.cs	mp-ol-depth	killed			if (frame.Depth + 1 > _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); return; } Add(_step… => if (frame.Depth + 1 >= _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); return; } Add(_ste…
+SyncPlanner.cs	mp-ol-orphan-block	killed			if (frame.Depth + 1 > _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); Block(frame); retur… => if (frame.Depth + 1 > _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); _ = frame; return; …
+SyncPlanner.cs	mp-ol-orphan-depth	killed			if (frame.Depth + 1 > _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); Block(frame); retur… => if (frame.Depth + 1 >= _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); Block(frame); retu…
+SyncPlanner.cs	mp-ol-orphan-flag	killed			pending.Push(new Frame(relative, localPath, remoteOfOrphan, true, false, frame.Depth + 1, Orphan: true)); => pending.Push(new Frame(relative, localPath, remoteOfOrphan, true, false, frame.Depth + 1, Orphan: false));
+SyncPlanner.cs	mp-ol-other-block	killed			private void OnlyLocal(Frame frame, string relative, Item item, Stack<Frame> pending) { if (item.Kind is Item… => private void OnlyLocal(Frame frame, string relative, Item item, Stack<Frame> pending) { if (item.Kind is Item…
+SyncPlanner.cs	mp-ol-other-count	killed			private void OnlyLocal(Frame frame, string relative, Item item, Stack<Frame> pending) { if (item.Kind is Item… => private void OnlyLocal(Frame frame, string relative, Item item, Stack<Frame> pending) { if (item.Kind is Item…
+SyncPlanner.cs	mp-ol-validname	killed			if (!_session.IsValidName(item.Name)) => if (!_session.IsValidName(item.Name) && item.Name.Length < 0)
+SyncPlanner.cs	mp-or-copy-version	killed			Reason = SyncReason.Missing, Size = item.Size ?? 0, RemoteVersion = item.Version }); => Reason = SyncReason.Missing, Size = item.Size ?? 0 });
+SyncPlanner.cs	mp-or-del-version	killed			Reason = SyncReason.NotOnSource, Size = item.Size ?? 0, RemoteVersion = item.Version }); => Reason = SyncReason.NotOnSource, Size = item.Size ?? 0 });
+SyncPlanner.cs	mp-or-depth	killed			if (frame.Depth + 1 > _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); return; } Add(_step… => if (frame.Depth + 1 >= _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); return; } Add(_ste…
+SyncPlanner.cs	mp-or-orphan-depth	killed			if (frame.Depth + 1 > _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); Block(frame); retur… => if (frame.Depth + 1 > _options.MaxDepth) { AddProblem(SyncProblemKind.TooDeep, relative); _ = frame; return; …
+SyncPlanner.cs	mp-or-orphan-flag	killed			pending.Push(new Frame(relative, localOfOrphan, remotePath, false, true, frame.Depth + 1, Orphan: true)); => pending.Push(new Frame(relative, localOfOrphan, remotePath, false, true, frame.Depth + 1, Orphan: false));
+SyncPlanner.cs	mp-or-other-block	killed			private void OnlyRemote(Frame frame, string relative, Item item, Stack<Frame> pending) { if (item.Kind is Ite… => private void OnlyRemote(Frame frame, string relative, Item item, Stack<Frame> pending) { if (item.Kind is Ite…
+SyncPlanner.cs	mp-or-other-count	killed			private void OnlyRemote(Frame frame, string relative, Item item, Stack<Frame> pending) { if (item.Kind is Ite… => private void OnlyRemote(Frame frame, string relative, Item item, Stack<Frame> pending) { if (item.Kind is Ite…
+SyncPlanner.cs	mp-or-safe	killed			if (!LocalFileName.IsSafe(item.Name)) => if (!LocalFileName.IsSafe(item.Name) && item.Name.Length < 0)
+SyncPlanner.cs	mp-problem-kept	killed			_problems.Count < SyncOptions.MaxProblemsKept => _problems.Count <= SyncOptions.MaxProblemsKept
+SyncPlanner.cs	mp-problem-total	killed			_problemsTotal++; => _problemsTotal += 0;
+SyncPlanner.cs	mp-readlocal-depth	killed			when (frame.Depth > 0 && ex is IOException or UnauthorizedAccessException) => when (frame.Depth >= 0 && ex is IOException or UnauthorizedAccessException)
+SyncPlanner.cs	mp-readlocal-link	killed			if (info.LinkTarget is not null) { items.Add(new Item(info.Name, ItemKind.Other => if (info.LinkTarget is null) { items.Add(new Item(info.Name, ItemKind.Other
+SyncPlanner.cs	mp-readlocal-modified	killed			DateTimeOffset modified = new(info.LastWriteTimeUtc, TimeSpan.Zero); => DateTimeOffset modified = new(info.LastWriteTime, TimeSpan.Zero);
+SyncPlanner.cs	mp-readlocal-root	killed			when (frame.Depth > 0 && ex is IOException or UnauthorizedAccessException) => when (ex is IOException or UnauthorizedAccessException)
+SyncPlanner.cs	mp-readremote-depth	killed			when (frame.Depth > 0 && RemoteFolderTransfer.IsFailureOfOneEntry(ex)) => when (frame.Depth >= 0 && RemoteFolderTransfer.IsFailureOfOneEntry(ex))
+SyncPlanner.cs	mp-readremote-exact	killed			entry.Modified is not null && entry.IsModifiedExact => entry.Modified is not null
+SyncPlanner.cs	mp-readremote-oneentry	killed			when (frame.Depth > 0 && RemoteFolderTransfer.IsFailureOfOneEntry(ex)) => when (frame.Depth > 0)
+SyncPlanner.cs	mp-readremote-size	withdrawn	withdrawn	The condition was removed: the size of an entry that is not a file is never read.	kind is ItemKind.File ? entry.Size : null => entry.Size
+SyncPlanner.cs	mp-remote-missing	killed			if (!remoteExists && !_copyLocalToRemote) => if (!remoteExists || !_copyLocalToRemote)
+SyncPlanner.cs	mp-report-fields	killed			new SyncScanProgress(_folders, _entries, _actionCount, currentFolder) => new SyncScanProgress(_entries, _folders, _actionCount, currentFolder)
+SyncPlanner.cs	mp-report-force	killed			if (!force && _lastReport is { } last => if (_lastReport is { } last
+SyncPlanner.cs	mp-report-gt	killed			Stopwatch.GetElapsedTime(last, now) < _options.ProgressInterval => Stopwatch.GetElapsedTime(last, now) > _options.ProgressInterval
+SyncPlanner.cs	mp-root-dir	killed			if (root.Kind is not RemoteEntryKind.Directory) => if (root.Kind is RemoteEntryKind.File)
+SyncPlanner.cs	mp-root-notfound	killed			catch (RemoteFileException ex) when (ex.Reason is RemoteFailureReason.NotFound) => catch (RemoteFileException)
+SyncPlanner.cs	mp-same-count	killed			_upToDate++; => _upToDate += 0;
+SyncPlanner.cs	mp-sort	killed			names.Sort(StringComparer.Ordinal); => names.Sort(StringComparer.OrdinalIgnoreCase);
+SyncPlanner.cs	mp-trim-local	killed			Path.TrimEndingDirectorySeparator(Path.GetFullPath(localFolder)) => Path.GetFullPath(localFolder)
+SyncPlanner.cs	mp-trim-remote	killed			RemoteFolderTransfer.TrimTrailingSeparators(remoteFolder) => remoteFolder
+SyncPlanner.cs	mp-up-localversion	killed			Size = local.Size ?? 0, LocalVersion = local.Version, RemoteVersion = remote.Version, => Size = local.Size ?? 0, RemoteVersion = remote.Version,
+SyncPlanner.cs	mp-up-remoteversion	killed			Size = local.Size ?? 0, LocalVersion = local.Version, RemoteVersion = remote.Version, => Size = local.Size ?? 0, LocalVersion = local.Version,
+SyncPlanner.cs	mp-up-size	killed			Size = local.Size ?? 0, => Size = 0,
 TablePageModels.cs	tm001	killed			public bool HasMore => Result.RowsTruncated; => public bool HasMore => !Result.RowsTruncated;
 TablePageModels.cs	tm003	killed			public long NextOffset => Offset + Result.Rows.Count; => public long NextOffset => Offset + PageSize;
 TablePageModels.cs	tm004	killed			public long NextOffset => Offset + Result.Rows.Count; => public long NextOffset => Offset;
@@ -5503,6 +5733,18 @@ TableViewerModels.cs	tm13	killed			public bool CanGoForward => State is TableVie
 TaskWaiting.cs	waiting-no-token	killed			return await task.WaitAsync(cancellationToken).ConfigureAwait(false); => return await task.ConfigureAwait(false);
 TaskWaiting.cs	waiting-observe-noop	killed			_ = task.ContinueWith( static finished => _ = finished.Exception, CancellationToken.None, TaskContinuationOpti => _ = task;
 TaskWaiting.cs	waiting-observe-only-faulted-sync	killed			TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously => TaskContinuationOptions.OnlyOnCanceled | TaskContinuationOptions.ExecuteSynchronously
+TransferEstimate.cs	mq-div-mul	killed			double seconds = left / bytesPerSecond.Value; => double seconds = left * bytesPerSecond.Value;
+TransferEstimate.cs	mq-left-le1	killed			if (left <= 0) => if (left <= 1)
+TransferEstimate.cs	mq-left-lt	killed			if (left <= 0) => if (left < 0)
+TransferEstimate.cs	mq-left-sign	killed			long left = total - progress.BytesTransferred; => long left = progress.BytesTransferred - total;
+TransferEstimate.cs	mq-longest-ge	killed			return seconds > Longest.TotalSeconds ? null => return seconds >= Longest.TotalSeconds ? null
+TransferEstimate.cs	mq-longest-lt	killed			return seconds > Longest.TotalSeconds ? null => return seconds < Longest.TotalSeconds ? null
+TransferEstimate.cs	mq-longest-none	killed			return seconds > Longest.TotalSeconds ? null : TimeSpan.FromSeconds(seconds); => return TimeSpan.FromSeconds(seconds);
+TransferEstimate.cs	mq-longest-two	killed			TimeSpan.FromDays(1) => TimeSpan.FromDays(2)
+TransferEstimate.cs	mq-speed-ge	survived	equivalent	A speed of zero gives an infinite number of seconds, which is more than the longest end that is told, so the result is null all the same (a speed that is not a number is refused by both checks).	if (bytesPerSecond is not > 0) => if (bytesPerSecond is not >= 0)
+TransferEstimate.cs	mq-speed-neg	killed			if (bytesPerSecond is not > 0) => if (bytesPerSecond is not > -1)
+TransferEstimate.cs	mq-speed-null	killed			if (bytesPerSecond is not > 0) => if (bytesPerSecond is null)
+TransferEstimate.cs	mq-total-zero	killed			if (progress.TotalBytes is not { } total) return null; => if (progress.TotalBytes is not { } total) return TimeSpan.Zero;
 TransferGuard.cs	guard-cancel-throws-stalled	killed			throw new OperationCanceledException(cancellationToken); => throw new TransferStalledException();
 TransferGuard.cs	guard-grace-boundary	killed			if (left <= TimeSpan.Zero) => if (left < TimeSpan.Zero)
 TransferGuard.cs	guard-grace-from-last-sign-only	killed			lastSign > canceledAt ? lastSign : canceledAt => lastSign
@@ -5524,11 +5766,238 @@ TransferGuard.cs	guard2-grace-wait-result-ignored	killed			if (await Task.WhenAn
 TransferGuard.cs	guard2-no-completed-check-grace	killed			// As above: the transfer may have ended while the clock was read. if (transfer.IsCompleted) { await transfer. => (removed)
 TransferGuard.cs	guard2-no-completed-check-stall	killed			// A transfer that has just ended is not stalled, whatever the clock says. Asked here, after the clock was rea => (removed)
 TransferGuard.cs	guard2-stall-boundary	killed			if (remaining <= TimeSpan.Zero) => if (remaining < TimeSpan.Zero)
+TransferJob.cs	mk-finished-canceled	killed			=> State is TransferState.Completed or TransferState.CompletedWithErrors or TransferState.Failed or TransferS… => => State is TransferState.Completed or TransferState.CompletedWithErrors or TransferState.Failed;
+TransferJob.cs	mk-finished-completed	killed			=> State is TransferState.Completed or TransferState.CompletedWithErrors or TransferState.Failed or TransferS… => => State is TransferState.CompletedWithErrors or TransferState.Failed or TransferState.Canceled;
+TransferJob.cs	mk-finished-failed	killed			=> State is TransferState.Completed or TransferState.CompletedWithErrors or TransferState.Failed or TransferS… => => State is TransferState.Completed or TransferState.CompletedWithErrors or TransferState.Canceled;
+TransferJob.cs	mk-finished-running	killed	time-limit	The tests do not end with the defect in place, and the time limit stopped the run; a defect that makes the code run on without end is found by the time limit and counted as caught.	=> State is TransferState.Completed or TransferState.CompletedWithErrors or TransferState.Failed or TransferS… => => State is TransferState.Completed or TransferState.CompletedWithErrors or TransferState.Failed or TransferS…
+TransferJob.cs	mk-finished-witherrors	killed			=> State is TransferState.Completed or TransferState.CompletedWithErrors or TransferState.Failed or TransferS… => => State is TransferState.Completed or TransferState.Failed or TransferState.Canceled;
+TransferJob.cs	mk-state-initial	killed	time-limit	The tests do not end with the defect in place, and the time limit stopped the run; a defect that makes the code run on without end is found by the time limit and counted as caught.	public TransferState State { get; set; } = TransferState.Queued; => public TransferState State { get; set; } = TransferState.Running;
+TransferJob.cs	mk-token-none	rejected	rejected	The compiler or an analyzer refuses it (CA1822: Member 'Token' does not access instance data and can be marked as static).	=> Cancellation?.Token ?? CancellationToken.None; => => CancellationToken.None;
+TransferJob.cs	mk-token-none-2	killed	time-limit	The tests do not end with the defect in place, and the time limit stopped the run; a defect that makes the code run on without end is found by the time limit and counted as caught.	=> Cancellation?.Token ?? CancellationToken.None; => => Cancellation is null ? CancellationToken.None : default;
+TransferManager.Changes.cs	mc-coalesce-off	killed			if (job.PendingProgress is { } pending) => if (job.PendingProgress is { } pending && pending.Change is TransferChange.Added)
+TransferManager.Changes.cs	mc-deliver-throw	killed			RemoteLog.TransferHandlerFailed(_logger, ex.GetType()); => RemoteLog.TransferHandlerFailed(_logger, ex.GetType()); throw;
+TransferManager.Changes.cs	mc-deliver-type	rejected	rejected	The compiler or an analyzer refuses it (CS0168: The variable 'ex' is declared but never used).	RemoteLog.TransferHandlerFailed(_logger, ex.GetType()); => RemoteLog.TransferHandlerFailed(_logger, typeof(Exception));
+TransferManager.Changes.cs	mc-idle-empty	withdrawn	withdrawn	The empty path of the pump no longer completes the idle state itself: it could not be reached (the end of the loop does it) and the line was removed.	CompleteIdleLocked(); return; => return;
+TransferManager.Changes.cs	mc-idle-end	killed	time-limit	The tests do not end with the defect in place, and the time limit stopped the run; a defect that makes the code run on without end is found by the time limit and counted as caught.	_pumping = false; CompleteIdleLocked(); => _pumping = false;
+TransferManager.Changes.cs	mc-idle-or	rejected	rejected	The compiler or an analyzer refuses it (CS8602: Dereference of a possibly null reference).	if (_unfinished != 0 || _idle is null) => if (_unfinished != 0 && _idle is null)
+TransferManager.Changes.cs	mc-pending-reset	killed			job.PendingProgress = null; _pending.Enqueue(new PendingChange(change, job, transfer)); => _pending.Enqueue(new PendingChange(change, job, transfer));
+TransferManager.Changes.cs	mc-pump-guard	killed			if (_pumping) return; => _ = _pumping;
+TransferManager.Changes.cs	mc-speed-running	killed			job.State is TransferState.Running ? job.Speed.BytesPerSecond(_time, _time.GetTimestamp()) : null => job.Speed.BytesPerSecond(_time, _time.GetTimestamp())
+TransferManager.Changes.cs	mc-taken-first	killed			_pumping = true; Taken(next); => _pumping = true;
+TransferManager.Changes.cs	mc-taken-loop	killed			if (_pending.TryDequeue(out next)) { Taken(next); } => if (_pending.TryDequeue(out next)) { }
+TransferManager.Changes.cs	mc-taken-ref	killed			if (ReferenceEquals(change.Job.PendingProgress, change)) => if (change.Job.PendingProgress is not null)
+TransferManager.Lanes.cs	ml-begin-guard	withdrawn	withdrawn	The guard of BeginRunning was removed: only the lane that took a transfer changes its state while it connects, so the state is always Connecting there.	if (job.State is not TransferState.Connecting) return; job.State = TransferState.Running; => job.State = TransferState.Running;
+TransferManager.Lanes.cs	ml-claim-attempt	killed			job.Attempt++; => _ = job.Attempt;
+TransferManager.Lanes.cs	ml-claim-connecting	killed			job.State = connecting ? TransferState.Connecting : TransferState.Running; => job.State = TransferState.Connecting;
+TransferManager.Lanes.cs	ml-claim-failure	killed			job.Outcome = null; job.Failure = null; job.Cancellation = => job.Outcome = null; job.Cancellation =
+TransferManager.Lanes.cs	ml-claim-finished	withdrawn	withdrawn	The reset of the finish time in ClaimLocked repeated the one of RetryLocked and RetryLaterLocked and was removed.	job.StartedAt = _time.GetUtcNow(); job.FinishedAt = null; => job.StartedAt = _time.GetUtcNow();
+TransferManager.Lanes.cs	ml-claim-outcome	withdrawn	withdrawn	The reset of the outcome in ClaimLocked repeated the one of RetryLocked and RetryLaterLocked and was removed.	job.Outcome = null; job.Failure = null; job.Cancellation = => job.Failure = null; job.Cancellation =
+TransferManager.Lanes.cs	ml-claim-progress	killed			job.Progress = default; job.Speed.Reset(); => job.Speed.Reset();
+TransferManager.Lanes.cs	ml-claim-speed	killed			job.Progress = default; job.Speed.Reset(); => job.Progress = default;
+TransferManager.Lanes.cs	ml-claim-told	killed			job.LastProgressTold = _time.GetTimestamp(); job.Failure = null; => job.Failure = null;
+TransferManager.Lanes.cs	ml-delay-linear	killed			_options.RetryDelay.Ticks * Math.Pow(2, retry - 1) => _options.RetryDelay.Ticks * retry
+TransferManager.Lanes.cs	ml-delay-max	killed			Math.Min(_options.MaxRetryDelay.Ticks, => Math.Max(_options.MaxRetryDelay.Ticks,
+TransferManager.Lanes.cs	ml-delay-pow	killed			Math.Pow(2, retry - 1) => Math.Pow(2, retry)
+TransferManager.Lanes.cs	ml-due-disposed	survived	redundant	A queue that is closed has ended everything that waited and dropped its timers, so the test of the timer returns first; the check stays for a timer that fires while the queue is closing.	if (_disposed || job.State is not TransferState.Queued || job.RetryTimer is null) => if (job.State is not TransferState.Queued || job.RetryTimer is null)
+TransferManager.Lanes.cs	ml-due-schedule	killed			WaitLocked(job); Notify(TransferChange.State, job, SnapshotOf(job)); ScheduleLocked(); => WaitLocked(job); Notify(TransferChange.State, job, SnapshotOf(job));
+TransferManager.Lanes.cs	ml-due-state	survived	redundant	A transfer that does not wait has no retry timer (every way out of waiting drops it), so the test of the timer returns first; the check stays beside it.	if (_disposed || job.State is not TransferState.Queued || job.RetryTimer is null) => if (_disposed || job.RetryTimer is null)
+TransferManager.Lanes.cs	ml-due-timer	survived	gap	The test of the timer protects against a callback of a timer that was disposed a moment earlier (a person canceled and started the transfer again), which only a real clock can fire; the manual clock of the tests never fires a disposed timer, so no test reaches it. It stays: without it such a callback would put the transfer in the line twice.	if (_disposed || job.State is not TransferState.Queued || job.RetryTimer is null) => if (_disposed || job.State is not TransferState.Queued)
+TransferManager.Lanes.cs	ml-endwaiting-key	killed			job.State is TransferState.Queued && string.Equals(job.LoginKey, key, StringComparison.Ordinal) => job.State is TransferState.Queued
+TransferManager.Lanes.cs	ml-endwaiting-state	killed			job.State is TransferState.Queued && string.Equals(job.LoginKey, key, StringComparison.Ordinal) => string.Equals(job.LoginKey, key, StringComparison.Ordinal)
+TransferManager.Lanes.cs	ml-finish-canceled	killed			if (canceled) FinishLocked(job, TransferState.Canceled, outcome: null, failure: null); => if (canceled && failure is null) FinishLocked(job, TransferState.Canceled, outcome: null, failure: null);
+TransferManager.Lanes.cs	ml-finish-disposed	killed			retryable && !_disposed && job.AutomaticRetries => retryable && job.AutomaticRetries
+TransferManager.Lanes.cs	ml-finish-droptimer	killed			DropRetryTimer(job); if (outcome is not null) => if (outcome is not null)
+TransferManager.Lanes.cs	ml-finish-errors	killed			outcome!.FailuresTotal == 0 ? TransferState.Completed : TransferState.CompletedWithErrors => outcome!.FailuresTotal == 0 ? TransferState.CompletedWithErrors : TransferState.Completed
+TransferManager.Lanes.cs	ml-finish-prune	survived	not-observable	Pruning only removes an empty login from a private dictionary a moment earlier; the next lane that ends prunes the same entries, and nothing reads the dictionary but the prune and a scan that skips finished transfers.	TrimFinishedLocked(); PruneLoginsLocked(); } /// <summary>Puts a job that failed => TrimFinishedLocked(); } /// <summary>Puts a job that failed
+TransferManager.Lanes.cs	ml-finish-retries-le	killed			job.AutomaticRetries < _options.MaxAutomaticRetries => job.AutomaticRetries <= _options.MaxAutomaticRetries
+TransferManager.Lanes.cs	ml-finish-retryable	killed			else if (retryable && !_disposed => else if (!_disposed
+TransferManager.Lanes.cs	ml-finish-swap-failures	killed			outcome.FilesTransferred, outcome.SkippedTotal, outcome.FailuresTotal, outcome.FoldersCreated, null) => outcome.FilesTransferred, outcome.SkippedTotal, outcome.FoldersCreated, outcome.FailuresTotal, null)
+TransferManager.Lanes.cs	ml-finish-swap-files	killed			outcome.FilesTransferred, outcome.SkippedTotal, outcome.FailuresTotal, outcome.FoldersCreated, null) => outcome.SkippedTotal, outcome.FilesTransferred, outcome.FailuresTotal, outcome.FoldersCreated, null)
+TransferManager.Lanes.cs	ml-finish-total-null	killed			new TransferProgress(outcome.BytesTransferred, outcome.BytesTransferred, => new TransferProgress(outcome.BytesTransferred, null,
+TransferManager.Lanes.cs	ml-finish-transient	killed			job.AutomaticRetries < _options.MaxAutomaticRetries && IsTransient(failure)) => job.AutomaticRetries < _options.MaxAutomaticRetries)
+TransferManager.Lanes.cs	ml-finish-trim	killed			TrimFinishedLocked(); PruneLoginsLocked(); } /// <summary>Puts a job that failed => PruneLoginsLocked(); } /// <summary>Puts a job that failed
+TransferManager.Lanes.cs	ml-finish-unfinished	killed	time-limit	The tests do not end with the defect in place, and the time limit stopped the run; a defect that makes the code run on without end is found by the time limit and counted as caught.	if (!wasFinished) => if (wasFinished)
+TransferManager.Lanes.cs	ml-lane-connecting	killed			job = ClaimNext(key, connecting: lease is null); => job = ClaimNext(key, connecting: false);
+TransferManager.Lanes.cs	ml-lane-login-count	killed			login.Lanes++; _lanes++; => _lanes++;
+TransferManager.Lanes.cs	ml-lane-total-count	killed			login.Lanes++; _lanes++; => login.Lanes++;
+TransferManager.Lanes.cs	ml-loginfailed-oce	killed			else if (exception is OperationCanceledException) => else if (exception is TaskCanceledException)
+TransferManager.Lanes.cs	ml-loginfailed-own	killed			if (job.Token.IsCancellationRequested) => if (job.Token.IsCancellationRequested && exception is null)
+TransferManager.Lanes.cs	ml-loginfailed-waiting-canceled	killed			_ = EndWaitingOfLoginLocked(key, TransferState.Canceled, failure: null); => _ = 0;
+TransferManager.Lanes.cs	ml-loginfailed-waiting-failed	killed			int others = EndWaitingOfLoginLocked(key, TransferState.Failed, exception); => int others = 0;
+TransferManager.Lanes.cs	ml-next-full-always	killed			if (_lanes >= _options.MaxActiveTransfers && OlderLoginWaitsWithoutLane(next.QueueNumber)) => if (_lanes >= _options.MaxActiveTransfers)
+TransferManager.Lanes.cs	ml-next-full-gt	killed			if (_lanes >= _options.MaxActiveTransfers && OlderLoginWaitsWithoutLane(login, next.QueueNumber)) => if (_lanes > _options.MaxActiveTransfers && OlderLoginWaitsWithoutLane(login, next.QueueNumber))
+TransferManager.Lanes.cs	ml-next-full-or	killed			if (_lanes >= _options.MaxActiveTransfers && OlderLoginWaitsWithoutLane(next.QueueNumber)) => if (_lanes >= _options.MaxActiveTransfers || OlderLoginWaitsWithoutLane(next.QueueNumber))
+TransferManager.Lanes.cs	ml-older-lanes	killed			login.Lanes == 0 && PeekWaiting(login) is { } head && head.QueueNumber < number => login.Lanes >= 0 && PeekWaiting(login) is { } head && head.QueueNumber < number
+TransferManager.Lanes.cs	ml-older-le	survived	equivalent	The only head of a login that has no lane whose number can equal the number of the transfer that the lane takes is that transfer itself, and its login has the lane that asks, so the test of the lanes has left it out already: the bound is not what decides.	head.QueueNumber < number => head.QueueNumber <= number
+TransferManager.Lanes.cs	ml-older-own	withdrawn	withdrawn	The test that the login is not the one of the lane that asks was redundant (that login has a lane) and was removed.	login != own && login.Lanes == 0 => login.Lanes == 0
+TransferManager.Lanes.cs	ml-peek-number	killed			entry.Job.State is TransferState.Queued && entry.Job.QueueNumber == entry.Number => entry.Job.State is TransferState.Queued
+TransferManager.Lanes.cs	ml-peek-state	killed			entry.Job.State is TransferState.Queued && entry.Job.QueueNumber == entry.Number => entry.Job.QueueNumber == entry.Number
+TransferManager.Lanes.cs	ml-prune-or	killed			if (login.Lanes == 0 && PeekWaiting(login) is null) => if (login.Lanes == 0 || PeekWaiting(login) is null)
+TransferManager.Lanes.cs	ml-remove-byid	killed			_ = _byId.Remove(job.Id); _finished--; => _finished--;
+TransferManager.Lanes.cs	ml-remove-finished	killed			_ = _byId.Remove(job.Id); _finished--; => _ = _byId.Remove(job.Id);
+TransferManager.Lanes.cs	ml-report-guard	killed			if (job.State is not TransferState.Running) return; long now => long now
+TransferManager.Lanes.cs	ml-report-interval-le	killed			_time.GetElapsedTime(job.LastProgressTold, now) < _options.ProgressInterval => _time.GetElapsedTime(job.LastProgressTold, now) <= _options.ProgressInterval
+TransferManager.Lanes.cs	ml-report-progress	killed			job.Progress = progress; job.Speed.Add => job.Speed.Add
+TransferManager.Lanes.cs	ml-report-speed	killed			job.Speed.Add(_time, now, progress.BytesTransferred); => _ = now;
+TransferManager.Lanes.cs	ml-report-told	killed			job.LastProgressTold = now; Notify(TransferChange.Progress => Notify(TransferChange.Progress
+TransferManager.Lanes.cs	ml-retry-at	killed			job.RetryAt = _time.GetUtcNow() + delay; => job.RetryAt = _time.GetUtcNow();
+TransferManager.Lanes.cs	ml-retry-postinc	killed			int retry = ++job.AutomaticRetries; => int retry = job.AutomaticRetries++;
+TransferManager.Lanes.cs	ml-retry-zero	killed			if (delay == TimeSpan.Zero) => if (delay == TimeSpan.Zero && retry > 1_000_000)
+TransferManager.Lanes.cs	ml-retrylocked-alwaysskip	killed			job.Request.ExistingFiles is RemoteExistingFilePolicy.Fail ? RemoteExistingFilePolicy.Skip : job.Request.Exis… => RemoteExistingFilePolicy.Skip
+TransferManager.Lanes.cs	ml-retrylocked-changed	killed			if (policy != job.Request.ExistingFiles) => if (policy == job.Request.ExistingFiles)
+TransferManager.Lanes.cs	ml-retrylocked-failure	killed			job.RetryAt = null; job.Outcome = null; job.Failure = null; job.Progress = default; job.AutomaticRetries = 0; => job.RetryAt = null; job.Outcome = null; job.Progress = default; job.AutomaticRetries = 0;
+TransferManager.Lanes.cs	ml-retrylocked-finished	killed			_finished--; _unfinished++; job.State = TransferState.Queued; => _unfinished++; job.State = TransferState.Queued;
+TransferManager.Lanes.cs	ml-retrylocked-nopolicy	killed			job.Request.ExistingFiles is RemoteExistingFilePolicy.Fail ? RemoteExistingFilePolicy.Skip : job.Request.Exis… => job.Request.ExistingFiles
+TransferManager.Lanes.cs	ml-retrylocked-outcome	killed			job.RetryAt = null; job.Outcome = null; job.Failure = null; job.Progress = default; job.AutomaticRetries = 0; => job.RetryAt = null; job.Failure = null; job.Progress = default; job.AutomaticRetries = 0;
+TransferManager.Lanes.cs	ml-retrylocked-progress	killed			job.RetryAt = null; job.Outcome = null; job.Failure = null; job.Progress = default; job.AutomaticRetries = 0; => job.RetryAt = null; job.Outcome = null; job.Failure = null; job.AutomaticRetries = 0;
+TransferManager.Lanes.cs	ml-retrylocked-retries	killed			job.AutomaticRetries = 0; => _ = job.AutomaticRetries;
+TransferManager.Lanes.cs	ml-retrylocked-started	killed			job.State = TransferState.Queued; job.StartedAt = null; => job.State = TransferState.Queued;
+TransferManager.Lanes.cs	ml-retrylocked-unfinished	killed			_finished--; _unfinished++; job.State = TransferState.Queued; => _finished--; job.State = TransferState.Queued;
+TransferManager.Lanes.cs	ml-reusable-nostate	killed			return !canceled && session.State is RemoteSessionState.Connected; => return !canceled;
+TransferManager.Lanes.cs	ml-reusable-old	killed			return !canceled && session.State is RemoteSessionState.Connected; => return session.State is RemoteSessionState.Connected;
+TransferManager.Lanes.cs	ml-run-canceled	killed			catch (Exception) when (token.IsCancellationRequested) => catch (Exception) when (token.IsCancellationRequested && outcome is not null)
+TransferManager.Lanes.cs	ml-sched-le	killed			while (_lanes < _options.MaxActiveTransfers) => while (_lanes <= _options.MaxActiveTransfers)
+TransferManager.Lanes.cs	ml-sched-login-gt	killed			if (login.Lanes >= _options.MaxTransfersPerLogin) => if (login.Lanes > _options.MaxTransfersPerLogin)
+TransferManager.Lanes.cs	ml-sched-oldest	killed			head.QueueNumber < oldest.QueueNumber => head.QueueNumber > oldest.QueueNumber
+TransferManager.Lanes.cs	ml-trim-loop-lt	killed			if (_finished <= _options.MaxFinishedKept) return; if (job.IsFinished) => if (_finished < _options.MaxFinishedKept) return; if (job.IsFinished)
+TransferManager.Lanes.cs	ml-trim-lt	survived	equivalent	The loop that follows checks the same bound first thing, so the result is the same; the early return only saves the copy of the list.	if (_finished <= _options.MaxFinishedKept) return; foreach => if (_finished < _options.MaxFinishedKept) return; foreach
+TransferManager.Lanes.cs	ml-trim-unfinished	killed			if (job.IsFinished) RemoveLocked(job); => RemoveLocked(job);
+TransferManager.cs	mg-cancel-connecting	killed			if (job.State is TransferState.Queued) FinishLocked(job, TransferState.Canceled, outcome: null, failure: null… => if (job.State is TransferState.Queued or TransferState.Connecting) FinishLocked(job, TransferState.Canceled, …
+TransferManager.cs	mg-cancel-finished	killed			if (!_byId.TryGetValue(id, out TransferJob? job) || job.IsFinished) => if (!_byId.TryGetValue(id, out TransferJob? job))
+TransferManager.cs	mg-cancel-nosignal	killed			else cancellation = job.Cancellation; => else cancellation = null;
+TransferManager.cs	mg-cancelall-count	killed			count++; if (job.State is TransferState.Queued) => if (job.State is TransferState.Queued)
+TransferManager.cs	mg-cancelall-finished	killed			if (job.IsFinished) continue; count++; => count++;
+TransferManager.cs	mg-cancelall-signal	killed			else if (job.Cancellation is { } cancellation) => else if (job.Cancellation is { } cancellation && cancellations.Count > 1_000_000)
+TransferManager.cs	mg-canretry-canceled	killed			=> job.State is TransferState.Failed or TransferState.CompletedWithErrors or TransferState.Canceled; => => job.State is TransferState.Failed or TransferState.CompletedWithErrors;
+TransferManager.cs	mg-canretry-completed	killed			=> job.State is TransferState.Failed or TransferState.CompletedWithErrors or TransferState.Canceled; => => job.State is TransferState.Completed or TransferState.Failed or TransferState.CompletedWithErrors or Trans…
+TransferManager.cs	mg-ctor-validate	killed			options.Validate(); => _ = options;
+TransferManager.cs	mg-describe-connection	killed			RemoteConnectionException connection => connection.Reason.ToString(), => RemoteConnectionException connection => connection.GetType().Name,
+TransferManager.cs	mg-describe-file	killed			RemoteFileException file => file.Reason.ToString(), => RemoteFileException file => file.GetType().Name,
+TransferManager.cs	mg-dispose-nostop	killed			await _stop.CancelAsync().ConfigureAwait(false); => await Task.CompletedTask.ConfigureAwait(false);
+TransferManager.cs	mg-dispose-nowait	killed			if (lanes.Length > 0) => if (lanes.Length > 1_000_000)
+TransferManager.cs	mg-dispose-queued	killed			if (job.State is TransferState.Queued) FinishLocked(job, TransferState.Canceled, outcome: null, failure: null… => if (job.State is TransferState.Queued && _unfinished < 0) FinishLocked(job, TransferState.Canceled, outcome: …
+TransferManager.cs	mg-dispose-twice	killed			if (_disposed) return; _disposed = true; => _disposed = true;
+TransferManager.cs	mg-enqueue-count	killed	time-limit	The tests do not end with the defect in place, and the time limit stopped the run; a defect that makes the code run on without end is found by the time limit and counted as caught.	_unfinished++; WaitLocked(job); => WaitLocked(job);
+TransferManager.cs	mg-enqueue-disposed	killed			ObjectDisposedException.ThrowIf(_disposed, this); => _ = _disposed;
+TransferManager.cs	mg-enqueue-notify	killed			Notify(TransferChange.Added, job, added); => _ = added;
+TransferManager.cs	mg-enqueue-validate	killed			request.Validate(); => _ = request;
+TransferManager.cs	mg-idle-pending	killed			if (_unfinished == 0 && !_pumping && _pending.Count == 0) => if (_unfinished == 0 && !_pumping)
+TransferManager.cs	mg-idle-pumping	killed			if (_unfinished == 0 && !_pumping && _pending.Count == 0) => if (_unfinished == 0 && _pending.Count == 0)
+TransferManager.cs	mg-idle-token	killed			return _idle.Task.WaitAsync(cancellationToken); => return _idle.Task;
+TransferManager.cs	mg-idle-unfinished	killed			if (_unfinished == 0 && !_pumping && _pending.Count == 0) => if (!_pumping && _pending.Count == 0)
+TransferManager.cs	mg-remove-unfinished	killed			if (!_byId.TryGetValue(id, out TransferJob? job) || !job.IsFinished) => if (!_byId.TryGetValue(id, out TransferJob? job))
+TransferManager.cs	mg-removefinished-check	killed			if (!job.IsFinished) continue; RemoveLocked(job); => RemoveLocked(job);
+TransferManager.cs	mg-removefinished-count	killed			RemoveLocked(job); count++; => RemoveLocked(job);
+TransferManager.cs	mg-retry-canretry	killed			if (_disposed || !_byId.TryGetValue(id, out TransferJob? job) || !CanRetry(job)) => if (_disposed || !_byId.TryGetValue(id, out TransferJob? job))
+TransferManager.cs	mg-retry-disposed	killed			if (_disposed || !_byId.TryGetValue(id, out TransferJob? job) || !CanRetry(job)) => if (!_byId.TryGetValue(id, out TransferJob? job) || !CanRetry(job))
+TransferManager.cs	mg-retry-enum	killed			if (existingFiles is { } policy && !Enum.IsDefined(policy)) => if (existingFiles is { } policy && !Enum.IsDefined(policy) && policy < 0)
+TransferManager.cs	mg-retryfailed-canceled	killed			if (job.State is not (TransferState.Failed or TransferState.CompletedWithErrors)) => if (job.State is not (TransferState.Failed or TransferState.CompletedWithErrors or TransferState.Canceled))
+TransferManager.cs	mg-retryfailed-disposed	killed			if (_disposed) return 0; => if (_disposed && count < 0) return 0;
+TransferManager.cs	mg-retryfailed-nofailed	killed			if (job.State is not (TransferState.Failed or TransferState.CompletedWithErrors)) => if (job.State is not TransferState.Failed)
+TransferManager.cs	mg-retryfailed-schedule	killed			if (count > 0) ScheduleLocked(); => if (count > 0) _ = count;
+TransferManager.cs	mg-transient-failure	killed			RemoteFailureReason.ConnectionLost or RemoteFailureReason.OperationTimedOut or RemoteFailureReason.ServiceUna… => RemoteFailureReason.ConnectionLost or RemoteFailureReason.OperationTimedOut or RemoteFailureReason.ServiceUna…
+TransferManager.cs	mg-transient-lost	killed	time-limit	The tests do not end with the defect in place, and the time limit stopped the run; a defect that makes the code run on without end is found by the time limit and counted as caught.	RemoteFailureReason.ConnectionLost or RemoteFailureReason.OperationTimedOut or RemoteFailureReason.ServiceUna… => RemoteFailureReason.OperationTimedOut or RemoteFailureReason.ServiceUnavailable
+TransferManager.cs	mg-transient-timeout	killed			RemoteFailureReason.ConnectionLost or RemoteFailureReason.OperationTimedOut or RemoteFailureReason.ServiceUna… => RemoteFailureReason.ConnectionLost or RemoteFailureReason.ServiceUnavailable
+TransferManager.cs	mg-transient-unavailable	killed			RemoteFailureReason.ConnectionLost or RemoteFailureReason.OperationTimedOut or RemoteFailureReason.ServiceUna… => RemoteFailureReason.ConnectionLost or RemoteFailureReason.OperationTimedOut
+TransferManager.cs	mg-unfinished-gt	killed			if (_unfinished >= _options.MaxUnfinished) => if (_unfinished > _options.MaxUnfinished)
+TransferManagerOptions.cs	mo-active-lower	killed			MaxActiveTransfers is < 1 or > 64 => MaxActiveTransfers is < 0 or > 64
+TransferManagerOptions.cs	mo-active-upper	killed			MaxActiveTransfers is < 1 or > 64 => MaxActiveTransfers is < 1 or > 65
+TransferManagerOptions.cs	mo-def-active	killed			MaxActiveTransfers { get; init; } = 8; => MaxActiveTransfers { get; init; } = 9;
+TransferManagerOptions.cs	mo-def-finished	killed			MaxFinishedKept { get; init; } = 1_000; => MaxFinishedKept { get; init; } = 1_001;
+TransferManagerOptions.cs	mo-def-maxdelay	killed			MaxRetryDelay { get; init; } = TimeSpan.FromMinutes(1); => MaxRetryDelay { get; init; } = TimeSpan.FromMinutes(2);
+TransferManagerOptions.cs	mo-def-perlogin	killed			MaxTransfersPerLogin { get; init; } = RemoteSessions.DefaultMaxTransferSessions; => MaxTransfersPerLogin { get; init; } = 2;
+TransferManagerOptions.cs	mo-def-progress	killed			ProgressInterval { get; init; } = TimeSpan.FromMilliseconds(250); => ProgressInterval { get; init; } = TimeSpan.FromMilliseconds(251);
+TransferManagerOptions.cs	mo-def-retries	killed			MaxAutomaticRetries { get; init; } = 3; => MaxAutomaticRetries { get; init; } = 4;
+TransferManagerOptions.cs	mo-def-retrydelay	killed			RetryDelay { get; init; } = TimeSpan.FromSeconds(5); => RetryDelay { get; init; } = TimeSpan.FromSeconds(6);
+TransferManagerOptions.cs	mo-def-unfinished	killed			MaxUnfinished { get; init; } = 10_000; => MaxUnfinished { get; init; } = 10_001;
+TransferManagerOptions.cs	mo-finished-min	killed			ThrowIfLessThan(MaxFinishedKept, 0) => ThrowIfLessThan(MaxFinishedKept, 1)
+TransferManagerOptions.cs	mo-maxdelay-order	killed			ThrowIfLessThan(MaxRetryDelay, RetryDelay) => ThrowIfLessThan(MaxRetryDelay, TimeSpan.Zero)
+TransferManagerOptions.cs	mo-perlogin-lower	killed			MaxTransfersPerLogin is < 1 or > => MaxTransfersPerLogin is < 0 or >
+TransferManagerOptions.cs	mo-perlogin-upper	killed			MaxTransfersPerLogin is < 1 or > RemoteSessions => MaxTransfersPerLogin is < 1 or >= RemoteSessions
+TransferManagerOptions.cs	mo-progress-zero	killed			ThrowIfLessThan(ProgressInterval, TimeSpan.Zero) => ThrowIfLessThanOrEqual(ProgressInterval, TimeSpan.Zero)
+TransferManagerOptions.cs	mo-retries-lower	killed			MaxAutomaticRetries is < 0 or > 10 => MaxAutomaticRetries is < 1 or > 10
+TransferManagerOptions.cs	mo-retries-upper	killed			MaxAutomaticRetries is < 0 or > 10 => MaxAutomaticRetries is < 0 or > 11
+TransferManagerOptions.cs	mo-retrydelay-zero	killed			ThrowIfLessThan(RetryDelay, TimeSpan.Zero) => ThrowIfLessThanOrEqual(RetryDelay, TimeSpan.Zero)
+TransferManagerOptions.cs	mo-unfinished-min	killed			ThrowIfLessThan(MaxUnfinished, 1) => ThrowIfLessThan(MaxUnfinished, 0)
+TransferModels.cs	mm-cancancel	killed			=> !IsFinished; => => State is TransferState.Queued;
+TransferModels.cs	mm-canretry-completed	killed			=> State is TransferState.CompletedWithErrors or TransferState.Failed or TransferState.Canceled; => => State is TransferState.Completed or TransferState.CompletedWithErrors or TransferState.Failed or TransferS…
+TransferModels.cs	mm-canretry-nocanceled	killed			=> State is TransferState.CompletedWithErrors or TransferState.Failed or TransferState.Canceled; => => State is TransferState.CompletedWithErrors or TransferState.Failed;
+TransferModels.cs	mm-control-linesep	killed			if (char.IsControl(c) || c is '\u2028' or '\u2029') => if (char.IsControl(c))
+TransferModels.cs	mm-default-existing	killed			public RemoteExistingFilePolicy ExistingFiles { get; init; } = RemoteExistingFilePolicy.Fail; => public RemoteExistingFilePolicy ExistingFiles { get; init; } = RemoteExistingFilePolicy.Skip;
+TransferModels.cs	mm-default-preserve	rejected	rejected	The compiler or an analyzer refuses it (CA1805: Member 'PreserveModifiedTime' is explicitly initialized to its default value).	public bool PreserveModifiedTime { get; init; } = true; => public bool PreserveModifiedTime { get; init; } = false;
+TransferModels.cs	mm-download-nonormalize	killed			RemotePath = RemotePaths.Normalize(remotePath), => RemotePath = remotePath,
+TransferModels.cs	mm-download-rooted	killed			if (!Path.IsPathRooted(localFolder)) => if (!Path.IsPathRooted(localFolder) && localFolder.Length > 1_000_000)
+TransferModels.cs	mm-download-unsafe	killed			Path.Combine(localFolder, LocalFileName.Map(name).Name) => Path.Combine(localFolder, name)
+TransferModels.cs	mm-finished-nocanceled	killed			=> State is TransferState.Completed or TransferState.CompletedWithErrors or TransferState.Failed or TransferS… => => State is TransferState.Completed or TransferState.CompletedWithErrors or TransferState.Failed;
+TransferModels.cs	mm-fraction-ge	killed			TotalBytes is > 0 ? => TotalBytes is >= 0 ?
+TransferModels.cs	mm-fraction-nomin	killed			Math.Min(1.0, (double)BytesTransferred / TotalBytes.Value) => (double)BytesTransferred / TotalBytes.Value
+TransferModels.cs	mm-fraction-zero	killed			(TotalBytes is 0 ? 1.0 : null) => (TotalBytes is 0 ? 0.0 : null)
+TransferModels.cs	mm-name-direction	killed			string name = Direction is TransferDirection.Download => string name = Direction is TransferDirection.Upload
+TransferModels.cs	mm-name-empty	killed			return name.Length > 0 ? name : Target.DisplayName; => return name.Length > 1 ? name : Target.DisplayName;
+TransferModels.cs	mm-upload-nonormalize	killed			RemotePaths.Combine(RemotePaths.Normalize(remoteFolder), name) => RemotePaths.Combine(remoteFolder, name)
+TransferModels.cs	mm-upload-rooted	killed			if (!Path.IsPathRooted(localPath)) => if (!Path.IsPathRooted(localPath) && localPath.Length > 1_000_000)
+TransferModels.cs	mm-validate-absolute	killed			if (!RemotePaths.IsAbsolute(RemotePath)) => if (!RemotePaths.IsAbsolute(RemotePath) && RemotePath.Length > 1_000_000)
+TransferModels.cs	mm-validate-control-local	killed			if (HasControlCharacter(RemotePath) || HasControlCharacter(LocalPath)) => if (HasControlCharacter(RemotePath))
+TransferModels.cs	mm-validate-control-remote	killed			if (HasControlCharacter(RemotePath) || HasControlCharacter(LocalPath)) => if (HasControlCharacter(LocalPath))
+TransferModels.cs	mm-validate-direction	killed			if (!Enum.IsDefined(Direction)) => if (!Enum.IsDefined(Direction) && Direction < 0)
+TransferModels.cs	mm-validate-existing	killed			if (!Enum.IsDefined(ExistingFiles)) => if (!Enum.IsDefined(ExistingFiles) && ExistingFiles < 0)
+TransferModels.cs	mm-validate-kind	killed			if (!Enum.IsDefined(Kind)) => if (!Enum.IsDefined(Kind) && Kind < 0)
+TransferModels.cs	mm-validate-rooted	killed			if (!Path.IsPathRooted(LocalPath)) => if (!Path.IsPathRooted(LocalPath) && LocalPath.Length > 1_000_000)
 TransferProgress.cs	tp01	killed			if (absolute <= _lastReported) return; => if (absolute < _lastReported) return;
 TransferProgress.cs	tp02	killed			_time.GetElapsedTime(_lastTimestamp, now) < interval => _time.GetElapsedTime(_lastTimestamp, now) <= interval
 TransferProgress.cs	tp03	killed			public void Report(long transferred) { Touch(); => public void Report(long transferred) {
 TransferProgress.cs	tp04	killed			public void ReportFinal(long absolute) { Touch(); => public void ReportFinal(long absolute) {
 TransferProgress.cs	tp05	killed			long absolute = _baseOffset + transferred; if (absolute <= _lastReported) => long absolute = transferred; if (absolute <= _lastReported)
+TransferRunner.cs	mr-dl-overwrite	killed			new RemoteDownloadOptions { Overwrite = request.ExistingFiles is RemoteExistingFilePolicy.Overwrite, => new RemoteDownloadOptions { Overwrite = true,
+TransferRunner.cs	mr-dl-preserve-false	killed			new RemoteDownloadOptions { Overwrite = request.ExistingFiles is RemoteExistingFilePolicy.Overwrite, Preserve… => new RemoteDownloadOptions { Overwrite = request.ExistingFiles is RemoteExistingFilePolicy.Overwrite, Preserve…
+TransferRunner.cs	mr-dl-preserve-true	killed			new RemoteDownloadOptions { Overwrite = request.ExistingFiles is RemoteExistingFilePolicy.Overwrite, Preserve… => new RemoteDownloadOptions { Overwrite = request.ExistingFiles is RemoteExistingFilePolicy.Overwrite, Preserve…
+TransferRunner.cs	mr-done-files	killed			=> new(1, 0, bytes, resumedFromBytes, 0, [], 0, []); => => new(0, 0, bytes, resumedFromBytes, 0, [], 0, []);
+TransferRunner.cs	mr-done-resume	killed			=> new(1, 0, bytes, resumedFromBytes, 0, [], 0, []); => => new(1, 0, bytes, 0, 0, [], 0, []);
+TransferRunner.cs	mr-folder-policy	killed			new() { ExistingFiles = request.ExistingFiles, PreserveModifiedTime = request.PreserveModifiedTime } => new() { ExistingFiles = RemoteExistingFilePolicy.Fail, PreserveModifiedTime = request.PreserveModifiedTime }
+TransferRunner.cs	mr-folder-time-false	killed			new() { ExistingFiles = request.ExistingFiles, PreserveModifiedTime = request.PreserveModifiedTime } => new() { ExistingFiles = request.ExistingFiles, PreserveModifiedTime = false }
+TransferRunner.cs	mr-folder-time-true	killed			new() { ExistingFiles = request.ExistingFiles, PreserveModifiedTime = request.PreserveModifiedTime } => new() { ExistingFiles = request.ExistingFiles, PreserveModifiedTime = true }
+TransferRunner.cs	mr-nocreatedir	killed			_ = Directory.CreateDirectory(folder); => _ = folder;
+TransferRunner.cs	mr-of-files-folders	killed			new(result.FilesTransferred, result.FoldersCreated, result.BytesTransferred, 0, => new(result.FoldersCreated, result.FilesTransferred, result.BytesTransferred, 0,
+TransferRunner.cs	mr-of-lists	killed			result.SkippedTotal, result.Skipped, result.FailuresTotal, result.Failures) => result.SkippedTotal, [], result.FailuresTotal, [])
+TransferRunner.cs	mr-of-skipped-failures	killed			new(result.FilesTransferred, result.FoldersCreated, result.BytesTransferred, 0, result.SkippedTotal, result.S… => new(result.FilesTransferred, result.FoldersCreated, result.BytesTransferred, 0, result.FailuresTotal, result.…
+TransferRunner.cs	mr-progress-file-total	killed			report(new TransferProgress(value.BytesTransferred, value.TotalBytes, 0, 0, 0, 0, null)); => report(new TransferProgress(value.BytesTransferred, null, 0, 0, 0, 0, null));
+TransferRunner.cs	mr-progress-folder-current	killed			value.FoldersCreated, value.CurrentFile => value.FoldersCreated, null
+TransferRunner.cs	mr-progress-folder-swap	killed			value.FilesCompleted, value.FilesSkipped, value.FilesFailed, value.FoldersCreated, value.CurrentFile => value.FilesCompleted, value.FilesFailed, value.FilesSkipped, value.FoldersCreated, value.CurrentFile
+TransferRunner.cs	mr-skip-noexists	killed			request.ExistingFiles is RemoteExistingFilePolicy.Skip && File.Exists(local) => request.ExistingFiles is RemoteExistingFilePolicy.Skip
+TransferRunner.cs	mr-skip-nopolicy	killed			request.ExistingFiles is RemoteExistingFilePolicy.Skip && File.Exists(local) => File.Exists(local)
+TransferRunner.cs	mr-skipped-count	killed			=> new(0, 0, 0, 0, 1, [new RemoteSkippedEntry(path, RemoteSkipReason.ExistingFile)], 0, []); => => new(0, 0, 0, 0, 0, [new RemoteSkippedEntry(path, RemoteSkipReason.ExistingFile)], 0, []);
+TransferRunner.cs	mr-skipped-reason	killed			RemoteSkipReason.ExistingFile => RemoteSkipReason.SpecialFile
+TransferRunner.cs	mr-stat-kind	killed			.Kind is RemoteEntryKind.File; => .Kind is RemoteEntryKind.File or RemoteEntryKind.Directory;
+TransferRunner.cs	mr-stat-notfound	killed			ex.Reason is RemoteFailureReason.NotFound) => ex.Reason is RemoteFailureReason.Failure)
+TransferRunner.cs	mr-switch-dlfile	killed	time-limit	The tests do not end with the defect in place, and the time limit stopped the run; a defect that makes the code run on without end is found by the time limit and counted as caught.	(TransferDirection.Download, TransferItemKind.File) => DownloadFileAsync( => (TransferDirection.Download, TransferItemKind.File) => UploadFileAsync(
+TransferRunner.cs	mr-switch-dlfolder	killed			(TransferDirection.Download, TransferItemKind.Folder) => DownloadFolderAsync( => (TransferDirection.Download, TransferItemKind.Folder) => UploadFolderAsync(
+TransferRunner.cs	mr-switch-ulfile	killed			(TransferDirection.Upload, TransferItemKind.File) => UploadFileAsync( => (TransferDirection.Upload, TransferItemKind.File) => DownloadFileAsync(
+TransferRunner.cs	mr-ul-catch-nopolicy	killed			ex.Reason is RemoteFailureReason.AlreadyExists && request.ExistingFiles is RemoteExistingFilePolicy.Skip => ex.Reason is RemoteFailureReason.AlreadyExists
+TransferRunner.cs	mr-ul-catch-noreason	rejected	rejected	The compiler or an analyzer refuses it (CS0168: The variable 'ex' is declared but never used).	ex.Reason is RemoteFailureReason.AlreadyExists && request.ExistingFiles is RemoteExistingFilePolicy.Skip => request.ExistingFiles is RemoteExistingFilePolicy.Skip
+TransferRunner.cs	mr-ul-isfile-negate	killed			if (await IsRemoteFileAsync(session, request.RemotePath, cancellationToken).ConfigureAwait(false)) => if (!await IsRemoteFileAsync(session, request.RemotePath, cancellationToken).ConfigureAwait(false))
+TransferRunner.cs	mr-ul-overwrite	killed			new RemoteUploadOptions { Overwrite = request.ExistingFiles is RemoteExistingFilePolicy.Overwrite, => new RemoteUploadOptions { Overwrite = true,
+TransferRunner.cs	mr-ul-preserve-false	killed			new RemoteUploadOptions { Overwrite = request.ExistingFiles is RemoteExistingFilePolicy.Overwrite, PreserveMo… => new RemoteUploadOptions { Overwrite = request.ExistingFiles is RemoteExistingFilePolicy.Overwrite, PreserveMo…
+TransferRunner.cs	mr-ul-preserve-true	killed			new RemoteUploadOptions { Overwrite = request.ExistingFiles is RemoteExistingFilePolicy.Overwrite, PreserveMo… => new RemoteUploadOptions { Overwrite = request.ExistingFiles is RemoteExistingFilePolicy.Overwrite, PreserveMo…
+TransferRunner.cs	mr-ul-size-local	killed			return Done(uploaded.Size ?? size, resumedFromBytes: 0); => return Done(size, resumedFromBytes: 0);
+TransferRunner.cs	mr-ul-size-zero	killed			return Done(uploaded.Size ?? size, resumedFromBytes: 0); => return Done(uploaded.Size ?? 0, resumedFromBytes: 0);
+TransferRunner.cs	mr-ul-skipped-path	killed			return Skipped(request.LocalPath); => return Skipped(request.RemotePath);
+TransferSpeed.cs	ms-back-le	killed			bytes < At(_count - 1).Bytes => bytes <= At(_count - 1).Bytes
+TransferSpeed.cs	ms-back-never	killed			bytes < At(_count - 1).Bytes => bytes < At(_count - 1).Bytes - 1_000_000_000_000
+TransferSpeed.cs	ms-bytes-first	killed			(last.Bytes - first.Bytes) / span.TotalSeconds => last.Bytes / span.TotalSeconds
+TransferSpeed.cs	ms-capacity	killed			private const int Capacity = 64; => private const int Capacity = 32;
+TransferSpeed.cs	ms-interval	killed			SampleInterval = TimeSpan.FromMilliseconds(100); => SampleInterval = TimeSpan.FromMilliseconds(50);
+TransferSpeed.cs	ms-interval-count	killed			_count >= 2 && time.GetElapsedTime( => _count >= 1 && time.GetElapsedTime(
+TransferSpeed.cs	ms-interval-le	killed			At(_count - 2).Timestamp, timestamp) < SampleInterval => At(_count - 2).Timestamp, timestamp) <= SampleInterval
+TransferSpeed.cs	ms-minspan	killed			TimeSpan.FromMilliseconds(500); => TimeSpan.FromMilliseconds(400);
+TransferSpeed.cs	ms-minspan-le	killed			return span < MinSpan ? null : => return span <= MinSpan ? null :
+TransferSpeed.cs	ms-overflow-eq	killed			if (_count == Capacity) => if (_count > Capacity)
+TransferSpeed.cs	ms-overflow-start	killed			_start = (_start + 1) % Capacity; _count--; } _samples[(_start + _count) % Capacity] => _count--; } _samples[(_start + _count) % Capacity]
+TransferSpeed.cs	ms-purge-add	withdrawn	withdrawn	The purge at the start of Add was removed: old samples are purged when the speed is read, and nothing else reads them.	Purge(time, timestamp); // A count that went back => // A count that went back
+TransferSpeed.cs	ms-purge-ge	killed			time.GetElapsedTime(At(0).Timestamp, now) > Window => time.GetElapsedTime(At(0).Timestamp, now) >= Window
+TransferSpeed.cs	ms-purge-speed	killed			public double? BytesPerSecond(TimeProvider time, long now) { Purge(time, now); => public double? BytesPerSecond(TimeProvider time, long now) {
+TransferSpeed.cs	ms-replace-index	killed			_samples[(_start + _count - 1) % Capacity] = new Sample(timestamp, bytes); => _samples[(_start + _count - 2) % Capacity] = new Sample(timestamp, bytes);
+TransferSpeed.cs	ms-reset-count	killed			_start = 0; _count = 0; => _start = 0;
+TransferSpeed.cs	ms-window	killed			internal static readonly TimeSpan Window = TimeSpan.FromSeconds(5); => internal static readonly TimeSpan Window = TimeSpan.FromSeconds(6);
 TransferStreams.cs	ds01	rejected	rejected	The compiler refuses it (CS9113): the offset that the sink starts at is then read nowhere.	public long Written => file.Position - baseOffset; => public long Written => file.Position;
 TransferStreams.cs	ds02	rejected	rejected	The compiler refuses it (CS0649): the field that holds the failure of the local file is then never assigned.	_failure = ExceptionDispatchInfo.Capture(ex); throw; => throw;
 TransferStreams.cs	ds03	rejected	rejected	The compiler refuses it (CS9113): the progress report is then read nowhere in the sink.	report.Report(Written); => (removed)
