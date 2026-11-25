@@ -20,7 +20,7 @@ not decided and has not been tried. Nothing in this file has been built or run o
 | Garbage collector | a non-default build supplied by the `PublishWithSatoriGC` MSBuild SDK, version `10.0.15-satori.42242472690.2` | `src/Files.App/Files.App.csproj:4` |
 | MVVM and UI helpers | `CommunityToolkit.Mvvm 8.4.2`, `CommunityToolkit.WinUI.*` `8.2.251219` | `Directory.Packages.props:11-20` |
 | Win32 interop | `Microsoft.Windows.CsWin32 0.3.371` | `Directory.Packages.props:46` |
-| FTP | `FluentFTP 55.1.0` (see `docs/SECURITY_MODEL.md`, F1) | `Directory.Packages.props:22` |
+| FTP | `FluentFTP 55.1.0` (upstream's own FTP storage items, unchanged and unsafe by default: `docs/SECURITY_MODEL.md`, F1; FilenQ's own FTP library `FilenQ.Ftp` is in section 2) | `Directory.Packages.props:22` |
 | Storage abstraction (limited use) | `OwlCore.Storage 0.15.1` | `Directory.Packages.props:31` |
 | Local data | `Microsoft.Data.Sqlite.Core 11.0.0` | `Directory.Packages.props:25` |
 | Crash reporting | `Sentry 6.12.1` (`docs/SECURITY_MODEL.md`, F3) | `Directory.Packages.props:32` |
@@ -36,14 +36,14 @@ Built and tested on **macOS arm64 only**.
 
 | Package | Version | Role | Where |
 | :--- | :--- | :--- | :--- |
-| `SSH.NET` | `2026.0.0` | SSH transport for the tunnel | `filenq/Directory.Packages.props:16` |
-| `Npgsql` | `10.0.3` | PostgreSQL driver | `filenq/Directory.Packages.props:18` |
-| `Microsoft.Extensions.Logging.Abstractions` | `11.0.0` | logging contract, same version upstream pins | `filenq/Directory.Packages.props:20` |
-| `FluentFTP` | `55.1.0` | only in the upstream characterization tests; no FilenQ module ships it | `filenq/Directory.Packages.props:29` |
-| `MSTest.*`, `Microsoft.Testing.Extensions.TrxReport` | `4.5.3`, `2.5.3` | tests, same runner as upstream | `filenq/Directory.Packages.props:34-36` |
+| `SSH.NET` | `2026.0.0` | SSH transport for the tunnel, SFTP and the terminal | `filenq/Directory.Packages.props:16` |
+| `Npgsql` | `10.0.3` | PostgreSQL driver | `filenq/Directory.Packages.props:20` |
+| `Microsoft.Extensions.Logging.Abstractions` | `11.0.0` | logging contract, same version upstream pins | `filenq/Directory.Packages.props:22` |
+| `FluentFTP` | `55.1.0` | the FTP and FTPS client library of `FilenQ.Ftp`, driven only through that module (explicit TLS required by default, the certificate decided by the module, transfers that end when no data moves, a listing whose entries the session keeps only up to a limit but which the library reads completely first, `docs/KNOWN_LIMITATIONS.md`, N20; the module's tests also use it). It is not annotated for trimming or NativeAOT, so `FilenQ.Ftp` is not in the AOT probe and makes no AOT claim. No application project references `FilenQ.Ftp` yet. The same version is in the upstream characterization tests, which show how upstream's own FTP storage items use it | `filenq/Directory.Packages.props:37` |
+| `MSTest.*`, `Microsoft.Testing.Extensions.TrxReport` | `4.5.3`, `2.5.3` | tests, same runner as upstream | `filenq/Directory.Packages.props:50-52` |
 
 License identifiers for each package, and the transitive closure: `docs/LICENSING.md`, section 7. Modules: `filenq/src/FilenQ.Connections` (SSH connector, tunnel, host-key policy, key generation), `filenq/src/FilenQ.Sql.PostgreSql`
-(TLS-verified PostgreSQL session with bounded results), `FilenQ.Sftp`, `FilenQ.Remote`, `FilenQ.Profiles`, `FilenQ.Secrets.Windows`, `FilenQ.Terminal` and `FilenQ.Terminal.Windows`, and `FilenQ.Databases` (a database connection from a saved host, directly or through an SSH server, and the logic of a SQL window; it adds no package: it uses `Npgsql` and `SSH.NET` through the two libraries below it). What they guarantee, and the evidence: `docs/ARCHITECTURE.md`, 2.3.
+(TLS-verified PostgreSQL session with bounded results), `FilenQ.Sftp`, `FilenQ.Ftp` (an FTP or FTPS session on FluentFTP, the only package it adds), `FilenQ.Remote`, `FilenQ.Profiles`, `FilenQ.Secrets.Windows`, `FilenQ.Terminal` and `FilenQ.Terminal.Windows`, and `FilenQ.Databases` (a database connection from a saved host, directly or through an SSH server, and the logic of a SQL window; it adds no package: it uses `Npgsql` and `SSH.NET` through the two libraries below it). What they guarantee, and the evidence: `docs/ARCHITECTURE.md`, 2.3.
 
 NativeAOT: a probe publishes both libraries ahead of time on macOS arm64 and produced no trimming or AOT warnings for the code paths it reaches (`filenq/spikes/FilenQ.NativeAot.Probe`). That says nothing
 about Windows, and nothing about paths the probe does not call.
@@ -53,6 +53,7 @@ about Windows, and nothing about paths the probe does not call.
 | Item | Value | Where |
 | :--- | :--- | :--- |
 | Local tools, project-local and checksum-verified | .NET SDK `10.0.404`, PowerShell `7.7.0`, actionlint `1.7.12`, shellcheck `0.11.0` | `scripts/dev/bootstrap-tools.sh`, `.tools/` (not committed) |
+| The FTP and FTPS test server (tests only; nothing of it is shipped) | `pyftpdlib` 2.2.0 with `pyOpenSSL` 26.4.0, run by Python 3 from a throwaway virtual environment; with `pyasyncore` and `pyasynchat` 1.0.5, `cryptography` 50.0.2, `cffi` 2.1.1 and `pycparser` 3.12 every package is pinned with hashes (`pip install --require-hashes --no-deps`). The Linux job of the workflow builds the environment in the runner's temporary folder; on a development machine it is `.tools/ftp-venv`. The server program is embedded in the test support assembly, the tests find Python through the variable `FILENQ_TEST_FTP_PYTHON`, `.tools/ftp-venv` or `python3`, and without a usable one they are inconclusive, or fail when `FILENQ_REQUIRE_INTEGRATION` is set | `filenq/tests/FilenQ.TestSupport/Oracles/ftp-oracle-requirements.txt`, `filenq/tests/FilenQ.TestSupport/Oracles/ftp_oracle.py`, `filenq/tests/FilenQ.TestSupport/FtpServerFixture.cs`, `scripts/dev/bootstrap-tools.sh` (target `ftp`) |
 | Telemetry opt-outs for local tools | `DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`, `POWERSHELL_TELEMETRY_OPTOUT` | `scripts/dev/env.sh` |
 | GitHub Actions, pinned to commit SHAs | `actions/checkout` v6.1.0, `actions/setup-dotnet` v5.4.0, `actions/upload-artifact` v7.0.2 | `.github/workflows/*.yml` |
 | Workflows | Windows build and test package, FilenQ libraries (Linux and Windows), repository checks, documentation references | `.github/workflows/windows-build.yml`, `.github/workflows/filenq-ci.yml`, `.github/workflows/repository-checks.yml`, `.github/workflows/docs-references.yml` |
