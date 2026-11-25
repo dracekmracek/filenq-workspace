@@ -201,11 +201,9 @@ public sealed class HostImports
 	{
 		List<HostEndpoint> endpoints = [];
 
+		// OfType of an immutable array is empty for an array that was never set, as for an empty one.
 		foreach (HostProfile profile in profiles)
 		{
-			if (profile.Endpoints.IsDefaultOrEmpty)
-				continue;
-
 			foreach (SshEndpoint login in profile.Endpoints.OfType<SshEndpoint>())
 				endpoints.Add(RemoteConnector.CreateEndpoint(login.Host ?? profile.Address, login.Port));
 		}
