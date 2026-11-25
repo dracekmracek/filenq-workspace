@@ -320,6 +320,29 @@ public sealed class RemoteFolderUploadTests
 	}
 
 	[TestMethod]
+	public async Task Skip_does_not_pass_over_a_file_that_the_server_said_was_there_when_nothing_is_there_after_all()
+	{
+		FakeRemoteSession remote = new();
+		remote.Script = (operation, path) =>
+		{
+			if (operation is "upload" && path is "/dest/b.txt")
+				throw new RemoteFileException(RemoteFailureReason.AlreadyExists, "Said to exist.", path);
+		};
+		using TempDirectory local = new("filenq-folder-up");
+		_ = Write(local.Path, "a.txt", "a");
+		_ = Write(local.Path, "b.txt", "b");
+
+		RemoteFolderTransferResult result = await remote.UploadFolderAsync(local.Path, "/dest", Quick(RemoteExistingFilePolicy.Skip), null, Token);
+
+		Assert.AreEqual(1, result.FilesTransferred);
+		Assert.AreEqual(0, result.SkippedTotal, "a refusal that does not hold is no file that exists, so there is nothing to leave alone");
+		RemoteTransferFailure failure = Assert.ContainsSingle(result.Failures);
+		Assert.AreEqual(Path.Combine(local.Path, "b.txt"), failure.Path);
+		Assert.IsTrue(failure.Error is RemoteFileException { Reason: RemoteFailureReason.AlreadyExists });
+		Assert.IsFalse(result.Succeeded);
+	}
+
+	[TestMethod]
 	public async Task A_local_name_that_the_server_cannot_have_fails_its_entry_and_a_name_of_the_longest_length_goes()
 	{
 		FakeRemoteSession remote = new() { MaxNameBytes = 10 };

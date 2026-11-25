@@ -154,6 +154,12 @@ public sealed class RemotePathsTests
 	[DataRow("..", false)]
 	[DataRow("a/b", false)]
 	[DataRow("a\0b", false)]
+	[DataRow("/", false)]
+	[DataRow("/a", false)]
+	[DataRow("a/", false)]
+	[DataRow("\0", false)]
+	[DataRow("\0a", false)]
+	[DataRow("a\0", false)]
 	public void A_name_is_valid_when_it_is_one_segment_that_cannot_lead_out_of_its_folder(string name, bool valid)
 		=> Assert.AreEqual(valid, RemotePaths.IsValidName(name));
 
