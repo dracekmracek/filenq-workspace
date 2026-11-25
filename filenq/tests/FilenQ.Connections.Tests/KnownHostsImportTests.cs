@@ -284,6 +284,55 @@ public sealed class KnownHostsImportTests
 	}
 
 	[TestMethod]
+	public async Task The_import_itself_notices_a_cancel_and_not_only_a_store_that_looks_at_the_token()
+	{
+		KnownHostsFile file = KnownHostsFile.Parse(Line("a.example", s_one));
+		using CancellationTokenSource cancelled = new();
+		await cancelled.CancelAsync();
+		RecordingStore ignoring = new();
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(async () => _ = await KnownHostsImport.PlanAsync(file, [s_a], ignoring, cancelled.Token));
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(async () => _ = await KnownHostsImport.PlanAsync(file, [s_b], ignoring, cancelled.Token));
+
+		KnownHostsImportPlan plan = await KnownHostsImport.PlanAsync(file, [s_a], ignoring, Token);
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(async () => _ = await KnownHostsImport.ApplyAsync(plan, ignoring, DateTimeOffset.UnixEpoch, cancelled.Token));
+		Assert.IsEmpty(ignoring.Added, "nothing was added after the cancel");
+	}
+
+	[TestMethod]
+	public async Task Key_types_are_told_apart_as_they_are_written_and_not_by_case()
+	{
+		HostPublicKey lower = TestKeys.Key(1, "ssh-ed25519");
+		HostPublicKey upper = TestKeys.Key(2, "SSH-ED25519");
+		InMemoryHostKeyStore store = new();
+
+		KnownHostsImportPlan both = await KnownHostsImport.PlanAsync(KnownHostsFile.Parse(Line("a.example", lower) + Line("a.example", upper)), [s_a], store, Token);
+
+		KnownHostsImportItem item = Assert.ContainsSingle(both.Items);
+		CollectionAssert.AreEqual(new[] { lower, upper }, item.ToAdd.ToArray(), "two types, one key of each");
+		Assert.IsEmpty(item.Conflicts);
+
+		await TrustAsync(store, s_b, upper, Token);
+		KnownHostsImportPlan other = await KnownHostsImport.PlanAsync(KnownHostsFile.Parse(Line("b.example", lower)), [s_b], store, Token);
+
+		KnownHostsImportItem second = Assert.ContainsSingle(other.Items);
+		CollectionAssert.AreEqual(new[] { lower }, second.ToAdd.ToArray(), "the key that is trusted is of another type");
+		Assert.IsEmpty(second.Conflicts);
+	}
+
+	[TestMethod]
+	public async Task The_plan_counts_the_keys_and_the_hosts_that_they_are_for_separately()
+	{
+		KnownHostsFile file = KnownHostsFile.Parse(Line("a.example", s_one) + Line("a.example", s_rsa) + Line("b.example", s_two));
+
+		KnownHostsImportPlan plan = await KnownHostsImport.PlanAsync(file, [s_a, s_b], new InMemoryHostKeyStore(), Token);
+
+		Assert.AreEqual(3, plan.KeysToAdd);
+		Assert.AreEqual(2, plan.HostsToAdd);
+	}
+
+	[TestMethod]
 	public async Task An_empty_file_and_no_hosts_plan_nothing()
 	{
 		KnownHostsImportPlan none = await KnownHostsImport.PlanAsync(KnownHostsFile.Empty, [], new InMemoryHostKeyStore(), Token);
@@ -302,7 +351,8 @@ public sealed class KnownHostsImportTests
 		KnownHostsImportPlan plan = new([], []);
 
 		_ = await Assert.ThrowsAsync<ArgumentNullException>(async () => _ = await KnownHostsImport.PlanAsync(null!, [], store, Token));
-		_ = await Assert.ThrowsAsync<ArgumentNullException>(async () => _ = await KnownHostsImport.PlanAsync(KnownHostsFile.Empty, null!, store, Token));
+		ArgumentNullException noHosts = await Assert.ThrowsAsync<ArgumentNullException>(async () => _ = await KnownHostsImport.PlanAsync(KnownHostsFile.Empty, null!, store, Token));
+		Assert.AreEqual("hosts", noHosts.ParamName);
 		_ = await Assert.ThrowsAsync<ArgumentNullException>(async () => _ = await KnownHostsImport.PlanAsync(KnownHostsFile.Empty, [], null!, Token));
 		_ = await Assert.ThrowsAsync<ArgumentNullException>(async () => _ = await KnownHostsImport.ApplyAsync(null!, store, DateTimeOffset.UnixEpoch, Token));
 		_ = await Assert.ThrowsAsync<ArgumentNullException>(async () => _ = await KnownHostsImport.ApplyAsync(plan, null!, DateTimeOffset.UnixEpoch, Token));

@@ -123,6 +123,7 @@ public sealed class KnownHostsFileTests
 	[DataRow("@bogus * {KEY}", "marker")]
 	[DataRow("@Revoked * {KEY}", "marker")]
 	[DataRow("@revoked@x * {KEY}", "marker")]
+	[DataRow("@CERT-AUTHORITY * {KEY}", "marker")]
 	[DataRow("@revoked @cert-authority * {KEY}", "more than one marker")]
 	[DataRow("@revoked @revoked * {KEY}", "more than one marker")]
 	[DataRow("@revoked", "no key")]
@@ -136,6 +137,10 @@ public sealed class KnownHostsFileTests
 	[DataRow("|1|AAAA|BBBB {KEY}", "hashed name")]
 	[DataRow("|1|onlyone {KEY}", "hashed name")]
 	[DataRow("|1|a|b|c {KEY}", "hashed name")]
+	[DataRow("|1|!!!!|???? {KEY}", "hashed name")]
+	[DataRow("|1|AAAAAAAAAAAAAAAAAAAAAAAAAAA=|???? {KEY}", "hashed name")]
+	[DataRow("|1|AAAAAAAAAAAAAAAAAAAAAAAAAAA= {KEY}", "hashed name")]
+	[DataRow("|1|AAAAAAAAAAAAAAAAAAAAAAAAAAA=|AAAAAAAAAAAAAAAAAAAAAAAAAAA=|AAAAAAAAAAAAAAAAAAAAAAAAAAA= {KEY}", "hashed name")]
 	public void A_line_that_is_not_understood_is_left_out_and_reported_with_its_number(string line, string expected)
 	{
 		// {KEY} is the key of the test; {BLOB} is the data of an ed25519 key, to be put under the name of another type.
@@ -148,6 +153,16 @@ public sealed class KnownHostsFileTests
 		Assert.AreEqual(2, problem.Line);
 		Assert.Contains(expected, problem.Message, StringComparison.Ordinal);
 		Assert.AreEqual(1, file.ProblemsTotal);
+	}
+
+	[TestMethod]
+	public void Lines_that_end_in_a_carriage_return_are_read_like_the_others_and_a_blank_one_is_no_problem()
+	{
+		KnownHostsFile file = KnownHostsFile.Parse($"\r\nexample.com {KeyText(s_one)}\r\n\r\n# a comment\r\nother.example {KeyText(s_two)} a note\r\n");
+
+		CollectionAssert.AreEqual(new[] { 2, 5 }, file.Entries.Select(static e => e.Line).ToArray());
+		Assert.AreEqual(s_two, file.Entries[1].Key);
+		Assert.AreEqual(0, file.ProblemsTotal);
 	}
 
 	[TestMethod]
