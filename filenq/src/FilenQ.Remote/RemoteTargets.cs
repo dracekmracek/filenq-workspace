@@ -112,7 +112,7 @@ public static class RemoteTargets
 	}
 
 	/// <summary>The scheme that an address of an endpoint with this protection has, or <see langword="null"/> for a protection that this version does not know.</summary>
-	private static RemoteUrlScheme? SchemeOf(FtpSecurity security)
+	internal static RemoteUrlScheme? SchemeOf(FtpSecurity security)
 		=> security switch
 		{
 			FtpSecurity.ExplicitTls => RemoteUrlScheme.FtpExplicit,
