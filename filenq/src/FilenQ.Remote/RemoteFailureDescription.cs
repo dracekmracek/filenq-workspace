@@ -86,6 +86,28 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 	}
 
 	/// <summary>
+	/// Describes why a transfer of a file or a folder failed, for the line of the transfer list. The words are those of a transfer, and the connection failures are those of a folder, except that a server that
+	/// was not trusted is asked about again by trying the transfer again. A failure on the side of this computer (a full disk, a locked file) is told in general terms: the words of the system name paths
+	/// and internals that belong in the log.
+	/// </summary>
+	public static RemoteFailureDescription DescribeTransfer(Exception failure)
+	{
+		ArgumentNullException.ThrowIfNull(failure);
+
+		return failure switch
+		{
+			RemoteConnectionException { Reason: RemoteConnectionFailure.HostKeyDeclined or RemoteConnectionFailure.CertificateDeclined } declined => FromConnection(declined) with { Message = declined.Message + " Try the transfer again to be asked once more." },
+			RemoteConnectionException connection => FromConnection(connection),
+			SftpOperationException operation => TransferFromOperation(SftpFailures.Neutral(operation.Reason), operation.Message),
+			RemoteFileException file => TransferFromOperation(file.Reason, file.Message),
+			UnauthorizedAccessException => new RemoteFailureDescription("This computer refused access", "A file or a folder on this computer could not be read or written: access was denied. Check the permissions of the folder and try again."),
+			FileNotFoundException or DirectoryNotFoundException => new RemoteFailureDescription("The item on this computer was not found", "The file or folder that was to be sent, or the folder that the data was to go into, is not there any more."),
+			IOException => new RemoteFailureDescription("A file on this computer could not be used", "A file or a folder on this computer could not be read or written. It may be in use by another program, or the disk may be full or no longer there. Check it and try again."),
+			_ => new RemoteFailureDescription("The transfer failed", "Something went wrong while the data was moved. Try again; if it happens again, the log tells what it was."),
+		};
+	}
+
+	/// <summary>
 	/// Describes why a terminal could not be opened. The words are those of a terminal; the connection failures are the same as for a folder, except that a server
 	/// that was not trusted is asked about again by connecting again, not by opening a folder.
 	/// </summary>
@@ -194,6 +216,30 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteFailureReason.OperationTimedOut => "The server did not answer in time",
 			RemoteFailureReason.Unsupported => "The server does not support this",
 			RemoteFailureReason.InsufficientStorage => "The server has no room for the file",
+			_ => "The server could not do this",
+		};
+
+		return new RemoteFailureDescription(title, text);
+	}
+
+	private static RemoteFailureDescription TransferFromOperation(RemoteFailureReason reason, string text)
+	{
+		string title = reason switch
+		{
+			RemoteFailureReason.NotFound => "The item was not found",
+			RemoteFailureReason.NotAFile => "This is not a file that can be transferred",
+			RemoteFailureReason.NotADirectory => "A file is where a folder was expected",
+			RemoteFailureReason.PermissionDenied => "Access denied",
+			RemoteFailureReason.AlreadyExists => "An item with this name exists already",
+			RemoteFailureReason.Conflict => "The file changed on the server",
+			RemoteFailureReason.ConnectionLost => "The connection was lost",
+			RemoteFailureReason.ConnectionFailed => "The server cannot be reached",
+			RemoteFailureReason.LoginFailed => "The server refused the login",
+			RemoteFailureReason.OperationTimedOut => "The server did not answer in time",
+			RemoteFailureReason.ServiceUnavailable => "The server cannot take the request now",
+			RemoteFailureReason.Unsupported => "The server does not support this",
+			RemoteFailureReason.InsufficientStorage => "The server has no room for the data",
+			RemoteFailureReason.FolderTooLarge => "The folder is too big for one transfer",
 			_ => "The server could not do this",
 		};
 
