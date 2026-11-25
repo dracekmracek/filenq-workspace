@@ -1,6 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-using FilenQ.Sftp;
+using FilenQ.RemoteFiles;
 
 namespace Files.App.Workspace.Remote
 {
@@ -18,7 +18,7 @@ namespace Files.App.Workspace.Remote
 	/// The percentage is held below 100 on purpose: a report of 100 makes the model say that the whole operation succeeded, which the file manager says itself when it has finished.
 	/// </para>
 	/// </remarks>
-	internal static partial class RemoteTransferProgress
+	internal static partial class RemoteTransferCards
 	{
 		/// <summary>The highest percentage that a transfer reports while it is under way.</summary>
 		private const double MaxPercentage = 99.9;
@@ -73,11 +73,11 @@ namespace Files.App.Workspace.Remote
 		}
 
 		/// <summary>Reports the bytes of one transfer to the card, through a model of its own: the card takes the numbers of the model that reported last.</summary>
-		private sealed class CardProgress(IProgress<StatusCenterItemProgressModel> card, string fileName) : IProgress<SftpTransferProgress>
+		private sealed class CardProgress(IProgress<StatusCenterItemProgressModel> card, string fileName) : IProgress<RemoteTransferProgress>
 		{
 			private readonly StatusCenterItemProgressModel model = new(card, enumerationCompleted: true, FileSystemStatusCode.InProgress) { FileName = fileName };
 
-			public void Report(SftpTransferProgress value)
+			public void Report(RemoteTransferProgress value)
 			{
 				// A transfer of a size that is not known cannot say how far it is: the card goes on counting items.
 				if (value.Fraction is not { } fraction)
@@ -92,9 +92,9 @@ namespace Files.App.Workspace.Remote
 	}
 
 	/// <summary>What a transfer of a file uses: the progress to report to (if anybody listens) and the token that also stops it when the card is canceled.</summary>
-	internal sealed partial class RemoteTransfer(IProgress<SftpTransferProgress>? progress, CancellationToken cancellationToken, CancellationTokenSource? joined) : IDisposable
+	internal sealed partial class RemoteTransfer(IProgress<RemoteTransferProgress>? progress, CancellationToken cancellationToken, CancellationTokenSource? joined) : IDisposable
 	{
-		public IProgress<SftpTransferProgress>? Progress { get; } = progress;
+		public IProgress<RemoteTransferProgress>? Progress { get; } = progress;
 
 		public CancellationToken CancellationToken { get; } = cancellationToken;
 

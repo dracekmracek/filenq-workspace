@@ -1163,7 +1163,7 @@ namespace Files.App.ViewModels.UserControls
 						pathText = aliasPath;
 
 					// FilenQ: typing an sftp:// address never connects, asks a question or lists a server on a keystroke. See UPSTREAM.md.
-					if (Workspace.Remote.SftpPaths.IsSftpPath(pathText))
+					if (Workspace.Remote.RemoteExplorerPaths.IsRemotePath(pathText))
 						return false;
 
 					var isFtp = FtpHelpers.IsFtpPath(pathText);

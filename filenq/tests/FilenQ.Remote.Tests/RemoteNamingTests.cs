@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Text;
+using FilenQ.Ftp;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.RemoteFiles;
@@ -35,6 +36,48 @@ public sealed class RemoteNamingTests
 	[DataRow("x", 1, "x (1)")]
 	public void The_counter_goes_in_front_of_the_extension(string name, int counter, string expected)
 		=> Assert.AreEqual(expected, RemoteNaming.WithCounter(name, counter));
+
+	// ---- Which names a protocol takes: pure logic ----
+
+	[TestMethod]
+	[DataRow("a.txt", true, true)]
+	[DataRow("my file (1).txt", true, true)]
+	[DataRow("šedý.txt", true, true)]
+	[DataRow("", false, false)]
+	[DataRow(".", false, false)]
+	[DataRow("..", false, false)]
+	[DataRow("a/b", false, false)]
+	[DataRow("a\0b", false, false)]
+	[DataRow("a\tb", true, false)]
+	[DataRow("a\nb", true, false)]
+	[DataRow("a\\b", true, false)]
+	[DataRow("trailing ", true, false)]
+	[DataRow(" leading", true, true)]
+	public void A_name_is_checked_by_the_rules_of_its_protocol_without_a_session(string name, bool sftp, bool ftp)
+	{
+		Assert.AreEqual(sftp, RemoteNaming.IsValidName(RemoteProtocol.Sftp, name), "SFTP");
+		Assert.AreEqual(ftp, RemoteNaming.IsValidName(RemoteProtocol.Ftp, name), "FTP");
+	}
+
+	[TestMethod]
+	public void A_missing_name_and_an_unknown_protocol_are_not_valid()
+	{
+		Assert.IsFalse(RemoteNaming.IsValidName(RemoteProtocol.Sftp, null));
+		Assert.IsFalse(RemoteNaming.IsValidName(RemoteProtocol.Ftp, null));
+		Assert.IsFalse(RemoteNaming.IsValidName((RemoteProtocol)99, "a.txt"));
+	}
+
+	[TestMethod]
+	public void The_answer_for_a_protocol_is_the_answer_of_its_path_helper_for_many_names()
+	{
+		string[] names = ["a", "a b", "a\tb", "a\\b", "a ", " a", "x\u2028y", new string('é', 128), new string('é', 127) + "ab", new string('x', 255), new string('x', 256)];
+
+		foreach (string name in names)
+		{
+			Assert.AreEqual(SftpPath.IsValidName(name), RemoteNaming.IsValidName(RemoteProtocol.Sftp, name), $"SFTP: {name.Length} chars");
+			Assert.AreEqual(FtpPath.IsValidName(name), RemoteNaming.IsValidName(RemoteProtocol.Ftp, name), $"FTP: {name.Length} chars");
+		}
+	}
 
 	// ---- The label: pure logic ----
 

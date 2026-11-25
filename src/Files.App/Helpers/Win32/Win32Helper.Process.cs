@@ -23,7 +23,7 @@ namespace Files.App.Helpers
 
 			// FilenQ: a file on an sftp:// server that gets here was not fetched into a working copy first, and the shell would hand its address to whatever
 			// program is registered for the sftp scheme. See UPSTREAM.md.
-			if (Workspace.Remote.SftpPaths.IsSftpPath(application))
+			if (Workspace.Remote.RemoteExplorerPaths.IsRemotePath(application))
 			{
 				await Workspace.Remote.RemoteFailureDialogs.TellOpeningNotAvailableAsync();
 

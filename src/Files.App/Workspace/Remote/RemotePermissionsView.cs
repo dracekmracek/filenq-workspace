@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Remote;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Text;
@@ -84,7 +85,7 @@ namespace Files.App.Workspace.Remote
 
 		private ViewState state = ViewState.Hidden;
 		private PermissionEditor? editor;
-		private SftpUrl? location;
+		private RemoteUrl? location;
 		private string itemName = string.Empty;
 
 		/// <summary>Whether the text of the octal field is a mode. While it is not, the boxes keep what they showed and nothing can be applied.</summary>
@@ -353,15 +354,16 @@ namespace Files.App.Workspace.Remote
 
 			var path = viewModel.SelectedItem?.ItemPath;
 
-			// The root of a server has no permissions to show or change.
-			if (!SftpPaths.TryParse(path, out var url) || url.Path is null or SftpPath.Root)
+			// The root of a server has no permissions to show or change; neither has an item of an FTP server yet: the permissions of the owner, the group and the others are
+			// SFTP's, and what an FTP server lets a client change (SITE CHMOD) is not wired up. The pane stays away rather than show what it cannot change.
+			if (!RemoteExplorerPaths.TryParse(path, out var url) || url.Protocol is not RemoteProtocol.Sftp || url.Path is null or RemotePaths.Root)
 			{
 				SetState(ViewState.Hidden);
 				return;
 			}
 
 			location = url;
-			itemName = SftpPath.GetName(url.Path);
+			itemName = RemotePaths.GetName(url.Path);
 			StartReading(delay: true, keepStatus: false);
 		}
 
@@ -407,7 +409,7 @@ namespace Files.App.Workspace.Remote
 			_ = ReadAsync(url, delay, source);
 		}
 
-		private async Task ReadAsync(SftpUrl url, bool delay, CancellationTokenSource source)
+		private async Task ReadAsync(RemoteUrl url, bool delay, CancellationTokenSource source)
 		{
 			var token = source.Token;
 
@@ -422,8 +424,8 @@ namespace Files.App.Workspace.Remote
 					return;
 				}
 
-				var path = url.Path ?? SftpPath.Root;
-				var entry = await SftpAccess.RunAsync(url, (session, inner) => session.StatAsync(path, inner), token);
+				var path = url.Path ?? RemotePaths.Root;
+				var entry = await RemoteAccess.RunSftpAsync(url, (session, inner) => session.StatAsync(path, inner), token);
 
 				token.ThrowIfCancellationRequested();
 				Show(url, entry);
@@ -443,7 +445,7 @@ namespace Files.App.Workspace.Remote
 			}
 		}
 
-		private void Show(SftpUrl url, SftpEntry entry)
+		private void Show(RemoteUrl url, SftpEntry entry)
 		{
 			location = url;
 			itemName = entry.Name;
@@ -581,7 +583,7 @@ namespace Files.App.Workspace.Remote
 					return;
 
 				var request = current.CreateRequest();
-				var path = url.Path ?? SftpPath.Root;
+				var path = url.Path ?? RemotePaths.Root;
 
 				applying = source;
 				applyingRecursively = recursive;
@@ -601,8 +603,8 @@ namespace Files.App.Workspace.Remote
 
 				// A change of a whole folder can take minutes: it has a session of its own, like a transfer, so that browsing the same server goes on.
 				var result = recursive
-					? await SftpAccess.RunTransferAsync(url, (session, token) => session.ChangePermissionsAsync(path, request.Change, request.Options, progress, token), source.Token)
-					: await SftpAccess.RunAsync(url, (session, token) => session.ChangePermissionsAsync(path, request.Change, request.Options, progress, token), source.Token);
+					? await RemoteAccess.RunSftpTransferAsync(url, (session, token) => session.ChangePermissionsAsync(path, request.Change, request.Options, progress, token), source.Token)
+					: await RemoteAccess.RunSftpAsync(url, (session, token) => session.ChangePermissionsAsync(path, request.Change, request.Options, progress, token), source.Token);
 
 				Finish(name, recursive, Summarize(result, recursive));
 			}
@@ -618,7 +620,7 @@ namespace Files.App.Workspace.Remote
 			{
 				App.Logger.LogWarning(ex, "The permissions of a remote item could not be changed.");
 
-				var description = RemoteFailureDescription.DescribePermissions(SftpAccess.Original(ex));
+				var description = RemoteFailureDescription.DescribePermissions(RemoteAccess.Original(ex));
 				Finish(name, recursive, (InfoBarSeverity.Error, $"{description.Title}. {description.Message}"));
 			}
 			finally
@@ -698,7 +700,7 @@ namespace Files.App.Workspace.Remote
 		{
 			App.Logger.LogWarning(failure, "The permissions of a remote item could not be read.");
 
-			var description = RemoteFailureDescription.DescribePermissions(SftpAccess.Original(failure));
+			var description = RemoteFailureDescription.DescribePermissions(RemoteAccess.Original(failure));
 			ShowProblem(InfoBarSeverity.Error, description.Title, description.Message);
 		}
 

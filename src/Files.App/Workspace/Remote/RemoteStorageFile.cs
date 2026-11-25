@@ -1,7 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Remote;
-using FilenQ.Sftp;
+using FilenQ.RemoteFiles;
 using Microsoft.Extensions.Logging;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Foundation;
@@ -13,12 +13,12 @@ using IO = System.IO;
 namespace Files.App.Workspace.Remote
 {
 	/// <summary>
-	/// A file on an SFTP server, in the shape the file manager reads storage items. It can be seen, renamed, moved, deleted, copied to this computer and to other
+	/// A file on an SFTP or FTP server, in the shape the file manager reads storage items. It can be seen, renamed, moved, deleted, copied to this computer and to other
 	/// servers, and read (a preview, a stream for a program): the content is fetched into a private work folder first, because the protocol cannot seek for a reader and
 	/// everything that reads a file expects one. It is opened in a program through a working copy that <see cref="RemoteEditService"/> makes before the opening gets
 	/// here; the item itself cannot become a local <see cref="StorageFile"/> or be written in place, and says so instead of pretending.
 	/// </summary>
-	public sealed partial class SftpStorageFile : BaseStorageFile
+	public sealed partial class RemoteStorageFile : BaseStorageFile
 	{
 		/// <summary>
 		/// The largest file that is fetched to be read (a preview, a stream for a program): reading is started by selecting a file, so it must not download a
@@ -26,11 +26,11 @@ namespace Files.App.Workspace.Remote
 		/// </summary>
 		private const long MaxReadBytes = 64L * 1024 * 1024;
 
-		private volatile SftpItemState state;
+		private volatile RemoteItemState state;
 
-		public SftpStorageFile(SftpUrl location, SftpEntry? entry = null)
+		public RemoteStorageFile(RemoteUrl location, RemoteEntry? entry = null)
 		{
-			state = SftpItemState.Create(location, entry);
+			state = RemoteItemState.Create(location, entry);
 		}
 
 		public override string Path
@@ -75,11 +75,11 @@ namespace Files.App.Workspace.Remote
 			=> new BaseBasicStorageItemExtraProperties(this);
 
 		/// <summary>The address of the file.</summary>
-		public SftpUrl Location
+		public RemoteUrl Location
 			=> state.Location;
 
 		public static IAsyncOperation<BaseStorageFile?> FromPathAsync(string path)
-			=> Task.FromResult<BaseStorageFile?>(SftpPaths.TryParse(path, out var location) ? new SftpStorageFile(location) : null).AsAsyncOperation();
+			=> Task.FromResult<BaseStorageFile?>(RemoteExplorerPaths.TryParse(path, out var location) ? new RemoteStorageFile(location) : null).AsAsyncOperation();
 
 		public override IAsyncOperation<StorageFile> ToStorageFileAsync()
 			=> NotAvailable<StorageFile>();
@@ -91,7 +91,7 @@ namespace Files.App.Workspace.Remote
 			=> type is StorageItemTypes.File;
 
 		public override IAsyncOperation<BaseStorageFolder?> GetParentAsync()
-			=> Task.FromResult<BaseStorageFolder?>(state.ParentLocation() is { } parent ? new SftpStorageFolder(parent) : null).AsAsyncOperation();
+			=> Task.FromResult<BaseStorageFolder?>(state.ParentLocation() is { } parent ? new RemoteStorageFolder(parent) : null).AsAsyncOperation();
 
 		public override IAsyncOperation<BaseBasicProperties> GetBasicPropertiesAsync()
 			=> AsyncInfo.Run<BaseBasicProperties>(async cancellationToken =>
@@ -99,18 +99,18 @@ namespace Files.App.Workspace.Remote
 				var current = state;
 
 				if (current.Entry is not null)
-					return new SftpBasicProperties(current.Entry);
+					return new RemoteBasicProperties(current.Entry);
 
 				// A file that was opened by its address has no listing behind it; its properties are asked for once, and a failure leaves them empty.
 				try
 				{
-					var entry = await SftpAccess.RunAsync(current.Location, (session, token) => SftpAccess.TryStatAsync(session, current.RemotePath, token), cancellationToken);
+					var entry = await RemoteAccess.RunAsync(current.Location, (session, token) => RemoteAccess.TryStatAsync(session, current.RemotePath, token), cancellationToken);
 
-					return new SftpBasicProperties(entry);
+					return new RemoteBasicProperties(entry);
 				}
 				catch (Exception ex) when (ex is not OperationCanceledException)
 				{
-					return new SftpBasicProperties(null);
+					return new RemoteBasicProperties(null);
 				}
 			});
 
@@ -166,20 +166,20 @@ namespace Files.App.Workspace.Remote
 				var current = state;
 				var destination = destinationFolder.AsBaseStorageFolder();
 
-				if (!SftpItems.IsUsableName(desiredNewName))
+				if (!RemoteItems.IsUsableName(state.Location.Protocol, desiredNewName))
 					throw new ArgumentException(RemoteText.NameNotUsable, nameof(desiredNewName));
 
 				// Inside one server the server moves it. Anywhere else the content is copied, and the original goes only when the copy is there.
-				if (destination is SftpStorageFolder server && SftpAccess.IsSameLogin(current.Location, server.Location))
+				if (destination is RemoteStorageFolder server && RemoteAccess.IsSameLogin(current.Location, server.Location))
 				{
-					state = current.MovedTo(await SftpAccess.MoveAsync(current, server.Location, desiredNewName, SftpAccess.ToRemote(option), cancellationToken));
+					state = current.MovedTo(await RemoteAccess.MoveAsync(current, server.Location, desiredNewName, RemoteAccess.ToRemote(option), cancellationToken));
 
 					return;
 				}
 
 				_ = await CopyToAsync(destination, desiredNewName, option, cancellationToken);
 
-				await SftpAccess.RunAsync(
+				await RemoteAccess.RunAsync(
 					current.Location,
 					(session, token) => session.DeleteAsync(current.RemotePath, recursive: false, token),
 					cancellationToken);
@@ -193,20 +193,20 @@ namespace Files.App.Workspace.Remote
 			{
 				var current = state;
 
-				if (!SftpItems.IsUsableName(desiredName))
+				if (!RemoteItems.IsUsableName(state.Location.Protocol, desiredName))
 					throw new ArgumentException(RemoteText.NameNotUsable, nameof(desiredName));
 
 				var parent = current.ParentLocation()
 					?? throw new NotSupportedException(RemoteText.RootCannotBeChanged);
 
-				state = current.MovedTo(await SftpAccess.MoveAsync(current, parent, desiredName, SftpAccess.ToRemote(option), cancellationToken));
+				state = current.MovedTo(await RemoteAccess.MoveAsync(current, parent, desiredName, RemoteAccess.ToRemote(option), cancellationToken));
 			});
 
 		public override IAsyncAction DeleteAsync()
 		{
 			var current = state;
 
-			return AsyncInfo.Run(cancellationToken => SftpAccess.RunAsync(
+			return AsyncInfo.Run(cancellationToken => RemoteAccess.RunAsync(
 				current.Location,
 				(session, token) => session.DeleteAsync(current.RemotePath, recursive: false, token),
 				cancellationToken));
@@ -231,9 +231,9 @@ namespace Files.App.Workspace.Remote
 		private async Task<IO.Stream> StageForReadingAsync(long maxBytes, CancellationToken cancellationToken)
 		{
 			var current = state;
-			using var transfer = RemoteTransferProgress.Enter(current.Name, cancellationToken);
+			using var transfer = RemoteTransferCards.Enter(current.Name, cancellationToken);
 
-			return await SftpAccess.RunTransferAsync(current.Location, async (session, token) =>
+			return await RemoteAccess.RunTransferAsync(current.Location, async (session, token) =>
 			{
 				var staged = await RemoteCopy.StageAsync(session, current.RemotePath, RemoteSessionService.WorkArea, maxBytes, transfer.Progress, token);
 
@@ -262,24 +262,24 @@ namespace Files.App.Workspace.Remote
 			if (destination is null)
 				throw new NotSupportedException(RemoteText.DestinationNotSupported);
 
-			if (!SftpItems.IsUsableName(desiredName))
+			if (!RemoteItems.IsUsableName(state.Location.Protocol, desiredName))
 				throw new ArgumentException(RemoteText.NameNotUsable, nameof(desiredName));
 
 			var current = state;
-			var collision = SftpAccess.ToRemote(option);
+			var collision = RemoteAccess.ToRemote(option);
 
-			if (destination is SftpStorageFolder server)
+			if (destination is RemoteStorageFolder server)
 			{
-				var folder = server.Location.Path ?? SftpPath.Root;
-				using var transfer = RemoteTransferProgress.Enter(current.Name, cancellationToken);
+				var folder = server.Location.Path ?? RemotePaths.Root;
+				using var transfer = RemoteTransferCards.Enter(current.Name, cancellationToken);
 
-				var entry = await SftpAccess.RunTransferAsync(
+				var entry = await RemoteAccess.RunTransferAsync(
 					current.Location,
 					server.Location,
 					(sourceSession, targetSession, token) => RemoteCopy.CopyAsync(sourceSession, current.RemotePath, targetSession, RemoteSessionService.WorkArea, folder, desiredName, collision, transfer.Progress, token).AsTask(),
 					transfer.CancellationToken);
 
-				return new SftpStorageFile(server.Location.WithPath(SftpPath.Combine(folder, entry.Name)), entry);
+				return new RemoteStorageFile(server.Location.WithPath(RemotePaths.Combine(folder, entry.Name)), entry);
 			}
 
 			if (destination is ICreateFileWithStream archive)
@@ -294,9 +294,9 @@ namespace Files.App.Workspace.Remote
 
 			if (IO.Path.IsPathRooted(localFolder))
 			{
-				using var transfer = RemoteTransferProgress.Enter(current.Name, cancellationToken);
+				using var transfer = RemoteTransferCards.Enter(current.Name, cancellationToken);
 
-				var path = await SftpAccess.RunTransferAsync(
+				var path = await RemoteAccess.RunTransferAsync(
 					current.Location,
 					async (session, token) => await RemoteCopy.DownloadToFolderAsync(session, current.RemotePath, localFolder, desiredName, collision, transfer.Progress, token),
 					transfer.CancellationToken);

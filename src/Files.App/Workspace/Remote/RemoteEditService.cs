@@ -2,7 +2,6 @@
 
 using FilenQ.Remote;
 using FilenQ.RemoteFiles;
-using FilenQ.Sftp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
@@ -67,20 +66,20 @@ namespace Files.App.Workspace.Remote
 		/// the file was refused or could not be fetched (the person was told), a conflict was not decided, or the file was opened here (a script in an editor).
 		/// Nothing here throws.
 		/// </summary>
-		/// <param name="path">The <c>sftp://</c> path of the file.</param>
+		/// <param name="path">The explorer path of the file: <c>sftp://</c>, <c>ftpes://</c>, <c>ftps://</c> or <c>ftp-insecure://</c> and the address of the server.</param>
 		/// <param name="openViaApplicationPicker">The person asked to choose the program.</param>
 		public static async Task<RemoteOpening?> PrepareAsync(string path, bool openViaApplicationPicker)
 		{
 			try
 			{
-				if (!SftpPaths.TryParse(path, out var address) || address.Path is not { Length: > 0 } remotePath)
+				if (!RemoteExplorerPaths.TryParse(path, out var address) || address.Path is not { Length: > 0 } remotePath)
 				{
 					await RemoteFailureDialogs.TellOpeningNotAvailableAsync();
 
 					return null;
 				}
 
-				var name = SftpPath.GetName(remotePath);
+				var name = RemotePaths.GetName(remotePath);
 				var kind = RemoteOpenPolicy.Classify(name);
 
 				if (kind is RemoteOpenKind.Program)
@@ -113,7 +112,7 @@ namespace Files.App.Workspace.Remote
 				// A question of the connection was declined: the person chose not to connect.
 				return null;
 			}
-			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
+			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
 			{
 				App.Logger.LogWarning(ex, "A file of a server could not be fetched to be opened.");
 
@@ -274,7 +273,7 @@ namespace Files.App.Workspace.Remote
 
 		private static async Task OfferAsync(RemoteEditLeftover leftover)
 		{
-			var name = SftpPath.GetName(leftover.RemotePath ?? string.Empty);
+			var name = RemotePaths.GetName(leftover.RemotePath ?? string.Empty);
 
 			try
 			{
@@ -351,7 +350,7 @@ namespace Files.App.Workspace.Remote
 			{
 				// A question of the connection was declined: the changes stay, and they are sent again by themselves.
 			}
-			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
+			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
 			{
 				App.Logger.LogWarning(ex, "Changes to a file of a server that an earlier run did not send could not be sent now either.");
 			}
@@ -359,7 +358,7 @@ namespace Files.App.Workspace.Remote
 
 		/// <summary>The login that the note of a working folder names, or <see langword="null"/> when it names none (it is empty, or is no address).</summary>
 		private static async Task<RemoteTarget?> ResolveLoginAsync(RemoteEditLeftover leftover)
-			=> leftover.Context is { Length: > 0 } context && SftpUrl.TryParse(context, out var address, out _)
+			=> leftover.Context is { Length: > 0 } context && RemoteUrl.TryParse(context, out var address, out _)
 				? await RemoteSessionService.ResolveAsync(address, CancellationToken.None)
 				: null;
 
@@ -404,7 +403,7 @@ namespace Files.App.Workspace.Remote
 
 				case RemoteEditChange.Saved:
 					if (SavedTold.TryAdd(edit, Marker))
-						ShowToast(RemoteText.EditSavedTitle, string.Format(CultureInfo.CurrentCulture, RemoteText.EditSavedMessage, SftpPath.GetName(edit.RemotePath)));
+						ShowToast(RemoteText.EditSavedTitle, string.Format(CultureInfo.CurrentCulture, RemoteText.EditSavedMessage, RemotePaths.GetName(edit.RemotePath)));
 
 					break;
 
@@ -430,7 +429,7 @@ namespace Files.App.Workspace.Remote
 
 			ShowToast(
 				RemoteText.EditSaveFailedTitle,
-				string.Format(CultureInfo.CurrentCulture, RemoteText.EditSaveFailedMessage, SftpPath.GetName(edit.RemotePath), reason));
+				string.Format(CultureInfo.CurrentCulture, RemoteText.EditSaveFailedMessage, RemotePaths.GetName(edit.RemotePath), reason));
 		}
 
 		/// <summary>
@@ -442,7 +441,7 @@ namespace Files.App.Workspace.Remote
 		{
 			try
 			{
-				if (!await RemoteInteraction.Instance.AskWriteInPlaceAsync(SftpPath.GetName(edit.RemotePath), edit.Target.DisplayName, CancellationToken.None))
+				if (!await RemoteInteraction.Instance.AskWriteInPlaceAsync(RemotePaths.GetName(edit.RemotePath), edit.Target.DisplayName, CancellationToken.None))
 				{
 					ShowSaveFailedToast(edit, error);
 
@@ -466,10 +465,10 @@ namespace Files.App.Workspace.Remote
 
 				await RemoteInteraction.Instance.TellAsync(
 					RemoteText.WriteInPlaceFailedTitle,
-					string.Format(CultureInfo.CurrentCulture, RemoteText.WriteInPlaceRefusedMessage, SftpPath.GetName(edit.RemotePath)),
+					string.Format(CultureInfo.CurrentCulture, RemoteText.WriteInPlaceRefusedMessage, RemotePaths.GetName(edit.RemotePath)),
 					CancellationToken.None);
 			}
-			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
+			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
 			{
 				App.Logger.LogWarning(ex, "The changes to a file of a server could not be written into the file.");
 
@@ -496,7 +495,7 @@ namespace Files.App.Workspace.Remote
 			try
 			{
 				var serverNow = await edit.InspectRemoteAsync(CancellationToken.None);
-				var choice = await RemoteInteraction.Instance.AskConflictAsync(SftpPath.GetName(edit.RemotePath), serverNow, CancellationToken.None);
+				var choice = await RemoteInteraction.Instance.AskConflictAsync(RemotePaths.GetName(edit.RemotePath), serverNow, CancellationToken.None);
 
 				switch (choice)
 				{
@@ -507,7 +506,7 @@ namespace Files.App.Workspace.Remote
 
 							await RemoteInteraction.Instance.TellAsync(
 								RemoteText.ConflictCopySavedTitle,
-								string.Format(CultureInfo.CurrentCulture, RemoteText.ConflictCopySavedMessage, SftpPath.GetName(copy)),
+								string.Format(CultureInfo.CurrentCulture, RemoteText.ConflictCopySavedMessage, RemotePaths.GetName(copy)),
 								CancellationToken.None);
 
 							break;
@@ -529,7 +528,7 @@ namespace Files.App.Workspace.Remote
 			{
 				return false;
 			}
-			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException or ArgumentException)
+			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException or ArgumentException)
 			{
 				App.Logger.LogWarning(ex, "The decision about a file that changed on the server could not be carried out.");
 
@@ -549,7 +548,7 @@ namespace Files.App.Workspace.Remote
 		{
 			try
 			{
-				RemoteFailureDialogs.OfferToForgetHostKey(failure);
+				RemoteFailureDialogs.OfferToForgetTrust(failure);
 
 				if (failure is SystemIO.IOException or UnauthorizedAccessException)
 				{

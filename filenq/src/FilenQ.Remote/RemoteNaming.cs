@@ -2,7 +2,9 @@
 
 using System.Globalization;
 using System.Text;
+using FilenQ.Ftp;
 using FilenQ.RemoteFiles;
+using FilenQ.Sftp;
 
 namespace FilenQ.Remote;
 
@@ -38,6 +40,19 @@ public static class RemoteNaming
 
 	/// <summary>The longest label that <see cref="WithLabel"/> accepts, in bytes: what is left of a name after it must still hold a stem.</summary>
 	public const int MaxLabelBytes = 64;
+
+	/// <summary>
+	/// Whether <paramref name="name"/> can be the name of an item on a server of <paramref name="protocol"/>: what <see cref="IRemoteFileSession.IsValidName"/> answers, for a caller that has no session
+	/// yet and does not want to connect to find out. An FTP server takes fewer names than an SFTP server: its command lines cannot carry a control character, and the client library would change a backslash
+	/// and white space at the end of a name.
+	/// </summary>
+	public static bool IsValidName(RemoteProtocol protocol, string? name)
+		=> protocol switch
+		{
+			RemoteProtocol.Sftp => SftpPath.IsValidName(name),
+			RemoteProtocol.Ftp => FtpPath.IsValidName(name),
+			_ => false,
+		};
 
 	/// <summary>
 	/// The name with a counter in front of its extension: <c>a.txt</c> becomes <c>a (1).txt</c>, <c>archive.tar.gz</c> becomes <c>archive.tar (1).gz</c>, and a name

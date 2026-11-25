@@ -2,11 +2,11 @@
 
 using Files.App.Workspace.Sql;
 using Files.App.Workspace.Terminal;
+using FilenQ.Connections.Certificates;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Databases;
 using FilenQ.Remote;
 using FilenQ.RemoteFiles;
-using FilenQ.Sftp;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -41,8 +41,8 @@ namespace Files.App.Workspace.Remote
 	}
 
 	/// <summary>
-	/// What a connection needs from the person: the dialogs that ask whether to trust a server, which account to use, and for a password or the passphrase
-	/// of a key. Every dialog says which server it is about, because several connections can ask at the same time; they are shown one after the other.
+	/// What a connection needs from the person: the dialogs that ask whether to trust the key or the certificate of a server, which account to use, and for a
+	/// password or the passphrase of a key. Every dialog says which server it is about, because several connections can ask at the same time; they are shown one after the other.
 	/// Declining a dialog answers "no" to the connection, which then stops without an error message.
 	/// </summary>
 	internal sealed class RemoteInteraction : IRemoteInteraction
@@ -59,6 +59,9 @@ namespace Files.App.Workspace.Remote
 		/// <summary>The most characters of a paste that its question shows; the whole text is sent when the person agrees, and the question says when it shows only the start.</summary>
 		private const int MaxShownPasteChars = 100_000;
 
+		/// <summary>The most names of a certificate that its dialog lists; a certificate may list many, and the first ones decide.</summary>
+		private const int MaxShownNames = 8;
+
 		private readonly SemaphoreSlim gate = new(1, 1);
 
 		/// <summary>When each notice (by its title) was closed, as a <see cref="Stopwatch"/> timestamp; <see langword="null"/> while it is open.</summary>
@@ -72,6 +75,13 @@ namespace Files.App.Workspace.Remote
 		public async ValueTask<bool> ConfirmHostKeyAsync(HostKeyPrompt prompt, CancellationToken cancellationToken)
 		{
 			var (result, _) = await AskAsync(() => BuildHostKey(prompt), cancellationToken);
+
+			return result == ContentDialogResult.Primary;
+		}
+
+		public async ValueTask<bool> ConfirmCertificateAsync(CertificatePrompt prompt, CancellationToken cancellationToken)
+		{
+			var (result, _) = await AskAsync(() => BuildCertificate(prompt), cancellationToken);
 
 			return result == ContentDialogResult.Primary;
 		}
@@ -164,6 +174,17 @@ namespace Files.App.Workspace.Remote
 		public async Task<bool> ConfirmForgettingHostKeyAsync(RemoteFailureDescription failure, CancellationToken cancellationToken)
 		{
 			var (result, _) = await AskAsync(() => BuildKeyChanged(failure), cancellationToken);
+
+			return result == ContentDialogResult.Primary;
+		}
+
+		/// <summary>
+		/// Shows the failure of an FTPS server whose certificate has changed, with both fingerprints, and asks whether the saved certificate is to be forgotten. The default answer
+		/// is to keep refusing: forgetting the certificate is only right after the administrator confirmed that the server was given a new one.
+		/// </summary>
+		public async Task<bool> ConfirmForgettingCertificateAsync(RemoteFailureDescription failure, CancellationToken cancellationToken)
+		{
+			var (result, _) = await AskAsync(() => BuildCertificateChanged(failure), cancellationToken);
 
 			return result == ContentDialogResult.Primary;
 		}
@@ -414,6 +435,94 @@ namespace Files.App.Workspace.Remote
 			});
 		}
 
+		private static Question BuildCertificate(CertificatePrompt prompt)
+		{
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, RemoteText.CertificateIntro, ServerName(prompt.Endpoint, prompt.ProfileName))));
+
+			foreach (var problem in DescribeProblems(prompt))
+				panel.Children.Add(new InfoBar { Severity = InfoBarSeverity.Warning, IsOpen = true, IsClosable = false, Message = problem });
+
+			panel.Children.Add(Field(RemoteText.HostKeyServerLabel, prompt.Endpoint.ToString()));
+			AddCertificate(panel, prompt.Certificate);
+
+			return new Question(new ContentDialog
+			{
+				Title = RemoteText.CertificateTitle,
+				Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 520 },
+				PrimaryButtonText = RemoteText.TrustAndConnect,
+				CloseButtonText = RemoteText.Cancel,
+
+				// Trusting a certificate is a decision, so Enter must not make it.
+				DefaultButton = ContentDialogButton.Close,
+			});
+		}
+
+		private static Question BuildCertificateChanged(RemoteFailureDescription failure)
+		{
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(failure.Message));
+
+			if (failure.CertificateVerdict is { } verdict)
+			{
+				if (verdict.Trusted is { } trusted)
+					panel.Children.Add(Field(RemoteText.TrustedCertificateLabel, $"{trusted.Subject}\n{trusted.FingerprintSha256}", monospace: true));
+
+				if (verdict.Presented is { } presented)
+					panel.Children.Add(Field(RemoteText.PresentedCertificateLabel, $"{presented.Subject}\n{presented.FingerprintSha256}", monospace: true));
+			}
+
+			return new Question(new ContentDialog
+			{
+				Title = failure.Title,
+				Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 520 },
+				PrimaryButtonText = RemoteText.ForgetCertificate,
+				CloseButtonText = RemoteText.KeepRefusing,
+				DefaultButton = ContentDialogButton.Close,
+			});
+		}
+
+		/// <summary>What this computer finds wrong with the certificate, one sentence for each defect, in the words of a person and not of a certificate library.</summary>
+		private static IEnumerable<string> DescribeProblems(CertificatePrompt prompt)
+		{
+			if (prompt.Problems.HasFlag(CertificateProblems.UnknownAuthority))
+				yield return RemoteText.CertificateUnknownAuthority;
+
+			if (prompt.Problems.HasFlag(CertificateProblems.NameMismatch))
+				yield return string.Format(CultureInfo.CurrentCulture, RemoteText.CertificateNameMismatch, prompt.ServerName);
+
+			if (prompt.Problems.HasFlag(CertificateProblems.OutsideValidity))
+				yield return RemoteText.CertificateOutsideValidity;
+
+			if (prompt.Problems.HasFlag(CertificateProblems.Untrustworthy))
+				yield return RemoteText.CertificateUntrustworthy;
+		}
+
+		private static void AddCertificate(StackPanel panel, ServerCertificate certificate)
+		{
+			panel.Children.Add(Field(RemoteText.CertificateSubjectLabel, certificate.Subject));
+			panel.Children.Add(Field(RemoteText.CertificateIssuerLabel, certificate.Issuer));
+			panel.Children.Add(Field(
+				RemoteText.CertificateValidityLabel,
+				string.Format(
+					CultureInfo.CurrentCulture,
+					RemoteText.CertificateValidity,
+					certificate.NotBefore.ToLocalTime().ToString("g", CultureInfo.CurrentCulture),
+					certificate.NotAfter.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))));
+
+			if (certificate.Names.Count > 0)
+			{
+				var names = string.Join(", ", certificate.Names.Take(MaxShownNames));
+
+				if (certificate.Names.Count > MaxShownNames)
+					names += ", " + string.Format(CultureInfo.CurrentCulture, RemoteText.CertificateMoreNames, certificate.Names.Count - MaxShownNames);
+
+				panel.Children.Add(Field(RemoteText.CertificateNamesLabel, names));
+			}
+
+			panel.Children.Add(Field(RemoteText.CertificateFingerprintLabel, certificate.FingerprintSha256, monospace: true));
+		}
+
 		private static Question BuildConflict(string fileName, RemoteEntry? serverNow)
 		{
 			var panel = new StackPanel { Spacing = 12 };
@@ -442,7 +551,7 @@ namespace Files.App.Workspace.Remote
 		{
 			var remotePath = leftover.RemotePath ?? string.Empty;
 			var panel = new StackPanel { Spacing = 12 };
-			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, RemoteText.UnsentIntro, SftpPath.GetName(remotePath), serverName)));
+			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, RemoteText.UnsentIntro, RemotePaths.GetName(remotePath), serverName)));
 			panel.Children.Add(Field(RemoteText.UnsentServerLabel, serverName));
 			panel.Children.Add(Field(RemoteText.UnsentFileLabel, remotePath));
 

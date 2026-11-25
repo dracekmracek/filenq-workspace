@@ -3,7 +3,7 @@
 namespace Files.App.Workspace.Remote
 {
 	/// <summary>
-	/// Every text that the remote (SFTP) locations show: the questions of a connection and the messages about a connection that was not made. As
+	/// Every text that the remote (SFTP and FTP) locations show: the questions of a connection and the messages about a connection that was not made. As
 	/// with <see cref="Hosts.HostsText"/>, FilenQ's own texts are not in the upstream resource file, so they are English only for now; this class is
 	/// the single place to move them from.
 	/// </summary>
@@ -31,7 +31,7 @@ namespace Files.App.Workspace.Remote
 		public static string UserNameTitle => "User name";
 
 		/// <summary>A format: {0} is the server.</summary>
-		public static string UserNameIntro => "Which account on {0}? To use another account, write it in the address (sftp://name@host).";
+		public static string UserNameIntro => "Which account on {0}? To use another account, write it in the address (sftp://name@host or ftpes://name@host).";
 
 		public static string UserNameHeader => "User name";
 
@@ -85,11 +85,57 @@ namespace Files.App.Workspace.Remote
 
 		public static string KeyNotForgottenMessage => "The list of trusted servers could not be changed. The server stays refused.";
 
+		public static string CertificateTitle => "Trust this certificate?";
+
+		/// <summary>A format: {0} is the server (and the name of its profile, when it has one).</summary>
+		public static string CertificateIntro => "{0} presented a certificate that this computer cannot vouch for. Compare the fingerprint below with the one that the administrator of the server gave you before you trust it. If you do, exactly this certificate is trusted for this server, whatever it says about itself. Nothing is sent to the server, and no password, until you decide.";
+
+		public static string CertificateSubjectLabel => "Issued to";
+
+		public static string CertificateIssuerLabel => "Issued by";
+
+		public static string CertificateValidityLabel => "Valid";
+
+		/// <summary>A format: {0} is the start and {1} the end of the validity.</summary>
+		public static string CertificateValidity => "{0} to {1}";
+
+		public static string CertificateNamesLabel => "Names";
+
+		/// <summary>A format: {0} is how many names the certificate lists that are not shown.</summary>
+		public static string CertificateMoreNames => "and {0} more";
+
+		public static string CertificateFingerprintLabel => "Fingerprint (SHA-256)";
+
+		public static string CertificateUnknownAuthority => "It is self-signed, or signed by an authority that this computer does not know.";
+
+		/// <summary>A format: {0} is the name that the certificate had to list.</summary>
+		public static string CertificateNameMismatch => "It does not list the name of the server ({0}).";
+
+		public static string CertificateOutsideValidity => "It has expired, or is not valid yet.";
+
+		public static string CertificateUntrustworthy => "It has another defect that makes it untrustworthy.";
+
+		public static string TrustedCertificateLabel => "Trusted certificate";
+
+		public static string PresentedCertificateLabel => "Certificate that the server presents now";
+
+		public static string ForgetCertificate => "Forget the saved certificate";
+
+		public static string CertificateForgottenTitle => "The saved certificate was forgotten";
+
+		public static string CertificateForgottenMessage => "Open the folder again. You will be asked about the certificate that the server presents then, and you can compare its fingerprint with the one of the administrator.";
+
+		public static string CertificateNotForgottenTitle => "The saved certificate was not forgotten";
+
+		public static string CertificateNotForgottenMessage => "The list of trusted certificates could not be changed. The server stays refused.";
+
+		public static string SftpOnlyMessage => "This is only available for servers that you connect to over SSH (SFTP).";
+
 		public static string Close => "Close";
 
 		public static string MoveBetweenLoginsNotSupported => "A folder cannot be moved between two servers, or between a server and this computer, in one step yet. Copy it and delete the original.";
 
-		public static string NameNotUsable => "This name cannot be used on a server. It must not be empty, contain a slash or a backslash, or be longer than 255 bytes.";
+		public static string NameNotUsable => "This name cannot be used on a server. It must not be empty, contain a slash or a backslash, or be longer than 255 bytes. An FTP server also takes no control character in a name, and no space at its end.";
 
 		public static string RootCannotBeChanged => "The top folder of a server cannot be renamed, moved or deleted.";
 

@@ -2583,7 +2583,7 @@ namespace Files.App.ViewModels
 				}, cancellationToken);
 
 				// FilenQ: a server whose folder could not be listed says why instead of showing an empty folder.
-				if (rootFolder is Workspace.Remote.SftpStorageFolder failedFolder && failedFolder.DescribeListingFailure() is { } failure)
+				if (rootFolder is Workspace.Remote.RemoteStorageFolder failedFolder && failedFolder.DescribeListingFailure() is { } failure)
 					ShowRemoteLocationUnavailable(failure.Title, failure.Message);
 				else
 					IsLocationUnavailable = false;
@@ -2591,7 +2591,7 @@ namespace Files.App.ViewModels
 			catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) // Password dialog dismissed
 			{
 				// FilenQ: for a server it is a question about its key, account or password that was declined, not a protected archive.
-				if (rootFolder is Workspace.Remote.SftpStorageFolder declinedFolder && declinedFolder.DescribeListingFailure() is { } declined)
+				if (rootFolder is Workspace.Remote.RemoteStorageFolder declinedFolder && declinedFolder.DescribeListingFailure() is { } declined)
 					ShowRemoteLocationUnavailable(declined.Title, declined.Message);
 				else
 					ShowLocationUnavailable(LocationUnavailableKind.PasswordRequired);

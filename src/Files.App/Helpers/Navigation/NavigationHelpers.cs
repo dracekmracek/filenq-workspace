@@ -730,7 +730,7 @@ namespace Files.App.Helpers
 			var opened = (FilesystemResult)false;
 
 			// FilenQ: a file on an sftp:// server is opened through a working copy on this computer, and what is saved in it is sent back. See UPSTREAM.md.
-			if (Workspace.Remote.SftpPaths.IsSftpPath(path))
+			if (Workspace.Remote.RemoteExplorerPaths.IsRemotePath(path))
 			{
 				var working = await Workspace.Remote.RemoteEditService.PrepareAsync(path, openViaApplicationPicker);
 

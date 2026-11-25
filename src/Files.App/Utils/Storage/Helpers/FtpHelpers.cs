@@ -18,8 +18,8 @@ namespace Files.App.Utils.Storage
 			return true;
 		}
 
-		// FilenQ: an sftp:// location is a remote location like the FTP ones, so every place that treats a remote path specially (no shell operations, no
-		// icons from the shell, no folder watching, no path suggestions) does so for it as well. See UPSTREAM.md.
+		// FilenQ: a location of the remote layer (sftp://, ftpes://, ftps://, ftp-insecure://) is a remote location like the FTP ones, so every place that treats a remote
+		// path specially (no shell operations, no icons from the shell, no folder watching, no path suggestions) does so for it as well. See UPSTREAM.md.
 		public static bool IsFtpPath([NotNullWhen(true)] string? path)
 		{
 			if (!string.IsNullOrEmpty(path))
@@ -27,7 +27,7 @@ namespace Files.App.Utils.Storage
 				return path.StartsWith("ftp://", StringComparison.OrdinalIgnoreCase)
 					|| path.StartsWith("ftps://", StringComparison.OrdinalIgnoreCase)
 					|| path.StartsWith("ftpes://", StringComparison.OrdinalIgnoreCase)
-					|| Workspace.Remote.SftpPaths.IsSftpPath(path);
+					|| Workspace.Remote.RemoteExplorerPaths.IsRemotePath(path);
 			}
 			return false;
 		}

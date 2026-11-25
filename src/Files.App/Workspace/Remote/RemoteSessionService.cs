@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.Connections.Certificates;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
@@ -13,8 +14,8 @@ using Windows.Storage;
 namespace Files.App.Workspace.Remote
 {
 	/// <summary>
-	/// The one set of remote connections of this process, created on first use: the file of trusted host keys, the secret store, the connector that
-	/// asks the person what it needs, and the registry of open sessions that browsing, operations and transfers share. Everything that talks to a
+	/// The one set of remote connections of this process, created on first use: the files of trusted host keys and of trusted certificates, the secret store, the
+	/// connector that asks the person what it needs, and the registry of open sessions that browsing, operations and transfers share. Everything that talks to a
 	/// server goes through here, so that a server is connected once, asked about once, and a failure is told once.
 	/// </summary>
 	internal static class RemoteSessionService
@@ -22,6 +23,8 @@ namespace Files.App.Workspace.Remote
 		private const string FolderName = "FilenQ";
 
 		private const string HostKeyFileName = "known-hosts.json";
+
+		private const string CertificateFileName = "trusted-certificates.json";
 
 		private const string WorkFolderName = "work";
 
@@ -40,11 +43,11 @@ namespace Files.App.Workspace.Remote
 		/// Leases the shared session of the login that <paramref name="address"/> names, connecting (and asking) when it is not open. A failure is
 		/// remembered for a moment: the next requests of the same login get it without another attempt.
 		/// </summary>
-		public static ValueTask<RemoteSessionLease> LeaseBrowsingAsync(SftpUrl address, CancellationToken cancellationToken)
+		public static ValueTask<RemoteSessionLease> LeaseBrowsingAsync(RemoteUrl address, CancellationToken cancellationToken)
 			=> LeaseAsync(address, static (sessions, target, token) => sessions.LeaseBrowsingAsync(target, token), cancellationToken);
 
 		/// <summary>Leases a session of the login that is kept for transfers; failures are told and remembered as for <see cref="LeaseBrowsingAsync"/>.</summary>
-		public static ValueTask<RemoteSessionLease> LeaseTransferAsync(SftpUrl address, CancellationToken cancellationToken)
+		public static ValueTask<RemoteSessionLease> LeaseTransferAsync(RemoteUrl address, CancellationToken cancellationToken)
 			=> LeaseAsync(address, static (sessions, target, token) => sessions.LeaseTransferAsync(target, token), cancellationToken);
 
 		/// <summary>
@@ -70,7 +73,7 @@ namespace Files.App.Workspace.Remote
 			=> Shared.Value.Connector;
 
 		/// <summary>The login that <paramref name="address"/> stands for: the profile whose address it is, or an ad-hoc login to the server.</summary>
-		public static ValueTask<RemoteTarget> ResolveAsync(SftpUrl address, CancellationToken cancellationToken)
+		public static ValueTask<RemoteTarget> ResolveAsync(RemoteUrl address, CancellationToken cancellationToken)
 			=> ResolveTargetAsync(address, cancellationToken);
 
 		/// <summary>The folder for the copies of server files that wait to be read, or to be sent on; its stale folders were removed when the service started.</summary>
@@ -78,7 +81,7 @@ namespace Files.App.Workspace.Remote
 			=> Shared.Value.WorkArea;
 
 		private static async ValueTask<RemoteSessionLease> LeaseAsync(
-			SftpUrl address,
+			RemoteUrl address,
 			Func<RemoteSessions, RemoteTarget, CancellationToken, ValueTask<RemoteSessionLease>> lease,
 			CancellationToken cancellationToken)
 			=> await LeaseAsync(await ResolveTargetAsync(address, cancellationToken), lease, cancellationToken);
@@ -113,7 +116,7 @@ namespace Files.App.Workspace.Remote
 		/// True when the login that <paramref name="address"/> names has its shared session open, so that a request on it connects nothing and asks nobody anything. For what is
 		/// done on its own, such as reading the permissions of the item that was selected: it must not open a password dialog.
 		/// </summary>
-		public static async ValueTask<bool> IsOpenAsync(SftpUrl address, CancellationToken cancellationToken)
+		public static async ValueTask<bool> IsOpenAsync(RemoteUrl address, CancellationToken cancellationToken)
 		{
 			var target = await ResolveTargetAsync(address, cancellationToken);
 
@@ -121,7 +124,7 @@ namespace Files.App.Workspace.Remote
 		}
 
 		/// <summary>Lets the next request of a login connect again: the person asked for it (opened or refreshed a folder).</summary>
-		public static async ValueTask ForgetFailureAsync(SftpUrl address, CancellationToken cancellationToken)
+		public static async ValueTask ForgetFailureAsync(RemoteUrl address, CancellationToken cancellationToken)
 		{
 			var services = Shared.Value;
 			services.Failures.Forget(await ResolveTargetAsync(address, cancellationToken));
@@ -131,7 +134,11 @@ namespace Files.App.Workspace.Remote
 		public static ValueTask<int> ForgetHostKeyAsync(HostEndpoint endpoint)
 			=> Shared.Value.Connector.ForgetHostKeyAsync(endpoint);
 
-		private static async ValueTask<RemoteTarget> ResolveTargetAsync(SftpUrl address, CancellationToken cancellationToken)
+		/// <summary>Forgets the certificate that is trusted for an FTPS server, so that the certificate it presents next is asked about. Returns whether there was one.</summary>
+		public static ValueTask<bool> ForgetCertificateAsync(HostEndpoint endpoint)
+			=> Shared.Value.Connector.ForgetCertificateAsync(endpoint);
+
+		private static async ValueTask<RemoteTarget> ResolveTargetAsync(RemoteUrl address, CancellationToken cancellationToken)
 		{
 			var key = address.WithPath(null).ToString();
 
@@ -151,13 +158,15 @@ namespace Files.App.Workspace.Remote
 			var directory = SystemIO.Path.Combine(ApplicationData.Current.LocalFolder.Path, FolderName);
 
 			var hostKeys = new FileHostKeyStore(SystemIO.Path.Combine(directory, HostKeyFileName), App.Logger);
+			var certificates = new FileCertificateStore(SystemIO.Path.Combine(directory, CertificateFileName), App.Logger);
 			// A login that goes through a jump host finds it among the saved hosts as they are when the login is connected.
 			var connector = new RemoteConnector(
 				hostKeys,
 				HostProfileStore.Secrets,
 				RemoteInteraction.Instance,
 				App.Logger,
-				profiles: async cancellationToken => (await HostProfileStore.Instance.LoadAsync(cancellationToken)).Profiles);
+				profiles: async cancellationToken => (await HostProfileStore.Instance.LoadAsync(cancellationToken)).Profiles,
+				certificates: certificates);
 			var sessions = new RemoteSessions(connector, logger: App.Logger);
 			var workArea = new WorkArea(SystemIO.Path.Combine(directory, WorkFolderName));
 

@@ -179,7 +179,7 @@
         <ProjectReference Include="..\Files.Shared\Files.Shared.csproj" />
         <!-- FilenQ: host profiles (filenq/ is FilenQ-authored code with its own build configuration; see UPSTREAM.md) -->
         <ProjectReference Include="..\..\filenq\src\FilenQ.Profiles\FilenQ.Profiles.csproj" />
-        <!-- FilenQ: remote (SFTP) locations in the file list, and the Windows credential store that holds their passwords -->
+        <!-- FilenQ: remote (SFTP and FTP) locations in the file list, and the Windows credential store that holds their passwords -->
         <ProjectReference Include="..\..\filenq\src\FilenQ.Remote\FilenQ.Remote.csproj" />
         <ProjectReference Include="..\..\filenq\src\FilenQ.Secrets.Windows\FilenQ.Secrets.Windows.csproj" />
         <!-- FilenQ: the terminal tab: SSH sessions with a pseudo-terminal, the bridge to the page that draws them, and the shells of this computer (ConPTY) -->

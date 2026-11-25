@@ -278,7 +278,7 @@ namespace Files.App.Workspace.Hosts
 		/// </summary>
 		public async Task<OpenOutcome> PrepareOpenAsync(HostProfile profile, SshEndpoint login)
 		{
-			SftpUrl address;
+			RemoteUrl address;
 
 			try
 			{
@@ -294,7 +294,7 @@ namespace Files.App.Workspace.Hosts
 
 			try
 			{
-				var start = await SftpAccess.ResolveStartAsync(address, login.DefaultRemoteFolder, _lifetime.Token);
+				var start = await RemoteAccess.ResolveStartAsync(address, login.DefaultRemoteFolder, _lifetime.Token);
 
 				return new OpenOutcome(start.ToExplorerPath(), null, null);
 			}
@@ -307,9 +307,9 @@ namespace Files.App.Workspace.Hosts
 			{
 				// The words of the failures of the remote layer never contain a secret (see RemoteFailureDescription); what else went wrong is said in general terms.
 				App.Logger.LogWarning(ex, "The files of a login could not be opened.");
-				RemoteFailureDialogs.OfferToForgetHostKey(ex);
+				RemoteFailureDialogs.OfferToForgetTrust(ex);
 
-				var description = RemoteFailureDescription.Describe(SftpAccess.Original(ex));
+				var description = RemoteFailureDescription.Describe(RemoteAccess.Original(ex));
 
 				return new OpenOutcome(null, description.Title, description.Message);
 			}

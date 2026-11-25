@@ -4,7 +4,6 @@ using FilenQ.Connections.Keys;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.Remote;
-using FilenQ.Sftp;
 using Files.App.Workspace.Hosts;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Text;
@@ -489,7 +488,7 @@ namespace Files.App.Workspace.Remote
 
 		private static bool IsLocalPublicKeyFile([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? path)
 			=> !string.IsNullOrEmpty(path)
-				&& !SftpPaths.IsSftpPath(path)
+				&& !RemoteExplorerPaths.IsRemotePath(path)
 				&& SystemIO.Path.IsPathFullyQualified(path)
 				&& string.Equals(SystemIO.Path.GetExtension(path), ".pub", StringComparison.OrdinalIgnoreCase);
 
@@ -608,7 +607,7 @@ namespace Files.App.Workspace.Remote
 			if (disposed || installing is not null || shownKey is not { } key)
 				return;
 
-			SftpUrl address;
+			RemoteUrl address;
 
 			try
 			{
@@ -631,14 +630,14 @@ namespace Files.App.Workspace.Remote
 			try
 			{
 				// Connecting comes first, so that the person is told which file will change on this very server before they agree.
-				var path = await SftpAccess.RunAsync(address, (session, _) => Task.FromResult(session.GetAuthorizedKeysPath()), source.Token);
+				var path = await RemoteAccess.RunSftpAsync(address, (session, _) => Task.FromResult(session.GetAuthorizedKeysPath()), source.Token);
 
 				if (!await RemoteInteraction.Instance.ConfirmAsync(SshKeyText.ConfirmTitle(target), SshKeyText.ConfirmMessage(key.FingerprintSha256, path), SshKeyText.ConfirmButton, CancellationToken.None))
 					return;
 
 				busyText.Text = SshKeyText.Installing;
 
-				var result = await SftpAccess.RunAsync(address, (session, token) => session.InstallPublicKeyAsync(key, null, token), source.Token);
+				var result = await RemoteAccess.RunSftpAsync(address, (session, token) => session.InstallPublicKeyAsync(key, null, token), source.Token);
 				var report = KeyInstallReport.Describe(result);
 
 				if (!disposed)
@@ -656,9 +655,9 @@ namespace Files.App.Workspace.Remote
 			catch (Exception ex)
 			{
 				App.Logger.LogWarning(ex, "A public key could not be installed on a server.");
-				RemoteFailureDialogs.OfferToForgetHostKey(ex);
+				RemoteFailureDialogs.OfferToForgetTrust(ex);
 
-				var description = RemoteFailureDescription.DescribeKeyInstall(SftpAccess.Original(ex));
+				var description = RemoteFailureDescription.DescribeKeyInstall(RemoteAccess.Original(ex));
 				ShowStatus(InfoBarSeverity.Error, description.Title, description.Message, aboutSelection: false);
 			}
 			finally

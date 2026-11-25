@@ -1,6 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-using FilenQ.Sftp;
+using FilenQ.RemoteFiles;
 
 namespace Files.App.Workspace.Remote
 {
@@ -9,15 +9,15 @@ namespace Files.App.Workspace.Remote
 	/// fetched again from the server; an item that was not listed (a folder that was only opened by its address) has none and says so by the
 	/// time that the file manager shows as empty.
 	/// </summary>
-	internal sealed partial class SftpBasicProperties : BaseBasicProperties
+	internal sealed partial class RemoteBasicProperties : BaseBasicProperties
 	{
 		private readonly ulong size;
 		private readonly DateTimeOffset modified;
 
-		public SftpBasicProperties(SftpEntry? entry)
+		public RemoteBasicProperties(RemoteEntry? entry)
 		{
-			size = entry is { IsDirectory: false, Size: > 0 } ? (ulong)entry.Size : 0;
-			modified = entry is null ? DateTimeOffset.MinValue : ToDisplayTime(entry.Modified);
+			size = entry is { IsDirectory: false, Size: > 0 and var length } ? (ulong)length : 0;
+			modified = entry?.Modified is { } time ? ToDisplayTime(time) : DateTimeOffset.MinValue;
 		}
 
 		public override ulong Size

@@ -227,7 +227,7 @@ namespace Files.App.Workspace.Terminal
 					{
 						var description = RemoteFailureDescription.DescribeTerminal(ex);
 						ShowStatus(description.Title, description.Message, connectLabel: ConnectAgainLabel);
-						RemoteFailureDialogs.OfferToForgetHostKey(ex);
+						RemoteFailureDialogs.OfferToForgetTrust(ex);
 					}
 				}
 			}
