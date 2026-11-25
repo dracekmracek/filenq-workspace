@@ -84,9 +84,10 @@ public sealed class PrivateKeyAuthentication : SshAuthentication
 		for (int requests = 0; ; requests++)
 		{
 			PrivateKeyFile? keyFile = null;
+			OpeningNotes notes = new();
 			try
 			{
-				keyFile = await OpenAsync(passphrase, cancellationToken).ConfigureAwait(false);
+				keyFile = await OpenAsync(passphrase, notes, cancellationToken).ConfigureAwait(false);
 
 				return new PreparedAuthentication(new PrivateKeyAuthenticationMethod(userName, keyFile), keyFile);
 			}
@@ -99,7 +100,7 @@ public sealed class PrivateKeyAuthentication : SshAuthentication
 			{
 				keyFile?.Dispose();
 
-				if (_passphraseRequester is null || requests >= MaxPassphraseRequests || !MayOpenWithAnotherPassphrase(ex, passphrase))
+				if (_passphraseRequester is null || requests >= MaxPassphraseRequests || !(notes.PassphraseMayBeTheCause || MayOpenWithAnotherPassphrase(ex, passphrase)))
 					throw KeyLoadFailure(ex);
 
 				string? answer = await _passphraseRequester(!string.IsNullOrEmpty(passphrase), cancellationToken).ConfigureAwait(false);
@@ -121,7 +122,8 @@ public sealed class PrivateKeyAuthentication : SshAuthentication
 	/// SSH.NET says that a key is encrypted and no passphrase was given (an OpenSSH, PEM or PuTTY key), or it fails after one was given: a wrong passphrase or a damaged key, which it
 	/// does not tell apart, and asking again does no harm in either. A PKCS#8 key that needs a passphrase says so with an exception of BouncyCastle (the padding of what a wrong or empty
 	/// passphrase decrypts is not right), also when none was given. Without a passphrase, any other failure is not about one, and a failure to read the key after a passphrase opened it
-	/// (an ECDSA key in the PEM or PKCS#8 format: <c>AsnContentException</c>) is not either.
+	/// (an ECDSA key in the PEM or PKCS#8 format: <c>AsnContentException</c>) is not either. What these types do not cover, a wrong passphrase of a PEM or PKCS#8 file that happens to leave
+	/// a valid padding, is told by the text of the file (<see cref="PrivateKeyFileGuard.PassphraseMayBeTheCause"/>) and reaches this method as <see cref="OpeningNotes"/>.
 	/// </summary>
 	private static bool MayOpenWithAnotherPassphrase(Exception exception, string? passphrase)
 		=> exception is SshPassPhraseNullOrEmptyException or InvalidCipherTextException
@@ -131,12 +133,12 @@ public sealed class PrivateKeyAuthentication : SshAuthentication
 	/// Reads, checks and opens the key file on a thread of the pool: the derivation of the key of an encrypted file can take seconds, and the caller can be the user interface. A cancel
 	/// is honored at once; the derivation itself cannot be stopped, so its result is disposed of when it ends.
 	/// </summary>
-	private async ValueTask<PrivateKeyFile> OpenAsync(string? passphrase, CancellationToken cancellationToken)
+	private async ValueTask<PrivateKeyFile> OpenAsync(string? passphrase, OpeningNotes notes, CancellationToken cancellationToken)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
 
 		string path = _privateKeyPath;
-		Task<PrivateKeyFile> open = Task.Run(() => Open(path, passphrase), CancellationToken.None);
+		Task<PrivateKeyFile> open = Task.Run(() => Open(path, passphrase, notes), CancellationToken.None);
 
 		try
 		{
@@ -160,7 +162,7 @@ public sealed class PrivateKeyAuthentication : SshAuthentication
 		}
 	}
 
-	private static PrivateKeyFile Open(string path, string? passphrase)
+	private static PrivateKeyFile Open(string path, string? passphrase, OpeningNotes notes)
 	{
 		byte[] file = PrivateKeyFileGuard.ReadFile(path);
 
@@ -175,12 +177,27 @@ public sealed class PrivateKeyAuthentication : SshAuthentication
 
 			using MemoryStream stream = new(file, writable: false);
 
-			return string.IsNullOrEmpty(passphrase) ? new PrivateKeyFile(stream) : new PrivateKeyFile(stream, passphrase);
+			try
+			{
+				return string.IsNullOrEmpty(passphrase) ? new PrivateKeyFile(stream) : new PrivateKeyFile(stream, passphrase);
+			}
+			catch (Exception ex) when (ex is not OperationCanceledException)
+			{
+				notes.PassphraseMayBeTheCause = PrivateKeyFileGuard.PassphraseMayBeTheCause(file, ex);
+
+				throw;
+			}
 		}
 		finally
 		{
 			CryptographicOperations.ZeroMemory(file);
 		}
+	}
+
+	/// <summary>What the opening of a file found out about its failure: written on the pool thread before the failure is thrown, read after the failure was awaited.</summary>
+	private sealed class OpeningNotes
+	{
+		public bool PassphraseMayBeTheCause { get; set; }
 	}
 
 	private SshConnectionFailedException KeyLoadFailure(Exception ex)

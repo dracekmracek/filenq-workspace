@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Formats.Asn1;
 using System.Globalization;
 using System.Security.Cryptography;
 using FilenQ.Connections.Keys;
@@ -16,6 +17,9 @@ namespace FilenQ.Connections.Ssh;
 /// The guard must see what SSH.NET sees, in the form in which SSH.NET sees it: it reads the text as SSH.NET does (a byte order mark makes a file UTF-16 or UTF-32 text), and for OpenSSH it
 /// does not follow the rules of the armor, which SSH.NET keeps loose (any number of dashes and blanks, a comment line, another opening in front of the real one, lines of any length). A guard
 /// that learned those rules would miss the form that it did not learn, so it looks for the start of the container itself, wherever it stands.
+/// </para>
+/// <para>
+/// The same text tells, after SSH.NET has failed to open a file, whether the failure may be a passphrase that SSH.NET could not tell from damage (<see cref="PassphraseMayBeTheCause"/>).
 /// </para>
 /// </summary>
 internal static class PrivateKeyFileGuard
@@ -39,6 +43,12 @@ internal static class PrivateKeyFileGuard
 	internal const uint MaxBcryptRounds = 1000;
 
 	private const string PuttyVersion3 = "PuTTY-User-Key-File-3:";
+
+	private const string EncryptedPkcs8Marker = "BEGIN ENCRYPTED PRIVATE KEY";
+
+	private const string EncryptedPemMarker = "Proc-Type: 4,ENCRYPTED";
+
+	private const string EcPemMarker = "BEGIN EC PRIVATE KEY";
 
 	/// <summary>The base 64 of <c>openssh-key-v1\0</c>, with which the container of every OpenSSH key begins (15 bytes, so these 20 characters do not depend on what follows).</summary>
 	private const string OpenSshContainerStart = "b3BlbnNzaC1rZXktdjEA";
@@ -75,6 +85,27 @@ internal static class PrivateKeyFileGuard
 		string text = ReadText(file);
 
 		return FindExcessivePuttyCost(text) ?? FindExcessiveOpenSshCost(text);
+	}
+
+	/// <summary>
+	/// Whether the failure to open a file may be a passphrase that is missing or wrong, which SSH.NET does not tell from damage: the file is an encrypted PKCS#8 file or a PEM file that says it is
+	/// encrypted. The key of such a file is made from the passphrase and nothing checks it, so a wrong one decrypts to bytes whose padding is right about once in 256 times, and then whatever
+	/// reads those bytes throws whatever it throws (8,000 wrong passphrases for each format: an <see cref="ArgumentException"/> 38 times for PKCS#8, an <see cref="AsnContentException"/> 32 times
+	/// for PEM; the rest ended in the exceptions that <c>PrivateKeyAuthentication</c> knows). The same goes for a file that is opened with no passphrase at all, every time for that file. An
+	/// <see cref="AsnContentException"/> is also what SSH.NET says of an ECDSA key, with the right passphrase too (<c>docs/KNOWN_LIMITATIONS.md</c>, G13), and a PKCS#8 file does not say what
+	/// key it holds: for a PKCS#8 file and for a PEM file that is named <c>EC PRIVATE KEY</c> it is not taken as a sign of the passphrase, because asking again would not help.
+	/// </summary>
+	internal static bool PassphraseMayBeTheCause(ReadOnlySpan<byte> file, Exception failure)
+	{
+		ArgumentNullException.ThrowIfNull(failure);
+
+		string text = ReadText(file);
+		bool pkcs8 = text.Contains(EncryptedPkcs8Marker, StringComparison.Ordinal);
+
+		if (!pkcs8 && !text.Contains(EncryptedPemMarker, StringComparison.Ordinal))
+			return false;
+
+		return failure is not AsnContentException || (!pkcs8 && !text.Contains(EcPemMarker, StringComparison.Ordinal));
 	}
 
 	/// <summary>The text of a file as SSH.NET reads it, with the same reader: a byte order mark makes the file UTF-8, UTF-16 or UTF-32 text, and anything else is UTF-8.</summary>

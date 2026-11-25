@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Diagnostics;
+using System.Formats.Asn1;
 using System.Globalization;
 using System.Text;
 using FilenQ.Connections.Keys;
@@ -336,8 +337,10 @@ public sealed class PrivateKeyFileGuardTests
 		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(OpenSshKeyEdit.Armor(container)), "SSH.NET refuses this file for its magic, and the guard has nothing to look at");
 	}
 
+	// The bound catches a reading that does not end. It does not tell a reading that looks at every character once from one that looks again from the next start (which costs about half a second
+	// for this file on the Mac of the tests), because a bound that separates the two would fail on a slow runner as well.
 	[TestMethod]
-	public void A_file_that_is_nothing_but_starts_of_containers_is_read_in_a_time_that_does_not_grow_with_its_square()
+	public void A_file_that_is_nothing_but_starts_of_containers_is_read_to_its_end_and_holds_nothing_to_refuse()
 	{
 		byte[] file = Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("b3BlbnNzaC1rZXktdjEA", 12000)));
 		Assert.IsLessThan(PrivateKeyFileGuard.MaxFileBytes, file.Length, "the file is within what a key file may be");
@@ -347,8 +350,64 @@ public sealed class PrivateKeyFileGuardTests
 		TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
 
 		Assert.IsNull(excess);
-		Assert.IsLessThan(TimeSpan.FromSeconds(2), elapsed, "every character is looked at once");
+		Assert.IsLessThan(TimeSpan.FromSeconds(5), elapsed, "the reading ends");
 	}
+
+	private static IEnumerable<object[]> PassphraseCauseCases
+	{
+		get
+		{
+			string pkcs8 = "-----BEGIN ENCRYPTED PRIVATE KEY-----\nMIIFHDBOBgkqhkiG9w0BBQ0wQTApBgkqhkiG9w0BBQwwHAQI\n-----END ENCRYPTED PRIVATE KEY-----\n";
+			string pkcs8Plain = "-----BEGIN PRIVATE KEY-----\nMIIFHDBOBgkqhkiG9w0BBQ0wQTApBgkqhkiG9w0BBQwwHAQI\n-----END PRIVATE KEY-----\n";
+			string openssh = Encoding.ASCII.GetString(OpenSshKeyEdit.Armor(OpenSshKeyEdit.ContainerWithBcryptRounds(EncryptedOpenSshKey(), 16)));
+			string putty = "PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: aes256-cbc\nComment: x\n";
+
+			yield return new object[] { "encrypted PKCS#8, an exception of a parser of garbage", pkcs8, typeof(ArgumentException), true };
+			yield return new object[] { "encrypted PKCS#8, an exception of any other kind", pkcs8, typeof(InvalidOperationException), true };
+			yield return new object[] { "encrypted PKCS#8, what SSH.NET says of a key that is not RSA", pkcs8, typeof(AsnContentException), false };
+			yield return new object[] { "encrypted PEM of an RSA key, garbage read as DER", PemText("RSA PRIVATE KEY", encrypted: true), typeof(AsnContentException), true };
+			yield return new object[] { "encrypted PEM of an RSA key, any other exception", PemText("RSA PRIVATE KEY", encrypted: true), typeof(ArgumentException), true };
+			yield return new object[] { "encrypted PEM of a DSA key, garbage read as DER", PemText("DSA PRIVATE KEY", encrypted: true), typeof(AsnContentException), true };
+			yield return new object[] { "encrypted PEM of an EC key, what SSH.NET says of an ECDSA key", PemText("EC PRIVATE KEY", encrypted: true), typeof(AsnContentException), false };
+			yield return new object[] { "encrypted PEM of an EC key, any other exception", PemText("EC PRIVATE KEY", encrypted: true), typeof(ArgumentException), true };
+			yield return new object[] { "PEM that is not encrypted", PemText("RSA PRIVATE KEY", encrypted: false), typeof(ArgumentException), false };
+			yield return new object[] { "PEM that is not encrypted, garbage read as DER", PemText("RSA PRIVATE KEY", encrypted: false), typeof(AsnContentException), false };
+			yield return new object[] { "PKCS#8 that is not encrypted", pkcs8Plain, typeof(ArgumentException), false };
+			yield return new object[] { "OpenSSH, which tells a wrong passphrase itself", openssh, typeof(ArgumentException), false };
+			yield return new object[] { "PuTTY, which tells a wrong passphrase itself", putty, typeof(ArgumentException), false };
+			yield return new object[] { "the marker of PKCS#8 in another case, which SSH.NET does not read as one", pkcs8.ToLowerInvariant(), typeof(ArgumentException), false };
+			yield return new object[] { "the marker of PEM in another case, which SSH.NET does not read as one", PemText("RSA PRIVATE KEY", encrypted: true).ToLowerInvariant(), typeof(ArgumentException), false };
+			yield return new object[] { "text that is no key", "this is not a key", typeof(ArgumentException), false };
+			yield return new object[] { "nothing", string.Empty, typeof(ArgumentException), false };
+		}
+	}
+
+	[TestMethod]
+	[DynamicData(nameof(PassphraseCauseCases))]
+	public void A_failure_may_be_about_the_passphrase_when_the_text_says_that_the_file_is_one_whose_wrong_passphrase_ssh_net_cannot_tell_from_damage(string description, string text, Type failureType, bool expected)
+	{
+		Exception failure = (Exception)Activator.CreateInstance(failureType)!;
+
+		Assert.AreEqual(expected, PrivateKeyFileGuard.PassphraseMayBeTheCause(Encoding.UTF8.GetBytes(text), failure), description);
+	}
+
+	[TestMethod]
+	public void The_text_for_the_passphrase_is_read_as_ssh_net_reads_it_and_a_null_failure_is_refused()
+	{
+		string pkcs8 = "-----BEGIN ENCRYPTED PRIVATE KEY-----\nMIIFHDBOBgkqhkiG9w0BBQ0wQTApBgkqhkiG9w0BBQwwHAQI\n-----END ENCRYPTED PRIVATE KEY-----\n";
+
+		foreach (Encoding encoding in new Encoding[] { new UTF8Encoding(true), Encoding.Unicode, Encoding.BigEndianUnicode, Encoding.UTF32 })
+		{
+			byte[] file = [.. encoding.GetPreamble(), .. encoding.GetBytes(pkcs8)];
+
+			Assert.IsTrue(PrivateKeyFileGuard.PassphraseMayBeTheCause(file, new ArgumentException()), encoding.WebName);
+		}
+
+		_ = Assert.ThrowsExactly<ArgumentNullException>(() => PrivateKeyFileGuard.PassphraseMayBeTheCause([], null!));
+	}
+
+	private static string PemText(string name, bool encrypted)
+		=> $"-----BEGIN {name}-----\n" + (encrypted ? "Proc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0123456789ABCDEF0123456789ABCDEF\n\n" : string.Empty) + $"AAAAAAAAAAAAAAAAAAAAAAAA\n-----END {name}-----\n";
 
 	private static byte[] EncryptedOpenSshKey()
 		=> SshKeyGeneratorTests.SharedKey(SshKeyKind.Ed25519).ExportPrivateKey(Passphrase, kdfRounds: 2);

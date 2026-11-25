@@ -10,6 +10,7 @@ using FilenQ.Connections.Ssh;
 using FilenQ.Connections.Tests.Keys;
 using FilenQ.TestSupport;
 using Org.BouncyCastle.Crypto;
+using Renci.SshNet;
 using Renci.SshNet.Common;
 
 namespace FilenQ.Connections.Tests;
@@ -194,12 +195,15 @@ public sealed class PrivateKeyOpeningTests
 	{
 		using TempDirectory directory = new("filenq-wrong");
 		string path = await MakeKeyFileAsync(directory, SshKeyKind.Rsa3072, format, Passphrase);
+
+		// One wrong passphrase in about 256 ends in another exception (the next test); this one pins the usual one, so it looks for a passphrase that does.
+		string wrong = FindPassphrase(await File.ReadAllBytesAsync(path, TestContext.CancellationToken), expectedInner.IsInstanceOfType, 5000);
 		int asked = 0;
 
 		PrivateKeyAuthentication authentication = new(path, passphraseRequester: (_, _) =>
 		{
 			asked++;
-			return ValueTask.FromResult<string?>(WrongPassphrase);
+			return ValueTask.FromResult<string?>(wrong);
 		});
 
 		SshConnectionFailedException failure = await RefusedAsync(authentication);
@@ -207,8 +211,34 @@ public sealed class PrivateKeyOpeningTests
 		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
 		Assert.AreEqual(PrivateKeyAuthentication.MaxPassphraseRequests, asked);
 		Assert.IsInstanceOfType(failure.InnerException, expectedInner);
-		Assert.DoesNotContain(WrongPassphrase, failure.ToString());
+		Assert.DoesNotContain(wrong, failure.ToString());
 		Assert.DoesNotContain(Passphrase, failure.ToString());
+	}
+
+	// A PEM or a PKCS#8 file has no check of its passphrase: a wrong one decrypts to garbage, and in about one case in 256 the padding of the garbage is right, so that SSH.NET reads on and
+	// throws what its reading of garbage throws (an ArgumentException for PKCS#8, an AsnContentException for PEM) and not what it throws for a wrong passphrase. 8,000 wrong passphrases of
+	// each format were tried before this was handled: 38 ended so for PKCS#8 and 32 for PEM, and the person was not asked again. The test looks for such a passphrase for the file that it made,
+	// so that it does not depend on luck.
+	[TestMethod]
+	[DataRow("PEM")]
+	[DataRow("PKCS8")]
+	public async Task A_wrong_passphrase_that_leaves_a_valid_padding_is_asked_again_like_any_other(string format)
+	{
+		using TempDirectory directory = new("filenq-unlucky");
+		string path = await MakeKeyFileAsync(directory, SshKeyKind.Rsa3072, format, Passphrase);
+		string unlucky = FindPassphrase(await File.ReadAllBytesAsync(path, TestContext.CancellationToken), static ex => ex is not (CryptographicException or SshException or InvalidCipherTextException), 5000);
+		List<bool> asked = [];
+
+		PrivateKeyAuthentication authentication = new(path, _ => ValueTask.FromResult<string?>(unlucky), (refused, _) =>
+		{
+			asked.Add(refused);
+			return ValueTask.FromResult<string?>(Passphrase);
+		});
+
+		using PreparedAuthentication prepared = await authentication.PrepareAsync("user", TestContext.CancellationToken);
+
+		Assert.IsNotNull(prepared.Method);
+		CollectionAssert.AreEqual(new[] { true }, asked, "asked once, because the passphrase that was tried is not the one");
 	}
 
 	// SSH.NET 2026.0.0 cannot read an ECDSA key in the PEM or the PKCS#8 format, with or without a passphrase, whatever the curve. That is a gap of the library, not of the key: the
@@ -439,6 +469,33 @@ public sealed class PrivateKeyOpeningTests
 		_ = await ManagedProcess.RunAsync(keygen, ["-q", "-p", "-P", string.Empty, "-N", passphrase ?? string.Empty, "-m", format, "-f", path], TimeSpan.FromSeconds(30));
 
 		return path;
+	}
+
+	/// <summary>The first of the passphrases <c>"{WrongPassphrase}-0"</c>, <c>"-1"</c> and so on with which SSH.NET fails in the way that <paramref name="failureIs"/> says; none of them is the right one.</summary>
+	private static string FindPassphrase(byte[] file, Func<Exception, bool> failureIs, int attempts)
+	{
+		for (int i = 0; i < attempts; i++)
+		{
+			string candidate = $"{WrongPassphrase}-{i}";
+
+			try
+			{
+				using MemoryStream stream = new(file, writable: false);
+				using PrivateKeyFile opened = new(stream, candidate);
+			}
+			catch (Exception ex) when (failureIs(ex))
+			{
+				return candidate;
+			}
+			catch (Exception)
+			{
+				// another way to fail: the next passphrase
+			}
+		}
+
+		Assert.Inconclusive($"none of {attempts} wrong passphrases made SSH.NET fail in the way that the test needs");
+
+		return string.Empty;
 	}
 
 	/// <summary>A version 3 file that is cheap to make and whose header is then changed to ask for what no tool writes.</summary>
