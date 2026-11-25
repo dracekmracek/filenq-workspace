@@ -6,6 +6,8 @@ namespace FilenQ.Sftp;
 
 public sealed partial class SftpSession
 {
+	private const int MaxRecordedEntries = 1000;
+
 	/// <summary>
 	/// Changes the permissions of the file, folder or link at <paramref name="path"/> and, with <see cref="PermissionChangeOptions.Recursive"/>, of what is inside a folder
 	/// (<c>chmod</c>, <c>chmod -R</c>). Symbolic links inside a folder are never followed and special files are never touched, so a tree cannot lead the change out of
@@ -163,6 +165,10 @@ public sealed partial class SftpSession
 			await VisitFolderAsync(folder, change, options, tally, work, cancellationToken).ConfigureAwait(false);
 		}
 	}
+
+	/// <summary>The kinds of failure that belong to one item; anything else (a lost connection, a cancel, a closed session, a bug) ends the walk.</summary>
+	private static bool IsFailureOfOneEntry(Exception exception)
+		=> exception is SftpOperationException { Reason: not (SftpFailureReason.ConnectionLost or SftpFailureReason.OperationTimedOut) };
 
 	private static bool ChangesFolder(FolderToChange folder, PermissionChangeOptions options)
 		=> folder.IsRoot || options.Targets.HasFlag(PermissionTargets.Folders);

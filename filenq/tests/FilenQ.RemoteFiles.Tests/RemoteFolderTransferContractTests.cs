@@ -461,6 +461,58 @@ public abstract class RemoteFolderTransferContractTests
 		Assert.IsNull(reports[^1].CurrentFile);
 	}
 
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_local_file_that_changes_during_its_upload_fails_that_entry_and_the_rest_goes_on()
+	{
+		await using ContractServer server = await Integration.RequireAsync(StartServerAsync);
+		using TempDirectory local = new("filenq-folder-contract");
+		string changing = Path.Combine(local.Path, "a-changing.bin");
+		WriteBigFile(changing, 160);
+		await File.WriteAllTextAsync(Path.Combine(local.Path, "b-small.txt"), "b", Token);
+		ChangingProgress progress = new(changing, afterBytes: 1024 * 1024);
+
+		await using IRemoteFileSession session = await server.ConnectAsync(Token);
+		RemoteFolderTransferResult result = await session.UploadFolderAsync(local.Path, server.Remote("dest"), Quick(), progress, Token);
+
+		if (!progress.Changed)
+			Assert.Inconclusive("This system does not let a file be changed while it is read.");
+
+		Assert.AreEqual(1, result.FilesTransferred, "b-small.txt");
+		Assert.AreEqual(1, result.FailuresTotal, string.Join("; ", result.Failures.Select(static f => f.Path + ": " + f.Error.Message)));
+		Assert.AreEqual(changing, result.Failures[0].Path);
+		Assert.IsFalse(File.Exists(server.Local("dest/a-changing.bin")), "the file that changed did not arrive");
+		Assert.AreEqual("b", await File.ReadAllTextAsync(server.Local("dest/b-small.txt"), Token));
+		Assert.IsTrue(
+			await TestWait.UntilAsync(() => Directory.GetFiles(server.Local("dest")).Length == 1, TimeSpan.FromSeconds(10), Token),
+			"temporary files were left on the server: " + string.Join(", ", Directory.GetFiles(server.Local("dest")).Select(Path.GetFileName)));
+	}
+
+	/// <summary>Appends a byte to a local file at the first report that says that at least <paramref name="afterBytes"/> have moved, from the thread that makes the report.</summary>
+	private sealed class ChangingProgress(string file, long afterBytes) : IProgress<RemoteFolderTransferProgress>
+	{
+		private int _changing;
+		private int _refused;
+
+		public bool Changed => Volatile.Read(ref _changing) == 1 && Volatile.Read(ref _refused) == 0;
+
+		public void Report(RemoteFolderTransferProgress value)
+		{
+			if (value.BytesTransferred < afterBytes || Interlocked.Exchange(ref _changing, 1) == 1)
+				return;
+
+			try
+			{
+				using FileStream stream = new(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+				stream.WriteByte(1);
+			}
+			catch (IOException)
+			{
+				_ = Interlocked.Exchange(ref _refused, 1);
+			}
+		}
+	}
+
 	/// <summary>Takes the server away at the first report that says that a file is moving, from the thread that makes the report.</summary>
 	private sealed class KillingProgress(ContractServer server) : IProgress<RemoteFolderTransferProgress>
 	{

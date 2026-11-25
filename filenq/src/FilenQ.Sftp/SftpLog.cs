@@ -47,9 +47,6 @@ internal static partial class SftpLog
 	[LoggerMessage(EventId = 212, Level = LogLevel.Error, Message = "A subscriber of the Faulted event of the SFTP session to {Endpoint} threw {ErrorType}.")]
 	public static partial void FaultHandlerFailed(ILogger logger, HostEndpoint endpoint, Type errorType);
 
-	[LoggerMessage(EventId = 213, Level = LogLevel.Information, Message = "Folder transfer on {Endpoint} finished: {Files} files, {Folders} folders, {Bytes} bytes, {Skipped} skipped, {Failed} failed.")]
-	public static partial void FolderTransferred(ILogger logger, HostEndpoint endpoint, int files, int folders, long bytes, int skipped, int failed);
-
 	[LoggerMessage(EventId = 214, Level = LogLevel.Information, Message = "Change of permissions on {Endpoint} finished: {Changed} changed, {Unchanged} as wanted already, {Skipped} left out, {Failed} failed.")]
 	public static partial void PermissionsChanged(ILogger logger, HostEndpoint endpoint, int changed, int unchanged, int skipped, int failed);
 

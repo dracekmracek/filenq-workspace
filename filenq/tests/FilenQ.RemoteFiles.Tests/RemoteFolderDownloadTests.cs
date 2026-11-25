@@ -299,6 +299,74 @@ public sealed class RemoteFolderDownloadTests
 	}
 
 	[TestMethod]
+	public async Task Nothing_is_written_through_a_local_link_to_a_file_and_the_link_is_replaced_by_the_file()
+	{
+		FakeRemoteSession remote = new FakeRemoteSession().AddFile("/src/replaced.txt", 10).AddFile("/src/ok.txt", 5);
+		using TempDirectory local = new("filenq-folder-down");
+		using TempDirectory outside = new("filenq-outside");
+		string target = Path.Combine(outside.Path, "target.txt");
+		string link = Path.Combine(local.Path, "replaced.txt");
+		await File.WriteAllTextAsync(target, "outside", Token);
+		FolderTree.CreateFileLink(link, target);
+
+		RemoteFolderTransferResult result = await remote.DownloadFolderAsync("/src", local.Path, Quick(RemoteExistingFilePolicy.Overwrite), null, Token);
+
+		Assert.AreEqual(2, result.FilesTransferred, "ok.txt, and replaced.txt in place of the link");
+		Assert.AreEqual(0, result.FailuresTotal);
+		Assert.AreEqual("outside", await File.ReadAllTextAsync(target, Token), "the file behind the link was not written");
+		Assert.IsNull(new FileInfo(link).LinkTarget, "the link itself was replaced by the file");
+		Assert.AreEqual(10, new FileInfo(link).Length);
+		CollectionAssert.AreEqual(new[] { "target.txt" }, Directory.GetFileSystemEntries(outside.Path).Select(Path.GetFileName).ToArray(), "nothing was added to the folder of the file behind the link");
+	}
+
+	[TestMethod]
+	public async Task A_local_folder_that_cannot_be_written_fails_its_files_and_the_transfer_goes_on()
+	{
+		if (OperatingSystem.IsWindows())
+			Assert.Inconclusive("The test takes the right to write away with the permission bits of a Unix file system.");
+
+		FakeRemoteSession remote = new FakeRemoteSession().AddFile("/src/a.txt", 10).AddFile("/src/b.txt", 20).AddFile("/src/sub/c.txt", 30);
+		using TempDirectory local = new("filenq-folder-down");
+		string destination = Path.Combine(local.Path, "dest");
+		_ = Directory.CreateDirectory(destination);
+		File.SetUnixFileMode(destination, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+		try
+		{
+			if (CanWriteTo(destination))
+				Assert.Inconclusive("The folder can be written to in spite of its permissions (the tests run as a user who may do everything).");
+
+			RemoteFolderTransferResult result = await remote.DownloadFolderAsync("/src", destination, null, null, Token);
+
+			Assert.AreEqual(0, result.FilesTransferred);
+			Assert.AreEqual(3, result.FailuresTotal, "a.txt, b.txt and the folder sub fail each by itself, and the transfer is not ended by the first");
+			Assert.IsTrue(result.Failures.All(static failure => failure.Error is UnauthorizedAccessException), string.Join(" | ", result.Failures.Select(static failure => failure.Error.GetType().Name)));
+			CollectionAssert.AreEqual(new[] { "/src/a.txt", "/src/b.txt", "/src/sub" }, result.Failures.Select(static failure => failure.Path).ToArray());
+		}
+		finally
+		{
+			File.SetUnixFileMode(destination, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+		}
+
+		static bool CanWriteTo(string folder)
+		{
+			string probe = Path.Combine(folder, "probe.tmp");
+
+			try
+			{
+				File.WriteAllText(probe, "x");
+				File.Delete(probe);
+
+				return true;
+			}
+			catch (UnauthorizedAccessException)
+			{
+				return false;
+			}
+		}
+	}
+
+	[TestMethod]
 	public async Task A_cancelled_download_leaves_whole_files_and_the_next_call_goes_on_with_the_rest()
 	{
 		FakeRemoteSession remote = new FakeRemoteSession().AddFile("/src/a.txt", 100).AddFile("/src/b.bin", 5000).AddFile("/src/c.txt", 100);
