@@ -21,6 +21,8 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 		public DateTimeOffset Modified { get; set; }
 
 		public string? LinkTarget { get; init; }
+
+		public int? Mode { get; set; }
 	}
 
 	private readonly Dictionary<string, Node> _nodes = new(StringComparer.Ordinal);
@@ -56,6 +58,9 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 	/// <summary>When set, a stat does not say how large a file is, as a server that lists no sizes does not.</summary>
 	public bool ReportNoSizes { get; set; }
 
+	/// <summary>When set, a stat describes a link as a link and not as what it points to, as a server does that has no machine-readable listing.</summary>
+	public bool StatReportsLinks { get; set; }
+
 	/// <summary>The size of the blocks in which a transfer moves its data, so that a file of a few kilobytes is moved in several steps.</summary>
 	public int BlockBytes { get; set; } = 1024;
 
@@ -87,48 +92,52 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 
 	// ------------------------------------------------------------------ building the tree
 
-	public FakeRemoteSession AddDirectory(string path)
-	{
-		lock (_gate)
-			EnsureFolders(Normalize(path));
-
-		return this;
-	}
-
-	public FakeRemoteSession AddFile(string path, int length, DateTimeOffset? modified = null)
-		=> AddFile(path, Pattern(path, length), modified);
-
-	public FakeRemoteSession AddFile(string path, byte[] content, DateTimeOffset? modified = null)
+	public FakeRemoteSession AddDirectory(string path, int? mode = null)
 	{
 		lock (_gate)
 		{
 			string normalized = Normalize(path);
-			EnsureFolders(Parent(normalized));
-			_nodes[normalized] = new Node { Kind = RemoteEntryKind.File, Content = content, Modified = modified ?? Epoch };
+			EnsureFolders(normalized);
+			_nodes[normalized].Mode = mode ?? _nodes[normalized].Mode;
 		}
 
 		return this;
 	}
 
-	public FakeRemoteSession AddLink(string path, string target)
+	public FakeRemoteSession AddFile(string path, int length, DateTimeOffset? modified = null, int? mode = null)
+		=> AddFile(path, Pattern(path, length), modified, mode);
+
+	public FakeRemoteSession AddFile(string path, byte[] content, DateTimeOffset? modified = null, int? mode = null)
 	{
 		lock (_gate)
 		{
 			string normalized = Normalize(path);
 			EnsureFolders(Parent(normalized));
-			_nodes[normalized] = new Node { Kind = RemoteEntryKind.SymbolicLink, LinkTarget = Normalize(target), Modified = Epoch };
+			_nodes[normalized] = new Node { Kind = RemoteEntryKind.File, Content = content, Modified = modified ?? Epoch, Mode = mode };
 		}
 
 		return this;
 	}
 
-	public FakeRemoteSession AddSpecial(string path)
+	public FakeRemoteSession AddLink(string path, string target, int? mode = null)
 	{
 		lock (_gate)
 		{
 			string normalized = Normalize(path);
 			EnsureFolders(Parent(normalized));
-			_nodes[normalized] = new Node { Kind = RemoteEntryKind.Other, Modified = Epoch };
+			_nodes[normalized] = new Node { Kind = RemoteEntryKind.SymbolicLink, LinkTarget = Normalize(target), Modified = Epoch, Mode = mode };
+		}
+
+		return this;
+	}
+
+	public FakeRemoteSession AddSpecial(string path, int? mode = null)
+	{
+		lock (_gate)
+		{
+			string normalized = Normalize(path);
+			EnsureFolders(Parent(normalized));
+			_nodes[normalized] = new Node { Kind = RemoteEntryKind.Other, Modified = Epoch, Mode = mode };
 		}
 
 		return this;
@@ -165,6 +174,13 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 	{
 		lock (_gate)
 			return _nodes.TryGetValue(Normalize(path), out Node? node) ? node.Modified : null;
+	}
+
+	/// <summary>The permission bits of the entry at the path itself (a link is not followed), or <see langword="null"/> when it has none that are known or is not there.</summary>
+	public int? ModeOf(string path)
+	{
+		lock (_gate)
+			return _nodes.TryGetValue(Normalize(path), out Node? node) ? node.Mode : null;
 	}
 
 	public bool IsFolder(string path)
@@ -228,12 +244,15 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 		lock (_gate)
 		{
 			string normalized = Normalize(path);
-			Node node = Resolve(normalized) ?? throw NotFound(path);
+			Node node = (StatReportsLinks ? Locate(normalized, followLast: false).Node : Resolve(normalized)) ?? throw NotFound(path);
 			RemoteEntry entry = Entry(normalized, node);
 
 			return Task.FromResult(ReportNoSizes ? entry with { Size = null } : entry);
 		}
 	}
+
+	public Task<RemoteEntry> StatWithPermissionsAsync(string path, CancellationToken cancellationToken = default)
+		=> StatAsync(path, cancellationToken);
 
 	public Task<bool> ExistsAsync(string path, CancellationToken cancellationToken = default)
 	{
@@ -377,7 +396,26 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 		=> throw new NotSupportedException("The folder transfers do not use this.");
 
 	public Task SetPermissionsAsync(string path, int mode, CancellationToken cancellationToken = default)
-		=> throw new NotSupportedException("The folder transfers do not use this.");
+	{
+		Begin("chmod", path, cancellationToken);
+
+		lock (_gate)
+		{
+			// Like chmod: what a link points to is changed.
+			Node node = Resolve(Normalize(path)) ?? throw NotFound(path);
+			node.Mode = mode;
+		}
+
+		return Task.CompletedTask;
+	}
+
+	public Task<PermissionChangeResult> ChangePermissionsAsync(
+		string path,
+		PermissionChange change,
+		PermissionChangeOptions? options = null,
+		IProgress<PermissionChangeProgress>? progress = null,
+		CancellationToken cancellationToken = default)
+		=> RemotePermissionChanger.ChangeAsync(this, path, change, options, progress, cancellationToken: cancellationToken);
 
 	public Task SetModifiedTimeAsync(string path, DateTimeOffset modified, CancellationToken cancellationToken = default)
 		=> throw new NotSupportedException("The folder transfers do not use this.");
@@ -442,6 +480,7 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 			Size = node.Kind is RemoteEntryKind.File ? node.Content.Length : null,
 			Modified = node.Modified,
 			IsModifiedExact = true,
+			Mode = node.Mode,
 			LinkTarget = node.LinkTarget,
 		};
 

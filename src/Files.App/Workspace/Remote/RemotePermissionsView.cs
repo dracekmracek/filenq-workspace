@@ -2,7 +2,6 @@
 
 using FilenQ.Remote;
 using FilenQ.RemoteFiles;
-using FilenQ.Sftp;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -354,9 +353,9 @@ namespace Files.App.Workspace.Remote
 
 			var path = viewModel.SelectedItem?.ItemPath;
 
-			// The root of a server has no permissions to show or change; neither has an item of an FTP server yet: the permissions of the owner, the group and the others are
-			// SFTP's, and what an FTP server lets a client change (SITE CHMOD) is not wired up. The pane stays away rather than show what it cannot change.
-			if (!RemoteExplorerPaths.TryParse(path, out var url) || url.Protocol is not RemoteProtocol.Sftp || url.Path is null or RemotePaths.Root)
+			// The root of a server has no permissions to show or change. Every other item of a server does, whatever the protocol: the walk of a change of a folder and the way to read the bits
+			// are those of the interface that every protocol shares; a server that takes no change says so when it is asked (an FTP server without SITE CHMOD).
+			if (!RemoteExplorerPaths.TryParse(path, out var url) || url.Path is null or RemotePaths.Root)
 			{
 				SetState(ViewState.Hidden);
 				return;
@@ -425,9 +424,16 @@ namespace Files.App.Workspace.Remote
 				}
 
 				var path = url.Path ?? RemotePaths.Root;
-				var entry = await RemoteAccess.RunSftpAsync(url, (session, inner) => session.StatAsync(path, inner), token);
+				var entry = await RemoteAccess.RunAsync<RemoteEntry?>(url, async (session, inner) => session.Features.HasFlag(RemoteFeatures.Permissions) ? await session.StatWithPermissionsAsync(path, inner) : null, token);
 
 				token.ThrowIfCancellationRequested();
+
+				if (entry is null)
+				{
+					SetState(ViewState.Hidden);
+					return;
+				}
+
 				Show(url, entry);
 			}
 			catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -445,16 +451,40 @@ namespace Files.App.Workspace.Remote
 			}
 		}
 
-		private void Show(RemoteUrl url, SftpEntry entry)
+		private void Show(RemoteUrl url, RemoteEntry entry)
 		{
 			location = url;
 			itemName = entry.Name;
-			editor = new PermissionEditor(entry.Mode, entry.Kind);
+
+			// A server that does not say which bits an item has, and a link (whose own bits are not those of what it points to), give nothing that would not be a guess.
+			if (entry.Mode is not { } mode || entry.IsSymbolicLink)
+			{
+				ShowProblem(InfoBarSeverity.Informational, PermissionText.Title, PermissionText.NotReported);
+				return;
+			}
+
+			editor = new PermissionEditor(mode, entry.Kind);
 			octalIsValid = true;
-			identity.Text = string.Format(CultureInfo.CurrentCulture, PermissionText.Identity, entry.OwnerId, entry.GroupId);
+			identity.Text = Describe(entry.Owner, entry.Group);
 
 			SetState(ViewState.Editing);
 		}
+
+		/// <summary>Who owns the item, in the words of the server: names, or numbers when that is all the server tells (and then the pane says so).</summary>
+		private static string Describe(string? owner, string? group)
+		{
+			if (owner is null && group is null)
+				return string.Empty;
+
+			var unknown = "?";
+
+			return IsNumber(owner) && IsNumber(group)
+				? string.Format(CultureInfo.CurrentCulture, PermissionText.IdentityNumbers, owner, group)
+				: string.Format(CultureInfo.CurrentCulture, PermissionText.Identity, owner ?? unknown, group ?? unknown);
+		}
+
+		private static bool IsNumber(string? value)
+			=> value is { Length: > 0 } && value.All(char.IsAsciiDigit);
 
 		// ---------------------------------------------------------------------------------------------------- editing
 
@@ -603,8 +633,8 @@ namespace Files.App.Workspace.Remote
 
 				// A change of a whole folder can take minutes: it has a session of its own, like a transfer, so that browsing the same server goes on.
 				var result = recursive
-					? await RemoteAccess.RunSftpTransferAsync(url, (session, token) => session.ChangePermissionsAsync(path, request.Change, request.Options, progress, token), source.Token)
-					: await RemoteAccess.RunSftpAsync(url, (session, token) => session.ChangePermissionsAsync(path, request.Change, request.Options, progress, token), source.Token);
+					? await RemoteAccess.RunTransferAsync(url, (session, token) => session.ChangePermissionsAsync(path, request.Change, request.Options, progress, token), source.Token)
+					: await RemoteAccess.RunAsync(url, (session, token) => session.ChangePermissionsAsync(path, request.Change, request.Options, progress, token), source.Token);
 
 				Finish(name, recursive, Summarize(result, recursive));
 			}

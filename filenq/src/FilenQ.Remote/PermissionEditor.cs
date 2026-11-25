@@ -1,6 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-using FilenQ.Sftp;
+using FilenQ.RemoteFiles;
 
 namespace FilenQ.Remote;
 
@@ -81,10 +81,10 @@ public sealed class PermissionEditor
 	private bool _recursive;
 	private PermissionTargets _targets = PermissionTargets.All;
 
-	/// <param name="mode">The permissions that the item has now (<see cref="SftpEntry.Mode"/>).</param>
+	/// <param name="mode">The permissions that the item has now (<see cref="RemoteEntry.Mode"/>).</param>
 	/// <param name="kind">What the item is. Only a folder can be changed recursively.</param>
 	/// <exception cref="ArgumentOutOfRangeException">The mode has bits that are not permission bits, or the kind is not one of the known ones.</exception>
-	public PermissionEditor(int mode, SftpEntryKind kind)
+	public PermissionEditor(int mode, RemoteEntryKind kind)
 	{
 		if (!UnixPermissions.IsValid(mode))
 			throw new ArgumentOutOfRangeException(nameof(mode), "A mode has at most the twelve permission bits.");
@@ -103,11 +103,11 @@ public sealed class PermissionEditor
 	/// <summary>The permissions as edited so far.</summary>
 	public int Mode { get; private set; }
 
-	public SftpEntryKind Kind { get; }
+	public RemoteEntryKind Kind { get; }
 
 	/// <summary>True for a folder: the only kind of item that has anything inside it to change.</summary>
 	public bool CanRecurse
-		=> Kind is SftpEntryKind.Directory;
+		=> Kind is RemoteEntryKind.Directory;
 
 	/// <summary>True when the permissions shown differ from the ones the item had.</summary>
 	public bool IsEdited
@@ -168,7 +168,7 @@ public sealed class PermissionEditor
 		get
 		{
 			List<PermissionWarning> warnings = [];
-			bool folder = Kind is SftpEntryKind.Directory;
+			bool folder = Kind is RemoteEntryKind.Directory;
 
 			if (IsAllowed(PermissionClass.Others, PermissionAccess.Write) && !(folder && IsSet(PermissionSpecialBit.Sticky)))
 				warnings.Add(PermissionWarning.WritableByEveryone);

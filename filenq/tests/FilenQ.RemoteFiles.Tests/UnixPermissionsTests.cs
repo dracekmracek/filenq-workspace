@@ -1,25 +1,25 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-namespace FilenQ.Sftp.Tests;
+namespace FilenQ.RemoteFiles.Tests;
 
 [TestClass]
 public sealed class UnixPermissionsTests
 {
 	[TestMethod]
-	[DataRow("755", SftpEntryKind.Directory, "drwxr-xr-x")]
-	[DataRow("644", SftpEntryKind.File, "-rw-r--r--")]
-	[DataRow("000", SftpEntryKind.File, "----------")]
-	[DataRow("777", SftpEntryKind.SymbolicLink, "lrwxrwxrwx")]
-	[DataRow("600", SftpEntryKind.Other, "?rw-------")]
-	[DataRow("4755", SftpEntryKind.File, "-rwsr-xr-x")]
-	[DataRow("4644", SftpEntryKind.File, "-rwSr--r--")]
-	[DataRow("2755", SftpEntryKind.File, "-rwxr-sr-x")]
-	[DataRow("2745", SftpEntryKind.File, "-rwxr-Sr-x")]
-	[DataRow("1777", SftpEntryKind.Directory, "drwxrwxrwt")]
-	[DataRow("1776", SftpEntryKind.Directory, "drwxrwxrwT")]
-	[DataRow("7777", SftpEntryKind.File, "-rwsrwsrwt")]
-	[DataRow("7666", SftpEntryKind.File, "-rwSrwSrwT")]
-	public void The_symbolic_form_is_what_ls_shows(string octal, SftpEntryKind kind, string expected)
+	[DataRow("755", RemoteEntryKind.Directory, "drwxr-xr-x")]
+	[DataRow("644", RemoteEntryKind.File, "-rw-r--r--")]
+	[DataRow("000", RemoteEntryKind.File, "----------")]
+	[DataRow("777", RemoteEntryKind.SymbolicLink, "lrwxrwxrwx")]
+	[DataRow("600", RemoteEntryKind.Other, "?rw-------")]
+	[DataRow("4755", RemoteEntryKind.File, "-rwsr-xr-x")]
+	[DataRow("4644", RemoteEntryKind.File, "-rwSr--r--")]
+	[DataRow("2755", RemoteEntryKind.File, "-rwxr-sr-x")]
+	[DataRow("2745", RemoteEntryKind.File, "-rwxr-Sr-x")]
+	[DataRow("1777", RemoteEntryKind.Directory, "drwxrwxrwt")]
+	[DataRow("1776", RemoteEntryKind.Directory, "drwxrwxrwT")]
+	[DataRow("7777", RemoteEntryKind.File, "-rwsrwsrwt")]
+	[DataRow("7666", RemoteEntryKind.File, "-rwSrwSrwT")]
+	public void The_symbolic_form_is_what_ls_shows(string octal, RemoteEntryKind kind, string expected)
 		=> Assert.AreEqual(expected, UnixPermissions.ToSymbolic(Convert.ToInt32(octal, 8), kind));
 
 	[TestMethod]
@@ -74,7 +74,7 @@ public sealed class UnixPermissionsTests
 			Assert.IsTrue(UnixPermissions.TryParseOctal(UnixPermissions.ToOctal(mode), out int parsed), $"{mode}");
 			Assert.AreEqual(mode, parsed);
 
-			Assert.AreEqual(10, UnixPermissions.ToSymbolic(mode, SftpEntryKind.File).Length);
+			Assert.AreEqual(10, UnixPermissions.ToSymbolic(mode, RemoteEntryKind.File).Length);
 		}
 	}
 
@@ -100,8 +100,8 @@ public sealed class UnixPermissionsTests
 		Assert.IsTrue(UnixPermissions.IsValid(UnixPermissions.AllBits));
 		Assert.IsFalse(UnixPermissions.IsValid(-1));
 		Assert.IsFalse(UnixPermissions.IsValid(UnixPermissions.AllBits + 1));
-		Assert.Throws<ArgumentOutOfRangeException>(() => UnixPermissions.ToSymbolic(-1, SftpEntryKind.File));
-		Assert.Throws<ArgumentOutOfRangeException>(() => UnixPermissions.ToSymbolic(0x1000, SftpEntryKind.File));
+		Assert.Throws<ArgumentOutOfRangeException>(() => UnixPermissions.ToSymbolic(-1, RemoteEntryKind.File));
+		Assert.Throws<ArgumentOutOfRangeException>(() => UnixPermissions.ToSymbolic(0x1000, RemoteEntryKind.File));
 		Assert.Throws<ArgumentOutOfRangeException>(() => UnixPermissions.ToOctal(-1));
 		Assert.Throws<ArgumentOutOfRangeException>(() => UnixPermissions.ToOctal(0x1000));
 	}

@@ -1,6 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-namespace FilenQ.Sftp;
+namespace FilenQ.RemoteFiles;
 
 /// <summary>
 /// What a change of permissions does to the bits of each item it reaches: it clears some bits, sets some, and may set the execute bits only where they make sense
@@ -73,14 +73,14 @@ public sealed record PermissionChange
 		=> new() { Set = Set & ~ExecuteBits, Clear = Clear, SetWhereUseful = SetWhereUseful | (Set & ExecuteBits) };
 
 	/// <summary>The bits that an item with <paramref name="mode"/> has after the change. <paramref name="kind"/> only matters for <see cref="SetWhereUseful"/>.</summary>
-	public int ApplyTo(int mode, SftpEntryKind kind)
+	public int ApplyTo(int mode, RemoteEntryKind kind)
 	{
 		ThrowIfNotMode(mode, nameof(mode));
 
 		int result = (mode & ~Clear) | Set;
 
 		// "Already executable" is judged by the bits the item has before the change, as chmod does.
-		if (SetWhereUseful != 0 && (kind is SftpEntryKind.Directory || (mode & ExecuteBits) != 0))
+		if (SetWhereUseful != 0 && (kind is RemoteEntryKind.Directory || (mode & ExecuteBits) != 0))
 			result |= SetWhereUseful;
 
 		return result;
@@ -108,7 +108,7 @@ public enum PermissionTargets
 	All = Files | Folders,
 }
 
-/// <summary>How <see cref="SftpSession.ChangePermissionsAsync"/> treats what is inside a folder.</summary>
+/// <summary>How <see cref="IRemoteFileSession.ChangePermissionsAsync"/> treats what is inside a folder.</summary>
 public sealed record PermissionChangeOptions
 {
 	/// <summary>Whether a folder is entered and what is inside it is changed too. Symbolic links are never followed, and special files are never touched.</summary>

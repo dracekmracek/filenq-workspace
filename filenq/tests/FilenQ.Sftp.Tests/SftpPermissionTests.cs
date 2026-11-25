@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.RemoteFiles;
 using FilenQ.TestSupport;
 using Microsoft.Extensions.Logging;
 using static FilenQ.Sftp.Tests.SftpTestHelpers;

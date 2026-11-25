@@ -1,5 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.RemoteFiles;
+
 namespace FilenQ.Sftp;
 
 /// <summary>Settings of an SFTP session that are not about how to reach and trust the server (that is <c>SshConnectionOptions</c>).</summary>

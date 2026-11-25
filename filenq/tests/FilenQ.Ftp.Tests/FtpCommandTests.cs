@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.RemoteFiles;
 using FilenQ.TestSupport;
 using static FilenQ.Ftp.Tests.FtpTestHelpers;
 
@@ -54,6 +55,56 @@ public sealed class FtpCommandTests
 		await session.SetPermissionsAsync("/a.txt", mode, Token);
 
 		CollectionAssert.AreEqual(new[] { $"SITE CHMOD {octal} /a.txt" }, Sent(server, "SITE"));
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_change_of_some_bits_asks_the_listing_of_the_folder_above_for_the_bits_that_the_machine_readable_answer_does_not_give()
+	{
+		await using FakeFtpServer server = FakeFtpServer.Start();
+		server.Add("/a.txt", [1]);
+		await using FtpSession session = await server.ConnectAsync(Token);
+
+		PermissionChangeResult result = await ((IRemoteFileSession)session).ChangePermissionsAsync("/a.txt", PermissionChange.Difference(Convert.ToInt32("644", 8), Convert.ToInt32("664", 8)), cancellationToken: Token);
+
+		Assert.AreEqual((1, 0, 0), (result.Changed, result.Unchanged, result.FailuresTotal));
+		CollectionAssert.AreEqual(new[] { "SITE CHMOD 664 /a.txt" }, Sent(server, "SITE"), string.Join(" | ", server.Commands));
+		Assert.HasCount(1, Sent(server, "LIST"), "the bits come from the listing of the folder above, once: " + string.Join(" | ", server.Commands));
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task The_bits_of_an_item_are_read_from_the_listing_of_the_folder_above_only_when_a_screen_asks_for_them()
+	{
+		await using FakeFtpServer server = FakeFtpServer.Start();
+		server.Add("/a.txt", [1]);
+		await using FtpSession session = await server.ConnectAsync(Token);
+
+		RemoteEntry plain = await ((IRemoteFileSession)session).StatAsync("/a.txt", Token);
+
+		Assert.IsNull(plain.Mode, "the machine-readable answer of this server has no bits");
+		Assert.IsEmpty(Sent(server, "LIST"), "a stat is one request and asks for nothing more");
+
+		RemoteEntry withBits = await ((IRemoteFileSession)session).StatWithPermissionsAsync("/a.txt", Token);
+
+		Assert.AreEqual(Convert.ToInt32("644", 8), withBits.Mode);
+		Assert.AreEqual("user", withBits.Owner);
+		Assert.AreEqual("group", withBits.Group);
+		Assert.HasCount(1, Sent(server, "LIST"), string.Join(" | ", server.Commands));
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_change_that_gives_every_item_the_same_bits_needs_no_listing_to_know_them()
+	{
+		await using FakeFtpServer server = FakeFtpServer.Start();
+		server.Add("/a.txt", [1]);
+		await using FtpSession session = await server.ConnectAsync(Token);
+
+		_ = await ((IRemoteFileSession)session).ChangePermissionsAsync("/a.txt", PermissionChange.Exact(Convert.ToInt32("600", 8)), cancellationToken: Token);
+
+		CollectionAssert.AreEqual(new[] { "SITE CHMOD 600 /a.txt" }, Sent(server, "SITE"));
+		Assert.IsEmpty(Sent(server, "LIST"), string.Join(" | ", server.Commands));
 	}
 
 	[TestMethod]

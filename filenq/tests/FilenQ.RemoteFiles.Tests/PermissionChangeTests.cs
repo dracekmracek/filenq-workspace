@@ -1,12 +1,12 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-namespace FilenQ.Sftp.Tests;
+namespace FilenQ.RemoteFiles.Tests;
 
 /// <summary>What a change of permissions does to the bits of an item: pure arithmetic on the twelve bits, with no server.</summary>
 [TestClass]
 public sealed class PermissionChangeTests
 {
-	private static readonly SftpEntryKind[] Kinds = [SftpEntryKind.File, SftpEntryKind.Directory, SftpEntryKind.SymbolicLink, SftpEntryKind.Other];
+	private static readonly RemoteEntryKind[] Kinds = [RemoteEntryKind.File, RemoteEntryKind.Directory, RemoteEntryKind.SymbolicLink, RemoteEntryKind.Other];
 
 	/// <summary>The modes that tests start from: none, all, the usual ones, each bit alone, and mixtures with special bits.</summary>
 	private static readonly int[] Samples = [0, 0xFFF, Oct("644"), Oct("755"), Oct("600"), Oct("4755"), Oct("2775"), Oct("1777"), 0x555, 0xAAA, 0x001, 0x008, 0x040, 0x200, 0x400, 0x800];
@@ -27,7 +27,7 @@ public sealed class PermissionChangeTests
 
 		foreach (int mode in Samples)
 		{
-			foreach (SftpEntryKind kind in Kinds)
+			foreach (RemoteEntryKind kind in Kinds)
 				Assert.AreEqual(mode, PermissionChange.None.ApplyTo(mode, kind));
 		}
 	}
@@ -51,7 +51,7 @@ public sealed class PermissionChangeTests
 	{
 		PermissionChange change = PermissionChange.Exact(Oct(wanted));
 
-		foreach (SftpEntryKind kind in Kinds)
+		foreach (RemoteEntryKind kind in Kinds)
 			Assert.AreEqual(Oct(expected), change.ApplyTo(Oct(current), kind), kind.ToString());
 	}
 
@@ -63,7 +63,7 @@ public sealed class PermissionChangeTests
 			PermissionChange change = PermissionChange.Exact(wanted);
 
 			foreach (int current in Samples)
-				Assert.AreEqual(wanted, change.ApplyTo(current, SftpEntryKind.File), $"{O(wanted)} on {O(current)}");
+				Assert.AreEqual(wanted, change.ApplyTo(current, RemoteEntryKind.File), $"{O(wanted)} on {O(current)}");
 		}
 	}
 
@@ -83,7 +83,7 @@ public sealed class PermissionChangeTests
 		foreach (int from in Samples)
 		{
 			foreach (int to in Samples)
-				Assert.AreEqual(to, PermissionChange.Difference(from, to).ApplyTo(from, SftpEntryKind.File), $"{O(from)} to {O(to)}");
+				Assert.AreEqual(to, PermissionChange.Difference(from, to).ApplyTo(from, RemoteEntryKind.File), $"{O(from)} to {O(to)}");
 		}
 	}
 
@@ -99,7 +99,7 @@ public sealed class PermissionChangeTests
 
 				foreach (int other in Samples)
 				{
-					int result = change.ApplyTo(other, SftpEntryKind.File);
+					int result = change.ApplyTo(other, RemoteEntryKind.File);
 
 					Assert.AreEqual(0, (result ^ other) & ~touched, $"{O(from)} to {O(to)} on {O(other)} changed an untouched bit");
 					Assert.AreEqual(to & touched, result & touched, $"{O(from)} to {O(to)} on {O(other)} left a touched bit");
@@ -119,9 +119,9 @@ public sealed class PermissionChangeTests
 
 		// Taking the group's write bit away from a mixed tree: what has no such bit is as it was.
 		PermissionChange noGroupWrite = PermissionChange.Difference(Oct("664"), Oct("644"));
-		Assert.AreEqual(Oct("755"), noGroupWrite.ApplyTo(Oct("775"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("644"), noGroupWrite.ApplyTo(Oct("644"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("444"), noGroupWrite.ApplyTo(Oct("464"), SftpEntryKind.File));
+		Assert.AreEqual(Oct("755"), noGroupWrite.ApplyTo(Oct("775"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("644"), noGroupWrite.ApplyTo(Oct("644"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("444"), noGroupWrite.ApplyTo(Oct("464"), RemoteEntryKind.File));
 	}
 
 	[TestMethod]
@@ -140,9 +140,9 @@ public sealed class PermissionChangeTests
 		// The same bit cannot be in both, but the bits that "where useful" sets may be among those that are cleared: the clearing comes first, and it is the setting that stays.
 		PermissionChange change = PermissionChange.Of(0, Oct("111"), Oct("100"));
 
-		Assert.AreEqual(Oct("744"), change.ApplyTo(Oct("755"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("744"), change.ApplyTo(Oct("655"), SftpEntryKind.File), "655 has execute bits for the group and the others, which makes it executable already");
-		Assert.AreEqual(Oct("644"), change.ApplyTo(Oct("644"), SftpEntryKind.File), "644 has none");
+		Assert.AreEqual(Oct("744"), change.ApplyTo(Oct("755"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("744"), change.ApplyTo(Oct("655"), RemoteEntryKind.File), "655 has execute bits for the group and the others, which makes it executable already");
+		Assert.AreEqual(Oct("644"), change.ApplyTo(Oct("644"), RemoteEntryKind.File), "644 has none");
 	}
 
 	[TestMethod]
@@ -176,25 +176,25 @@ public sealed class PermissionChangeTests
 		_ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PermissionChange.Exact(0x1000));
 		_ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PermissionChange.Difference(-1, 0));
 		_ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PermissionChange.Difference(0, 0x1000));
-		_ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PermissionChange.None.ApplyTo(-1, SftpEntryKind.File));
-		_ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PermissionChange.None.ApplyTo(0x1000, SftpEntryKind.File));
+		_ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PermissionChange.None.ApplyTo(-1, RemoteEntryKind.File));
+		_ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => PermissionChange.None.ApplyTo(0x1000, RemoteEntryKind.File));
 
 		// The edges are fine.
 		_ = PermissionChange.Exact(0);
 		_ = PermissionChange.Exact(UnixPermissions.AllBits);
-		_ = PermissionChange.None.ApplyTo(UnixPermissions.AllBits, SftpEntryKind.File);
+		_ = PermissionChange.None.ApplyTo(UnixPermissions.AllBits, RemoteEntryKind.File);
 	}
 
 	[TestMethod]
-	[DataRow("600", SftpEntryKind.Directory, "711")]
-	[DataRow("644", SftpEntryKind.File, "644")]
-	[DataRow("700", SftpEntryKind.File, "711")]
-	[DataRow("010", SftpEntryKind.File, "111")]
-	[DataRow("001", SftpEntryKind.File, "111")]
-	[DataRow("644", SftpEntryKind.SymbolicLink, "644")]
-	[DataRow("644", SftpEntryKind.Other, "644")]
-	[DataRow("700", SftpEntryKind.Other, "711")]
-	public void Execute_bits_where_useful_go_to_folders_and_to_items_that_are_executable_already(string current, SftpEntryKind kind, string expected)
+	[DataRow("600", RemoteEntryKind.Directory, "711")]
+	[DataRow("644", RemoteEntryKind.File, "644")]
+	[DataRow("700", RemoteEntryKind.File, "711")]
+	[DataRow("010", RemoteEntryKind.File, "111")]
+	[DataRow("001", RemoteEntryKind.File, "111")]
+	[DataRow("644", RemoteEntryKind.SymbolicLink, "644")]
+	[DataRow("644", RemoteEntryKind.Other, "644")]
+	[DataRow("700", RemoteEntryKind.Other, "711")]
+	public void Execute_bits_where_useful_go_to_folders_and_to_items_that_are_executable_already(string current, RemoteEntryKind kind, string expected)
 	{
 		PermissionChange change = PermissionChange.Of(0, 0, Oct("111"));
 
@@ -207,10 +207,10 @@ public sealed class PermissionChangeTests
 		// The change takes the execute bit of the owner away and sets the execute bits of the others where useful: the file was executable before, so it stays so.
 		PermissionChange change = PermissionChange.Of(0, Oct("100"), Oct("001"));
 
-		Assert.AreEqual(Oct("601"), change.ApplyTo(Oct("700"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("600"), change.ApplyTo(Oct("600"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("601"), change.ApplyTo(Oct("700"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("601"), change.ApplyTo(Oct("600"), SftpEntryKind.Directory));
+		Assert.AreEqual(Oct("601"), change.ApplyTo(Oct("700"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("600"), change.ApplyTo(Oct("600"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("601"), change.ApplyTo(Oct("700"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("601"), change.ApplyTo(Oct("600"), RemoteEntryKind.Directory));
 	}
 
 	[TestMethod]
@@ -235,13 +235,13 @@ public sealed class PermissionChangeTests
 	{
 		PermissionChange change = PermissionChange.Exact(Oct("755")).WithExecuteWhereUseful();
 
-		Assert.AreEqual(Oct("644"), change.ApplyTo(Oct("666"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("644"), change.ApplyTo(Oct("000"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("755"), change.ApplyTo(Oct("600"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("755"), change.ApplyTo(Oct("000"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("755"), change.ApplyTo(Oct("700"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("755"), change.ApplyTo(Oct("777"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("755"), change.ApplyTo(Oct("4711"), SftpEntryKind.File), "the special bits are cleared as in any exact mode");
+		Assert.AreEqual(Oct("644"), change.ApplyTo(Oct("666"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("644"), change.ApplyTo(Oct("000"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("755"), change.ApplyTo(Oct("600"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("755"), change.ApplyTo(Oct("000"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("755"), change.ApplyTo(Oct("700"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("755"), change.ApplyTo(Oct("777"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("755"), change.ApplyTo(Oct("4711"), RemoteEntryKind.File), "the special bits are cleared as in any exact mode");
 	}
 
 	[TestMethod]
@@ -250,8 +250,8 @@ public sealed class PermissionChangeTests
 		PermissionChange change = PermissionChange.Exact(Oct("644")).WithExecuteWhereUseful();
 
 		Assert.AreEqual(0, change.SetWhereUseful);
-		Assert.AreEqual(Oct("644"), change.ApplyTo(Oct("755"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("644"), change.ApplyTo(Oct("755"), SftpEntryKind.Directory));
+		Assert.AreEqual(Oct("644"), change.ApplyTo(Oct("755"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("644"), change.ApplyTo(Oct("755"), RemoteEntryKind.Directory));
 	}
 
 	[TestMethod]

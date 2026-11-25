@@ -130,6 +130,10 @@ public sealed partial class SftpSession : IRemoteFileSession
 	async Task<RemoteEntry> IRemoteFileSession.StatAsync(string path, CancellationToken cancellationToken)
 		=> SftpRemoteMapping.ToNeutral(await MapFailuresAsync(() => StatAsync(path, cancellationToken)).ConfigureAwait(false));
 
+	/// <summary>The answer of every SFTP server about an item has its bits.</summary>
+	Task<RemoteEntry> IRemoteFileSession.StatWithPermissionsAsync(string path, CancellationToken cancellationToken)
+		=> ((IRemoteFileSession)this).StatAsync(path, cancellationToken);
+
 	Task<bool> IRemoteFileSession.ExistsAsync(string path, CancellationToken cancellationToken)
 		=> MapFailuresAsync(() => ExistsAsync(path, cancellationToken));
 
@@ -147,6 +151,14 @@ public sealed partial class SftpSession : IRemoteFileSession
 
 	Task IRemoteFileSession.SetPermissionsAsync(string path, int mode, CancellationToken cancellationToken)
 		=> MapFailuresAsync(() => SetPermissionsAsync(path, mode, cancellationToken));
+
+	Task<PermissionChangeResult> IRemoteFileSession.ChangePermissionsAsync(
+		string path,
+		PermissionChange change,
+		PermissionChangeOptions? options,
+		IProgress<PermissionChangeProgress>? progress,
+		CancellationToken cancellationToken)
+		=> MapFailuresAsync(async () => SftpRemoteMapping.ToNeutral(await ChangePermissionsAsync(path, change, options, progress, cancellationToken).ConfigureAwait(false)));
 
 	Task IRemoteFileSession.SetModifiedTimeAsync(string path, DateTimeOffset modified, CancellationToken cancellationToken)
 		=> MapFailuresAsync(() => SetModifiedTimeAsync(path, modified, cancellationToken));

@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.RemoteFiles;
 using FilenQ.TestSupport;
 using static FilenQ.Ftp.Tests.FtpTestHelpers;
 
@@ -27,6 +28,31 @@ public sealed class FtpLogContentTests
 		await session.DisposeAsync();
 
 		Assert.HasCount(1, logger.Messages.Where(static text => text.Contains("closed.", StringComparison.Ordinal)), string.Join(" | ", logger.Messages));
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_change_of_permissions_logs_how_many_items_it_changed_left_out_and_failed_and_no_path_or_name()
+	{
+		await using FtpTestServer server = await Integration.RequireAsync(() => FtpTestServer.StartAsync(s_plain));
+		_ = Directory.CreateDirectory(server.Path("Zq-secret-tree"));
+		File.WriteAllText(server.Path("Zq-secret-tree/Zq-secret-file.txt"), "x");
+		File.CreateSymbolicLink(server.Path("Zq-secret-tree/Zq-secret-link"), "Zq-secret-file.txt");
+		CapturingLogger logger = new();
+		FtpSession session = await server.ConnectAsync(Token, logger: logger);
+
+		PermissionChangeResult result = await ((IRemoteFileSession)session).ChangePermissionsAsync("/Zq-secret-tree", PermissionChange.Exact(Convert.ToInt32("700", 8)), new PermissionChangeOptions { Recursive = true }, cancellationToken: Token);
+		await session.DisposeAsync();
+
+		Assert.AreEqual((2, 0, 1, 0), (result.Changed, result.Unchanged, result.LinksSkipped, result.FailuresTotal));
+
+		string[] logged = [.. logger.Messages];
+
+		Assert.HasCount(1, logged.Where(static text => text.StartsWith("Change of permissions on ", StringComparison.Ordinal)), string.Join(" | ", logged));
+		Assert.IsTrue(logged.Any(static text => text.Contains(" finished: 2 changed, 0 as wanted already, 1 left out, 0 failed.", StringComparison.Ordinal)), string.Join(" | ", logged));
+
+		foreach (string text in logged)
+			Assert.IsFalse(text.Contains("Zq-secret", StringComparison.Ordinal), $"The log carries a name: {text}");
 	}
 
 	[TestMethod]

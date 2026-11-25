@@ -1,8 +1,8 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-namespace FilenQ.Sftp;
+namespace FilenQ.RemoteFiles;
 
-/// <summary>Reading and writing the Unix permission bits that the SFTP protocol carries, as the permission editor of the details pane shows them.</summary>
+/// <summary>Reading and writing the Unix permission bits that SFTP carries and that FTP sets with <c>SITE CHMOD</c>, as the permission editor of the details pane shows them.</summary>
 public static class UnixPermissions
 {
 	/// <summary>All permission bits (<c>0o7777</c>): read, write and execute for owner, group and others, and setuid, setgid and sticky.</summary>
@@ -19,16 +19,16 @@ public static class UnixPermissions
 	/// The mode as <c>ls -l</c> writes it, for example <c>drwxr-xr-x</c> or <c>-rwsr-xr-x</c> (a capital <c>S</c> or <c>T</c> marks a special bit
 	/// without the execute bit under it).
 	/// </summary>
-	public static string ToSymbolic(int mode, SftpEntryKind kind)
+	public static string ToSymbolic(int mode, RemoteEntryKind kind)
 	{
 		ArgumentOutOfRangeException.ThrowIfNegative(mode);
 		ArgumentOutOfRangeException.ThrowIfGreaterThan(mode, AllBits);
 
 		char type = kind switch
 		{
-			SftpEntryKind.Directory => 'd',
-			SftpEntryKind.SymbolicLink => 'l',
-			SftpEntryKind.File => '-',
+			RemoteEntryKind.Directory => 'd',
+			RemoteEntryKind.SymbolicLink => 'l',
+			RemoteEntryKind.File => '-',
 			_ => '?',
 		};
 

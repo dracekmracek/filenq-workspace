@@ -44,8 +44,13 @@ namespace Files.App.Workspace.Remote
 
 		public static string OctalInvalid => "Use one to four digits from 0 to 7.";
 
+		/// <summary>A format: {0} is the owner and {1} the group, as the server names them.</summary>
+		public static string Identity => "Owner {0}, group {1}.";
+
 		/// <summary>A format: {0} is the number of the owner and {1} the number of the group.</summary>
-		public static string Identity => "Owner {0}, group {1}. The server tells numbers only.";
+		public static string IdentityNumbers => "Owner {0}, group {1}. The server tells numbers only.";
+
+		public static string NotReported => "The server does not say which permissions this item has, so there is nothing to show or to change here.";
 
 		public static string Recursive => "Apply to everything inside";
 

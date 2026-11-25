@@ -79,6 +79,14 @@ public interface IRemoteFileSession : IAsyncDisposable
 	/// <exception cref="RemoteFileException"><see cref="RemoteFailureReason.NotFound"/> when nothing is there.</exception>
 	Task<RemoteEntry> StatAsync(string path, CancellationToken cancellationToken = default);
 
+	/// <summary>
+	/// Describes one item as <see cref="StatAsync"/> does, and sees to it that its permission bits (and owner and group) are in the answer when the server has them anywhere. The machine-readable answer
+	/// of an FTP server often has none, and then the server is asked in another way, at the price of one more request; <see cref="RemoteEntry.Mode"/> is <see langword="null"/> only when the server does not
+	/// say, and for a link, whose own bits are not those of what it points to. It is what a screen that shows the permissions of the item that is selected asks for.
+	/// </summary>
+	/// <exception cref="RemoteFileException"><see cref="RemoteFailureReason.NotFound"/> when nothing is there.</exception>
+	Task<RemoteEntry> StatWithPermissionsAsync(string path, CancellationToken cancellationToken = default);
+
 	Task<bool> ExistsAsync(string path, CancellationToken cancellationToken = default);
 
 	/// <summary>Makes a folder, with its parents when <paramref name="createParents"/> is set (then a folder that exists is not a failure).</summary>
@@ -95,6 +103,24 @@ public interface IRemoteFileSession : IAsyncDisposable
 
 	/// <param name="mode">The permission bits as in <c>chmod</c> (<c>0o755</c> is 493), setuid, setgid and sticky included.</param>
 	Task SetPermissionsAsync(string path, int mode, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// Changes the permission bits of the item at <paramref name="path"/> and, with <see cref="PermissionChangeOptions.Recursive"/>, of what is inside a folder (<c>chmod</c>, <c>chmod -R</c>): the
+	/// bits that the change names and no others. Symbolic links inside a folder are never followed and special files are never touched. A failure of one item is recorded in the result and the rest goes on; a
+	/// lost connection ends the call with an exception whichever item it is, and so does a server that refuses the first change because it cannot change permissions at all. Cancellation throws;
+	/// what was changed before stays changed.
+	/// </summary>
+	/// <param name="path">The item. The root of the server is not accepted.</param>
+	/// <param name="change">What to do to the permission bits.</param>
+	/// <param name="options">Whether to enter folders and which items inside them to change; the default is the item alone.</param>
+	/// <param name="progress">Told how far the work has come, at most once per progress interval, and once more at the end.</param>
+	/// <exception cref="RemoteFileException"><see cref="RemoteFailureReason.NotFound"/> when the item does not exist, or the connection failed.</exception>
+	Task<PermissionChangeResult> ChangePermissionsAsync(
+		string path,
+		PermissionChange change,
+		PermissionChangeOptions? options = null,
+		IProgress<PermissionChangeProgress>? progress = null,
+		CancellationToken cancellationToken = default);
 
 	Task SetModifiedTimeAsync(string path, DateTimeOffset modified, CancellationToken cancellationToken = default);
 

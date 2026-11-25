@@ -1,13 +1,12 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.RemoteFiles;
 using Renci.SshNet.Sftp;
 
 namespace FilenQ.Sftp;
 
 public sealed partial class SftpSession
 {
-	private const int MaxRecordedEntries = 1000;
-
 	/// <summary>
 	/// Changes the permissions of the file, folder or link at <paramref name="path"/> and, with <see cref="PermissionChangeOptions.Recursive"/>, of what is inside a folder
 	/// (<c>chmod</c>, <c>chmod -R</c>). Symbolic links inside a folder are never followed and special files are never touched, so a tree cannot lead the change out of
@@ -50,7 +49,7 @@ public sealed partial class SftpSession
 			throw new ArgumentOutOfRangeException(nameof(options), "The targets are files and folders only.");
 
 		string normalized = SftpPath.Normalize(path);
-		PermissionTally tally = new(progress, ProgressInterval);
+		PermissionChangeTally tally = new(progress, ProgressInterval);
 		ISftpFile root = await ResolveEntryAsync(normalized, cancellationToken).ConfigureAwait(false);
 
 		if (root.IsSymbolicLink)
@@ -68,7 +67,7 @@ public sealed partial class SftpSession
 	/// The item is a link, and the file manager shows it as what it points to. A folder is entered when the change is recursive (the links inside it are still not followed);
 	/// anything else is changed through the link, which is what the protocol does. A link that points nowhere is one failure.
 	/// </summary>
-	private async Task ChangeThroughLinkAsync(string linkPath, PermissionChange change, PermissionChangeOptions options, PermissionTally tally, CancellationToken cancellationToken)
+	private async Task ChangeThroughLinkAsync(string linkPath, PermissionChange change, PermissionChangeOptions options, PermissionChangeTally tally, CancellationToken cancellationToken)
 	{
 		ResolvedEntry target;
 
@@ -106,7 +105,7 @@ public sealed partial class SftpSession
 			return;
 		}
 
-		int mode = change.ApplyTo(target.Entry.Mode, target.Entry.Kind);
+		int mode = change.ApplyTo(target.Entry.Mode, SftpRemoteMapping.ToNeutral(target.Entry.Kind));
 
 		if (mode == target.Entry.Mode)
 		{
@@ -130,7 +129,7 @@ public sealed partial class SftpSession
 		string rootPath,
 		PermissionChange change,
 		PermissionChangeOptions options,
-		PermissionTally tally,
+		PermissionChangeTally tally,
 		CancellationToken cancellationToken)
 	{
 		SftpEntryKind rootKind = KindOf(root);
@@ -178,7 +177,7 @@ public sealed partial class SftpSession
 		FolderToChange folder,
 		PermissionChange change,
 		PermissionChangeOptions options,
-		PermissionTally tally,
+		PermissionChangeTally tally,
 		Stack<(FolderToChange Folder, bool ContentDone)> work,
 		CancellationToken cancellationToken)
 	{
@@ -237,7 +236,7 @@ public sealed partial class SftpSession
 		string path,
 		PermissionChange change,
 		PermissionChangeOptions options,
-		PermissionTally tally,
+		PermissionChangeTally tally,
 		Stack<(FolderToChange Folder, bool ContentDone)> work,
 		CancellationToken cancellationToken)
 	{
@@ -265,7 +264,7 @@ public sealed partial class SftpSession
 	}
 
 	/// <summary>Writes the new bits of one item when they differ from its own and counts it. A failure that belongs to the item is recorded; anything else (a lost connection, a cancel) ends the call.</summary>
-	private async Task ApplyAsync(PermissionTally tally, ISftpFile handle, string path, SftpEntryKind kind, PermissionChange change, CancellationToken cancellationToken)
+	private async Task ApplyAsync(PermissionChangeTally tally, ISftpFile handle, string path, SftpEntryKind kind, PermissionChange change, CancellationToken cancellationToken)
 	{
 		try
 		{
@@ -285,7 +284,7 @@ public sealed partial class SftpSession
 	private async Task<bool> WriteAsync(ISftpFile handle, string path, SftpEntryKind kind, PermissionChange change, CancellationToken cancellationToken)
 	{
 		int current = ModeOf(handle);
-		int mode = change.ApplyTo(current, kind);
+		int mode = change.ApplyTo(current, SftpRemoteMapping.ToNeutral(kind));
 
 		if (mode == current)
 			return false;
@@ -310,76 +309,5 @@ public sealed partial class SftpSession
 		public bool IsRoot { get; } = isRoot;
 
 		public bool Settled { get; set; }
-	}
-
-	/// <summary>The numbers of a walk. One task runs it from start to end, so nothing here is locked.</summary>
-	private sealed class PermissionTally(IProgress<PermissionChangeProgress>? progress, TimeSpan interval)
-	{
-		private readonly List<PermissionChangeFailure> _failures = [];
-		private int _changed;
-		private int _unchanged;
-		private int _links;
-		private int _others;
-		private int _failed;
-		private long? _lastReport;
-
-		private int Visited
-			=> _changed + _unchanged + _links + _others + _failed;
-
-		public void Changed()
-		{
-			_changed++;
-			Report();
-		}
-
-		public void Unchanged()
-		{
-			_unchanged++;
-			Report();
-		}
-
-		public void LinkSkipped()
-		{
-			_links++;
-			Report();
-		}
-
-		public void OtherSkipped()
-		{
-			_others++;
-			Report();
-		}
-
-		public void Failed(string path, Exception error)
-		{
-			_failed++;
-
-			if (_failures.Count < MaxRecordedEntries)
-				_failures.Add(new PermissionChangeFailure(path, error));
-
-			Report();
-		}
-
-		public PermissionChangeResult Finish()
-		{
-			Report(force: true);
-
-			return new PermissionChangeResult(_changed, _unchanged, _links, _others, _failed, [.. _failures]);
-		}
-
-		private void Report(bool force = false)
-		{
-			if (progress is null)
-				return;
-
-			TimeProvider time = TimeProvider.System;
-			long now = time.GetTimestamp();
-
-			if (!force && _lastReport is long last && time.GetElapsedTime(last, now) < interval)
-				return;
-
-			_lastReport = now;
-			progress.Report(new PermissionChangeProgress(Visited, _changed, _failed));
-		}
 	}
 }

@@ -2,6 +2,7 @@
 
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
+using FilenQ.RemoteFiles;
 using Renci.SshNet;
 using Renci.SshNet.Sftp;
 

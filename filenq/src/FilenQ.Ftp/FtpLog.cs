@@ -72,4 +72,7 @@ internal static partial class FtpLog
 
 	[LoggerMessage(EventId = 621, Level = LogLevel.Information, Message = "The certificate of {Endpoint} ({Fingerprint}) was checked and accepted without a login.")]
 	public static partial void CertificateChecked(ILogger logger, string endpoint, string fingerprint);
+
+	[LoggerMessage(EventId = 622, Level = LogLevel.Information, Message = "Change of permissions on {Endpoint} finished: {Changed} changed, {Unchanged} as wanted already, {Skipped} left out, {Failed} failed.")]
+	public static partial void PermissionsChanged(ILogger logger, string endpoint, int changed, int unchanged, int skipped, int failed);
 }

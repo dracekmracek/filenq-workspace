@@ -108,11 +108,13 @@ public sealed class SftpContractServer : ContractServer
 public sealed class FtpContractServer : ContractServer
 {
 	private readonly FtpServerFixture _fixture;
+	private readonly FtpOptions _session;
 	private bool _stopped;
 
-	private FtpContractServer(FtpServerFixture fixture)
+	private FtpContractServer(FtpServerFixture fixture, FtpOptions session)
 	{
 		_fixture = fixture;
+		_session = session;
 	}
 
 	public override RemoteProtocol Protocol
@@ -128,8 +130,8 @@ public sealed class FtpContractServer : ContractServer
 	public override string ExpectedEndpoint
 		=> $"{FtpServerFixture.Host}:{_fixture.Port}";
 
-	public static async Task<FtpContractServer> StartAsync(FtpServerOptions? options = null)
-		=> new(await FtpServerFixture.StartAsync(options ?? new FtpServerOptions()).ConfigureAwait(false));
+	public static async Task<FtpContractServer> StartAsync(FtpServerOptions? options = null, FtpOptions? session = null)
+		=> new(await FtpServerFixture.StartAsync(options ?? new FtpServerOptions()).ConfigureAwait(false), session ?? new FtpOptions { KeepAliveInterval = TimeSpan.Zero, OperationTimeout = TimeSpan.FromSeconds(5) });
 
 	public override async Task<IRemoteFileSession> ConnectAsync(CancellationToken cancellationToken)
 	{
@@ -145,7 +147,7 @@ public sealed class FtpContractServer : ContractServer
 			ConnectTimeout = TimeSpan.FromSeconds(15),
 		};
 
-		return await FtpSession.ConnectAsync(connection, new FtpOptions { KeepAliveInterval = TimeSpan.Zero, OperationTimeout = TimeSpan.FromSeconds(5) }, cancellationToken).ConfigureAwait(false);
+		return await FtpSession.ConnectAsync(connection, _session, cancellationToken).ConfigureAwait(false);
 	}
 
 	public override Task StopAsync()

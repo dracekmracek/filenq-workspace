@@ -59,6 +59,20 @@ internal static class SftpRemoteMapping
 		return new RemoteFileException(ToNeutral(exception.Reason), exception.Message, exception.Path, exception);
 	}
 
+	/// <summary>The failures that a change of permissions recorded, in the words of the interface: whoever reads them reads those of every protocol.</summary>
+	internal static PermissionChangeResult ToNeutral(PermissionChangeResult result)
+	{
+		ArgumentNullException.ThrowIfNull(result);
+
+		if (!result.Failures.Any(static failure => failure.Error is SftpOperationException))
+			return result;
+
+		return result with
+		{
+			Failures = [.. result.Failures.Select(static failure => failure.Error is SftpOperationException error ? failure with { Error = ToNeutral(error) } : failure)],
+		};
+	}
+
 	internal static RemoteDownloadResult ToNeutral(SftpDownloadResult result)
 		=> new(result.Bytes, result.ResumedFromBytes);
 

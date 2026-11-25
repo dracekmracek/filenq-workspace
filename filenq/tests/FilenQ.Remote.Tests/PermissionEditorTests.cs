@@ -1,6 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-using FilenQ.Sftp;
+using FilenQ.RemoteFiles;
 
 namespace FilenQ.Remote.Tests;
 
@@ -17,14 +17,14 @@ public sealed class PermissionEditorTests
 	// ---- What the editor starts with ----
 
 	[TestMethod]
-	[DataRow("644", SftpEntryKind.File, "644", "-rw-r--r--")]
-	[DataRow("755", SftpEntryKind.Directory, "755", "drwxr-xr-x")]
-	[DataRow("4755", SftpEntryKind.File, "4755", "-rwsr-xr-x")]
-	[DataRow("1777", SftpEntryKind.Directory, "1777", "drwxrwxrwt")]
-	[DataRow("2770", SftpEntryKind.Directory, "2770", "drwxrws---")]
-	[DataRow("0", SftpEntryKind.File, "000", "----------")]
-	[DataRow("7777", SftpEntryKind.File, "7777", "-rwsrwsrwt")]
-	public void A_new_editor_shows_the_permissions_of_the_item_and_has_nothing_to_apply(string mode, SftpEntryKind kind, string octal, string symbolic)
+	[DataRow("644", RemoteEntryKind.File, "644", "-rw-r--r--")]
+	[DataRow("755", RemoteEntryKind.Directory, "755", "drwxr-xr-x")]
+	[DataRow("4755", RemoteEntryKind.File, "4755", "-rwsr-xr-x")]
+	[DataRow("1777", RemoteEntryKind.Directory, "1777", "drwxrwxrwt")]
+	[DataRow("2770", RemoteEntryKind.Directory, "2770", "drwxrws---")]
+	[DataRow("0", RemoteEntryKind.File, "000", "----------")]
+	[DataRow("7777", RemoteEntryKind.File, "7777", "-rwsrwsrwt")]
+	public void A_new_editor_shows_the_permissions_of_the_item_and_has_nothing_to_apply(string mode, RemoteEntryKind kind, string octal, string symbolic)
 	{
 		PermissionEditor editor = new(Oct(mode), kind);
 
@@ -49,7 +49,7 @@ public sealed class PermissionEditorTests
 	[DataRow(int.MinValue)]
 	public void A_mode_that_is_not_a_mode_is_refused(int mode)
 	{
-		ArgumentOutOfRangeException refused = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new PermissionEditor(mode, SftpEntryKind.File));
+		ArgumentOutOfRangeException refused = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new PermissionEditor(mode, RemoteEntryKind.File));
 
 		Assert.AreEqual("mode", refused.ParamName);
 	}
@@ -57,14 +57,14 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void The_edges_of_the_modes_that_are_accepted_are_zero_and_all_twelve_bits()
 	{
-		Assert.AreEqual(0, new PermissionEditor(0, SftpEntryKind.File).Mode);
-		Assert.AreEqual(0xFFF, new PermissionEditor(0xFFF, SftpEntryKind.File).Mode);
+		Assert.AreEqual(0, new PermissionEditor(0, RemoteEntryKind.File).Mode);
+		Assert.AreEqual(0xFFF, new PermissionEditor(0xFFF, RemoteEntryKind.File).Mode);
 	}
 
 	[TestMethod]
 	public void A_kind_that_is_not_known_is_refused()
 	{
-		ArgumentOutOfRangeException refused = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new PermissionEditor(Oct("644"), (SftpEntryKind)99));
+		ArgumentOutOfRangeException refused = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new PermissionEditor(Oct("644"), (RemoteEntryKind)99));
 
 		Assert.AreEqual("kind", refused.ParamName);
 	}
@@ -85,14 +85,14 @@ public sealed class PermissionEditorTests
 	{
 		int expected = Oct(bit);
 
-		PermissionEditor empty = new(0, SftpEntryKind.File);
+		PermissionEditor empty = new(0, RemoteEntryKind.File);
 		Assert.IsFalse(empty.IsAllowed(who, what));
 
 		empty.SetAllowed(who, what, true);
 		Assert.AreEqual(expected, empty.Mode, "on, from nothing");
 		Assert.IsTrue(empty.IsAllowed(who, what));
 
-		PermissionEditor full = new(Oct("7777"), SftpEntryKind.File);
+		PermissionEditor full = new(Oct("7777"), RemoteEntryKind.File);
 		Assert.IsTrue(full.IsAllowed(who, what));
 
 		full.SetAllowed(who, what, false);
@@ -109,7 +109,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void Each_box_tells_only_about_its_own_bit()
 	{
-		PermissionEditor editor = new(Oct("640"), SftpEntryKind.File);
+		PermissionEditor editor = new(Oct("640"), RemoteEntryKind.File);
 
 		bool[] actual =
 		[
@@ -135,14 +135,14 @@ public sealed class PermissionEditorTests
 	{
 		int expected = Oct(value);
 
-		PermissionEditor empty = new(0, SftpEntryKind.Directory);
+		PermissionEditor empty = new(0, RemoteEntryKind.Directory);
 		Assert.IsFalse(empty.IsSet(bit));
 
 		empty.SetSpecial(bit, true);
 		Assert.AreEqual(expected, empty.Mode);
 		Assert.IsTrue(empty.IsSet(bit));
 
-		PermissionEditor full = new(Oct("7777"), SftpEntryKind.Directory);
+		PermissionEditor full = new(Oct("7777"), RemoteEntryKind.Directory);
 		Assert.IsTrue(full.IsSet(bit));
 
 		full.SetSpecial(bit, false);
@@ -153,7 +153,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void A_box_that_is_switched_back_leaves_the_editor_as_it_was()
 	{
-		PermissionEditor editor = new(Oct("644"), SftpEntryKind.File);
+		PermissionEditor editor = new(Oct("644"), RemoteEntryKind.File);
 
 		editor.SetAllowed(PermissionClass.Group, PermissionAccess.Write, true);
 		Assert.IsTrue(editor.IsEdited);
@@ -167,7 +167,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void Reset_shows_the_permissions_the_item_had_and_keeps_the_choices_about_the_folder()
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese, Targets = PermissionTargets.Files };
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese, Targets = PermissionTargets.Files };
 
 		editor.SetAllowed(PermissionClass.Others, PermissionAccess.Read, false);
 		editor.SetSpecial(PermissionSpecialBit.Sticky, true);
@@ -185,7 +185,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void A_box_or_a_bit_that_does_not_exist_is_refused()
 	{
-		PermissionEditor editor = new(Oct("644"), SftpEntryKind.File);
+		PermissionEditor editor = new(Oct("644"), RemoteEntryKind.File);
 
 		_ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => editor.IsAllowed((PermissionClass)9, PermissionAccess.Read));
 		_ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => editor.IsAllowed(PermissionClass.Owner, (PermissionAccess)9));
@@ -211,7 +211,7 @@ public sealed class PermissionEditorTests
 	[DataRow("64", "064")]
 	public void The_octal_field_takes_one_to_four_octal_digits(string typed, string shown)
 	{
-		PermissionEditor editor = new(Oct("600"), SftpEntryKind.File);
+		PermissionEditor editor = new(Oct("600"), RemoteEntryKind.File);
 
 		Assert.IsTrue(editor.TrySetOctal(typed));
 		Assert.AreEqual(Convert.ToInt32(typed, 8), editor.Mode, typed);
@@ -236,7 +236,7 @@ public sealed class PermissionEditorTests
 	[DataRow("٧٥٥")]
 	public void Anything_else_in_the_octal_field_changes_nothing(string typed)
 	{
-		PermissionEditor editor = new(Oct("640"), SftpEntryKind.File);
+		PermissionEditor editor = new(Oct("640"), RemoteEntryKind.File);
 
 		Assert.IsFalse(editor.TrySetOctal(typed));
 		Assert.AreEqual(Oct("640"), editor.Mode);
@@ -246,7 +246,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void Nothing_typed_at_all_changes_nothing()
 	{
-		PermissionEditor editor = new(Oct("640"), SftpEntryKind.File);
+		PermissionEditor editor = new(Oct("640"), RemoteEntryKind.File);
 
 		Assert.IsFalse(editor.TrySetOctal(null));
 		Assert.AreEqual(Oct("640"), editor.Mode);
@@ -255,7 +255,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void The_octal_field_and_the_boxes_show_the_same_permissions()
 	{
-		PermissionEditor editor = new(0, SftpEntryKind.Directory);
+		PermissionEditor editor = new(0, RemoteEntryKind.Directory);
 
 		Assert.IsTrue(editor.TrySetOctal("2754"));
 
@@ -278,10 +278,10 @@ public sealed class PermissionEditorTests
 	// ---- What can be recursive ----
 
 	[TestMethod]
-	[DataRow(SftpEntryKind.File)]
-	[DataRow(SftpEntryKind.SymbolicLink)]
-	[DataRow(SftpEntryKind.Other)]
-	public void Only_a_folder_can_be_recursive(SftpEntryKind kind)
+	[DataRow(RemoteEntryKind.File)]
+	[DataRow(RemoteEntryKind.SymbolicLink)]
+	[DataRow(RemoteEntryKind.Other)]
+	public void Only_a_folder_can_be_recursive(RemoteEntryKind kind)
 	{
 		PermissionEditor editor = new(Oct("644"), kind);
 
@@ -296,7 +296,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void A_folder_can_be_recursive_and_can_stop_being_it()
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory);
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory);
 
 		Assert.IsTrue(editor.CanRecurse);
 
@@ -314,7 +314,7 @@ public sealed class PermissionEditorTests
 	[DataRow(PermissionTargets.All)]
 	public void The_targets_are_files_and_folders(PermissionTargets targets)
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory) { Targets = targets };
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory) { Targets = targets };
 
 		Assert.AreEqual(targets, editor.Targets);
 	}
@@ -326,7 +326,7 @@ public sealed class PermissionEditorTests
 	[DataRow(7)]
 	public void Targets_that_are_neither_files_nor_folders_are_refused(int targets)
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory) { Targets = PermissionTargets.Files };
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory) { Targets = PermissionTargets.Files };
 
 		_ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => editor.Targets = (PermissionTargets)targets);
 		Assert.AreEqual(PermissionTargets.Files, editor.Targets, "the refused value was not taken");
@@ -345,7 +345,7 @@ public sealed class PermissionEditorTests
 	[DataRow(true, true, PermissionRecursion.ExactlyThese, true)]
 	public void There_is_something_to_apply_when_the_permissions_were_edited_or_are_to_be_set_everywhere(bool edited, bool recursive, PermissionRecursion recursion, bool expected)
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory) { Recursive = recursive, Recursion = recursion };
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory) { Recursive = recursive, Recursion = recursion };
 
 		if (edited)
 			editor.SetAllowed(PermissionClass.Group, PermissionAccess.Write, true);
@@ -356,7 +356,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void An_edit_of_a_file_can_be_applied()
 	{
-		PermissionEditor editor = new(Oct("644"), SftpEntryKind.File);
+		PermissionEditor editor = new(Oct("644"), RemoteEntryKind.File);
 		editor.SetAllowed(PermissionClass.Owner, PermissionAccess.Execute, true);
 
 		Assert.IsTrue(editor.CanApply);
@@ -365,11 +365,11 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void Nothing_to_apply_makes_no_request()
 	{
-		PermissionEditor editor = new(Oct("644"), SftpEntryKind.File);
+		PermissionEditor editor = new(Oct("644"), RemoteEntryKind.File);
 
 		_ = Assert.ThrowsExactly<InvalidOperationException>(() => editor.CreateRequest());
 
-		PermissionEditor folder = new(Oct("755"), SftpEntryKind.Directory) { Recursive = true };
+		PermissionEditor folder = new(Oct("755"), RemoteEntryKind.Directory) { Recursive = true };
 
 		_ = Assert.ThrowsExactly<InvalidOperationException>(() => folder.CreateRequest());
 	}
@@ -379,7 +379,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void An_edit_of_one_item_asks_for_exactly_the_permissions_that_are_shown()
 	{
-		PermissionEditor editor = new(Oct("600"), SftpEntryKind.File);
+		PermissionEditor editor = new(Oct("600"), RemoteEntryKind.File);
 		editor.SetAllowed(PermissionClass.Group, PermissionAccess.Read, true);
 
 		PermissionRequest request = editor.CreateRequest();
@@ -388,13 +388,13 @@ public sealed class PermissionEditorTests
 
 		// Whatever the item has when the request arrives, it ends with what the person saw; the special bits that the editor does not show as on are cleared too.
 		foreach (string had in new[] { "000", "600", "777", "4755", "7777", "2000" })
-			Assert.AreEqual(Oct("640"), request.Change.ApplyTo(Oct(had), SftpEntryKind.File), $"had {had}");
+			Assert.AreEqual(Oct("640"), request.Change.ApplyTo(Oct(had), RemoteEntryKind.File), $"had {had}");
 	}
 
 	[TestMethod]
 	public void The_choices_about_what_is_inside_a_folder_do_not_matter_while_it_is_not_recursive()
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory) { Recursion = PermissionRecursion.ExactlyThese, Targets = PermissionTargets.Files, ExecuteOnlyWhereUseful = false };
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory) { Recursion = PermissionRecursion.ExactlyThese, Targets = PermissionTargets.Files, ExecuteOnlyWhereUseful = false };
 		editor.SetAllowed(PermissionClass.Others, PermissionAccess.Read, false);
 		editor.SetAllowed(PermissionClass.Others, PermissionAccess.Execute, false);
 
@@ -402,8 +402,8 @@ public sealed class PermissionEditorTests
 
 		Assert.IsFalse(request.Options.Recursive);
 		Assert.AreEqual(PermissionTargets.All, request.Options.Targets);
-		Assert.AreEqual(Oct("750"), request.Change.ApplyTo(Oct("777"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("750"), request.Change.ApplyTo(Oct("000"), SftpEntryKind.Directory));
+		Assert.AreEqual(Oct("750"), request.Change.ApplyTo(Oct("777"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("750"), request.Change.ApplyTo(Oct("000"), RemoteEntryKind.Directory));
 		Assert.AreEqual(0, request.Change.SetWhereUseful);
 	}
 
@@ -412,7 +412,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void A_recursive_edit_can_change_only_what_was_edited()
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory) { Recursive = true, Targets = PermissionTargets.Files };
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory) { Recursive = true, Targets = PermissionTargets.Files };
 		editor.SetAllowed(PermissionClass.Group, PermissionAccess.Write, true);
 		editor.SetAllowed(PermissionClass.Others, PermissionAccess.Execute, false);
 
@@ -425,17 +425,17 @@ public sealed class PermissionEditorTests
 		Assert.AreEqual(0, request.Change.SetWhereUseful);
 
 		// The item that the editor showed ends as shown; every other item keeps what the person did not touch.
-		Assert.AreEqual(Oct("774"), request.Change.ApplyTo(Oct("755"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("664"), request.Change.ApplyTo(Oct("644"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("620"), request.Change.ApplyTo(Oct("600"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("720"), request.Change.ApplyTo(Oct("700"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("4774"), request.Change.ApplyTo(Oct("4755"), SftpEntryKind.File));
+		Assert.AreEqual(Oct("774"), request.Change.ApplyTo(Oct("755"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("664"), request.Change.ApplyTo(Oct("644"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("620"), request.Change.ApplyTo(Oct("600"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("720"), request.Change.ApplyTo(Oct("700"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("4774"), request.Change.ApplyTo(Oct("4755"), RemoteEntryKind.File));
 	}
 
 	[TestMethod]
 	public void A_recursive_edit_of_a_special_bit_changes_that_bit_and_nothing_else()
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory) { Recursive = true, Targets = PermissionTargets.Folders };
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory) { Recursive = true, Targets = PermissionTargets.Folders };
 		editor.SetSpecial(PermissionSpecialBit.SetGroupId, true);
 
 		PermissionRequest request = editor.CreateRequest();
@@ -443,8 +443,8 @@ public sealed class PermissionEditorTests
 		Assert.AreEqual(PermissionTargets.Folders, request.Options.Targets);
 		Assert.AreEqual(Oct("2000"), request.Change.Set);
 		Assert.AreEqual(0, request.Change.Clear);
-		Assert.AreEqual(Oct("2770"), request.Change.ApplyTo(Oct("770"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("2700"), request.Change.ApplyTo(Oct("700"), SftpEntryKind.Directory));
+		Assert.AreEqual(Oct("2770"), request.Change.ApplyTo(Oct("770"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("2700"), request.Change.ApplyTo(Oct("700"), RemoteEntryKind.Directory));
 	}
 
 	// ---- The request for a folder: exactly these ----
@@ -452,7 +452,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void A_recursive_edit_to_exactly_these_permissions_puts_them_on_folders_and_on_files_that_are_executable()
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese };
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese };
 
 		PermissionRequest request = editor.CreateRequest();
 
@@ -460,79 +460,79 @@ public sealed class PermissionEditorTests
 		Assert.AreEqual(PermissionTargets.All, request.Options.Targets);
 
 		// A folder gets what is shown; a plain file never becomes a program; a program stays one.
-		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("700"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("000"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("777"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("644"), request.Change.ApplyTo(Oct("666"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("644"), request.Change.ApplyTo(Oct("600"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("644"), request.Change.ApplyTo(Oct("000"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("700"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("744"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("001"), SftpEntryKind.File));
+		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("700"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("000"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("777"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("644"), request.Change.ApplyTo(Oct("666"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("644"), request.Change.ApplyTo(Oct("600"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("644"), request.Change.ApplyTo(Oct("000"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("700"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("744"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("001"), RemoteEntryKind.File));
 	}
 
 	[TestMethod]
 	public void A_recursive_edit_to_exactly_these_permissions_can_put_the_execute_bits_on_everything()
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese, ExecuteOnlyWhereUseful = false };
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese, ExecuteOnlyWhereUseful = false };
 
 		PermissionRequest request = editor.CreateRequest();
 
 		Assert.AreEqual(0, request.Change.SetWhereUseful);
-		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("600"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("666"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("000"), SftpEntryKind.Directory));
+		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("600"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("666"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("755"), request.Change.ApplyTo(Oct("000"), RemoteEntryKind.Directory));
 	}
 
 	[TestMethod]
 	public void Exactly_these_with_fewer_bits_takes_the_others_away_from_everything()
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese };
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese };
 		Assert.IsTrue(editor.TrySetOctal("750"));
 
 		PermissionRequest request = editor.CreateRequest();
 
-		Assert.AreEqual(Oct("750"), request.Change.ApplyTo(Oct("777"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("640"), request.Change.ApplyTo(Oct("666"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("750"), request.Change.ApplyTo(Oct("777"), SftpEntryKind.File), "an executable file keeps the bits that were asked for");
-		Assert.AreEqual(Oct("750"), request.Change.ApplyTo(Oct("000"), SftpEntryKind.Directory), "a folder without a single bit gets what is shown");
+		Assert.AreEqual(Oct("750"), request.Change.ApplyTo(Oct("777"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("640"), request.Change.ApplyTo(Oct("666"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("750"), request.Change.ApplyTo(Oct("777"), RemoteEntryKind.File), "an executable file keeps the bits that were asked for");
+		Assert.AreEqual(Oct("750"), request.Change.ApplyTo(Oct("000"), RemoteEntryKind.Directory), "a folder without a single bit gets what is shown");
 	}
 
 	[TestMethod]
 	public void Exactly_these_leaves_a_special_bit_alone_unless_it_was_switched()
 	{
 		// Not touched: whatever the items have, they keep.
-		PermissionEditor untouched = new(Oct("755"), SftpEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese };
+		PermissionEditor untouched = new(Oct("755"), RemoteEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese };
 		PermissionChange same = untouched.CreateRequest().Change;
 
-		Assert.AreEqual(Oct("4644"), same.ApplyTo(Oct("4666"), SftpEntryKind.File), "setuid stays");
-		Assert.AreEqual(Oct("2755"), same.ApplyTo(Oct("2700"), SftpEntryKind.Directory), "setgid stays");
-		Assert.AreEqual(Oct("1755"), same.ApplyTo(Oct("1777"), SftpEntryKind.Directory), "sticky stays");
-		Assert.AreEqual(Oct("644"), same.ApplyTo(Oct("666"), SftpEntryKind.File), "and none is added");
+		Assert.AreEqual(Oct("4644"), same.ApplyTo(Oct("4666"), RemoteEntryKind.File), "setuid stays");
+		Assert.AreEqual(Oct("2755"), same.ApplyTo(Oct("2700"), RemoteEntryKind.Directory), "setgid stays");
+		Assert.AreEqual(Oct("1755"), same.ApplyTo(Oct("1777"), RemoteEntryKind.Directory), "sticky stays");
+		Assert.AreEqual(Oct("644"), same.ApplyTo(Oct("666"), RemoteEntryKind.File), "and none is added");
 
 		// Switched on: every item gets it.
-		PermissionEditor on = new(Oct("755"), SftpEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese };
+		PermissionEditor on = new(Oct("755"), RemoteEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese };
 		on.SetSpecial(PermissionSpecialBit.Sticky, true);
 		PermissionChange added = on.CreateRequest().Change;
 
-		Assert.AreEqual(Oct("1755"), added.ApplyTo(Oct("700"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("1644"), added.ApplyTo(Oct("600"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("5644"), added.ApplyTo(Oct("4600"), SftpEntryKind.File));
+		Assert.AreEqual(Oct("1755"), added.ApplyTo(Oct("700"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("1644"), added.ApplyTo(Oct("600"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("5644"), added.ApplyTo(Oct("4600"), RemoteEntryKind.File));
 
 		// Switched off: every item loses that one and keeps the others.
-		PermissionEditor off = new(Oct("3755"), SftpEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese };
+		PermissionEditor off = new(Oct("3755"), RemoteEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese };
 		off.SetSpecial(PermissionSpecialBit.Sticky, false);
 		PermissionChange removed = off.CreateRequest().Change;
 
-		Assert.AreEqual(Oct("2755"), removed.ApplyTo(Oct("3755"), SftpEntryKind.Directory));
-		Assert.AreEqual(Oct("2644"), removed.ApplyTo(Oct("3600"), SftpEntryKind.File));
-		Assert.AreEqual(Oct("4644"), removed.ApplyTo(Oct("4600"), SftpEntryKind.File), "a bit that the person did not touch stays");
+		Assert.AreEqual(Oct("2755"), removed.ApplyTo(Oct("3755"), RemoteEntryKind.Directory));
+		Assert.AreEqual(Oct("2644"), removed.ApplyTo(Oct("3600"), RemoteEntryKind.File));
+		Assert.AreEqual(Oct("4644"), removed.ApplyTo(Oct("4600"), RemoteEntryKind.File), "a bit that the person did not touch stays");
 	}
 
 	[TestMethod]
 	public void The_targets_reach_the_request_of_exactly_these_too()
 	{
-		PermissionEditor editor = new(Oct("755"), SftpEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese, Targets = PermissionTargets.Folders };
+		PermissionEditor editor = new(Oct("755"), RemoteEntryKind.Directory) { Recursive = true, Recursion = PermissionRecursion.ExactlyThese, Targets = PermissionTargets.Folders };
 
 		Assert.AreEqual(PermissionTargets.Folders, editor.CreateRequest().Options.Targets);
 	}
@@ -540,32 +540,32 @@ public sealed class PermissionEditorTests
 	// ---- What to warn about ----
 
 	[TestMethod]
-	[DataRow("644", SftpEntryKind.File, "")]
-	[DataRow("600", SftpEntryKind.File, "")]
-	[DataRow("755", SftpEntryKind.Directory, "")]
-	[DataRow("700", SftpEntryKind.Directory, "")]
-	[DataRow("500", SftpEntryKind.Directory, "")]
-	[DataRow("666", SftpEntryKind.File, "W")]
-	[DataRow("777", SftpEntryKind.Directory, "W")]
-	[DataRow("002", SftpEntryKind.Directory, "WL")]
-	[DataRow("1777", SftpEntryKind.Directory, "")]
-	[DataRow("1777", SftpEntryKind.File, "W")]
-	[DataRow("000", SftpEntryKind.File, "L")]
-	[DataRow("000", SftpEntryKind.Directory, "L")]
-	[DataRow("044", SftpEntryKind.File, "L")]
-	[DataRow("200", SftpEntryKind.File, "L")]
-	[DataRow("600", SftpEntryKind.Directory, "L")]
-	[DataRow("300", SftpEntryKind.Directory, "L")]
-	[DataRow("100", SftpEntryKind.Directory, "L")]
-	[DataRow("400", SftpEntryKind.Directory, "L")]
-	[DataRow("4755", SftpEntryKind.File, "R")]
-	[DataRow("2755", SftpEntryKind.File, "R")]
-	[DataRow("6755", SftpEntryKind.File, "R")]
-	[DataRow("2755", SftpEntryKind.Directory, "")]
-	[DataRow("4755", SftpEntryKind.Directory, "")]
-	[DataRow("4777", SftpEntryKind.File, "WR")]
-	[DataRow("4002", SftpEntryKind.File, "WLR")]
-	public void A_person_is_warned_about_permissions_that_are_often_a_mistake(string mode, SftpEntryKind kind, string expectedLetters)
+	[DataRow("644", RemoteEntryKind.File, "")]
+	[DataRow("600", RemoteEntryKind.File, "")]
+	[DataRow("755", RemoteEntryKind.Directory, "")]
+	[DataRow("700", RemoteEntryKind.Directory, "")]
+	[DataRow("500", RemoteEntryKind.Directory, "")]
+	[DataRow("666", RemoteEntryKind.File, "W")]
+	[DataRow("777", RemoteEntryKind.Directory, "W")]
+	[DataRow("002", RemoteEntryKind.Directory, "WL")]
+	[DataRow("1777", RemoteEntryKind.Directory, "")]
+	[DataRow("1777", RemoteEntryKind.File, "W")]
+	[DataRow("000", RemoteEntryKind.File, "L")]
+	[DataRow("000", RemoteEntryKind.Directory, "L")]
+	[DataRow("044", RemoteEntryKind.File, "L")]
+	[DataRow("200", RemoteEntryKind.File, "L")]
+	[DataRow("600", RemoteEntryKind.Directory, "L")]
+	[DataRow("300", RemoteEntryKind.Directory, "L")]
+	[DataRow("100", RemoteEntryKind.Directory, "L")]
+	[DataRow("400", RemoteEntryKind.Directory, "L")]
+	[DataRow("4755", RemoteEntryKind.File, "R")]
+	[DataRow("2755", RemoteEntryKind.File, "R")]
+	[DataRow("6755", RemoteEntryKind.File, "R")]
+	[DataRow("2755", RemoteEntryKind.Directory, "")]
+	[DataRow("4755", RemoteEntryKind.Directory, "")]
+	[DataRow("4777", RemoteEntryKind.File, "WR")]
+	[DataRow("4002", RemoteEntryKind.File, "WLR")]
+	public void A_person_is_warned_about_permissions_that_are_often_a_mistake(string mode, RemoteEntryKind kind, string expectedLetters)
 	{
 		PermissionEditor editor = new(Oct(mode), kind);
 
@@ -583,7 +583,7 @@ public sealed class PermissionEditorTests
 	[TestMethod]
 	public void The_warnings_follow_the_edit_and_not_the_original()
 	{
-		PermissionEditor editor = new(Oct("644"), SftpEntryKind.File);
+		PermissionEditor editor = new(Oct("644"), RemoteEntryKind.File);
 		Assert.IsEmpty(editor.Warnings);
 
 		editor.SetAllowed(PermissionClass.Others, PermissionAccess.Write, true);
