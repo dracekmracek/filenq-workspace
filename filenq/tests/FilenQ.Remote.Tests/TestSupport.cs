@@ -75,6 +75,9 @@ internal sealed class CapturingLogger : ILogger
 		}
 	}
 
+	/// <summary>Runs inside every call that logs, on the thread that logs and after the message was kept, so that a test can see what the caller is in the middle of.</summary>
+	public Action<string>? OnLog { get; set; }
+
 	public string All
 		=> string.Join('\n', Messages);
 
@@ -91,6 +94,8 @@ internal sealed class CapturingLogger : ILogger
 
 		lock (_messages)
 			_messages.Add(text);
+
+		OnLog?.Invoke(text);
 	}
 }
 

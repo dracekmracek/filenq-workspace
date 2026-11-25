@@ -173,10 +173,14 @@ public sealed class TransferManagerFailureTests
 		RemoteTarget b = ScriptedWorld.Login("b");
 		TaskCompletionSource decline = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+		int asked = 0;
+
 		world.BeforeLease = async (target, token) =>
 		{
 			if (target.Key == a.Key)
 			{
+				_ = Interlocked.Increment(ref asked);
+
 				await decline.Task.WaitAsync(token);
 
 				throw new OperationCanceledException("The person declined.");
@@ -199,6 +203,9 @@ public sealed class TransferManagerFailureTests
 		}
 
 		Assert.AreEqual(TransferState.Completed, manager.Get(other)!.State);
+		Assert.AreEqual(1, asked, "the person was asked once, and not again for each transfer that waited");
+		Assert.AreEqual(0, manager.Get(ids[1])!.Attempt, "the others never started");
+		Assert.AreEqual(0, manager.Get(ids[2])!.Attempt);
 	}
 
 	[TestMethod]
@@ -786,4 +793,201 @@ public sealed class TransferManagerFailureTests
 
 		Assert.AreEqual(TransferState.Completed, manager.Get(next)!.State, "the lane that failed to close a session does not break the queue");
 	}
+
+	// ---- What a failed login leaves alone, and what a new attempt starts from ----
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task A_login_that_cannot_be_opened_leaves_alone_what_waits_for_another_login_and_what_ended_before()
+	{
+		await using ScriptedWorld world = new() { CompleteWith = 5 };
+		RemoteTarget a = ScriptedWorld.Login("a");
+		RemoteTarget b = ScriptedWorld.Login("b");
+		TaskCompletionSource refuse = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		RemoteConnectionException refusal = new(RemoteConnectionFailure.HostKeyChanged, "The key of the host changed.");
+		int leases = 0;
+
+		world.BeforeLease = async (target, token) =>
+		{
+			// The first session of a is made as asked; the second is refused once the test says so.
+			if (target.Key == a.Key && Interlocked.Increment(ref leases) > 1)
+			{
+				await refuse.Task.WaitAsync(token);
+
+				throw refusal;
+			}
+		};
+
+		TransferManager manager = world.CreateManager(new TransferManagerOptions { MaxActiveTransfers = 1, MaxTransfersPerLogin = 1, MaxAutomaticRetries = 0, ProgressInterval = TimeSpan.Zero });
+		Guid before = manager.Enqueue(world.Download(a, "a0.bin")).Id;
+
+		await manager.WaitForIdleAsync(Token);
+		Assert.AreEqual(TransferState.Completed, manager.Get(before)!.State);
+
+		Guid refused = manager.Enqueue(world.Download(a, "a1.bin")).Id;
+		Guid waitsForA = manager.Enqueue(world.Download(a, "a2.bin")).Id;
+		Guid waitsForB = manager.Enqueue(world.Download(b, "b1.bin")).Id;
+
+		await WaitForStateAsync(manager, refused, TransferState.Connecting);
+		Assert.AreEqual(TransferState.Queued, manager.Get(waitsForB)!.State, "the only place is taken by the login that is being opened");
+
+		refuse.SetResult();
+		await manager.WaitForIdleAsync(Token);
+
+		Assert.AreEqual(TransferState.Failed, manager.Get(refused)!.State);
+		Assert.AreEqual(TransferState.Failed, manager.Get(waitsForA)!.State, "it waited for the same login");
+		Assert.AreEqual(TransferState.Completed, manager.Get(waitsForB)!.State, "this one never needed it");
+		Assert.AreEqual(TransferState.Completed, manager.Get(before)!.State, "and what ended before is not ended again");
+		Assert.IsNotNull(manager.Get(before)!.Outcome);
+		Assert.IsNull(manager.Get(before)!.Failure);
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task A_transfer_that_is_tried_again_by_itself_shows_how_far_it_got_while_it_waits_and_starts_counting_afresh()
+	{
+		await using ScriptedWorld world = new();
+		TransferClock clock = new();
+		TransferManager manager = world.CreateManager(
+			new TransferManagerOptions { MaxTransfersPerLogin = 1, MaxAutomaticRetries = 2, RetryDelay = TimeSpan.FromSeconds(5), MaxRetryDelay = TimeSpan.FromMinutes(1), ProgressInterval = TimeSpan.FromSeconds(1) },
+			clock);
+		ChangeRecorder recorder = new(manager);
+		Guid id = manager.Enqueue(world.Download(ScriptedWorld.Login("a"))).Id;
+		ScriptedTransfer first = await world.WaitForTransferAsync(1, Token);
+
+		first.Report(4_000, 10_000);
+		first.Fail(Lost());
+
+		TransferSnapshot waiting = await WaitForRetryWaitAsync(manager, id);
+
+		Assert.AreEqual(4_000, waiting.Progress.BytesTransferred, "while it waits, it shows how far it got");
+		Assert.IsNotNull(waiting.Failure, "and why it waits");
+
+		clock.Advance(TimeSpan.FromSeconds(5));
+
+		ScriptedTransfer second = await world.WaitForTransferAsync(2, Token);
+		TransferSnapshot claimed = recorder.ChangesOf(id).First(static change => change.Transfer.Attempt == 2).Transfer;
+
+		Assert.AreEqual(TransferState.Connecting, claimed.State);
+		Assert.AreEqual(0, claimed.Progress.BytesTransferred, "the new attempt starts at nothing");
+		Assert.IsNull(claimed.Failure, "and the failure of the last one is not its own");
+		Assert.IsNull(claimed.RetryAt);
+
+		second.Report(10, 10_000);
+
+		Assert.AreEqual(0, ProgressEvents(recorder, id).Count, "the interval counts from the start of the attempt, and it was not over");
+
+		clock.Advance(TimeSpan.FromSeconds(1));
+		second.Report(20, 10_000);
+
+		Assert.AreEqual(1, ProgressEvents(recorder, id).Count);
+
+		second.Complete(10_000);
+		await manager.WaitForIdleAsync(Token);
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task A_transfer_that_a_person_started_again_shows_nothing_of_its_last_attempt_while_it_waits_and_no_longer_counts_as_finished()
+	{
+		await using ScriptedWorld world = new();
+		TransferManager manager = world.CreateManager(new TransferManagerOptions { MaxActiveTransfers = 1, MaxTransfersPerLogin = 1, MaxAutomaticRetries = 0, ProgressInterval = TimeSpan.Zero, MaxFinishedKept = 2 });
+		RemoteTarget login = ScriptedWorld.Login("a");
+		Guid failing = manager.Enqueue(world.Download(login, "f1.bin")).Id;
+		ScriptedTransfer first = await world.WaitForTransferAsync(1, Token);
+
+		first.Report(300, 1_000);
+		first.Fail(Denied());
+
+		await WaitForStateAsync(manager, failing, TransferState.Failed);
+
+		Guid holder = manager.Enqueue(world.Download(login, "f2.bin")).Id;
+		ScriptedTransfer second = await world.WaitForTransferAsync(2, Token);
+
+		Assert.IsTrue(manager.Retry(failing));
+
+		TransferSnapshot waiting = manager.Get(failing)!;
+
+		Assert.AreEqual(TransferState.Queued, waiting.State, "the only place is taken by the other transfer");
+		Assert.AreEqual(0, waiting.Progress.BytesTransferred, "what it moved before is not shown as what it moved now");
+		Assert.IsNull(waiting.Failure);
+		Assert.IsNull(waiting.FinishedAt);
+		Assert.IsNull(waiting.StartedAt);
+		Assert.IsNull(waiting.Outcome);
+
+		// Two finished transfers are kept. The one that was started again is not finished, so it does not count: after it ends again, the other two are the ones that were kept.
+		world.CompleteWith = 5;
+		second.Complete();
+		await manager.WaitForIdleAsync(Token);
+
+		Guid last = manager.Enqueue(world.Download(login, "f3.bin")).Id;
+
+		await manager.WaitForIdleAsync(Token);
+
+		Assert.IsNull(manager.Get(failing), "the oldest of three finished transfers is trimmed");
+		Assert.IsNotNull(manager.Get(holder));
+		Assert.IsNotNull(manager.Get(last));
+		Assert.AreEqual(2, manager.GetTransfers().Count);
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task Retry_failed_after_the_queue_was_closed_starts_nothing()
+	{
+		await using ScriptedWorld world = new();
+		TransferManager manager = world.CreateManager(Options());
+		Guid id = manager.Enqueue(world.Download(ScriptedWorld.Login("a"))).Id;
+
+		(await world.WaitForTransferAsync(1, Token)).Fail(Denied());
+		await WaitForStateAsync(manager, id, TransferState.Failed);
+		await manager.DisposeAsync();
+
+		Assert.AreEqual(0, manager.RetryFailed());
+		Assert.IsFalse(manager.Retry(id));
+		Assert.AreEqual(TransferState.Failed, manager.Get(id)!.State);
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task Closing_the_queue_waits_for_the_sessions_to_be_given_back_but_not_for_ever()
+	{
+		await using ScriptedWorld world = new();
+		TransferClock clock = new();
+		TaskCompletionSource closing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		int closed = 0;
+
+		world.OnRelease = async () =>
+		{
+			await closing.Task;
+			_ = Interlocked.Exchange(ref closed, 1);
+		};
+
+		TransferManager manager = world.CreateManager(Options(), clock);
+		Guid id = manager.Enqueue(world.Download(ScriptedWorld.Login("a"))).Id;
+
+		_ = await world.WaitForTransferAsync(1, Token);
+
+		Task dispose = manager.DisposeAsync().AsTask();
+
+		await WaitForStateAsync(manager, id, TransferState.Canceled);
+		await SettleAsync();
+
+		Assert.IsFalse(dispose.IsCompleted, "the session is still being closed");
+
+		clock.Advance(TimeSpan.FromSeconds(14));
+		await SettleAsync();
+
+		Assert.IsFalse(dispose.IsCompleted, "the wait is fifteen seconds");
+
+		clock.Advance(TimeSpan.FromSeconds(1));
+		await dispose.WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+		Assert.AreEqual(0, Volatile.Read(ref closed), "a session that would not close was given up on, not waited for");
+
+		closing.SetResult();
+		await WaitUntilAsync(() => Volatile.Read(ref closed) == 1, "the session is closed in the end");
+	}
+
+	private static List<TransferChangedEventArgs> ProgressEvents(ChangeRecorder recorder, Guid id)
+		=> [.. recorder.ChangesOf(id).Where(static change => change.Change is TransferChange.Progress)];
 }

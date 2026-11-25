@@ -112,12 +112,10 @@ public sealed partial class TransferManager
 		job.Attempt++;
 		job.State = connecting ? TransferState.Connecting : TransferState.Running;
 		job.StartedAt = _time.GetUtcNow();
-		job.FinishedAt = null;
 		job.RetryAt = null;
 		job.Progress = default;
 		job.Speed.Reset();
 		job.LastProgressTold = _time.GetTimestamp();
-		job.Outcome = null;
 		job.Failure = null;
 		job.Cancellation = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
 
@@ -141,7 +139,7 @@ public sealed partial class TransferManager
 			if (next is null)
 				return null;
 
-			if (_lanes >= _options.MaxActiveTransfers && OlderLoginWaitsWithoutLane(login, next.QueueNumber))
+			if (_lanes >= _options.MaxActiveTransfers && OlderLoginWaitsWithoutLane(next.QueueNumber))
 				return null;
 
 			_ = login.Waiting.Dequeue();
@@ -151,11 +149,12 @@ public sealed partial class TransferManager
 		}
 	}
 
-	private bool OlderLoginWaitsWithoutLane(Login own, long number)
+	private bool OlderLoginWaitsWithoutLane(long number)
 	{
+		// The login of the lane that asks has a lane, so it is never the one that waits without one.
 		foreach (Login login in _logins.Values)
 		{
-			if (login != own && login.Lanes == 0 && PeekWaiting(login) is { } head && head.QueueNumber < number)
+			if (login.Lanes == 0 && PeekWaiting(login) is { } head && head.QueueNumber < number)
 				return true;
 		}
 

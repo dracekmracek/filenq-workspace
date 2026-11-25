@@ -110,7 +110,7 @@ internal static class TransferRunner
 			=> report(new TransferProgress(value.BytesTransferred, value.TotalBytes, 0, 0, 0, 0, null));
 	}
 
-	private sealed class FolderProgress(Action<TransferProgress> report) : IProgress<RemoteFolderTransferProgress>
+	internal sealed class FolderProgress(Action<TransferProgress> report) : IProgress<RemoteFolderTransferProgress>
 	{
 		public void Report(RemoteFolderTransferProgress value)
 			=> report(new TransferProgress(value.BytesTransferred, null, value.FilesCompleted, value.FilesSkipped, value.FilesFailed, value.FoldersCreated, value.CurrentFile));

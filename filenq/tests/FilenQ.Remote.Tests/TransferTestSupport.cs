@@ -196,6 +196,9 @@ internal sealed class ScriptedWorld : IAsyncDisposable
 	/// <summary>When set, giving a session back throws, as a connection that is gone already may.</summary>
 	public bool ThrowOnRelease { get; set; }
 
+	/// <summary>When set, giving a session back waits for this, as a connection that is slow to close does.</summary>
+	public Func<Task>? OnRelease { get; set; }
+
 	public int Leased
 	{
 		get
@@ -414,7 +417,7 @@ internal sealed class ScriptedWorld : IAsyncDisposable
 				if (ThrowOnRelease)
 					throw new InvalidOperationException("The session would not close.");
 
-				return ValueTask.CompletedTask;
+				return OnRelease is { } slow ? new ValueTask(slow()) : ValueTask.CompletedTask;
 			});
 	}
 

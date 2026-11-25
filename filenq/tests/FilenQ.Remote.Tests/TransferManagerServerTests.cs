@@ -212,7 +212,7 @@ public abstract class TransferManagerServerTests
 		await using TransferManager manager = server.CreateManager(Quick());
 		ChangeRecorder recorder = new(manager);
 		using TempDirectory local = new("filenq-transfer-local");
-		(string Path, byte[] Content)[] files = [("a.txt", Bytes(10, 8)), ("sub/b.bin", Bytes(100_000, 9)), ("sub/deeper/c.bin", Bytes(1_000, 10))];
+		(string Path, byte[] Content)[] files = [("a.txt", Bytes(10, 8)), ("sub/b.bin", Bytes(100_000, 9)), ("sub/deeper/c.bin", Bytes(1_000, 10)), ("sub/d.txt", Bytes(5, 11)), ("e.txt", Bytes(7, 12))];
 
 		foreach ((string path, byte[] content) in files)
 		{
@@ -228,11 +228,12 @@ public abstract class TransferManagerServerTests
 		TransferSnapshot downloaded = await FinishAsync(manager, download.Id);
 
 		Assert.AreEqual(TransferState.Completed, downloaded.State, Describe(downloaded));
-		Assert.AreEqual(3, downloaded.Outcome!.FilesTransferred);
-		Assert.AreEqual(101_010, downloaded.Outcome.BytesTransferred);
+		Assert.AreEqual(5, downloaded.Outcome!.FilesTransferred);
+		Assert.AreEqual(4, downloaded.Outcome.FoldersCreated, "the folder itself, sub, deeper and empty");
+		Assert.AreEqual(101_022, downloaded.Outcome.BytesTransferred);
 		Assert.AreEqual(0, downloaded.Outcome.FailuresTotal);
-		Assert.AreEqual(3, downloaded.Progress.FilesCompleted);
-		Assert.AreEqual(101_010, downloaded.Progress.TotalBytes, "when it ended, the size is what was moved");
+		Assert.AreEqual(0, downloaded.Outcome.SkippedTotal);
+		Assert.AreEqual(new TransferProgress(101_022, 101_022, 5, 0, 0, 4, null), downloaded.Progress, "when it ended, the numbers of the list are the numbers of the outcome and the size is what was moved");
 		Assert.IsTrue(recorder.ChangesOf(download.Id).Where(static change => change.Change is TransferChange.Progress).All(static change => change.Transfer.Progress.TotalBytes is null), "the tree is planned while it is moved: its size is not known while it runs");
 
 		foreach ((string path, byte[] content) in files)
@@ -246,7 +247,8 @@ public abstract class TransferManagerServerTests
 		TransferSnapshot uploaded = await FinishAsync(manager, upload.Id);
 
 		Assert.AreEqual(TransferState.Completed, uploaded.State, Describe(uploaded));
-		Assert.AreEqual(3, uploaded.Outcome!.FilesTransferred);
+		Assert.AreEqual(5, uploaded.Outcome!.FilesTransferred);
+		Assert.AreEqual(4, uploaded.Outcome.FoldersCreated, "the folder itself, sub, deeper and empty");
 
 		foreach ((string path, byte[] content) in files)
 			CollectionAssert.AreEqual(content, await File.ReadAllBytesAsync(server.Local("copy/tree/" + path), Token), path);
@@ -256,10 +258,13 @@ public abstract class TransferManagerServerTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
-	public async Task A_retried_folder_leaves_what_arrived_alone_and_moves_only_what_is_left()
+	[DataRow(false)]
+	[DataRow(true)]
+	public async Task A_retried_folder_leaves_what_arrived_alone_and_moves_only_what_is_left(bool retryAllThatFailed)
 	{
 		await using TransferServer server = await Integration.RequireAsync(() => StartServerAsync());
 		await using TransferManager manager = server.CreateManager(Quick());
+		ChangeRecorder recorder = new(manager);
 		using TempDirectory local = new("filenq-transfer-local");
 
 		foreach (string name in new[] { "one.bin", "two.bin", "three.bin" })
@@ -278,18 +283,74 @@ public abstract class TransferManagerServerTests
 		Assert.AreEqual(TransferState.CompletedWithErrors, first.State, Describe(first));
 		Assert.AreEqual(1, first.Outcome!.FilesTransferred);
 		Assert.AreEqual(2, first.Outcome.FailuresTotal);
+		Assert.HasCount(2, first.Outcome.Failures, "the failures say which files");
+		Assert.AreEqual(0, first.Outcome.SkippedTotal);
 		Assert.IsTrue(first.CanRetry);
+		Assert.AreEqual(new TransferProgress(2_000, 2_000, 1, 0, 2, 0, null), first.Progress);
 
-		Assert.IsTrue(manager.Retry(first.Id));
+		TransferProgress[] firstProgress = [.. recorder.ChangesOf(first.Id).Where(static change => change.Change is TransferChange.Progress).Select(static change => change.Transfer.Progress)];
+
+		Assert.AreEqual(2, firstProgress.Max(static progress => progress.FilesFailed), "while it ran, the failures were counted as failures");
+		Assert.AreEqual(0, firstProgress.Max(static progress => progress.FilesSkipped));
+
+		if (retryAllThatFailed)
+			Assert.AreEqual(1, manager.RetryFailed());
+		else
+			Assert.IsTrue(manager.Retry(first.Id));
 
 		TransferSnapshot second = await FinishAsync(manager, first.Id);
 
 		Assert.AreEqual(TransferState.Completed, second.State, Describe(second));
 		Assert.AreEqual(0, second.Outcome!.FailuresTotal);
 		Assert.AreEqual(3, second.Outcome.SkippedTotal, "the retry leaves what is there alone: the two that were there and the one that arrived the first time");
+		Assert.HasCount(3, second.Outcome.Skipped);
+		Assert.IsTrue(second.Outcome.Skipped.All(static skipped => skipped.Reason is RemoteSkipReason.ExistingFile));
 		Assert.AreEqual(0, second.Outcome.FilesTransferred, "so nothing is sent again");
 		CollectionAssert.AreEqual(new byte[] { 1 }, await File.ReadAllBytesAsync(local.Combine("tree/one.bin"), Token));
 		Assert.AreEqual(2, second.Attempt);
+
+		TransferProgress[] secondProgress = [.. recorder.ChangesOf(first.Id).Where(static change => change.Change is TransferChange.Progress && change.Transfer.Attempt == 2).Select(static change => change.Transfer.Progress)];
+
+		Assert.AreEqual(3, secondProgress.Max(static progress => progress.FilesSkipped), "while it ran, what was left alone was counted as left alone");
+		Assert.AreEqual(0, secondProgress.Max(static progress => progress.FilesFailed));
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_folder_follows_the_rule_for_files_that_are_there_already_and_the_wish_for_their_times()
+	{
+		await using TransferServer server = await Integration.RequireAsync(() => StartServerAsync());
+		await using TransferManager manager = server.CreateManager(Quick(perLogin: 1));
+		using TempDirectory local = new("filenq-transfer-local");
+		DateTime time = new(2022, 1, 2, 3, 4, 6, DateTimeKind.Utc);
+		byte[] fresh = Bytes(4_000, 40);
+		byte[] old = Bytes(1_000, 41);
+
+		_ = Directory.CreateDirectory(server.Local("tree"));
+		await File.WriteAllBytesAsync(server.Local("tree/a.bin"), fresh, Token);
+		File.SetLastWriteTimeUtc(server.Local("tree/a.bin"), time);
+		_ = Directory.CreateDirectory(local.Combine("tree"));
+		await File.WriteAllBytesAsync(local.Combine("tree/a.bin"), old, Token);
+
+		TransferRequest request = TransferRequest.DownloadInto(server.Target, server.Remote("tree"), TransferItemKind.Folder, local.Path);
+		TransferSnapshot skipped = await FinishAsync(manager, manager.Enqueue(request with { ExistingFiles = RemoteExistingFilePolicy.Skip }).Id);
+
+		Assert.AreEqual(TransferState.Completed, skipped.State, Describe(skipped));
+		Assert.AreEqual(1, skipped.Outcome!.SkippedTotal);
+		Assert.AreEqual(RemoteSkipReason.ExistingFile, skipped.Outcome.Skipped.Single().Reason);
+		CollectionAssert.AreEqual(old, await File.ReadAllBytesAsync(local.Combine("tree/a.bin"), Token), "skip leaves the file that is there");
+
+		TransferSnapshot withoutTime = await FinishAsync(manager, manager.Enqueue(request with { ExistingFiles = RemoteExistingFilePolicy.Overwrite, PreserveModifiedTime = false }).Id);
+
+		Assert.AreEqual(TransferState.Completed, withoutTime.State, Describe(withoutTime));
+		Assert.AreEqual(1, withoutTime.Outcome!.FilesTransferred);
+		CollectionAssert.AreEqual(fresh, await File.ReadAllBytesAsync(local.Combine("tree/a.bin"), Token), "overwrite replaces it");
+		Assert.IsLessThan(TimeSpan.FromMinutes(10), (DateTime.UtcNow - File.GetLastWriteTimeUtc(local.Combine("tree/a.bin"))).Duration(), "without the wish, the file has the time of the download and not the time that it has on the server");
+
+		TransferSnapshot withTime = await FinishAsync(manager, manager.Enqueue(request with { ExistingFiles = RemoteExistingFilePolicy.Overwrite }).Id);
+
+		Assert.AreEqual(TransferState.Completed, withTime.State, Describe(withTime));
+		AssertTimeIs(time, local.Combine("tree/a.bin"), "the file got the time it has on the server");
 	}
 
 	// ---- Places ----

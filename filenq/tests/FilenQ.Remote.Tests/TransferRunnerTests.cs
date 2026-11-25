@@ -250,4 +250,88 @@ public sealed class TransferRunnerTests
 
 		Assert.AreEqual(new TransferProgress(120, 120, 1, 0, 0, 0, null), manager.Get(id)!.Progress, "a file that is done counts as one file");
 	}
+
+	// ---- What the session is asked for a file ----
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	[DataRow(RemoteExistingFilePolicy.Fail, false)]
+	[DataRow(RemoteExistingFilePolicy.Skip, false)]
+	[DataRow(RemoteExistingFilePolicy.Overwrite, true)]
+	public async Task An_upload_replaces_what_is_there_only_when_the_request_says_overwrite(RemoteExistingFilePolicy policy, bool overwrite)
+	{
+		await using ScriptedWorld world = new();
+		TransferManager manager = world.CreateManager(Options());
+
+		_ = manager.Enqueue(world.Upload(ScriptedWorld.Login("a"), existing: policy));
+
+		ScriptedTransfer upload = await world.WaitForTransferAsync(1, Token);
+		RemoteUploadOptions options = Assert.IsInstanceOfType<RemoteUploadOptions>(upload.Options);
+
+		Assert.AreEqual(overwrite, options.Overwrite);
+
+		upload.Complete();
+		await manager.WaitForIdleAsync(Token);
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	[DataRow(RemoteExistingFilePolicy.Fail, false)]
+	[DataRow(RemoteExistingFilePolicy.Overwrite, true)]
+	public async Task A_download_of_a_file_that_is_there_already_is_left_to_the_session_unless_the_request_says_skip(RemoteExistingFilePolicy policy, bool overwrite)
+	{
+		await using ScriptedWorld world = new();
+		TransferManager manager = world.CreateManager(Options());
+		TransferRequest request = world.Download(ScriptedWorld.Login("a"), existing: policy);
+
+		_ = Directory.CreateDirectory(Path.GetDirectoryName(request.LocalPath)!);
+		await File.WriteAllBytesAsync(request.LocalPath, [1, 2, 3], Token);
+		_ = manager.Enqueue(request);
+
+		ScriptedTransfer download = await world.WaitForTransferAsync(1, Token);
+		RemoteDownloadOptions options = Assert.IsInstanceOfType<RemoteDownloadOptions>(download.Options);
+
+		Assert.AreEqual(overwrite, options.Overwrite, "the session is asked, and told what the request says");
+
+		download.Complete();
+		await manager.WaitForIdleAsync(Token);
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	[DataRow(true)]
+	[DataRow(false)]
+	public async Task A_file_is_given_the_time_of_its_source_in_both_directions_only_when_the_request_wishes_it(bool preserve)
+	{
+		await using ScriptedWorld world = new();
+		TransferManager manager = world.CreateManager(Options());
+		RemoteTarget login = ScriptedWorld.Login("a");
+
+		_ = manager.Enqueue(world.Upload(login) with { PreserveModifiedTime = preserve });
+		_ = manager.Enqueue(world.Download(login) with { PreserveModifiedTime = preserve });
+
+		_ = await world.WaitForTransferAsync(2, Token);
+
+		RemoteUploadOptions up = Assert.IsInstanceOfType<RemoteUploadOptions>(world.Transfers.Single(static transfer => transfer.Direction is TransferDirection.Upload).Options);
+		RemoteDownloadOptions down = Assert.IsInstanceOfType<RemoteDownloadOptions>(world.Transfers.Single(static transfer => transfer.Direction is TransferDirection.Download).Options);
+
+		Assert.AreEqual(preserve, up.PreserveModifiedTime);
+		Assert.AreEqual(preserve, down.PreserveModifiedTime);
+
+		foreach (ScriptedTransfer transfer in world.Transfers)
+			transfer.Complete();
+
+		await manager.WaitForIdleAsync(Token);
+	}
+
+	[TestMethod]
+	public void The_progress_of_a_folder_says_each_of_its_numbers_as_it_is_and_the_file_in_progress()
+	{
+		TransferProgress told = default;
+		TransferRunner.FolderProgress progress = new(value => told = value);
+
+		progress.Report(new RemoteFolderTransferProgress(FilesCompleted: 1, FilesSkipped: 2, FilesFailed: 3, FoldersCreated: 4, BytesTransferred: 5, CurrentFile: "/data/tree/a.bin"));
+
+		Assert.AreEqual(new TransferProgress(5, null, 1, 2, 3, 4, "/data/tree/a.bin"), told, "the size of a tree is not known while it is moved");
+	}
 }

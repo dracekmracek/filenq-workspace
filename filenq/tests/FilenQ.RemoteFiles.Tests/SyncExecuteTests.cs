@@ -232,6 +232,21 @@ public sealed class SyncExecuteTests
 	}
 
 	[TestMethod]
+	public async Task A_file_that_was_deleted_here_after_the_comparison_is_not_made_again_by_a_download_and_the_failure_says_what_happened()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.RemoteFile("a.txt", 10, Later).LocalFile("a.txt", 5);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.RemoteToLocal));
+		File.Delete(fx.LocalPath("a.txt"));
+		SyncResult result = await fx.ExecuteAsync(plan);
+
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.Contains("changed after the comparison", result.Failures[0].Error.Message, "the person reads that the file changed, and not that a file was not found");
+		Assert.IsFalse(File.Exists(fx.LocalPath("a.txt")));
+	}
+
+	[TestMethod]
 	public async Task A_file_that_became_a_link_here_is_not_replaced_by_a_download()
 	{
 		using SyncFixture fx = new(Token);

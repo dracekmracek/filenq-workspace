@@ -770,4 +770,205 @@ public sealed class TransferManagerEventTests
 		Assert.IsTrue(log.Contains("HostKeyChanged", StringComparison.Ordinal));
 		Assert.IsTrue(log.Contains("tried again in 1 s", StringComparison.Ordinal), "and the retry that was scheduled");
 	}
+
+	// ---- Telling: what is taken for telling, and when idle is over ----
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task A_progress_that_is_made_while_another_one_from_the_line_is_being_told_is_told_after_it()
+	{
+		await using ScriptedWorld world = new();
+		TransferManager manager = world.CreateManager(Options());
+		ChangeRecorder recorder = new(manager);
+		using ManualResetEventSlim holdAdded = new(false);
+		using ManualResetEventSlim holdProgress = new(false);
+
+		recorder.OnEvent = args =>
+		{
+			if (args.Change is TransferChange.Added)
+				_ = holdAdded.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
+			else if (args.Change is TransferChange.Progress)
+				_ = holdProgress.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
+		};
+
+		Task<TransferSnapshot> adding = Task.Run(() => manager.Enqueue(world.Download(ScriptedWorld.Login("a"))), Token);
+
+		await WaitUntilAsync(() => recorder.Changes.Count == 1, "the handler holds the first change");
+
+		ScriptedTransfer transfer = await world.WaitForTransferAsync(1, Token);
+
+		// Two progresses while the line is held: they are one change in the line, with the newer numbers.
+		transfer.Report(10, 100);
+		transfer.Report(20, 100);
+		holdAdded.Set();
+
+		await WaitUntilAsync(() => recorder.Changes.Count(static change => change.Change is TransferChange.Progress) == 1, "the handler holds the progress");
+
+		// This one is made while the progress that was in the line is being told: it cannot be folded into it, and it must not be lost.
+		transfer.Report(30, 100);
+		holdProgress.Set();
+
+		TransferSnapshot added = await adding;
+
+		transfer.Complete(100);
+		await manager.WaitForIdleAsync(Token);
+
+		CollectionAssert.AreEqual(new long[] { 20, 30 }, ProgressEvents(recorder, added.Id).Select(static change => change.Transfer.Progress.BytesTransferred).ToArray());
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task A_progress_that_waits_for_its_turn_takes_the_newer_numbers_even_when_a_change_before_it_is_being_told()
+	{
+		await using ScriptedWorld world = new();
+		TransferManager manager = world.CreateManager(Options());
+		ChangeRecorder recorder = new(manager);
+		using ManualResetEventSlim holdAdded = new(false);
+		using ManualResetEventSlim holdConnecting = new(false);
+		int atConnecting = 0;
+
+		recorder.OnEvent = args =>
+		{
+			if (args.Change is TransferChange.Added)
+			{
+				_ = holdAdded.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
+			}
+			else if (args.Transfer.State is TransferState.Connecting)
+			{
+				_ = Interlocked.Exchange(ref atConnecting, 1);
+				_ = holdConnecting.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
+			}
+		};
+
+		Task<TransferSnapshot> adding = Task.Run(() => manager.Enqueue(world.Download(ScriptedWorld.Login("a"))), Token);
+
+		await WaitUntilAsync(() => recorder.Changes.Count == 1, "the handler holds the first change");
+
+		ScriptedTransfer transfer = await world.WaitForTransferAsync(1, Token);
+
+		// The line holds: the change to connecting, the change to running, and, behind them, a progress.
+		transfer.Report(10, 100);
+		holdAdded.Set();
+
+		await WaitUntilAsync(() => Volatile.Read(ref atConnecting) == 1, "the handler holds the change to connecting while the progress waits behind it");
+
+		// The progress that waits is not the change that is being told, so it is still the one that takes the newer numbers.
+		transfer.Report(20, 100);
+		holdConnecting.Set();
+
+		TransferSnapshot added = await adding;
+
+		transfer.Complete(100);
+		await manager.WaitForIdleAsync(Token);
+
+		CollectionAssert.AreEqual(new long[] { 20 }, ProgressEvents(recorder, added.Id).Select(static change => change.Transfer.Progress.BytesTransferred).ToArray());
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task Waiting_for_idle_is_ended_by_the_thread_that_tells_the_last_change_when_nothing_else_will_tell_anything()
+	{
+		await using ScriptedWorld world = new();
+		TransferClock clock = new();
+		TransferManager manager = world.CreateManager(
+			new TransferManagerOptions { MaxTransfersPerLogin = 1, MaxAutomaticRetries = 1, RetryDelay = TimeSpan.FromSeconds(30), ProgressInterval = TimeSpan.Zero },
+			clock);
+		ChangeRecorder recorder = new(manager);
+		using ManualResetEventSlim hold = new(false);
+		int held = 0;
+
+		recorder.OnEvent = args =>
+		{
+			if (args.Transfer.State is TransferState.Canceled)
+			{
+				_ = Interlocked.Exchange(ref held, 1);
+				_ = hold.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
+			}
+		};
+
+		Guid id = manager.Enqueue(world.Download(ScriptedWorld.Login("a"))).Id;
+
+		(await world.WaitForTransferAsync(1, Token)).Fail(new RemoteFileException(RemoteFailureReason.ConnectionLost, "The connection was lost.", "/data/file.bin"));
+
+		await WaitUntilAsync(() => manager.Get(id)!.RetryAt is not null, "the transfer waits to be tried again");
+		await WaitUntilAsync(() => world.Released == 1, "its lane gave the session back");
+		await SettleAsync();
+
+		// The transfer is not running and has no lane: the cancel ends it, and the thread that cancels is the one that tells it.
+		Task<bool> cancel = Task.Run(() => manager.Cancel(id), Token);
+
+		await WaitUntilAsync(() => Volatile.Read(ref held) == 1, "the handler holds the change that ended the last transfer");
+
+		Assert.AreEqual(0, manager.UnfinishedCount);
+
+		Task idle = manager.WaitForIdleAsync(Token);
+
+		await SettleAsync();
+		Assert.IsFalse(idle.IsCompleted, "the change was not told yet");
+
+		hold.Set();
+
+		Assert.IsTrue(await cancel);
+		await idle.WaitAsync(TimeSpan.FromSeconds(10), Token);
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task Waiting_for_idle_does_not_return_while_the_change_that_ended_the_last_transfer_waits_to_be_told()
+	{
+		await using ScriptedWorld world = new();
+		CapturingLogger logger = new();
+		TransferManager manager = world.CreateManager(Options(), logger: logger);
+		Task? idle = null;
+		bool? idleAtOnce = null;
+
+		logger.OnLog = _ =>
+		{
+			// The queue logs that a transfer ended with its lock held, after it noted the change and before it told it: somebody who asks for idle at that moment must wait for the change.
+			if (idle is null && manager.UnfinishedCount == 0)
+			{
+				idle = manager.WaitForIdleAsync();
+				idleAtOnce = idle.IsCompleted;
+			}
+		};
+
+		_ = manager.Enqueue(world.Download(ScriptedWorld.Login("a")));
+
+		ScriptedTransfer transfer = await world.WaitForTransferAsync(1, Token);
+
+		await SettleAsync();
+		Assert.IsNull(idleAtOnce, "nothing has ended yet");
+
+		transfer.Complete();
+		await WaitUntilAsync(() => idle is not null, "the transfer ended");
+		await idle!.WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+		Assert.IsFalse(idleAtOnce, "the change that ended the transfer was not told when idle was asked for");
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task A_transfer_that_waits_in_front_of_finished_ones_is_not_trimmed_with_them()
+	{
+		await using ScriptedWorld world = new();
+		TransferManager manager = world.CreateManager(Options(perLogin: 2, finishedKept: 1));
+		RemoteTarget login = ScriptedWorld.Login("a");
+		Guid slow = manager.Enqueue(world.Download(login, "slow.bin")).Id;
+		Guid[] quick = [.. Enumerable.Range(1, 3).Select(number => manager.Enqueue(world.Download(login, $"q{number}.bin")).Id)];
+		ScriptedTransfer slowTransfer = await world.WaitForTransferAsync(1, Token);
+
+		for (int number = 2; number <= 4; number++)
+			(await world.WaitForTransferAsync(number, Token)).Complete();
+
+		await WaitUntilAsync(() => manager.Get(quick[2])?.State is TransferState.Completed, "the last quick transfer ended");
+
+		Assert.IsNotNull(manager.Get(slow), "it is first in the list, and it is not finished");
+		Assert.AreEqual(TransferState.Running, manager.Get(slow)!.State);
+		Assert.IsNull(manager.Get(quick[0]));
+		Assert.IsNull(manager.Get(quick[1]));
+		Assert.AreEqual(2, manager.GetTransfers().Count, "the one that runs and the last of the finished ones");
+
+		slowTransfer.Complete();
+		await manager.WaitForIdleAsync(Token);
+	}
 }

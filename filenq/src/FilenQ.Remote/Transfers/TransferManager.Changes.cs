@@ -59,11 +59,7 @@ public sealed partial class TransferManager
 				return;
 
 			if (!_pending.TryDequeue(out next))
-			{
-				CompleteIdleLocked();
-
 				return;
-			}
 
 			_pumping = true;
 			Taken(next);

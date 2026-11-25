@@ -506,4 +506,115 @@ public sealed class TransferManagerSchedulingTests
 		Assert.IsFalse(manager.Cancel(Guid.NewGuid()));
 		Assert.AreEqual(TransferState.Completed, manager.Get(id)!.State);
 	}
+
+	// ---- Who gives way, and what a lane announces ----
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task A_lane_goes_on_with_the_next_transfer_of_its_login_when_the_login_that_waits_longer_has_a_lane_of_its_own()
+	{
+		await using ScriptedWorld world = new();
+		TransferManager manager = world.CreateManager(Options(active: 2, perLogin: 1));
+		RemoteTarget a = ScriptedWorld.Login("a");
+		RemoteTarget b = ScriptedWorld.Login("b");
+
+		_ = manager.Enqueue(world.Download(a, "a1.bin"));
+		_ = manager.Enqueue(world.Download(b, "b1.bin"));
+		_ = manager.Enqueue(world.Download(b, "b2.bin"));
+		_ = manager.Enqueue(world.Download(a, "a2.bin"));
+
+		_ = await world.WaitForTransferAsync(2, Token);
+
+		ScriptedTransfer a1 = world.Transfers.Single(static transfer => transfer.RemotePath is "/data/a1.bin");
+		ScriptedTransfer b1 = world.Transfers.Single(static transfer => transfer.RemotePath is "/data/b1.bin");
+
+		// Every place is taken, and b has waited with b2 for longer than a with a2. But b has a lane, so it is not left without one, and the lane of a goes on.
+		a1.Complete();
+
+		ScriptedTransfer a2 = await world.WaitForTransferAsync(3, Token);
+
+		Assert.AreEqual("/data/a2.bin", a2.RemotePath);
+		Assert.AreSame(a1.Session, a2.Session, "on the session it has");
+		Assert.AreEqual(2, world.Leased, "which costs no new connection");
+
+		b1.Complete();
+
+		ScriptedTransfer b2 = await world.WaitForTransferAsync(4, Token);
+
+		Assert.AreEqual("/data/b2.bin", b2.RemotePath);
+		Assert.AreSame(b1.Session, b2.Session);
+
+		a2.Complete();
+		b2.Complete();
+		await manager.WaitForIdleAsync(Token);
+
+		Assert.AreEqual(2, world.Leased);
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task A_transfer_that_was_canceled_while_it_waited_and_is_started_again_waits_at_the_end_of_the_line()
+	{
+		await using ScriptedWorld world = new();
+		TransferManager manager = world.CreateManager(Options(active: 1, perLogin: 1));
+		RemoteTarget login = ScriptedWorld.Login("a");
+
+		_ = manager.Enqueue(world.Download(login, "a1.bin"));
+
+		Guid second = manager.Enqueue(world.Download(login, "a2.bin")).Id;
+
+		_ = manager.Enqueue(world.Download(login, "a3.bin"));
+
+		ScriptedTransfer first = await world.WaitForTransferAsync(1, Token);
+
+		Assert.IsTrue(manager.Cancel(second));
+		Assert.IsTrue(manager.Retry(second), "a2 is in line again, behind a3, which was there before");
+
+		first.Complete();
+
+		ScriptedTransfer next = await world.WaitForTransferAsync(2, Token);
+
+		Assert.AreEqual("/data/a3.bin", next.RemotePath, "the place that a2 had before it was canceled is gone");
+
+		next.Complete();
+
+		ScriptedTransfer last = await world.WaitForTransferAsync(3, Token);
+
+		Assert.AreEqual("/data/a2.bin", last.RemotePath);
+
+		last.Complete();
+		await manager.WaitForIdleAsync(Token);
+
+		Assert.AreEqual(3, world.Started, "and it ran once, not once for each entry that it left in the line");
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task A_transfer_is_announced_as_connecting_only_when_its_lane_has_to_open_a_session_for_it()
+	{
+		await using ScriptedWorld world = new();
+		TransferManager manager = world.CreateManager(Options(perLogin: 1));
+		ChangeRecorder recorder = new(manager);
+		RemoteTarget login = ScriptedWorld.Login("a");
+		Guid first = manager.Enqueue(world.Download(login, "f1.bin")).Id;
+		Guid second = manager.Enqueue(world.Download(login, "f2.bin")).Id;
+		Guid third = manager.Enqueue(world.Download(login, "f3.bin")).Id;
+
+		ScriptedTransfer one = await world.WaitForTransferAsync(1, Token);
+
+		one.Complete();
+
+		ScriptedTransfer two = await world.WaitForTransferAsync(2, Token);
+
+		// What an FTP session is after a transfer that was canceled: ended, so that the next transfer needs a session of its own.
+		two.Session.State = RemoteSessionState.Faulted;
+		two.Complete();
+
+		(await world.WaitForTransferAsync(3, Token)).Complete();
+		await manager.WaitForIdleAsync(Token);
+
+		CollectionAssert.AreEqual(new[] { TransferState.Queued, TransferState.Connecting, TransferState.Running, TransferState.Completed }, recorder.StatesOf(first).ToArray());
+		CollectionAssert.AreEqual(new[] { TransferState.Queued, TransferState.Running, TransferState.Completed }, recorder.StatesOf(second).ToArray(), "it uses the session of the one before it: nothing to connect");
+		CollectionAssert.AreEqual(new[] { TransferState.Queued, TransferState.Connecting, TransferState.Running, TransferState.Completed }, recorder.StatesOf(third).ToArray(), "its session was gone");
+	}
 }
