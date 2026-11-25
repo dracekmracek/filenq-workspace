@@ -220,7 +220,8 @@ namespace Files.App.Workspace.Transfers
 				await NavigationHelpers.AddNewTabByParamAsync(typeof(TransfersPage), null, switchToNewTab: false);
 		}
 
-		private static bool TryPick(bool folder, Guid pickerId, out string path)
+		/// <summary>Lets the person pick a file or a folder of this computer; false when they gave up.</summary>
+		internal static bool TryPick(bool folder, Guid pickerId, out string path)
 			=> Ioc.Default.GetRequiredService<ICommonDialogService>().Open_FileOpenDialog(
 				MainWindow.Instance.WindowHandle,
 				folder,

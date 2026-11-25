@@ -749,6 +749,35 @@ public sealed class SyncPlanTests
 		Assert.HasCount(SyncOptions.MaxProblemsKept, plan.Problems);
 	}
 
+	// ---- How a plan is read ----
+
+	[TestMethod]
+	public async Task A_plan_is_read_with_what_removes_something_first_and_what_adds_something_last()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("new.txt", 1).LocalFile("dir/inside.txt", 1).LocalFile("replaced-size.txt", 5).RemoteFile("replaced-size.txt", 6);
+		_ = fx.LocalFile("replaced-newer.txt", 5, Later).RemoteFile("replaced-newer.txt", 5);
+		_ = fx.LocalFile("overwritten.txt", 5).RemoteFile("overwritten.txt", 5, Later);
+		_ = fx.RemoteFile("orphan.txt", 1).RemoteFile("orphan-dir/x.txt", 1);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(deleteOrphans: true, overwriteNewer: true));
+		string[] lines = [.. plan.ByRisk().Select(static action => $"{action.Kind} {action.RelativePath}")];
+
+		Assert.HasCount(plan.Actions.Count, lines, "nothing is lost or added");
+		CollectionAssert.AreEquivalent(SyncFixture.Lines(plan), lines);
+
+		SyncFixture.AssertBefore(lines, "DeleteRemoteFile orphan.txt", "Upload overwritten.txt");
+		SyncFixture.AssertBefore(lines, "DeleteRemoteFile orphan-dir/x.txt", "Upload overwritten.txt");
+		SyncFixture.AssertBefore(lines, "DeleteRemoteFolder orphan-dir", "Upload overwritten.txt");
+		SyncFixture.AssertBefore(lines, "DeleteRemoteFile orphan-dir/x.txt", "DeleteRemoteFolder orphan-dir");
+		SyncFixture.AssertBefore(lines, "Upload overwritten.txt", "Upload replaced-newer.txt");
+		SyncFixture.AssertBefore(lines, "Upload overwritten.txt", "Upload replaced-size.txt");
+		SyncFixture.AssertBefore(lines, "Upload replaced-newer.txt", "Upload new.txt");
+		SyncFixture.AssertBefore(lines, "Upload replaced-size.txt", "Upload new.txt");
+		SyncFixture.AssertBefore(lines, "Upload new.txt", "CreateRemoteFolder dir");
+		SyncFixture.AssertBefore(lines, "Upload dir/inside.txt", "CreateRemoteFolder dir");
+	}
+
 	// ---- A plan is a dry run ----
 
 	[TestMethod]

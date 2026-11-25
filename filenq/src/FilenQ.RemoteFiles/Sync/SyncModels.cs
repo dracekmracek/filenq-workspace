@@ -334,6 +334,23 @@ public sealed class SyncPlan
 	/// <summary>True when there is nothing to do.</summary>
 	public bool IsEmpty
 		=> Actions.Count is 0;
+
+	/// <summary>
+	/// The actions in the order in which a person should read them, which is not the order in which they are done: what removes something first (deleted files, then deleted folders), then the replacement of a
+	/// file that is newer than its source, then the other replacements, then the files that are new, then the folders that are made. A list that is cut short for a screen keeps what matters most.
+	/// </summary>
+	public IReadOnlyList<SyncAction> ByRisk()
+		=> [.. Actions.OrderBy(static action => Rank(action))];
+
+	private static int Rank(SyncAction action)
+		=> action switch
+		{
+			{ IsDelete: true } => 0,
+			{ IsTransfer: true, Reason: SyncReason.ReplacesNewer } => 1,
+			{ IsTransfer: true, Reason: not SyncReason.Missing } => 2,
+			{ IsTransfer: true } => 3,
+			_ => 4,
+		};
 }
 
 /// <summary>Where a synchronization stands. The counts only grow.</summary>
