@@ -163,8 +163,8 @@ public sealed class RemoteTargetTests
 	[TestMethod]
 	public void The_folder_in_an_address_is_not_part_of_the_login()
 	{
-		RemoteTarget home = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "root"));
-		RemoteTarget deep = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "root", "/var/www/site"));
+		RemoteTarget home = RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", 22, "root"));
+		RemoteTarget deep = RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", 22, "root", "/var/www/site"));
 
 		Assert.AreEqual(home, deep);
 	}
@@ -172,18 +172,18 @@ public sealed class RemoteTargetTests
 	[TestMethod]
 	public void Another_user_port_or_host_in_an_address_is_another_login()
 	{
-		RemoteTarget baseline = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "root"));
+		RemoteTarget baseline = RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", 22, "root"));
 
-		Assert.AreNotEqual(baseline, RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "admin")));
-		Assert.AreNotEqual(baseline, RemoteTarget.ForUrl(SftpUrl.Create("server.example", 2222, "root")));
-		Assert.AreNotEqual(baseline, RemoteTarget.ForUrl(SftpUrl.Create("other.example", 22, "root")));
+		Assert.AreNotEqual(baseline, RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", 22, "admin")));
+		Assert.AreNotEqual(baseline, RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", 2222, "root")));
+		Assert.AreNotEqual(baseline, RemoteTarget.ForUrl(RemoteUrl.CreateSftp("other.example", 22, "root")));
 	}
 
 	[TestMethod]
 	public void User_names_are_compared_as_written_because_a_server_tells_Root_from_root()
 	{
-		RemoteTarget lower = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "root"));
-		RemoteTarget upper = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "Root"));
+		RemoteTarget lower = RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", 22, "root"));
+		RemoteTarget upper = RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", 22, "Root"));
 
 		Assert.AreNotEqual(lower, upper);
 		Assert.AreNotEqual(lower.Key, upper.Key);
@@ -194,24 +194,24 @@ public sealed class RemoteTargetTests
 	public void An_address_without_a_user_is_not_the_login_of_the_same_address_with_one()
 	{
 		Assert.AreNotEqual(
-			RemoteTarget.ForUrl(SftpUrl.Create("server.example")),
-			RemoteTarget.ForUrl(SftpUrl.Create("server.example", userName: "root")));
+			RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example")),
+			RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", userName: "root")));
 	}
 
 	[TestMethod]
 	public void Addresses_that_name_the_same_server_in_another_spelling_are_the_same_login()
 	{
 		Assert.AreEqual(
-			RemoteTarget.ForUrl(SftpUrl.Parse("sftp://root@Server.Example/")),
-			RemoteTarget.ForUrl(SftpUrl.Parse("sftp://root@server.example:22/srv")));
+			RemoteTarget.ForUrl(RemoteUrl.Parse("sftp://root@Server.Example/")),
+			RemoteTarget.ForUrl(RemoteUrl.Parse("sftp://root@server.example:22/srv")));
 	}
 
 	[TestMethod]
 	public void The_name_of_an_address_is_the_address_without_its_folder()
 	{
-		RemoteTarget target = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 2222, "root", "/var/www"));
+		RemoteTarget target = RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", 2222, "root", "/var/www"));
 
-		Assert.AreEqual(SftpUrl.Create("server.example", 2222, "root").ToString(), target.DisplayName);
+		Assert.AreEqual(RemoteUrl.CreateSftp("server.example", 2222, "root").ToString(), target.DisplayName);
 		Assert.DoesNotContain("www", target.DisplayName, StringComparison.Ordinal);
 		Assert.AreEqual(target.DisplayName, target.ToString());
 	}
@@ -222,7 +222,7 @@ public sealed class RemoteTargetTests
 		SshEndpoint endpoint = Endpoint();
 		HostProfile profile = Profile(endpoints: endpoint);
 
-		Assert.AreNotEqual(RemoteTarget.ForProfile(profile, endpoint), RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "root")));
+		Assert.AreNotEqual(RemoteTarget.ForProfile(profile, endpoint), RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", 22, "root")));
 	}
 
 	// ---- The address of the server of a login ----
@@ -239,11 +239,11 @@ public sealed class RemoteTargetTests
 		HostProfile profile = Profile(endpoints: endpoint);
 		RemoteTarget target = RemoteTarget.ForProfile(profile, endpoint);
 
-		SftpUrl url = target.ToServerUrl();
+		RemoteUrl url = target.ToServerUrl();
 
 		Assert.AreEqual(expected, url.ToString());
 		Assert.IsNull(url.Path, "the folder of an address is not part of the login");
-		Assert.AreEqual(target, RemoteTargets.Resolve(SftpUrl.Parse(url.ToString()), [profile]), "the address of a login is read back as that login");
+		Assert.AreEqual(target, RemoteTargets.Resolve(RemoteUrl.Parse(url.ToString()), [profile]), "the address of a login is read back as that login");
 	}
 
 	[TestMethod]
@@ -258,9 +258,9 @@ public sealed class RemoteTargetTests
 	[TestMethod]
 	public void The_server_address_of_a_typed_address_is_the_address_without_its_folder_and_leads_back_to_the_login()
 	{
-		RemoteTarget target = RemoteTarget.ForUrl(SftpUrl.Parse("sftp://root@Server.Example:2200/var/www/site"));
+		RemoteTarget target = RemoteTarget.ForUrl(RemoteUrl.Parse("sftp://root@Server.Example:2200/var/www/site"));
 
-		SftpUrl url = target.ToServerUrl();
+		RemoteUrl url = target.ToServerUrl();
 
 		Assert.AreEqual("sftp://root@server.example:2200", url.ToString());
 		Assert.AreEqual(target, RemoteTargets.Resolve(url, []));

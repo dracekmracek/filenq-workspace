@@ -385,7 +385,7 @@ public sealed partial class RemoteEditHostTests
 	{
 		await using Edits edits = await Edits.StartAsync(Token);
 		string folder = await EndFirstRunWithChangesAsync(edits, edits.Seed("doc.txt", "original"));
-		SftpUrl server = SftpUrl.Parse(edits.Target.ToServerUrl().ToString());
+		RemoteUrl server = RemoteUrl.Parse(edits.Target.ToServerUrl().ToString());
 
 		string context = note switch
 		{
@@ -393,8 +393,8 @@ public sealed partial class RemoteEditHostTests
 			"the server of a note that names no user" => server.WithUserName(null).ToString(),
 			"a note that is empty" => string.Empty,
 			"another user" => server.WithUserName("somebody-else").ToString(),
-			"another port" => SftpUrl.Create(server.Host, server.Port == 2222 ? 2223 : 2222, server.UserName).ToString(),
-			"another server" => SftpUrl.Create("elsewhere.example", server.Port, server.UserName).ToString(),
+			"another port" => RemoteUrl.CreateSftp(server.Host, server.Port == 2222 ? 2223 : 2222, server.UserName).ToString(),
+			"another server" => RemoteUrl.CreateSftp("elsewhere.example", server.Port, server.UserName).ToString(),
 			"a note that is no address" => "this is not an address",
 			_ => throw new ArgumentOutOfRangeException(nameof(note), note, "Not a case of this test."),
 		};
@@ -434,7 +434,7 @@ public sealed partial class RemoteEditHostTests
 	{
 		await using Edits edits = await Edits.StartAsync(Token);
 		string folder = await EndFirstRunWithChangesAsync(edits, edits.Seed("doc.txt", "original"));
-		SftpUrl server = SftpUrl.Parse(edits.Target.ToServerUrl().ToString());
+		RemoteUrl server = RemoteUrl.Parse(edits.Target.ToServerUrl().ToString());
 
 		SetContext(folder, server.WithPath("/somewhere/else").ToString());
 

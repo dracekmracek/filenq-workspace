@@ -634,8 +634,8 @@ public sealed partial class RemoteSessionsTests
 			return null;
 		};
 		await using RemoteSessions sessions = new(harness.Connector);
-		RemoteTarget alice = RemoteTarget.ForUrl(SftpUrl.Create("127.0.0.1", closedPort, "Alice"));
-		RemoteTarget lowerAlice = RemoteTarget.ForUrl(SftpUrl.Create("127.0.0.1", closedPort, "alice"));
+		RemoteTarget alice = RemoteTarget.ForUrl(RemoteUrl.CreateSftp("127.0.0.1", closedPort, "Alice"));
+		RemoteTarget lowerAlice = RemoteTarget.ForUrl(RemoteUrl.CreateSftp("127.0.0.1", closedPort, "alice"));
 
 		// The scripted question blocks the thread that asks it, and nothing before it is asynchronous: start each lease on a thread of its own.
 		Task<RemoteSessionLease> first = Task.Run(() => sessions.LeaseBrowsingAsync(alice, Token).AsTask(), Token);
@@ -984,7 +984,7 @@ public sealed partial class RemoteSessionsTests
 	public async Task A_login_that_cannot_be_reached_is_reported_and_leaves_nothing_behind()
 	{
 		Harness harness = new();
-		RemoteTarget target = RemoteTarget.ForUrl(SftpUrl.Create("127.0.0.1", TestPorts.GetFreeTcpPort(), "someone"));
+		RemoteTarget target = RemoteTarget.ForUrl(RemoteUrl.CreateSftp("127.0.0.1", TestPorts.GetFreeTcpPort(), "someone"));
 		await using RemoteSessions sessions = new(harness.Connector);
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(async () => await sessions.LeaseBrowsingAsync(target, Token));

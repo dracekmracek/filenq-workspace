@@ -53,7 +53,7 @@ public sealed class SshLoginRoundTripTests
 			cancellationToken: Token);
 
 		// "Open files" goes through the address of the login, so the address has to lead back to the login that was saved.
-		SftpUrl address = RemoteTargets.ToUrl(saved.Profile, saved.Login);
+		RemoteUrl address = RemoteTargets.ToUrl(saved.Profile, saved.Login);
 
 		if (!RemoteTargets.TryFind(address, [saved.Profile], out HostProfile? found, out SshEndpoint? login))
 		{

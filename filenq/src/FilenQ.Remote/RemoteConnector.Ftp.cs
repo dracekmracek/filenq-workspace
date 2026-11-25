@@ -50,6 +50,22 @@ public sealed partial class RemoteConnector
 		return await ConnectFtpAsync(plan, options, null, cancellationToken).ConfigureAwait(false);
 	}
 
+	/// <summary>
+	/// Opens an FTP session to an address that was typed. There is no profile, so the person is asked for the password (and for the user name when the address names none); nothing is stored but
+	/// a certificate that the person decides to trust. An address that asks for no encryption (<c>ftp-insecure://</c>) names no login that may be used and is refused: plain FTP is only used for a saved login.
+	/// </summary>
+	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteConnectionFailure"/>.</exception>
+	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled, or the person canceled a question.</exception>
+	public async Task<RemoteFtpConnection> ConnectFtpAsync(RemoteUrl url, FtpOptions? options = null, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(url);
+		cancellationToken.ThrowIfCancellationRequested();
+
+		FtpPlan plan = CreateFtpPlan(url, withStartFolder: true);
+
+		return await ConnectFtpAsync(plan, options, null, cancellationToken).ConfigureAwait(false);
+	}
+
 	/// <summary>The FTP session of a login, opened as <see cref="ConnectFilesAsync"/> does: no start folder, and the password that the person typed for an earlier connection of the same login is tried first.</summary>
 	internal async Task<FtpSession> ConnectFtpSessionAsync(RemoteTarget target, FtpOptions? options, RemoteCredentialCache credentials, CancellationToken cancellationToken)
 	{
@@ -57,10 +73,12 @@ public sealed partial class RemoteConnector
 		ArgumentNullException.ThrowIfNull(credentials);
 		cancellationToken.ThrowIfCancellationRequested();
 
-		FtpPlan plan = CreateFtpPlan(
-			target.Profile ?? throw new InvalidOperationException("A target of an FTP login belongs to a profile."),
-			target.ProfileFtpEndpoint ?? throw new InvalidOperationException("This target is not an FTP login."),
-			withStartFolder: false);
+		FtpPlan plan = target.Url is { } url
+			? CreateFtpPlan(url, withStartFolder: false)
+			: CreateFtpPlan(
+				target.Profile ?? throw new InvalidOperationException("A target of an FTP login belongs to a profile or an address."),
+				target.ProfileFtpEndpoint ?? throw new InvalidOperationException("This target is not an FTP login."),
+				withStartFolder: false);
 
 		RemoteFtpConnection connection = await ConnectFtpAsync(plan, options, credentials, cancellationToken).ConfigureAwait(false);
 
@@ -101,6 +119,32 @@ public sealed partial class RemoteConnector
 			RootCertificatePath = string.IsNullOrWhiteSpace(endpoint.RootCertificatePath) ? null : endpoint.RootCertificatePath,
 			CertificatePin = pin,
 			StartFolder = withStartFolder && !string.IsNullOrWhiteSpace(endpoint.DefaultRemoteFolder) ? endpoint.DefaultRemoteFolder : null,
+		};
+	}
+
+	internal static FtpPlan CreateFtpPlan(RemoteUrl url, bool withStartFolder)
+	{
+		if (url.Protocol is not RemoteProtocol.Ftp)
+			throw new ArgumentException("The address is not an FTP address.", nameof(url));
+
+		FtpEncryption encryption = url.Scheme switch
+		{
+			RemoteUrlScheme.FtpExplicit => FtpEncryption.Explicit,
+			RemoteUrlScheme.FtpImplicit => FtpEncryption.Implicit,
+			_ => throw new RemoteConnectionException(
+				RemoteConnectionFailure.InvalidProfile,
+				"The address asks for no encryption. Plain FTP is only used for a saved login that asks for no encryption; use ftpes:// or ftps://, or save the login.",
+				url.Endpoint),
+		};
+
+		return new FtpPlan
+		{
+			ProfileName = null,
+			Address = url.Endpoint,
+			UserName = url.UserName,
+			Password = null,
+			Encryption = encryption,
+			StartFolder = withStartFolder ? url.Path : null,
 		};
 	}
 

@@ -183,7 +183,7 @@ public sealed partial class RemoteConnector
 	/// </summary>
 	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteConnectionFailure"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled, or the person canceled a question.</exception>
-	public async Task<RemoteSftpConnection> ConnectSftpAsync(SftpUrl url, SftpOptions? options = null, CancellationToken cancellationToken = default)
+	public async Task<RemoteSftpConnection> ConnectSftpAsync(RemoteUrl url, SftpOptions? options = null, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(url);
 		cancellationToken.ThrowIfCancellationRequested();
@@ -295,8 +295,12 @@ public sealed partial class RemoteConnector
 		return plan;
 	}
 
-	internal static Plan CreatePlan(SftpUrl url, bool withStartFolder)
-		=> new()
+	internal static Plan CreatePlan(RemoteUrl url, bool withStartFolder)
+	{
+		if (url.Protocol is not RemoteProtocol.Sftp)
+			throw new ArgumentException("The address is not an SFTP address.", nameof(url));
+
+		return new Plan
 		{
 			ProfileName = null,
 			Address = url.Endpoint,
@@ -304,6 +308,7 @@ public sealed partial class RemoteConnector
 			Authentication = SshAuthMethod.Password,
 			StartFolder = withStartFolder ? url.Path : null,
 		};
+	}
 
 	/// <summary>
 	/// Forgets the keys that are trusted for a server, so that the next connection asks again whether to trust what the server presents. This is the one

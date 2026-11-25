@@ -338,6 +338,76 @@ public sealed class RemoteSessionsFtpTests
 		await transfer.DisposeAsync();
 	}
 
+	// ---- A login that is an address ----
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_typed_address_is_a_login_of_its_own_whose_answers_the_transfer_sessions_reuse()
+	{
+		await using FtpServerFixture server = await FtpTestProfiles.StartAsync();
+		Harness harness = new();
+		harness.Interaction.OnCertificate = _ => true;
+		harness.Interaction.OnPassword = _ => server.Password;
+		RemoteUrl url = RemoteUrl.Create(RemoteUrlScheme.FtpExplicit, FtpServerFixture.Host, server.Port, FtpServerFixture.UserName, "/docs");
+		RemoteTarget target = RemoteTargets.Resolve(url, []);
+		await using RemoteSessions sessions = new(harness.Connector);
+
+		await using RemoteSessionLease shared = await sessions.LeaseBrowsingAsync(target, Token);
+		await using RemoteSessionLease transfer = await sessions.LeaseTransferAsync(target, Token);
+
+		Assert.AreEqual(RemoteProtocol.Ftp, shared.Session.Protocol);
+		Assert.AreEqual(RemoteProtocol.Ftp, transfer.Session.Protocol);
+		Assert.AreNotSame(shared.Session, transfer.Session);
+		Assert.HasCount(1, harness.Interaction.PasswordPrompts, "the transfer session reused the password that was typed");
+		Assert.IsNull(harness.Interaction.PasswordPrompts[0].ProfileName, "no saved login is involved");
+		Assert.HasCount(1, harness.Interaction.CertificatePrompts, "and the certificate that was approved");
+		Assert.AreEqual(2, Logins(server));
+		await FtpTestProfiles.AssertWorksAsync(server, shared.Session, Token);
+		await FtpTestProfiles.AssertWorksAsync(server, transfer.Session, Token);
+
+		RemoteLoginInfo info = Assert.ContainsSingle(sessions.GetLogins());
+		Assert.AreEqual(target, info.Target);
+		Assert.AreEqual(target, shared.Target);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_typed_address_of_a_saved_login_is_connected_with_that_login_and_asks_nobody_for_anything()
+	{
+		await using FtpServerFixture server = await FtpTestProfiles.StartAsync();
+		using TempDirectory directory = new("authority");
+		Harness harness = new();
+		(HostProfile profile, FtpEndpoint endpoint) = await FtpTestProfiles.MakeWithSavedPasswordAsync(server, harness, context => context.Base with { RootCertificatePath = FtpTestProfiles.WriteAuthority(server, directory) });
+		RemoteUrl url = RemoteUrl.Create(RemoteUrlScheme.FtpExplicit, FtpServerFixture.Host, server.Port, FtpServerFixture.UserName, "/docs");
+
+		RemoteTarget target = RemoteTargets.Resolve(url, [profile]);
+
+		Assert.AreEqual(RemoteTarget.ForProfile(profile, endpoint), target, "the address names the saved login");
+
+		await using RemoteSessions sessions = new(harness.Connector);
+		await using RemoteSessionLease lease = await sessions.LeaseBrowsingAsync(target, Token);
+
+		Assert.AreEqual(0, harness.Interaction.Questions, "the saved password and the authority of the saved login were enough");
+		await FtpTestProfiles.AssertWorksAsync(server, lease.Session, Token);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_typed_address_with_another_protection_than_the_saved_login_is_not_connected_with_it()
+	{
+		await using FtpServerFixture server = await FtpTestProfiles.StartAsync();
+		using TempDirectory directory = new("authority");
+		Harness harness = new();
+		(HostProfile profile, FtpEndpoint endpoint) = await FtpTestProfiles.MakeWithSavedPasswordAsync(server, harness, context => context.Base with { RootCertificatePath = FtpTestProfiles.WriteAuthority(server, directory) });
+		RemoteUrl implicitTls = RemoteUrl.Create(RemoteUrlScheme.FtpImplicit, FtpServerFixture.Host, server.Port, FtpServerFixture.UserName);
+
+		RemoteTarget target = RemoteTargets.Resolve(implicitTls, [profile]);
+
+		Assert.AreNotEqual(RemoteTarget.ForProfile(profile, endpoint), target, "the saved login asks for explicit TLS and the address for implicit TLS");
+		Assert.IsNull(target.Profile);
+		Assert.AreEqual(implicitTls, target.Url);
+	}
+
 	private static int UnusedPort()
 	{
 		using System.Net.Sockets.TcpListener listener = new(System.Net.IPAddress.Loopback, 0);

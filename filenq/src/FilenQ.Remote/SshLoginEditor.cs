@@ -212,14 +212,14 @@ public static class SshLoginEditor
 	private static string? CheckAddress(List<ProfileProblem> problems, string path, SshEndpoint login)
 	{
 		if (login.UserName is { } user)
-			_ = TryCreate(problems, new($"{path}.UserName", "This user name cannot be used in an sftp:// address."), () => SftpUrl.Create(Placeholder, DefaultPort, user));
+			_ = TryCreate(problems, new($"{path}.UserName", "This user name cannot be used in an sftp:// address."), () => RemoteUrl.CreateSftp(Placeholder, DefaultPort, user));
 
 		return login.DefaultRemoteFolder is { } folder
-			? TryCreate(problems, new($"{path}.DefaultRemoteFolder", "The folder must be an absolute path on the server, such as /var/www, without control characters."), () => SftpUrl.Create(Placeholder, DefaultPort, null, folder))?.Path
+			? TryCreate(problems, new($"{path}.DefaultRemoteFolder", "The folder must be an absolute path on the server, such as /var/www, without control characters."), () => RemoteUrl.CreateSftp(Placeholder, DefaultPort, null, folder))?.Path
 			: null;
 	}
 
-	private static SftpUrl? TryCreate(List<ProfileProblem> problems, ProfileProblem problem, Func<SftpUrl> create)
+	private static RemoteUrl? TryCreate(List<ProfileProblem> problems, ProfileProblem problem, Func<RemoteUrl> create)
 	{
 		try
 		{

@@ -28,11 +28,11 @@ public sealed class RemoteConnectorPlanTests
 	[TestMethod]
 	public void The_folder_in_an_address_is_the_folder_to_show_when_the_connection_wants_one()
 	{
-		SftpUrl url = SftpUrl.Create("server.example", 2222, "root", "/var/www");
+		RemoteUrl url = RemoteUrl.CreateSftp("server.example", 2222, "root", "/var/www");
 
 		Assert.AreEqual("/var/www", RemoteConnector.CreatePlan(url, withStartFolder: true).StartFolder);
 		Assert.IsNull(RemoteConnector.CreatePlan(url, withStartFolder: false).StartFolder, "a session for the registry has no folder to show");
-		Assert.IsNull(RemoteConnector.CreatePlan(SftpUrl.Create("server.example", 2222, "root"), withStartFolder: true).StartFolder, "an address without a folder names none");
+		Assert.IsNull(RemoteConnector.CreatePlan(RemoteUrl.CreateSftp("server.example", 2222, "root"), withStartFolder: true).StartFolder, "an address without a folder names none");
 	}
 
 	[TestMethod]

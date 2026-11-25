@@ -14,7 +14,7 @@ namespace FilenQ.Remote;
 /// </summary>
 public sealed class RemoteTarget : IEquatable<RemoteTarget>
 {
-	private RemoteTarget(string key, string displayName, RemoteProtocol protocol, HostEndpoint? server, HostProfile? profile, SshEndpoint? endpoint, FtpEndpoint? ftpEndpoint, SftpUrl? url)
+	private RemoteTarget(string key, string displayName, RemoteProtocol protocol, HostEndpoint? server, HostProfile? profile, SshEndpoint? endpoint, FtpEndpoint? ftpEndpoint, RemoteUrl? url)
 	{
 		Key = key;
 		DisplayName = displayName;
@@ -47,7 +47,7 @@ public sealed class RemoteTarget : IEquatable<RemoteTarget>
 
 	internal FtpEndpoint? ProfileFtpEndpoint { get; }
 
-	internal SftpUrl? Url { get; }
+	internal RemoteUrl? Url { get; }
 
 	/// <summary>The login that an SSH endpoint of a saved profile describes.</summary>
 	/// <exception cref="ArgumentException"><paramref name="endpoint"/> is not an endpoint of <paramref name="profile"/>.</exception>
@@ -91,21 +91,29 @@ public sealed class RemoteTarget : IEquatable<RemoteTarget>
 	}
 
 	/// <summary>The login that an address describes. There is no profile, so the person is asked for the password (and for the user name when the address has none).</summary>
-	public static RemoteTarget ForUrl(SftpUrl url)
+	public static RemoteTarget ForUrl(RemoteUrl url)
 	{
 		ArgumentNullException.ThrowIfNull(url);
 
-		string key = string.Create(CultureInfo.InvariantCulture, $"url:{url.UserName}@{url.Endpoint}");
+		// The scheme belongs to the key: the same server reached with another protection is another login.
+		string key = string.Create(CultureInfo.InvariantCulture, $"url:{RemoteUrl.SchemeText(url.Scheme)}:{url.UserName}@{url.Endpoint}");
 
-		return new RemoteTarget(key, url.WithPath(null).ToString(), RemoteProtocol.Sftp, url.Endpoint, profile: null, endpoint: null, ftpEndpoint: null, url);
+		return new RemoteTarget(key, url.WithPath(null).ToString(), url.Protocol, url.Endpoint, profile: null, endpoint: null, ftpEndpoint: null, url);
 	}
 
 	/// <summary>The address of the server of this login, with its user (when it has one) and port, and no folder: what <see cref="RemoteTargets.Resolve"/> turns back into this login.</summary>
 	/// <exception cref="ArgumentException">The address or the port of a saved endpoint is not valid (a profile that passed validation has none).</exception>
-	internal SftpUrl ToServerUrl()
-		=> Url is { } url
-			? url.WithPath(null)
-			: RemoteTargets.ToUrl(Profile ?? throw new InvalidOperationException("A target has an address or a profile."), ProfileEndpoint ?? throw new InvalidOperationException("This target is not an SFTP login."));
+	internal RemoteUrl ToServerUrl()
+	{
+		if (Url is { } url)
+			return url.WithPath(null);
+
+		HostProfile profile = Profile ?? throw new InvalidOperationException("A target has an address or a profile.");
+
+		return ProfileFtpEndpoint is { } ftp
+			? RemoteTargets.ToUrl(profile, ftp)
+			: RemoteTargets.ToUrl(profile, ProfileEndpoint ?? throw new InvalidOperationException("A target of a profile has an endpoint."));
+	}
 
 	private static HostEndpoint? TryCreateServer(string host, int port)
 	{

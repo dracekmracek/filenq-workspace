@@ -12,7 +12,7 @@ public sealed class RemoteFailureMemoryTests
 	private static readonly TimeSpan Window = TimeSpan.FromSeconds(3);
 
 	private static RemoteTarget Target(string host)
-		=> RemoteTarget.ForUrl(SftpUrl.Create(host, 22, "alice"));
+		=> RemoteTarget.ForUrl(RemoteUrl.CreateSftp(host, 22, "alice"));
 
 	[TestMethod]
 	public void A_failure_is_remembered_until_the_window_has_passed()
@@ -57,8 +57,8 @@ public sealed class RemoteFailureMemoryTests
 	public void Logins_that_differ_only_in_the_case_of_the_user_name_are_remembered_apart()
 	{
 		RemoteFailureMemory memory = new(Window, new ManualTimeProvider());
-		RemoteTarget upper = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "Alice"));
-		RemoteTarget lower = RemoteTarget.ForUrl(SftpUrl.Create("server.example", 22, "alice"));
+		RemoteTarget upper = RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", 22, "Alice"));
+		RemoteTarget lower = RemoteTarget.ForUrl(RemoteUrl.CreateSftp("server.example", 22, "alice"));
 		IOException failure = new("refused");
 
 		memory.Record(upper, failure);

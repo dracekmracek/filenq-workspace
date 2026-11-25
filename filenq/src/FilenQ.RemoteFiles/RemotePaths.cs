@@ -12,6 +12,9 @@ public static class RemotePaths
 {
 	public const string Root = "/";
 
+	/// <summary>The longest path that a helper of this layer makes or accepts, in UTF-8 bytes: what every server of the protocols takes, and what a session refuses beyond.</summary>
+	public const int MaxPathBytes = 4096;
+
 	/// <summary>The longest name that a helper of this layer makes or accepts, in UTF-8 bytes: the usual limit of the servers' file systems. A session refuses what its own server cannot take.</summary>
 	public const int MaxNameBytes = 255;
 

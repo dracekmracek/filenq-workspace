@@ -169,10 +169,66 @@ public sealed class RemoteTargetFtpTests
 	}
 
 	[TestMethod]
-	public void An_FTP_login_has_no_address_of_the_kind_that_SFTP_logins_have()
+	[DataRow(FtpSecurity.ExplicitTls, "ftpes://tester@127.0.0.1:2121")]
+	[DataRow(FtpSecurity.ImplicitTls, "ftps://tester@127.0.0.1:2121")]
+	[DataRow(FtpSecurity.None, "ftp-insecure://tester@127.0.0.1:2121")]
+	public void An_FTP_login_has_the_address_that_names_its_protection(FtpSecurity security, string expected)
 	{
-		RemoteTarget target = TargetOf();
+		(HostProfile profile, FtpEndpoint endpoint) = FtpTestProfiles.MakeFor(2121, security);
 
-		Assert.Throws<InvalidOperationException>(() => target.ToServerUrl());
+		Assert.AreEqual(expected, RemoteTarget.ForProfile(profile, endpoint).ToServerUrl().ToString());
+	}
+
+	[TestMethod]
+	public void A_login_that_is_an_address_speaks_the_protocol_of_its_scheme_and_is_known_by_its_server()
+	{
+		RemoteUrl url = RemoteUrl.Parse("ftps://Alice@Files.Example:2121/pub/x");
+
+		RemoteTarget target = RemoteTarget.ForUrl(url);
+
+		Assert.AreEqual(RemoteProtocol.Ftp, target.Protocol);
+		Assert.AreEqual(new HostEndpoint("files.example", 2121), target.Server);
+		Assert.AreEqual("ftps://Alice@files.example:2121", target.DisplayName, "the place is not part of the login");
+		Assert.AreEqual(url, target.Url);
+		Assert.IsNull(target.Profile);
+		Assert.IsNull(target.ProfileFtpEndpoint);
+		Assert.IsNull(target.ProfileEndpoint);
+		Assert.AreEqual("ftps://Alice@files.example:2121", target.ToServerUrl().ToString());
+		Assert.AreEqual(RemoteProtocol.Sftp, RemoteTarget.ForUrl(RemoteUrl.Parse("sftp://alice@files.example")).Protocol);
+	}
+
+	[TestMethod]
+	public void The_same_address_is_the_same_login_whatever_the_folder_and_the_way_the_scheme_is_written()
+	{
+		RemoteTarget explicitTls = RemoteTarget.ForUrl(RemoteUrl.Parse("ftpes://alice@files.example/a"));
+
+		Assert.AreEqual(explicitTls, RemoteTarget.ForUrl(RemoteUrl.Parse("ftp://alice@FILES.example:21/b")));
+		Assert.AreEqual(explicitTls.Key, RemoteTarget.ForUrl(RemoteUrl.Parse("FTPES://alice@files.example")).Key);
+		Assert.AreEqual(explicitTls.GetHashCode(), RemoteTarget.ForUrl(RemoteUrl.Parse("ftp://alice@files.example")).GetHashCode());
+	}
+
+	[TestMethod]
+	public void The_same_server_with_another_scheme_another_user_or_another_port_is_another_login()
+	{
+		string key = RemoteTarget.ForUrl(RemoteUrl.Parse("ftpes://alice@files.example")).Key;
+
+		Assert.AreNotEqual(key, RemoteTarget.ForUrl(RemoteUrl.Parse("ftps://alice@files.example:21")).Key, "another protection");
+		Assert.AreNotEqual(key, RemoteTarget.ForUrl(RemoteUrl.Parse("ftp-insecure://alice@files.example")).Key, "no protection");
+		Assert.AreNotEqual(key, RemoteTarget.ForUrl(RemoteUrl.Parse("sftp://alice@files.example:21")).Key, "another protocol");
+		Assert.AreNotEqual(key, RemoteTarget.ForUrl(RemoteUrl.Parse("ftpes://bob@files.example")).Key, "another user");
+		Assert.AreNotEqual(key, RemoteTarget.ForUrl(RemoteUrl.Parse("ftpes://Alice@files.example")).Key, "user names are case sensitive");
+		Assert.AreNotEqual(key, RemoteTarget.ForUrl(RemoteUrl.Parse("ftpes://files.example")).Key, "no user");
+		Assert.AreNotEqual(key, RemoteTarget.ForUrl(RemoteUrl.Parse("ftpes://alice@files.example:2121")).Key, "another port");
+		Assert.AreNotEqual(key, RemoteTarget.ForUrl(RemoteUrl.Parse("ftpes://alice@other.example")).Key, "another server");
+	}
+
+	[TestMethod]
+	public void An_address_is_never_the_login_of_a_saved_endpoint()
+	{
+		(HostProfile profile, FtpEndpoint endpoint) = FtpTestProfiles.MakeFor(21);
+		RemoteTarget saved = RemoteTarget.ForProfile(profile, endpoint);
+		RemoteTarget typed = RemoteTarget.ForUrl(saved.ToServerUrl());
+
+		Assert.AreNotEqual(saved, typed, "a saved login brings its own pin, authority and password; the address brings none of them");
 	}
 }

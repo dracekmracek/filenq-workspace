@@ -98,7 +98,7 @@ public sealed class RemoteConnectorServerTests
 		harness.Interaction.OnUserName = _ => { order.Add("user name"); return sshd.UserName; };
 		harness.Interaction.OnPassword = _ => { order.Add("password"); return null; };
 
-		await Assert.ThrowsAsync<OperationCanceledException>(() => harness.Connector.ConnectSftpAsync(SftpUrl.Create("127.0.0.1", sshd.Port), cancellationToken: Token));
+		await Assert.ThrowsAsync<OperationCanceledException>(() => harness.Connector.ConnectSftpAsync(RemoteUrl.CreateSftp("127.0.0.1", sshd.Port), cancellationToken: Token));
 
 		CollectionAssert.AreEqual(new[] { "host key", "user name", "password" }, order, "a person must not type a password for a server they have not yet recognised");
 	}
@@ -408,7 +408,7 @@ public sealed class RemoteConnectorServerTests
 		harness.Interaction.OnUserName = _ => sshd.UserName;
 		harness.Interaction.OnPassword = _ => TypedSecret;
 
-		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(SftpUrl.Create("127.0.0.1", sshd.Port), cancellationToken: Token));
+		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(RemoteUrl.CreateSftp("127.0.0.1", sshd.Port), cancellationToken: Token));
 
 		Assert.AreEqual(RemoteConnectionFailure.AuthenticationFailed, failure.Reason);
 		Assert.HasCount(1, harness.Interaction.UserNamePrompts);
@@ -428,7 +428,7 @@ public sealed class RemoteConnectorServerTests
 		await harness.TrustAsync(sshd, Token);
 		harness.Interaction.OnPassword = _ => null;
 
-		await Assert.ThrowsAsync<OperationCanceledException>(() => harness.Connector.ConnectSftpAsync(SftpUrl.Create("127.0.0.1", sshd.Port, sshd.UserName), cancellationToken: Token));
+		await Assert.ThrowsAsync<OperationCanceledException>(() => harness.Connector.ConnectSftpAsync(RemoteUrl.CreateSftp("127.0.0.1", sshd.Port, sshd.UserName), cancellationToken: Token));
 
 		Assert.IsEmpty(harness.Interaction.UserNamePrompts);
 		Assert.HasCount(1, harness.Interaction.PasswordPrompts);
@@ -443,7 +443,7 @@ public sealed class RemoteConnectorServerTests
 		await harness.TrustAsync(sshd, Token);
 		harness.Interaction.OnPassword = prompt => prompt.PreviousWasRefused ? null : TypedSecret;
 
-		await Assert.ThrowsAsync<OperationCanceledException>(() => harness.Connector.ConnectSftpAsync(SftpUrl.Create("127.0.0.1", sshd.Port, sshd.UserName), cancellationToken: Token));
+		await Assert.ThrowsAsync<OperationCanceledException>(() => harness.Connector.ConnectSftpAsync(RemoteUrl.CreateSftp("127.0.0.1", sshd.Port, sshd.UserName), cancellationToken: Token));
 
 		Assert.AreEqual(2, harness.Interaction.PasswordPrompts.Count);
 	}
@@ -648,7 +648,7 @@ public sealed class RemoteConnectorServerTests
 
 		Harness harness = new();
 
-		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(SftpUrl.Create("127.0.0.1", closedPort, "u"), cancellationToken: Token));
+		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(RemoteUrl.CreateSftp("127.0.0.1", closedPort, "u"), cancellationToken: Token));
 
 		Assert.AreEqual(RemoteConnectionFailure.ConnectionFailed, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions, "nobody is asked for a password for a server that is not there");

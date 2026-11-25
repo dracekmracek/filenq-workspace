@@ -195,7 +195,7 @@ public sealed class RemoteConnectorLogicTests
 
 		await Assert.ThrowsAsync<ArgumentNullException>(() => harness.Connector.ConnectSftpAsync(null!, new SshEndpoint { Id = Guid.NewGuid() }));
 		await Assert.ThrowsAsync<ArgumentNullException>(() => harness.Connector.ConnectSftpAsync(profile, null!));
-		await Assert.ThrowsAsync<ArgumentNullException>(() => harness.Connector.ConnectSftpAsync((SftpUrl)null!));
+		await Assert.ThrowsAsync<ArgumentNullException>(() => harness.Connector.ConnectSftpAsync((RemoteUrl)null!));
 		await Assert.ThrowsAsync<ArgumentNullException>(async () => await harness.Connector.ForgetHostKeyAsync(null!));
 	}
 
@@ -224,7 +224,7 @@ public sealed class RemoteConnectorLogicTests
 		await canceled.CancelAsync();
 
 		await Assert.ThrowsAsync<OperationCanceledException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: canceled.Token));
-		await Assert.ThrowsAsync<OperationCanceledException>(() => harness.Connector.ConnectSftpAsync(SftpUrl.Create("127.0.0.1", port, "u"), cancellationToken: canceled.Token));
+		await Assert.ThrowsAsync<OperationCanceledException>(() => harness.Connector.ConnectSftpAsync(RemoteUrl.CreateSftp("127.0.0.1", port, "u"), cancellationToken: canceled.Token));
 
 		Assert.AreEqual(0, harness.Interaction.Questions);
 		Assert.IsFalse(listener.Pending(), "no connection may be opened for a request that is already canceled");

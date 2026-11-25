@@ -567,14 +567,15 @@ public sealed class RemoteEditHost : IAsyncDisposable
 
 	/// <summary>
 	/// Whether <paramref name="target"/> is the server that <paramref name="context"/> (the note of <see cref="ContextOf"/>) names: the same rule as for an address that is
-	/// matched to a saved login (<see cref="RemoteTargets.TryFind"/>), so what the person's saved hosts resolve the note to is accepted.
+	/// matched to a saved login (<see cref="RemoteTargets.TryFind"/>, <see cref="RemoteTargets.TryFindFtp"/>), so what the person's saved hosts resolve the note to is accepted.
+	/// The scheme counts: a note that names a server with TLS is not the server without it, and an FTP server is not the SFTP server of the same host and port.
 	/// </summary>
-	private static bool Describes(string context, RemoteTarget target)
+	internal static bool Describes(string context, RemoteTarget target)
 	{
-		if (!SftpUrl.TryParse(context, out SftpUrl? named, out _))
+		if (!RemoteUrl.TryParse(context, out RemoteUrl? named, out _))
 			return false;
 
-		SftpUrl server;
+		RemoteUrl server;
 
 		try
 		{
@@ -585,13 +586,14 @@ public sealed class RemoteEditHost : IAsyncDisposable
 			return false;
 		}
 
-		return string.Equals(named.Host, server.Host, StringComparison.Ordinal)
+		return named.Scheme == server.Scheme
+			&& string.Equals(named.Host, server.Host, StringComparison.Ordinal)
 			&& named.Port == server.Port
 			&& (named.UserName is null || string.Equals(named.UserName, server.UserName, StringComparison.Ordinal));
 	}
 
 	/// <summary>What a folder that is found after a crash needs to be connected to its login again; <see langword="null"/> for a login whose address cannot be written.</summary>
-	private static string? ContextOf(RemoteTarget target)
+	internal static string? ContextOf(RemoteTarget target)
 	{
 		try
 		{
