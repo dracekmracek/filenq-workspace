@@ -303,6 +303,9 @@ namespace Files.App
 				// FilenQ: the changes of files of servers that are being edited are sent before the window is gone. See UPSTREAM.md.
 				await Workspace.Remote.RemoteEditService.FlushAsync();
 
+				// FilenQ: the transfers to and from servers that are under way are stopped, and the sessions they hold are closed, before the window is gone. See UPSTREAM.md.
+				await Workspace.Transfers.TransferService.ShutdownAsync();
+
 				await Task.Run(FileOperationsHelpers.WaitForCompletion);
 			}
 			catch (Exception ex)

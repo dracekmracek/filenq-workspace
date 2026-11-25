@@ -3,6 +3,7 @@
 using Files.App.Workspace.Hosts;
 using Files.App.Workspace.Sql;
 using Files.App.Workspace.Terminal;
+using Files.App.Workspace.Transfers;
 using Microsoft.UI.Xaml.Controls;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
@@ -34,6 +35,7 @@ namespace Files.App.Workspace
 			new(typeof(HostsPage), HostsText.TabHeader, "\uE839"),
 			new(typeof(TerminalPage), TerminalTabText.TabHeader, "\uE756", TerminalTabs.HeaderOf),
 			new(typeof(SqlPage), SqlTabText.TabHeader, "\uE943", SqlTabs.HeaderOf),
+			new(typeof(TransfersPage), TransfersText.TabHeader, "\uE8AB"),
 		];
 
 		/// <summary>Finds the kind whose content page is <paramref name="pageType"/>.</summary>
@@ -122,6 +124,18 @@ namespace Files.App.Workspace
 		/// <summary>The title of a tab of <paramref name="kind"/> that has <paramref name="navigationParameter"/>: its own name when the kind gives one, else the kind's header.</summary>
 		public static string HeaderOf(NonShellTabKind kind, object? navigationParameter)
 			=> kind.HeaderOf?.Invoke(navigationParameter) ?? kind.Header;
+
+		/// <summary>True when a tab of <paramref name="kind"/> is open, selected or not.</summary>
+		public static bool IsOpen(NonShellTabKind kind)
+		{
+			for (var index = 0; index < MainPageViewModel.AppInstances.Count; index++)
+			{
+				if (MainPageViewModel.AppInstances[index].NavigationParameter?.InitialPageType == kind.PageType)
+					return true;
+			}
+
+			return false;
+		}
 
 		/// <summary>
 		/// Selects the first open tab of <paramref name="kind"/> and returns true, or returns false when there is none.
