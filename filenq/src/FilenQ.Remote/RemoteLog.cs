@@ -2,6 +2,7 @@
 
 using FilenQ.Connections.HostKeys;
 using FilenQ.Ftp;
+using FilenQ.Remote.Transfers;
 using FilenQ.RemoteFiles;
 using Microsoft.Extensions.Logging;
 
@@ -124,4 +125,28 @@ internal static partial class RemoteLog
 
 	[LoggerMessage(EventId = 334, Level = LogLevel.Warning, Message = "The import of hosts was not written: {PlainFtp} login(s) without encryption were not agreed to.")]
 	public static partial void ImportRefused(ILogger logger, int plainFtp);
+
+	[LoggerMessage(EventId = 335, Level = LogLevel.Debug, Message = "A {Direction} of a {Kind} was queued ({Unfinished} not finished).")]
+	public static partial void TransferQueued(ILogger logger, TransferDirection direction, TransferItemKind kind, int unfinished);
+
+	[LoggerMessage(EventId = 336, Level = LogLevel.Debug, Message = "A {Direction} of a {Kind} started (attempt {Attempt}).")]
+	public static partial void TransferStarted(ILogger logger, TransferDirection direction, TransferItemKind kind, int attempt);
+
+	[LoggerMessage(EventId = 337, Level = LogLevel.Information, Message = "A {Direction} of a {Kind} ended as {State} after attempt {Attempt}: {Files} file(s), {Bytes} byte(s), {Failed} failed, {Skipped} left out.")]
+	public static partial void TransferEnded(ILogger logger, TransferDirection direction, TransferItemKind kind, TransferState state, int attempt, int files, long bytes, int failed, int skipped);
+
+	[LoggerMessage(EventId = 338, Level = LogLevel.Warning, Message = "A {Direction} of a {Kind} failed on attempt {Attempt}: {Failure}.")]
+	public static partial void TransferFailed(ILogger logger, TransferDirection direction, TransferItemKind kind, int attempt, string failure);
+
+	[LoggerMessage(EventId = 339, Level = LogLevel.Information, Message = "A {Direction} of a {Kind} will be tried again in {Seconds} s (automatic retry {Retry} of {MaxRetries}, after {Failure}).")]
+	public static partial void TransferRetryScheduled(ILogger logger, TransferDirection direction, TransferItemKind kind, double seconds, int retry, int maxRetries, string failure);
+
+	[LoggerMessage(EventId = 340, Level = LogLevel.Warning, Message = "A login could not be opened ({Failure}); {Count} queued transfer(s) of it were ended.")]
+	public static partial void TransferLoginFailed(ILogger logger, string failure, int count);
+
+	[LoggerMessage(EventId = 341, Level = LogLevel.Error, Message = "A handler of a change of the transfer queue threw {ErrorType}; it was ignored.")]
+	public static partial void TransferHandlerFailed(ILogger logger, Type errorType);
+
+	[LoggerMessage(EventId = 342, Level = LogLevel.Error, Message = "A lane of the transfer queue stopped because of {ErrorType}; the transfer it had was ended as failed.")]
+	public static partial void TransferLaneFailed(ILogger logger, Type errorType);
 }
