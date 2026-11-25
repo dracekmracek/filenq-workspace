@@ -1,0 +1,272 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+
+using System.Globalization;
+using System.Text;
+using FilenQ.Connections.Keys;
+using FilenQ.Connections.Ssh;
+using FilenQ.Connections.Tests.Keys;
+using FilenQ.TestSupport;
+
+namespace FilenQ.Connections.Tests;
+
+/// <summary>
+/// What a private key file may ask of this computer (<c>docs/KNOWN_LIMITATIONS.md</c>, G14): its size, and the cost of the key derivation that a PuTTY version 3 file and an OpenSSH file
+/// name for themselves. The guard is pure, so the tests give it files and the numbers that stand in them, at the limit and one past it, and no server and no key derivation runs.
+/// </summary>
+[TestClass]
+public sealed class PrivateKeyFileGuardTests
+{
+	private const string Passphrase = "a passphrase for the guard tests";
+
+	[TestMethod]
+	public void A_key_file_of_the_largest_size_that_is_allowed_is_read_whole()
+	{
+		using TempDirectory directory = new("filenq-guard");
+		byte[] content = new byte[PrivateKeyFileGuard.MaxFileBytes];
+		new Random(7).NextBytes(content);
+		string path = Path.Combine(directory.Path, "largest.key");
+		File.WriteAllBytes(path, content);
+
+		CollectionAssert.AreEqual(content, PrivateKeyFileGuard.ReadFile(path));
+	}
+
+	[TestMethod]
+	public void A_file_one_byte_larger_is_refused_as_an_unusable_key_that_names_the_file_and_not_the_folder()
+	{
+		using TempDirectory directory = new("filenq-guard");
+		string path = Path.Combine(directory.Path, "too-large.key");
+		File.WriteAllBytes(path, new byte[PrivateKeyFileGuard.MaxFileBytes + 1]);
+
+		SshConnectionFailedException failure = Assert.Throws<SshConnectionFailedException>(() => PrivateKeyFileGuard.ReadFile(path));
+
+		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
+		Assert.Contains("'too-large.key'", failure.Message);
+		Assert.Contains(PrivateKeyFileGuard.MaxFileBytes.ToString(CultureInfo.InvariantCulture), failure.Message);
+		Assert.DoesNotContain(directory.Path, failure.Message);
+	}
+
+	[TestMethod]
+	public void An_empty_file_is_read_as_nothing_and_is_left_to_ssh_net_to_refuse()
+	{
+		using TempDirectory directory = new("filenq-guard");
+		string path = Path.Combine(directory.Path, "empty.key");
+		File.WriteAllBytes(path, []);
+
+		Assert.IsEmpty(PrivateKeyFileGuard.ReadFile(path));
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost([]));
+	}
+
+	[TestMethod]
+	public void A_key_file_that_another_reader_holds_open_can_be_read()
+	{
+		using TempDirectory directory = new("filenq-guard");
+		byte[] content = [1, 2, 3, 4, 5];
+		string path = Path.Combine(directory.Path, "shared.key");
+		File.WriteAllBytes(path, content);
+
+		using FileStream other = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+		CollectionAssert.AreEqual(content, PrivateKeyFileGuard.ReadFile(path));
+	}
+
+	[TestMethod]
+	public void A_file_that_is_not_there_is_a_file_not_found()
+	{
+		using TempDirectory directory = new("filenq-guard");
+
+		_ = Assert.Throws<FileNotFoundException>(() => PrivateKeyFileGuard.ReadFile(Path.Combine(directory.Path, "none.key")));
+		_ = Assert.Throws<DirectoryNotFoundException>(() => PrivateKeyFileGuard.ReadFile(Path.Combine(directory.Path, "no-folder", "none.key")));
+	}
+
+	// What PuTTYgen writes (8 MiB, 13 passes, one lane) and the limits, one on each side.
+	[TestMethod]
+	[DataRow("8192", "13", "1", null)]
+	[DataRow("1048576", "1", "1", null)]
+	[DataRow("1048577", "1", "1", "KiB of memory")]
+	[DataRow("18446744073709551616", "1", "1", "KiB of memory")]
+	[DataRow("1048576", "16", "1", null)]
+	[DataRow("1048576", "17", "1", "17 passes over 1048576 KiB")]
+	[DataRow("1024", "16384", "1", null)]
+	[DataRow("1024", "16385", "1", "16385 passes over 1024 KiB")]
+	[DataRow("1", "16777216", "1", null)]
+	[DataRow("1", "16777217", "1", "16777217 passes over 1 KiB")]
+	[DataRow("8192", "18446744073709551615", "1", "passes over 8192 KiB")]
+	[DataRow("8192", "18446744073709551616", "1", "passes over 8192 KiB")]
+	[DataRow("8192", "13", "64", null)]
+	[DataRow("8192", "13", "65", "65 lanes")]
+	[DataRow("8192", "13", "99999999999999999999999", "lanes")]
+	[DataRow("0", "99999999999", "1", null)]
+	public void The_cost_that_a_putty_file_names_is_refused_when_it_is_past_the_limits(string memory, string passes, string lanes, string? refusal)
+	{
+		string? found = PrivateKeyFileGuard.FindExcessiveCost(PuttyFile(memory, passes, lanes));
+
+		if (refusal is null)
+			Assert.IsNull(found);
+		else
+			Assert.Contains(refusal, found ?? string.Empty);
+	}
+
+	[TestMethod]
+	public void Windows_line_breaks_in_a_putty_file_make_no_difference()
+	{
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(PuttyFile("8192", "13", "1", "\r\n")));
+		Assert.Contains("KiB of memory", PrivateKeyFileGuard.FindExcessiveCost(PuttyFile("2097152", "13", "1", "\r\n")) ?? string.Empty);
+	}
+
+	[TestMethod]
+	public void A_putty_file_of_version_2_has_no_derivation_to_ask_for_anything()
+	{
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(PuttyFile("99999999999", "99999999999", "99999999999", version: "2")));
+	}
+
+	[TestMethod]
+	[DataRow("Argon2-Memory: 99999999999")]
+	[DataRow("Argon2-Passes: 99999999999")]
+	[DataRow("Argon2-Parallelism: 99999999999")]
+	public void The_largest_number_counts_wherever_it_stands_so_that_a_file_cannot_show_two_sets(string line)
+	{
+		// In a comment, in front of the real lines: SSH.NET may read the one that this guard does not.
+		string commented = Encoding.UTF8.GetString(PuttyFile("8192", "13", "1")).Replace("Comment: guard", $"Comment: {line}", StringComparison.Ordinal);
+
+		Assert.IsNotNull(PrivateKeyFileGuard.FindExcessiveCost(Encoding.UTF8.GetBytes(commented)));
+
+		// And the other way round: the real line asks for too much and an earlier one for little.
+		string doubled = Encoding.UTF8.GetString(PuttyFile("99999999999", "13", "1")).Replace("Comment: guard", "Comment: Argon2-Memory: 1", StringComparison.Ordinal);
+
+		Assert.IsNotNull(PrivateKeyFileGuard.FindExcessiveCost(Encoding.UTF8.GetBytes(doubled)));
+	}
+
+	[TestMethod]
+	[DataRow("abc")]
+	[DataRow("")]
+	[DataRow("-5")]
+	[DataRow(".5")]
+	[DataRow("0x2000")]
+	[DataRow("\u0663\u0664")]
+	public void Numbers_that_are_no_numbers_are_left_to_ssh_net_to_refuse(string value)
+	{
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(PuttyFile(value, value, value)));
+	}
+
+	[TestMethod]
+	public void A_number_is_read_up_to_the_first_character_that_is_not_a_digit_as_ssh_net_reads_it()
+	{
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(PuttyFile("8192.5", "13", "1")));
+		Assert.IsNotNull(PrivateKeyFileGuard.FindExcessiveCost(PuttyFile("2097152.5", "13", "1")));
+	}
+
+	[TestMethod]
+	public void A_label_without_a_number_does_not_end_the_search_and_does_not_fail_at_the_end_of_the_text()
+	{
+		string earlier = Encoding.UTF8.GetString(PuttyFile("99999999999", "13", "1")).Replace("Comment: guard", "Comment: Argon2-Memory: none", StringComparison.Ordinal);
+
+		Assert.IsNotNull(PrivateKeyFileGuard.FindExcessiveCost(Encoding.UTF8.GetBytes(earlier)));
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost([.. PuttyFile("8192", "13", "1"), .. "Argon2-Memory:"u8, .. "Argon2-Passes: "u8]));
+	}
+
+	[TestMethod]
+	public void A_text_that_is_no_key_asks_for_nothing()
+	{
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost("just some text, Argon2-Memory: 99999999999"u8));
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(new byte[] { 0, 1, 2, 255, 254 }));
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(Encoding.Unicode.GetBytes("-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----\n")));
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost("-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n-----END RSA PRIVATE KEY-----\n"u8));
+	}
+
+	// The key is made once and its rounds are written into the container again: the section is not encrypted again, which the guard does not read.
+	[TestMethod]
+	[DataRow(0u, null)]
+	[DataRow(1u, null)]
+	[DataRow(16u, null)]
+	[DataRow(1000u, null)]
+	[DataRow(1001u, "1001 rounds of bcrypt")]
+	[DataRow(2147483648u, "2147483648 rounds of bcrypt")]
+	[DataRow(4294967295u, "4294967295 rounds of bcrypt")]
+	public void The_rounds_of_bcrypt_that_an_openssh_file_names_are_refused_when_they_are_past_the_limit(uint rounds, string? refusal)
+	{
+		byte[] file = OpenSshKeyEdit.WithBcryptRounds(EncryptedOpenSshKey(), rounds);
+
+		string? found = PrivateKeyFileGuard.FindExcessiveCost(file);
+
+		if (refusal is null)
+			Assert.IsNull(found);
+		else
+			Assert.Contains(refusal, found ?? string.Empty);
+	}
+
+	[TestMethod]
+	public void An_openssh_file_without_a_derivation_asks_for_nothing()
+	{
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(SshKeyGeneratorTests.SharedKey(SshKeyKind.Ed25519).ExportPrivateKey()));
+	}
+
+	[TestMethod]
+	public void A_hostile_key_behind_a_harmless_one_is_found_in_either_order()
+	{
+		byte[] harmless = OpenSshKeyEdit.WithBcryptRounds(EncryptedOpenSshKey(), 16);
+		byte[] hostile = OpenSshKeyEdit.WithBcryptRounds(EncryptedOpenSshKey(), 4294967295);
+
+		Assert.IsNotNull(PrivateKeyFileGuard.FindExcessiveCost([.. harmless, .. hostile]));
+		Assert.IsNotNull(PrivateKeyFileGuard.FindExcessiveCost([.. hostile, .. harmless]));
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost([.. harmless, .. harmless]));
+	}
+
+	[TestMethod]
+	public void An_openssh_file_with_another_derivation_than_bcrypt_asks_for_no_rounds()
+	{
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(OpenSshKeyEdit.WithBcryptRounds(EncryptedOpenSshKey(), 4294967295, kdfName: "argon2")));
+		Assert.IsNotNull(PrivateKeyFileGuard.FindExcessiveCost(OpenSshKeyEdit.WithBcryptRounds(EncryptedOpenSshKey(), 4294967295, kdfName: "bcrypt")));
+	}
+
+	[TestMethod]
+	public void An_openssh_file_that_cannot_be_read_as_one_is_left_to_ssh_net_to_refuse()
+	{
+		string armored = Encoding.UTF8.GetString(OpenSshKeyEdit.WithBcryptRounds(EncryptedOpenSshKey(), 4294967295));
+		string[] lines = armored.TrimEnd('\n').Split('\n');
+
+		// A character that is not base 64 in the body.
+		lines[1] = "!" + lines[1][1..];
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(Encoding.UTF8.GetBytes(string.Join('\n', lines))));
+
+		// A body that stops before the derivation is named, with and without a footer.
+		byte[] container = Convert.FromBase64String(string.Concat(armored.TrimEnd('\n').Split('\n')[1..^1]));
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(OpenSshKeyEdit.Armor(container[..30])));
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(Encoding.UTF8.GetBytes("-----BEGIN OPENSSH PRIVATE KEY-----\n" + Convert.ToBase64String(container[..30]))));
+
+		// A container with another magic.
+		byte[] other = (byte[])container.Clone();
+		other[0] = (byte)'x';
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(OpenSshKeyEdit.Armor(other)));
+	}
+
+	[TestMethod]
+	public void An_openssh_file_without_a_footer_is_read_to_its_end()
+	{
+		string armored = Encoding.UTF8.GetString(OpenSshKeyEdit.WithBcryptRounds(EncryptedOpenSshKey(), 4294967295));
+		string withoutFooter = armored[..armored.IndexOf("-----END", StringComparison.Ordinal)];
+
+		Assert.IsNotNull(PrivateKeyFileGuard.FindExcessiveCost(Encoding.UTF8.GetBytes(withoutFooter)));
+	}
+
+	private static byte[] EncryptedOpenSshKey()
+		=> SshKeyGeneratorTests.SharedKey(SshKeyKind.Ed25519).ExportPrivateKey(Passphrase, kdfRounds: 2);
+
+	/// <summary>The text of a version 3 file (or of a file that claims another version) with the three numbers of its derivation, which are strings so that they can be anything.</summary>
+	private static byte[] PuttyFile(string memory, string passes, string lanes, string lineBreak = "\n", string version = "3")
+		=> Encoding.UTF8.GetBytes(string.Join(
+			lineBreak,
+			$"PuTTY-User-Key-File-{version}: ssh-ed25519",
+			"Encryption: aes256-cbc",
+			"Comment: guard",
+			"Public-Lines: 1",
+			"AAAAC3NzaC1lZDI1NTE5AAAAIA==",
+			"Key-Derivation: Argon2id",
+			$"Argon2-Memory: {memory}",
+			$"Argon2-Passes: {passes}",
+			$"Argon2-Parallelism: {lanes}",
+			"Argon2-Salt: 00112233445566778899aabbccddeeff",
+			"Private-Lines: 1",
+			"AAAA",
+			"Private-MAC: 00")
+			+ lineBreak);
+}
