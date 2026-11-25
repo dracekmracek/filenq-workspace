@@ -93,6 +93,9 @@ internal sealed class ScriptedSession(ScriptedWorld world, string login) : IRemo
 	/// <summary>What <see cref="IRemoteFileSession.StatAsync"/> answers; none by default.</summary>
 	public Func<string, Task<RemoteEntry>>? OnStat { get; set; }
 
+	/// <summary>What <see cref="IRemoteFileSession.ListAsync"/> lists; none by default.</summary>
+	public Func<string, IAsyncEnumerable<RemoteEntry>>? OnList { get; set; }
+
 	public RemoteProtocol Protocol
 		=> RemoteProtocol.Sftp;
 
@@ -130,7 +133,7 @@ internal sealed class ScriptedSession(ScriptedWorld world, string login) : IRemo
 		=> OnStat is { } stat ? stat(path) : throw new NotSupportedException();
 
 	public IAsyncEnumerable<RemoteEntry> ListAsync(string path, CancellationToken cancellationToken = default)
-		=> throw new NotSupportedException();
+		=> OnList is { } list ? list(path) : throw new NotSupportedException();
 
 	public Task<RemoteEntry> StatWithPermissionsAsync(string path, CancellationToken cancellationToken = default)
 		=> throw new NotSupportedException();
@@ -198,6 +201,9 @@ internal sealed class ScriptedWorld : IAsyncDisposable
 
 	/// <summary>When set, giving a session back waits for this, as a connection that is slow to close does.</summary>
 	public Func<Task>? OnRelease { get; set; }
+
+	/// <summary>Runs for every session that is leased, before the queue gets it: a test sets there what the session answers about a folder.</summary>
+	public Action<ScriptedSession>? OnSession { get; set; }
 
 	public int Leased
 	{
@@ -311,6 +317,41 @@ internal sealed class ScriptedWorld : IAsyncDisposable
 			ExistingFiles = existing,
 		};
 
+	/// <summary>A download of a folder of <paramref name="login"/> into the temporary folder.</summary>
+	public TransferRequest DownloadFolder(RemoteTarget login, string name = "dir")
+		=> new()
+		{
+			Target = login,
+			Direction = TransferDirection.Download,
+			Kind = TransferItemKind.Folder,
+			RemotePath = "/data/" + name,
+			LocalPath = Directory.Combine(Path.Combine(login.Key.GetHashCode().ToString("x", System.Globalization.CultureInfo.InvariantCulture), name)),
+			ExistingFiles = RemoteExistingFilePolicy.Fail,
+		};
+
+	/// <summary>Makes <paramref name="session"/> answer as a server that has <paramref name="folder"/> with these files in it, ten bytes each.</summary>
+	public static void Serve(ScriptedSession session, string folder, params string[] files)
+	{
+		session.OnStat = path => Task.FromResult(new RemoteEntry
+		{
+			Name = RemotePaths.GetName(path),
+			FullPath = path,
+			Kind = path == folder ? RemoteEntryKind.Directory : RemoteEntryKind.File,
+			Size = 10,
+		});
+		session.OnList = path => path == folder ? ListOf(folder, files) : throw new RemoteFileException(RemoteFailureReason.NotFound, "There is no such folder.", path);
+	}
+
+	private static async IAsyncEnumerable<RemoteEntry> ListOf(string folder, string[] files)
+	{
+		foreach (string file in files)
+		{
+			await Task.Yield();
+
+			yield return new RemoteEntry { Name = file, FullPath = folder + "/" + file, Kind = RemoteEntryKind.File, Size = 10 };
+		}
+	}
+
 	/// <summary>An upload of a small file that is made in the temporary folder.</summary>
 	public TransferRequest Upload(RemoteTarget login, string name = "file.bin", RemoteExistingFilePolicy existing = RemoteExistingFilePolicy.Fail)
 	{
@@ -393,6 +434,8 @@ internal sealed class ScriptedWorld : IAsyncDisposable
 		cancellationToken.ThrowIfCancellationRequested();
 
 		ScriptedSession session = new(this, target.Key);
+
+		OnSession?.Invoke(session);
 
 		lock (_gate)
 		{

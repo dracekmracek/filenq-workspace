@@ -247,9 +247,6 @@ public sealed partial class TransferManager
 	{
 		lock (_gate)
 		{
-			if (job.State is not TransferState.Connecting)
-				return;
-
 			job.State = TransferState.Running;
 			Notify(TransferChange.State, job, SnapshotOf(job));
 		}

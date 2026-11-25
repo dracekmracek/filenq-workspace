@@ -691,6 +691,30 @@ public sealed class TransferManagerFailureTests
 		Assert.AreEqual(4, world.Started);
 	}
 
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
+	public async Task Retry_failed_starts_a_folder_that_ended_with_errors_again()
+	{
+		await using ScriptedWorld world = new();
+		world.OnSession = session => ScriptedWorld.Serve(session, "/data/dir", "a.bin", "b.bin");
+		TransferManager manager = world.CreateManager(Options());
+		Guid id = manager.Enqueue(world.DownloadFolder(ScriptedWorld.Login("a"))).Id;
+
+		(await world.WaitForTransferAsync(1, Token)).Complete();
+		(await world.WaitForTransferAsync(2, Token)).Fail(Denied());
+		await manager.WaitForIdleAsync(Token);
+
+		Assert.AreEqual(TransferState.CompletedWithErrors, manager.Get(id)!.State);
+		Assert.AreEqual(1, manager.RetryFailed(), "a folder that ended with errors is a transfer that failed in part");
+
+		(await world.WaitForTransferAsync(3, Token)).Complete();
+		(await world.WaitForTransferAsync(4, Token)).Complete();
+		await manager.WaitForIdleAsync(Token);
+
+		Assert.AreEqual(TransferState.Completed, manager.Get(id)!.State);
+		Assert.AreEqual(0, manager.RetryFailed(), "nothing is left that failed");
+	}
+
 	// ---- Closing the queue ----
 
 	[TestMethod]
