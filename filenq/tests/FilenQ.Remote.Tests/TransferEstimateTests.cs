@@ -16,6 +16,7 @@ public sealed class TransferEstimateTests
 	{
 		Assert.AreEqual(TimeSpan.FromSeconds(20), TransferEstimate.RemainingTime(Moved(10_000_000, 30_000_000), 1_000_000));
 		Assert.AreEqual(TimeSpan.FromSeconds(0.5), TransferEstimate.RemainingTime(Moved(0, 1_000), 2_000));
+		Assert.AreEqual(TimeSpan.FromSeconds(1), TransferEstimate.RemainingTime(Moved(99, 100), 1), "a single byte that is left is not nothing");
 	}
 
 	[TestMethod]
@@ -32,6 +33,9 @@ public sealed class TransferEstimateTests
 		Assert.IsNull(TransferEstimate.RemainingTime(Moved(10, 100), 0), "the link stands still");
 		Assert.IsNull(TransferEstimate.RemainingTime(Moved(10, 100), -5), "a speed below nothing is not a speed");
 		Assert.IsNull(TransferEstimate.RemainingTime(Moved(10, 100), double.NaN));
+		Assert.IsNull(TransferEstimate.RemainingTime(Moved(10, 100), -0.5), "a speed between nothing and minus one is no speed either");
+		Assert.IsNull(TransferEstimate.RemainingTime(Moved(99, 100), null), "a single byte that is left is still something that is left");
+		Assert.IsNull(TransferEstimate.RemainingTime(Moved(99, 100), 0), "a single byte that is left at a stand still");
 	}
 
 	[TestMethod]
