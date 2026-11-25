@@ -72,6 +72,13 @@ namespace Files.App.Workspace.Remote
 		public static RemoteConnector Connector
 			=> Shared.Value.Connector;
 
+		/// <summary>
+		/// The host keys that this computer trusts, the file that every connection of the process asks. For what adds keys that a person has seen the fingerprints of (the import of a
+		/// known_hosts file); a connection never adds one on its own.
+		/// </summary>
+		public static IHostKeyStore HostKeys
+			=> Shared.Value.HostKeys;
+
 		/// <summary>The login that <paramref name="address"/> stands for: the profile whose address it is, or an ad-hoc login to the server.</summary>
 		public static ValueTask<RemoteTarget> ResolveAsync(RemoteUrl address, CancellationToken cancellationToken)
 			=> ResolveTargetAsync(address, cancellationToken);
@@ -175,7 +182,7 @@ namespace Files.App.Workspace.Remote
 			// A profile that was changed or removed is no longer what an address stood for.
 			HostProfileStore.Instance.Changed += (_, _) => Targets.Clear();
 
-			return new Services(connector, sessions, new RemoteFailureMemory(FailureWindow), workArea);
+			return new Services(connector, sessions, new RemoteFailureMemory(FailureWindow), workArea, hostKeys);
 		}
 
 		/// <summary>Removes the work folders that nothing has touched for a day, off the thread that asked for the service; a failure is logged and costs nothing else.</summary>
@@ -195,6 +202,6 @@ namespace Files.App.Workspace.Remote
 				}
 			});
 
-		private sealed record Services(RemoteConnector Connector, RemoteSessions Sessions, RemoteFailureMemory Failures, WorkArea WorkArea);
+		private sealed record Services(RemoteConnector Connector, RemoteSessions Sessions, RemoteFailureMemory Failures, WorkArea WorkArea, IHostKeyStore HostKeys);
 	}
 }

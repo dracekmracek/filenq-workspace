@@ -80,6 +80,11 @@ namespace Files.App.Workspace.Hosts
 			await SafetyExtensions.IgnoreExceptions(() => EditAsync(null), App.Logger);
 		}
 
+		private async void ImportHosts_Click(object sender, RoutedEventArgs e)
+		{
+			await SafetyExtensions.IgnoreExceptions(() => HostImportDialog.ShowAsync(ViewModel), App.Logger);
+		}
+
 		private async void LocalTerminal_Click(object sender, RoutedEventArgs e)
 		{
 			await SafetyExtensions.IgnoreExceptions(() => OpenLocalTerminalAsync(LocalTerminalButton), App.Logger);

@@ -1,8 +1,10 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.Connections.HostKeys;
 using FilenQ.Databases;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
+using FilenQ.Profiles.Import;
 using FilenQ.Profiles.Secrets;
 using FilenQ.Profiles.Storage;
 using FilenQ.Remote;
@@ -10,6 +12,7 @@ using Files.App.Workspace.Remote;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using System.Collections.Immutable;
 using System.Globalization;
 
 namespace Files.App.Workspace.Hosts
@@ -28,6 +31,7 @@ namespace Files.App.Workspace.Hosts
 		private readonly ISecretStore _secrets;
 		private readonly DispatcherQueue _dispatcher;
 		private readonly CancellationTokenSource _lifetime = new();
+		private HostImports? _imports;
 		private ProfileStoreSnapshot? _snapshot;
 		private string? _readFailure;
 		private bool _attached;
@@ -623,6 +627,138 @@ namespace Files.App.Workspace.Hosts
 			catch (Exception ex) when (TryDescribeStoreFailure(ex, out var text))
 			{
 				return text;
+			}
+		}
+
+		/// <summary>
+		/// The import of hosts from other programs. It is made when the first import is asked for: it holds the file of the trusted host keys, which the first connection opens otherwise.
+		/// </summary>
+		private HostImports Imports
+			=> _imports ??= new HostImports(
+				_store,
+				RemoteSessionService.HostKeys,
+				new LocalImportFileSystem(),
+				Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+				Environment.UserName,
+				logger: App.Logger);
+
+		/// <summary>The file that the OpenSSH configuration is read from when none is named.</summary>
+		public string DefaultOpenSshConfigPath
+			=> Imports.DefaultOpenSshConfigPath;
+
+		/// <summary>The file that the host keys of OpenSSH are read from when none is named.</summary>
+		public string DefaultKnownHostsPath
+			=> Imports.DefaultKnownHostsPath;
+
+		/// <summary>What <see cref="ReadImportSourceAsync"/> found. Neither member is set when the tab was closed meanwhile.</summary>
+		internal readonly record struct ImportScanOutcome(ImportScan? Scan, string? Problem);
+
+		/// <summary>Reads the hosts that a source offers. Nothing is changed.</summary>
+		public async Task<ImportScanOutcome> ReadImportSourceAsync(HostImportKind kind, string? path)
+		{
+			try
+			{
+				return new ImportScanOutcome(await Imports.ScanAsync(kind, path, _lifetime.Token), null);
+			}
+			catch (OperationCanceledException)
+			{
+				return default;
+			}
+			catch (Exception ex) when (ex is SystemIO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
+			{
+				App.Logger.LogWarning("The hosts of another program could not be read ({Kind}, {Failure}).", kind, ex.GetType().Name);
+
+				return new ImportScanOutcome(null, HostsText.ImportReadFailed);
+			}
+		}
+
+		/// <summary>What <see cref="PlanImportAsync"/> decided. Neither member is set when the tab was closed meanwhile.</summary>
+		internal readonly record struct ImportPlanOutcome(ImportPlan? Plan, string? Problem);
+
+		/// <summary>Decides what importing the chosen hosts would add to the host list as it is now. Nothing is changed.</summary>
+		public async Task<ImportPlanOutcome> PlanImportAsync(HostImportKind kind, string? path, ImportScan scan, IReadOnlyList<ImportCandidate> chosen)
+		{
+			try
+			{
+				return new ImportPlanOutcome(await Imports.PlanAsync(kind, path, scan, chosen, _lifetime.Token), null);
+			}
+			catch (OperationCanceledException)
+			{
+				return default;
+			}
+			catch (Exception ex) when (TryDescribeStoreFailure(ex, out var text))
+			{
+				return new ImportPlanOutcome(null, text);
+			}
+		}
+
+		/// <summary>What <see cref="ApplyImportAsync"/> did: the hosts that were added, and why it stopped when it did not reach the end of the plan.</summary>
+		internal readonly record struct ImportApplyOutcome(ImmutableArray<HostProfile> Added, string? Problem);
+
+		/// <summary>Adds the hosts of a plan one at a time. What was added before a failure stays.</summary>
+		public async Task<ImportApplyOutcome> ApplyImportAsync(ImportPlan plan)
+		{
+			var result = await Imports.ApplyAsync(plan, _lifetime.Token);
+
+			return new ImportApplyOutcome(result.Added, result.Failure is null ? null : DescribeImportFailure(result.Failure));
+		}
+
+		private string DescribeImportFailure(Exception failure)
+		{
+			switch (failure)
+			{
+				case ProfileValidationException validation:
+					return string.Join(Environment.NewLine, validation.Problems.Select(Describe).Distinct());
+				case ProfileConflictException:
+					return HostsText.ChangedElsewhere;
+				case OperationCanceledException:
+					return HostsText.ImportCanceled;
+				default:
+					return TryDescribeStoreFailure(failure, out var text) ? text : HostsText.SaveFailed;
+			}
+		}
+
+		/// <summary>What <see cref="PlanImportedHostKeysAsync"/> found. Neither member is set when the tab was closed meanwhile.</summary>
+		internal readonly record struct HostKeyPlanOutcome(HostKeyImportPreview? Preview, string? Problem);
+
+		/// <summary>Looks in a known_hosts file for the keys of the SSH hosts that were imported. Nothing is trusted.</summary>
+		public async Task<HostKeyPlanOutcome> PlanImportedHostKeysAsync(IReadOnlyList<HostProfile> imported, string path)
+		{
+			try
+			{
+				return new HostKeyPlanOutcome(await Imports.PlanHostKeysAsync(imported, path, _lifetime.Token), null);
+			}
+			catch (OperationCanceledException)
+			{
+				return default;
+			}
+			catch (HostKeyStoreException ex)
+			{
+				App.Logger.LogWarning("The trusted host keys could not be read ({Failure}).", ex.GetType().Name);
+
+				return new HostKeyPlanOutcome(null, HostsText.ImportKeysFailed);
+			}
+		}
+
+		/// <summary>What <see cref="TrustImportedHostKeysAsync"/> did. Neither member is set when the tab was closed meanwhile.</summary>
+		internal readonly record struct HostKeyApplyOutcome(KnownHostsImportResult? Result, string? Problem);
+
+		/// <summary>Trusts the keys of a plan that the person has seen.</summary>
+		public async Task<HostKeyApplyOutcome> TrustImportedHostKeysAsync(KnownHostsImportPlan plan)
+		{
+			try
+			{
+				return new HostKeyApplyOutcome(await Imports.ApplyHostKeysAsync(plan, _lifetime.Token), null);
+			}
+			catch (OperationCanceledException)
+			{
+				return default;
+			}
+			catch (HostKeyStoreException ex)
+			{
+				App.Logger.LogWarning("The trusted host keys could not be saved ({Failure}).", ex.GetType().Name);
+
+				return new HostKeyApplyOutcome(null, HostsText.ImportKeysFailed);
 			}
 		}
 

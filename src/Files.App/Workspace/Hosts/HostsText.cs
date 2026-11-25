@@ -393,5 +393,132 @@ namespace Files.App.Workspace.Hosts
 		public static string DatabaseRootCertificateHeader => "Certificate authority file";
 
 		public static string DatabaseRootCertificatePlaceholder => "Empty: the authorities of Windows";
+
+		public static string ImportHosts => "Import...";
+
+		public static string ImportHostsTip => "Add hosts from an OpenSSH configuration, PuTTY or WinSCP";
+
+		public static string ImportTitle => "Import hosts";
+
+		public static string ImportSourceHeader => "Import from";
+
+		public static string ImportSourceOpenSsh => "OpenSSH configuration (ssh_config)";
+
+		public static string ImportSourcePuttyRegistry => "PuTTY sessions of this Windows account";
+
+		public static string ImportSourcePuttyFile => "PuTTY export (.reg file)";
+
+		public static string ImportSourceWinScpIni => "WinSCP settings file (WinSCP.ini)";
+
+		public static string ImportSourceWinScpRegistry => "WinSCP sites of this Windows account";
+
+		public static string ImportSourceWinScpFile => "WinSCP export (.reg file)";
+
+		public static string ImportFileHeader => "File";
+
+		/// <summary>A format: {0} is the file that is read when none is named.</summary>
+		public static string ImportFileDefault => "Empty: {0}";
+
+		public static string ImportFilePlaceholder => "Path of the file";
+
+		public static string ImportSourceNote => "Nothing is changed before you have seen the hosts that would be added. Passwords and key files are never read: a password is asked for when a host is connected, and a key file stays where it is.";
+
+		public static string ImportRead => "Read hosts";
+
+		public static string ImportBack => "Back";
+
+		public static string ImportReview => "Review";
+
+		public static string ImportDoneButton => "Done";
+
+		public static string ImportFileNeeded => "Name the file to read.";
+
+		public static string ImportCanceled => "The import was stopped.";
+
+		public static string ImportReadFailed => "The hosts could not be read. Check that the file exists and that you can open it.";
+
+		public static string ImportFailed => "The import failed unexpectedly. The host list was not changed by this step.";
+
+		/// <summary>A format: {0} hosts can be imported.</summary>
+		public static string ImportFound => "{0:N0} hosts can be imported. Choose the ones to add.";
+
+		public static string ImportNoneFound => "No host that can be imported was found.";
+
+		/// <summary>A format: {0} hosts are chosen of {1}.</summary>
+		public static string ImportChosen => "{0:N0} of {1:N0} chosen";
+
+		public static string ImportSelectAll => "Select all";
+
+		public static string ImportSelectNone => "Select none";
+
+		public static string ImportSourceRemarks => "About the source";
+
+		public static string ImportKindSsh => "SSH";
+
+		public static string ImportRemarkWarning => "Check";
+
+		public static string ImportRemarkInformation => "Note";
+
+		/// <summary>A format: {0} hosts will be added.</summary>
+		public static string ImportWillAdd => "To be added ({0:N0}):";
+
+		public static string ImportPulledIn => "added because a chosen host goes through it";
+
+		/// <summary>A format: {0} hosts will not be added.</summary>
+		public static string ImportWillSkip => "Not added ({0:N0}):";
+
+		public static string ImportProblems => "These problems keep the hosts from being added. Go back and choose other hosts:";
+
+		public static string ImportNothingToAdd => "None of the chosen hosts would be added.";
+
+		/// <summary>A format: {0} lines are not shown.</summary>
+		public static string ImportMoreLines => "... and {0:N0} more lines";
+
+		/// <summary>A format: {0} hosts will be added.</summary>
+		public static string ImportApply => "Add {0:N0} hosts";
+
+		/// <summary>A format: {0} hosts were added.</summary>
+		public static string ImportAdded => "{0:N0} hosts were added.";
+
+		/// <summary>A format: {0} hosts were added of {1}; {2} is why it stopped.</summary>
+		public static string ImportStopped => "{0:N0} of {1:N0} hosts were added, then the host list refused a change: {2} What was added stays. Importing again adds the others.";
+
+		public static string ImportKeysIntro => "The hosts that were added have SSH logins. The OpenSSH file of known hosts may already know their keys. FilenQ can trust those keys, so that the first connection does not ask about them. Nothing is trusted before you have seen every key and its fingerprint.";
+
+		public static string ImportKeysFileHeader => "known_hosts file";
+
+		public static string ImportKeysFind => "Find host keys";
+
+		public static string ImportKeysUnreadable => "The file could not be read. It is missing, you cannot open it, or it is larger than a file of known hosts is.";
+
+		public static string ImportKeysNone => "The file has no key for these hosts.";
+
+		/// <summary>A format: {0} keys will be trusted.</summary>
+		public static string ImportKeysTrust => "Trust {0:N0} keys";
+
+		public static string ImportKeysToTrust => "will be trusted:";
+
+		public static string ImportKeysAlready => "trusted already:";
+
+		/// <summary>A format: {0} is the key type, for example ssh-ed25519.</summary>
+		public static string ImportKeysConflict => "not trusted, the file and FilenQ disagree about the {0} key (or the file has two): it is asked about at the first connection";
+
+		public static string ImportKeysRevoked => "revoked in the file, never trusted:";
+
+		public static string ImportKeysAuthority => "the file names a certificate authority for this host; its key is still asked about at the first connection";
+
+		/// <summary>A format: {0} hosts are not in the file.</summary>
+		public static string ImportKeysNotInFile => "{0:N0} hosts are not in the file; their keys are asked about at the first connection.";
+
+		/// <summary>A format: {0} lines were not understood.</summary>
+		public static string ImportKeysUnreadableLines => "{0:N0} lines of the file were not understood and are left out.";
+
+		/// <summary>A format: {0} keys were trusted.</summary>
+		public static string ImportKeysDone => "{0:N0} host keys are trusted.";
+
+		/// <summary>A format: {0} keys were not trusted.</summary>
+		public static string ImportKeysDoneConflicts => "{0:N0} keys were not trusted, because a different key of their type was trusted in the meantime.";
+
+		public static string ImportKeysFailed => "The host keys could not be read or saved. Check that you have access to the application data folder.";
 	}
 }
