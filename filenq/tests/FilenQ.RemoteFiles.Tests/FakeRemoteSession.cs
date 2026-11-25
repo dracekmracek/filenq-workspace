@@ -82,7 +82,13 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 	public RemoteSessionState State { get; set; } = RemoteSessionState.Connected;
 
 	public RemoteFeatures Features
-		=> RemoteFeatures.SetModifiedTime | RemoteFeatures.ExactModifiedTimes;
+		=> FeaturesValue;
+
+	/// <summary>What the session says it can do; a test takes a feature away to see how the code above copes with a server that lacks it.</summary>
+	public RemoteFeatures FeaturesValue { get; set; } = RemoteFeatures.SetModifiedTime | RemoteFeatures.ExactModifiedTimes;
+
+	/// <summary>When set, the listing gives local times to the minute that are not exact (<see cref="RemoteEntry.IsModifiedExact"/> is false), as the listing of an FTP server in the style of <c>ls -l</c> does.</summary>
+	public bool InexactTimes { get; set; }
 
 	public string InitialDirectory
 		=> "/";
@@ -184,6 +190,30 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 	{
 		lock (_gate)
 			return _nodes.TryGetValue(Normalize(path), out Node? node) ? node.Mode : null;
+	}
+
+	/// <summary>
+	/// Every entry below <paramref name="folder"/>, as text that two trees can be compared by: <c>path/</c> for a folder, <c>path:size:seconds:hash</c> for a file and <c>path -> target</c> for a link, sorted
+	/// as the local tree of the synchronization tests is.
+	/// </summary>
+	public string[] Tree(string folder)
+	{
+		lock (_gate)
+		{
+			string root = Normalize(folder);
+			string prefix = root is "/" ? "/" : root + "/";
+
+			return [.. _nodes
+				.Where(pair => pair.Key.Length > prefix.Length && pair.Key.StartsWith(prefix, StringComparison.Ordinal))
+				.Select(pair => (Relative: pair.Key[prefix.Length..], pair.Value))
+				.Select(item => item.Value.Kind switch
+				{
+					RemoteEntryKind.Directory => item.Relative + "/",
+					RemoteEntryKind.File => $"{item.Relative}:{item.Value.Content.Length}:{item.Value.Modified.ToUnixTimeSeconds()}:{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(item.Value.Content))[..8]}",
+					_ => $"{item.Relative} -> {item.Value.LinkTarget}",
+				})
+				.Order(StringComparer.Ordinal)];
+		}
 	}
 
 	public bool IsFolder(string path)
@@ -360,8 +390,15 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 			if (!_nodes.TryGetValue(Parent(normalized), out Node? parent) || parent.Kind is not RemoteEntryKind.Directory)
 				throw NotFound(Parent(normalized));
 
-			if (_nodes.TryGetValue(normalized, out Node? existing) && (!options.Overwrite || existing.Kind is not RemoteEntryKind.File))
+			if (options.ExpectedRemoteVersion is { } expected)
+			{
+				if (!_nodes.TryGetValue(normalized, out Node? replaced) || replaced.Kind is not RemoteEntryKind.File || RemoteFileVersion.Of(Entry(normalized, replaced)) is not { } actual || !actual.Matches(expected))
+					throw new RemoteFileException(RemoteFailureReason.Conflict, "The file changed on the server.", remotePath);
+			}
+			else if (_nodes.TryGetValue(normalized, out Node? existing) && (!options.Overwrite || existing.Kind is not RemoteEntryKind.File))
+			{
 				throw new RemoteFileException(RemoteFailureReason.AlreadyExists, "Exists already.", remotePath);
+			}
 		}
 
 		FileInfo info = new(localPath);
@@ -395,7 +432,31 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 		=> throw new NotSupportedException("The folder transfers do not use this.");
 
 	public Task DeleteAsync(string path, bool recursive = false, CancellationToken cancellationToken = default)
-		=> throw new NotSupportedException("The folder transfers do not use this.");
+	{
+		Begin("delete", path, cancellationToken);
+
+		lock (_gate)
+		{
+			string normalized = Normalize(path);
+
+			// A link is deleted, never what it points to.
+			if (!_nodes.TryGetValue(normalized, out Node? node))
+				throw NotFound(path);
+
+			string prefix = normalized + "/";
+			List<string> below = [.. _nodes.Keys.Where(key => key.StartsWith(prefix, StringComparison.Ordinal))];
+
+			if (node.Kind is RemoteEntryKind.Directory && below.Count > 0 && !recursive)
+				throw new RemoteFileException(RemoteFailureReason.Failure, "The folder is not empty.", path);
+
+			foreach (string key in below)
+				_ = _nodes.Remove(key);
+
+			_ = _nodes.Remove(normalized);
+		}
+
+		return Task.CompletedTask;
+	}
 
 	public Task RenameAsync(string oldPath, string newPath, bool overwrite = false, CancellationToken cancellationToken = default)
 		=> throw new NotSupportedException("The folder transfers do not use this.");
@@ -423,7 +484,14 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 		=> RemotePermissionChanger.ChangeAsync(this, path, change, options, progress, cancellationToken: cancellationToken);
 
 	public Task SetModifiedTimeAsync(string path, DateTimeOffset modified, CancellationToken cancellationToken = default)
-		=> throw new NotSupportedException("The folder transfers do not use this.");
+	{
+		Begin("settime", path, cancellationToken);
+
+		lock (_gate)
+			(Resolve(Normalize(path)) ?? throw NotFound(path)).Modified = modified;
+
+		return Task.CompletedTask;
+	}
 
 	public ValueTask DisposeAsync()
 	{
@@ -477,7 +545,7 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 		return (current, _nodes.GetValueOrDefault(current));
 	}
 
-	private static RemoteEntry Entry(string path, Node node)
+	private RemoteEntry Entry(string path, Node node)
 		=> new()
 		{
 			Name = path is "/" ? string.Empty : path[(path.LastIndexOf('/') + 1)..],
@@ -485,7 +553,7 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 			Kind = node.Kind,
 			Size = node.Kind is RemoteEntryKind.File ? node.Content.Length : null,
 			Modified = node.Modified,
-			IsModifiedExact = true,
+			IsModifiedExact = !InexactTimes,
 			Mode = node.Mode,
 			LinkTarget = node.LinkTarget,
 		};
