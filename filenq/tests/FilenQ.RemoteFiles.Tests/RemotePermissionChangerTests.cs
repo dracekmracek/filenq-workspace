@@ -586,6 +586,215 @@ public sealed class RemotePermissionChangerTests
 		Assert.AreEqual(4, result.Changed);
 	}
 
+	[TestMethod]
+	[DataRow(RemoteFailureReason.NotFound)]
+	[DataRow(RemoteFailureReason.PermissionDenied)]
+	[DataRow(RemoteFailureReason.AlreadyExists)]
+	[DataRow(RemoteFailureReason.NotAFile)]
+	[DataRow(RemoteFailureReason.NotADirectory)]
+	[DataRow(RemoteFailureReason.Conflict)]
+	[DataRow(RemoteFailureReason.FolderTooLarge)]
+	[DataRow(RemoteFailureReason.InsufficientStorage)]
+	[DataRow(RemoteFailureReason.Failure)]
+	public async Task A_refusal_of_one_item_for_any_reason_that_belongs_to_the_item_is_its_failure_and_the_walk_goes_on(RemoteFailureReason reason)
+	{
+		FakeRemoteSession remote = Tree().AddFile("/d/b", 3, mode: Oct("644"));
+		RemoteFileException refused = Refusal(reason, "/d/b");
+		remote.Script = (operation, path) =>
+		{
+			if (operation is "chmod" && path is "/d/b")
+				throw refused;
+		};
+
+		PermissionChangeResult result = await RemotePermissionChanger.ChangeAsync(remote, "/d", PermissionChange.Exact(Oct("600")), Recursive, cancellationToken: Token);
+
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.AreSame(refused, result.Failures[0].Error);
+		Assert.AreEqual(4, result.Changed, "the walk went on with the rest");
+	}
+
+	[TestMethod]
+	public async Task The_path_is_used_in_its_normal_form()
+	{
+		FakeRemoteSession remote = Tree();
+
+		_ = await RemotePermissionChanger.ChangeAsync(remote, "/d//", PermissionChange.Exact(Oct("600")), Recursive, cancellationToken: Token);
+
+		Assert.AreEqual("stat /d", remote.Calls[0]);
+		Assert.IsEmpty(remote.Calls.Where(static call => call.Contains("//", StringComparison.Ordinal)), string.Join(" | ", remote.Calls));
+	}
+
+	[TestMethod]
+	public async Task A_source_is_not_asked_for_the_bits_of_a_named_item_that_the_server_reports_as_a_link()
+	{
+		FakeRemoteSession remote = Tree().AddLink("/current", "/d");
+		remote.StatReportsLinks = true;
+		ScriptedSource source = new(remote) { FindMode = static _ => Oct("755") };
+
+		PermissionChangeResult result = await RemotePermissionChanger.ChangeAsync(remote, "/current", PermissionChange.Difference(Oct("755"), Oct("750")), source: source, cancellationToken: Token);
+
+		Assert.IsEmpty(source.Asked, "a link has no bits of its own, and the bits that a listing gives for it are not those of what it points to");
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.IsEmpty(Chmods(remote));
+	}
+
+	[TestMethod]
+	public async Task A_change_of_read_write_and_execute_bits_alone_still_depends_on_the_special_bits_that_the_item_has()
+	{
+		FakeRemoteSession remote = new FakeRemoteSession().AddFile("/a.txt", 3);
+
+		PermissionChangeResult result = await RemotePermissionChanger.ChangeAsync(remote, "/a.txt", PermissionChange.Of(0, Oct("777")), cancellationToken: Token);
+
+		Assert.AreEqual(1, result.FailuresTotal, "the item may have setuid, setgid or sticky, which this change keeps, and which bits it has is not known");
+		Assert.AreEqual(0, result.Changed);
+		Assert.IsEmpty(Chmods(remote));
+	}
+
+	[TestMethod]
+	public async Task A_walk_stops_between_two_items_when_it_is_canceled_though_the_server_does_not_look_at_the_token()
+	{
+		FakeRemoteSession remote = new FakeRemoteSession { IgnoreCancellation = true }
+			.AddDirectory("/d", Oct("755"))
+			.AddFile("/d/a", 1, mode: Oct("644"))
+			.AddFile("/d/b", 1, mode: Oct("644"))
+			.AddFile("/d/c", 1, mode: Oct("644"));
+		using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+		remote.Script = (operation, _) =>
+		{
+			if (operation is "chmod")
+				cancel.Cancel();
+		};
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await RemotePermissionChanger.ChangeAsync(remote, "/d", PermissionChange.Exact(Oct("600")), Recursive, cancellationToken: cancel.Token));
+
+		Assert.HasCount(1, Chmods(remote), "the walk looked at the token before the next item");
+		Assert.AreEqual(Oct("755"), remote.ModeOf("/d"));
+	}
+
+	[TestMethod]
+	public async Task A_walk_does_not_change_the_folder_after_a_cancel_that_came_with_its_last_item()
+	{
+		FakeRemoteSession remote = new FakeRemoteSession { IgnoreCancellation = true }
+			.AddDirectory("/d", Oct("755"))
+			.AddFile("/d/a", 1, mode: Oct("644"));
+		using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+		remote.Script = (operation, _) =>
+		{
+			if (operation is "chmod")
+				cancel.Cancel();
+		};
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await RemotePermissionChanger.ChangeAsync(remote, "/d", PermissionChange.Exact(Oct("600")), Recursive, cancellationToken: cancel.Token));
+
+		CollectionAssert.AreEqual(new[] { "chmod /d/a" }, Chmods(remote));
+		Assert.AreEqual(Oct("755"), remote.ModeOf("/d"), "a walk that was told to stop does not go on with the folder");
+	}
+
+	[TestMethod]
+	public async Task A_folder_that_stays_unreadable_after_it_was_changed_is_changed_once_and_is_one_failure()
+	{
+		FakeRemoteSession remote = new FakeRemoteSession().AddDirectory("/d", 0).AddFile("/d/f", 3, mode: Oct("600"));
+		int listings = 0;
+		remote.Script = (operation, path) =>
+		{
+			if (operation is not "list")
+				return;
+
+			// A walk that asks again and again is stopped here, so that a test does not run for as long as the walk does.
+			if (++listings > 3)
+				throw new InvalidOperationException("The walk asked for the same folder again and again.");
+
+			throw Refusal(RemoteFailureReason.PermissionDenied, path);
+		};
+
+		PermissionChangeResult result = await RemotePermissionChanger.ChangeAsync(remote, "/d", PermissionChange.Of(Oct("700"), 0), Recursive, cancellationToken: Token);
+
+		Assert.AreEqual(1, result.Changed, "the folder, once, to be read");
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.AreEqual("/d", result.Failures[0].Path);
+		CollectionAssert.AreEqual(new[] { "stat /d", "list /d", "chmod /d", "list /d" }, remote.Calls.ToArray());
+	}
+
+	[TestMethod]
+	public async Task A_folder_that_cannot_be_read_and_cannot_be_changed_is_one_failure_with_the_cause_of_the_change()
+	{
+		FakeRemoteSession remote = new FakeRemoteSession().AddDirectory("/d", 0);
+		RemoteFileException unchangeable = Refusal(RemoteFailureReason.Failure, "/d");
+		remote.Script = (operation, path) =>
+		{
+			if (operation is "list")
+				throw Refusal(RemoteFailureReason.PermissionDenied, path);
+
+			if (operation is "chmod")
+				throw unchangeable;
+		};
+
+		PermissionChangeResult result = await RemotePermissionChanger.ChangeAsync(remote, "/d", PermissionChange.Of(Oct("700"), 0), Recursive, cancellationToken: Token);
+
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.AreSame(unchangeable, result.Failures[0].Error, "what went wrong is the change that was tried, not the listing that made it necessary");
+		Assert.AreEqual("/d", result.Failures[0].Path);
+		Assert.AreEqual(0, result.Changed);
+	}
+
+	[TestMethod]
+	public async Task A_folder_that_is_not_among_the_targets_is_not_changed_to_be_read_and_is_one_failure()
+	{
+		FakeRemoteSession remote = new FakeRemoteSession()
+			.AddDirectory("/d", Oct("755"))
+			.AddDirectory("/d/locked", 0)
+			.AddFile("/d/locked/x", 3, mode: Oct("600"))
+			.AddFile("/d/f", 3, mode: Oct("644"));
+		remote.Script = (operation, path) =>
+		{
+			if (operation is "list" && path is "/d/locked")
+				throw Refusal(RemoteFailureReason.PermissionDenied, path);
+		};
+
+		PermissionChangeResult result = await RemotePermissionChanger.ChangeAsync(
+			remote,
+			"/d",
+			PermissionChange.Of(Oct("700"), 0),
+			new PermissionChangeOptions { Recursive = true, Targets = PermissionTargets.Files },
+			cancellationToken: Token);
+
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.AreEqual("/d/locked", result.Failures[0].Path);
+		Assert.AreEqual(0, remote.ModeOf("/d/locked"), "a folder that is not among the targets is not changed, not even to be read");
+		Assert.AreEqual(Oct("744"), remote.ModeOf("/d/f"));
+		Assert.IsEmpty(Chmods(remote).Where(static call => call.Contains("locked", StringComparison.Ordinal)));
+	}
+
+	[TestMethod]
+	public async Task A_folder_whose_listing_fails_after_some_entries_is_one_failure_and_is_not_changed_to_be_read()
+	{
+		FakeRemoteSession remote = Tree();
+		ScriptedSource source = new(remote) { ListFailureAfterFirstEntry = static path => path is "/d" ? new RemoteFileException(RemoteFailureReason.PermissionDenied, "No more.", path) : null };
+
+		PermissionChangeResult result = await RemotePermissionChanger.ChangeAsync(remote, "/d", PermissionChange.Exact(Oct("700")), Recursive, source: source, cancellationToken: Token);
+
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.AreEqual("/d", result.Failures[0].Path);
+		Assert.AreEqual(Oct("755"), remote.ModeOf("/d"), "the folder was read, in part: changing it would not have helped, and it is counted as failed already");
+		CollectionAssert.AreEqual(new[] { "chmod /d/sub/g", "chmod /d/sub" }, Chmods(remote), "the folder that was listed before the failure is done; the one that failed is not changed");
+		Assert.AreEqual(2, result.Changed);
+	}
+
+	[TestMethod]
+	public async Task A_folder_that_cannot_be_listed_for_another_reason_is_one_failure_and_is_not_changed_after_all()
+	{
+		FakeRemoteSession remote = Tree();
+		ScriptedSource source = new(remote) { ListFailure = static path => path is "/d/sub" ? new RemoteFileException(RemoteFailureReason.NotFound, "Gone.", path) : null };
+
+		PermissionChangeResult result = await RemotePermissionChanger.ChangeAsync(remote, "/d", PermissionChange.Exact(Oct("700")), Recursive, source: source, cancellationToken: Token);
+
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.AreEqual("/d/sub", result.Failures[0].Path);
+		Assert.AreEqual(Oct("755"), remote.ModeOf("/d/sub"));
+		CollectionAssert.AreEqual(new[] { "chmod /d/f", "chmod /d" }, Chmods(remote), "the folder that failed is counted once, as the failure, and not changed as well");
+		Assert.AreEqual(2, result.Changed);
+	}
+
 	/// <summary>A source over the server in memory that gives what the test says, and records what it was asked.</summary>
 	private sealed class ScriptedSource(FakeRemoteSession session) : IPermissionWalkSource
 	{
@@ -596,6 +805,9 @@ public sealed class RemotePermissionChangerTests
 		public Func<RemoteEntry, RemoteEntry> List { get; init; } = static entry => entry;
 
 		public Func<string, Exception?> ListFailure { get; init; } = static _ => null;
+
+		/// <summary>A failure after the first entry of the listing was given: a listing that breaks off.</summary>
+		public Func<string, Exception?> ListFailureAfterFirstEntry { get; init; } = static _ => null;
 
 		public Task<int?> FindModeAsync(string path, CancellationToken cancellationToken)
 		{
@@ -612,7 +824,12 @@ public sealed class RemotePermissionChangerTests
 				throw failure;
 
 			await foreach (RemoteEntry entry in session.ListAsync(path, cancellationToken))
+			{
 				yield return List(entry);
+
+				if (ListFailureAfterFirstEntry(path) is { } late)
+					throw late;
+			}
 		}
 	}
 
