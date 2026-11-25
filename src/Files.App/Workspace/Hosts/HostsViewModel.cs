@@ -267,22 +267,32 @@ namespace Files.App.Workspace.Hosts
 		}
 
 		/// <summary>
-		/// What <see cref="PrepareOpenAsync"/> found: the place to open in a new tab, or what to tell the user. Nothing is set when the person declined a question or
+		/// What <see cref="PrepareOpenAsync(HostProfile, SshEndpoint)"/> found: the place to open in a new tab, or what to tell the user. Nothing is set when the person declined a question or
 		/// the tab was closed meanwhile.
 		/// </summary>
 		internal readonly record struct OpenOutcome(string? Path, string? FailureTitle, string? FailureMessage);
 
 		/// <summary>
-		/// Connects to the server of a login (asking what the connection needs) and works out the folder in which its files are shown first: the "start in folder" of the
+		/// Connects to the server of an SSH login (asking what the connection needs) and works out the folder in which its files are shown first: the "start in folder" of the
 		/// login, or the folder that the server starts in. Nothing is opened here; the view opens the tab with the place that is returned.
 		/// </summary>
-		public async Task<OpenOutcome> PrepareOpenAsync(HostProfile profile, SshEndpoint login)
+		public Task<OpenOutcome> PrepareOpenAsync(HostProfile profile, SshEndpoint login)
+			=> PrepareOpenAsync(profile, () => RemoteTargets.ToUrl(profile, login), login.DefaultRemoteFolder);
+
+		/// <summary>
+		/// The same for an FTP login. The address that is opened says how the connection is protected (<c>ftpes://</c>, <c>ftps://</c>, or <c>ftp-insecure://</c> for a login
+		/// that was saved without encryption), and a login never connects in another way than the one that it was saved with.
+		/// </summary>
+		public Task<OpenOutcome> PrepareOpenAsync(HostProfile profile, FtpEndpoint login)
+			=> PrepareOpenAsync(profile, () => RemoteTargets.ToUrl(profile, login), login.DefaultRemoteFolder);
+
+		private async Task<OpenOutcome> PrepareOpenAsync(HostProfile profile, Func<RemoteUrl> createAddress, string? defaultFolder)
 		{
 			RemoteUrl address;
 
 			try
 			{
-				address = RemoteTargets.ToUrl(profile, login);
+				address = createAddress();
 			}
 			catch (ArgumentException)
 			{
@@ -294,7 +304,7 @@ namespace Files.App.Workspace.Hosts
 
 			try
 			{
-				var start = await RemoteAccess.ResolveStartAsync(address, login.DefaultRemoteFolder, _lifetime.Token);
+				var start = await RemoteAccess.ResolveStartAsync(address, defaultFolder, _lifetime.Token);
 
 				return new OpenOutcome(start.ToExplorerPath(), null, null);
 			}
@@ -414,6 +424,87 @@ namespace Files.App.Workspace.Hosts
 			catch (OperationCanceledException)
 			{
 				return null;
+			}
+			catch (Exception ex) when (TryDescribeStoreFailure(ex, out var text))
+			{
+				return text;
+			}
+		}
+
+		/// <summary>
+		/// What <see cref="SaveFtpLoginAsync"/> did: the text to show the user when the login was not saved, or the login that was saved. Neither is set when
+		/// the tab was closed while the login was being saved.
+		/// </summary>
+		internal readonly record struct FtpLoginSaveOutcome(string? Problem, FtpLoginSaved? Saved);
+
+		/// <summary>Adds (<paramref name="loginId"/> is <see langword="null"/>) or changes an FTP login of a host; see <see cref="FtpLoginEditor.SaveAsync"/>.</summary>
+		public async Task<FtpLoginSaveOutcome> SaveFtpLoginAsync(HostProfile profile, Guid? loginId, FtpLoginInput input)
+		{
+			try
+			{
+				return new FtpLoginSaveOutcome(null, await FtpLoginEditor.SaveAsync(_store, _secrets, profile, loginId, input, App.Logger, _lifetime.Token));
+			}
+			catch (ProfileValidationException ex)
+			{
+				return new FtpLoginSaveOutcome(string.Join(Environment.NewLine, ex.Problems.Select(DescribeLoginProblem).Distinct()), null);
+			}
+			catch (ProfileConflictException)
+			{
+				return new FtpLoginSaveOutcome(HostsText.ChangedElsewhere, null);
+			}
+			catch (ProfileNotFoundException)
+			{
+				return new FtpLoginSaveOutcome(HostsText.Missing, null);
+			}
+			catch (OperationCanceledException)
+			{
+				return default;
+			}
+			catch (SecretStoreException ex)
+			{
+				// The message names the operation and the kind of failure and never contains a secret (ISecretStore), so it can be shown and logged.
+				App.Logger.LogWarning(ex, "The password of an FTP login could not be saved.");
+				return new FtpLoginSaveOutcome(string.Format(CultureInfo.CurrentCulture, HostsText.SecretNotSaved, ex.Message), null);
+			}
+			catch (ArgumentException)
+			{
+				// The host does not have this login any more: it was removed in another window, and the list shows what is saved.
+				return new FtpLoginSaveOutcome(HostsText.Missing, null);
+			}
+			catch (Exception ex) when (TryDescribeStoreFailure(ex, out var text))
+			{
+				return new FtpLoginSaveOutcome(text, null);
+			}
+		}
+
+		/// <summary>Removes an FTP login of a host and the password that is saved for it. Returns the text to show the user when it was not removed, otherwise <see langword="null"/>.</summary>
+		public async Task<string?> RemoveFtpLoginAsync(HostProfile profile, FtpEndpoint login)
+		{
+			try
+			{
+				_ = await FtpLoginEditor.RemoveAsync(_store, profile, login.Id, _lifetime.Token);
+				return null;
+			}
+			catch (ProfileValidationException ex)
+			{
+				return string.Join(Environment.NewLine, ex.Problems.Select(DescribeLoginProblem).Distinct());
+			}
+			catch (ProfileConflictException)
+			{
+				return HostsText.ChangedElsewhere;
+			}
+			catch (ProfileNotFoundException)
+			{
+				return HostsText.Missing;
+			}
+			catch (OperationCanceledException)
+			{
+				return null;
+			}
+			catch (ArgumentException)
+			{
+				// The host does not have this login any more: it was removed in another window, and the list shows what is saved.
+				return HostsText.Missing;
 			}
 			catch (Exception ex) when (TryDescribeStoreFailure(ex, out var text))
 			{
@@ -719,6 +810,10 @@ namespace Files.App.Workspace.Hosts
 				"PrivateKeyPath" => HostsText.KeyFileHeader,
 				"DefaultRemoteFolder" => HostsText.StartFolderHeader,
 				"JumpHost" => HostsText.LoginJumpHostHeader,
+				"Security" => HostsText.FtpSecurityHeader,
+				"ServerName" => HostsText.FtpServerNameHeader,
+				"RootCertificatePath" => HostsText.FtpRootCertificateHeader,
+				"CertificatePin" => HostsText.FtpPinHeader,
 				_ => null,
 			};
 

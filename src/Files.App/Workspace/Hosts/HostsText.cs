@@ -118,7 +118,7 @@ namespace Files.App.Workspace.Hosts
 
 		public static string OpenFiles => "Open files";
 
-		public static string OpenFilesTip => "Browse the files of this host over SFTP";
+		public static string OpenFilesTip => "Browse the files of this host over SFTP or FTP";
 
 		public static string OpenTerminal => "Open terminal";
 
@@ -132,7 +132,7 @@ namespace Files.App.Workspace.Hosts
 
 		public static string NoLocalShellMessage => "Neither PowerShell, Command Prompt, WSL nor Git Bash was found in its usual place on this computer.";
 
-		public static string Logins => "SSH logins";
+		public static string Logins => "Logins (SSH and FTP)";
 
 		public static string AddLogin => "Add SSH login...";
 
@@ -247,7 +247,7 @@ namespace Files.App.Workspace.Hosts
 
 		public static string OpenFailedTitle => "The files could not be opened";
 
-		public static string OpenFailedAddress => "The address, the port or the user name of this login cannot be written as an sftp:// address. Edit the login.";
+		public static string OpenFailedAddress => "The address, the port or the user name of this login cannot be written as an address (such as sftp:// or ftpes://). Edit the login.";
 
 		public static string NoUsableLoginTitle => "This host has no login that can be opened";
 
@@ -263,6 +263,71 @@ namespace Files.App.Workspace.Hosts
 		public static string SecretNotSaved => "The password or passphrase could not be saved in the Windows Credential Manager: {0}";
 
 		public static string LimitKeyboardInteractive => "needs keyboard-interactive sign-in, which this version cannot use";
+
+		// ---- FTP logins of a host ----
+
+		public static string AddFtpLogin => "Add FTP login...";
+
+		/// <summary>The choice of a host that has no login yet, when its files are to be opened: the login of the kind that is chosen is made first.</summary>
+		public static string AddSshLoginAndOpen => "Add an SSH login and open its files (SFTP)...";
+
+		public static string AddFtpLoginAndOpen => "Add an FTP login and open its files...";
+
+		public static string AddFtpLoginTitle => "Add FTP login";
+
+		public static string EditFtpLoginTitle => "Edit FTP login";
+
+		public static string FtpSecurityHeader => "Protection";
+
+		public static string FtpSecurityExplicit => "TLS, started on the usual port (FTPS, explicit)";
+
+		public static string FtpSecurityImplicit => "TLS from the first byte (FTPS, implicit)";
+
+		public static string FtpSecurityNone => "None: plain FTP, nothing is encrypted";
+
+		public static string FtpSecurityNote => "With TLS the certificate of the server is checked. When Windows does not trust it, you are shown its fingerprint and asked before it is saved as trusted.";
+
+		public static string FtpNoEncryptionWarning => "Plain FTP sends the password and every file across the network as they are, so anyone on the way can read and change them. Use it only on a network that you control.";
+
+		public static string FtpNoEncryptionConfirm => "I understand that nothing is encrypted";
+
+		public static string FtpUserPlaceholder => "Empty: asked for at every connection. anonymous: a public server";
+
+		public static string FtpStartFolderPlaceholder => "On the server, such as /pub. Empty: where the server starts";
+
+		public static string FtpCertificateHeader => "Certificate";
+
+		public static string FtpCertificateNote => "Fill in the name only when the certificate carries another name than the server address. Pin the fingerprint to trust one certificate only, whoever signed it. Choose an authority file only for a private authority.";
+
+		public static string FtpServerNameHeader => "Name in the certificate";
+
+		public static string FtpServerNamePlaceholder => "Empty: the server address";
+
+		public static string FtpRootCertificateHeader => "Certificate authority file";
+
+		public static string FtpRootCertificatePlaceholder => "Empty: the authorities of Windows";
+
+		public static string FtpPinHeader => "Certificate fingerprint";
+
+		public static string FtpPinPlaceholder => "Empty: any certificate that is trusted. Otherwise SHA256:...";
+
+		public static string RemoveFtpLoginTitle => "Remove FTP login?";
+
+		/// <summary>A format: {0} is the login.</summary>
+		public static string RemoveFtpLoginMessage => "\"{0}\" is removed from this host, together with the password that is saved for it. Nothing on the server changes.";
+
+		public static string RemoveFtpLoginFailedTitle => "The FTP login was not removed";
+
+		/// <summary>A format: {0} is a login and {1} is how it connects, one of the <c>Kind...</c> texts.</summary>
+		public static string LoginOfKind => "{0}  \u00B7  {1}";
+
+		public static string KindSftp => "SFTP";
+
+		public static string KindFtpExplicit => "FTP with TLS";
+
+		public static string KindFtpImplicit => "FTP with implicit TLS";
+
+		public static string KindFtpPlain => "FTP, not encrypted";
 
 		public static string OpenSql => "SQL";
 

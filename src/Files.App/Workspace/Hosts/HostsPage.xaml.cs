@@ -141,7 +141,7 @@ namespace Files.App.Workspace.Hosts
 		private async void OpenFiles_Click(object sender, RoutedEventArgs e)
 		{
 			if (sender is FrameworkElement { Tag: HostProfile profile } anchor)
-				await SafetyExtensions.IgnoreExceptions(() => ChooseLoginAsync(profile, anchor, OpenAsync), App.Logger);
+				await SafetyExtensions.IgnoreExceptions(() => ChooseFilesAsync(profile, anchor), App.Logger);
 		}
 
 		private async void OpenTerminal_Click(object sender, RoutedEventArgs e)
@@ -169,7 +169,70 @@ namespace Files.App.Workspace.Hosts
 		}
 
 		/// <summary>
-		/// Opens something on a login of a host (its files, a terminal): the only login that can be used, or the one that is picked from a menu. A host without a login gets
+		/// Opens the files of a host: on the only login that can show them (an SSH login over SFTP, or an FTP login), or on the one that is picked from a menu. A host without
+		/// such a login gets one made first (a menu asks which kind), and the files are opened on it when it was saved.
+		/// </summary>
+		private async Task ChooseFilesAsync(HostProfile profile, FrameworkElement anchor)
+		{
+			var sshLogins = SshLogins.Of(profile);
+			var ftpLogins = FtpLogins.Of(profile);
+
+			if (sshLogins.IsEmpty && ftpLogins.IsEmpty)
+			{
+				// There is nothing to open yet: the kind of login is chosen and the login is made first, and the files are opened when it was saved.
+				var kinds = new MenuFlyout();
+
+				var addSsh = CreateItem(HostsText.AddSshLoginAndOpen, async () =>
+				{
+					var added = await EditLoginAsync(profile, existing: null);
+					if (added is not null)
+						await OpenAsync(added.Profile, added.Login);
+				});
+				addSsh.IsEnabled = ViewModel.CanChange;
+				kinds.Items.Add(addSsh);
+
+				var addFtp = CreateItem(HostsText.AddFtpLoginAndOpen, async () =>
+				{
+					var added = await EditFtpLoginAsync(profile, existing: null);
+					if (added is not null)
+						await OpenAsync(added.Profile, added.Login);
+				});
+				addFtp.IsEnabled = ViewModel.CanChange;
+				kinds.Items.Add(addFtp);
+
+				kinds.ShowAt(anchor);
+				return;
+			}
+
+			// An SSH login that needs a way to sign in that this version has no code for cannot show files; an FTP login always can.
+			var choices = new List<(string Label, Func<Task> Open)>();
+
+			foreach (var login in sshLogins.Where(login => SshLogins.LimitOf(login) == SshLoginLimit.None))
+				choices.Add((string.Format(CultureInfo.CurrentCulture, HostsText.LoginOfKind, SshLogins.Label(profile, login), HostsText.KindSftp), () => OpenAsync(profile, login)));
+
+			foreach (var login in ftpLogins)
+				choices.Add((string.Format(CultureInfo.CurrentCulture, HostsText.LoginOfKind, FtpLogins.Label(profile, login), Describe(login.Security)), () => OpenAsync(profile, login)));
+
+			switch (choices.Count)
+			{
+				case 0:
+					await DialogDisplayHelper.ShowDialogAsync(HostsText.NoUsableLoginTitle, HostsText.NoUsableLoginMessage);
+					break;
+				case 1:
+					await choices[0].Open();
+					break;
+				default:
+					var menu = new MenuFlyout();
+					foreach (var (label, open) in choices)
+						menu.Items.Add(CreateItem(label, open));
+
+					menu.ShowAt(anchor);
+					break;
+			}
+		}
+
+		/// <summary>
+		/// Opens something on an SSH login of a host (a terminal): the only login that can be used, or the one that is picked from a menu. A host without a login gets
 		/// one made first, and what was asked for is opened on it when it was saved.
 		/// </summary>
 		private async Task ChooseLoginAsync(HostProfile profile, FrameworkElement anchor, Func<HostProfile, SshEndpoint, Task> open)
@@ -313,9 +376,13 @@ namespace Files.App.Workspace.Hosts
 		}
 
 		private async Task OpenAsync(HostProfile profile, SshEndpoint login)
-		{
-			var outcome = await ViewModel.PrepareOpenAsync(profile, login);
+			=> await ShowOpenOutcomeAsync(await ViewModel.PrepareOpenAsync(profile, login));
 
+		private async Task OpenAsync(HostProfile profile, FtpEndpoint login)
+			=> await ShowOpenOutcomeAsync(await ViewModel.PrepareOpenAsync(profile, login));
+
+		private static async Task ShowOpenOutcomeAsync(HostsViewModel.OpenOutcome outcome)
+		{
 			if (outcome.Path is { } path)
 				await NavigationHelpers.OpenPathInNewTab(path, true);
 			else if (outcome.FailureTitle is { } title)
@@ -350,6 +417,22 @@ namespace Files.App.Workspace.Hosts
 				menu.Items.Add(item);
 			}
 
+			foreach (var login in FtpLogins.Of(profile))
+			{
+				var item = new MenuFlyoutSubItem { Text = string.Format(CultureInfo.CurrentCulture, HostsText.LoginOfKind, FtpLogins.Label(profile, login), Describe(login.Security)) };
+				item.Items.Add(CreateItem(HostsText.OpenFiles, () => OpenAsync(profile, login)));
+
+				var edit = CreateItem(HostsText.EditLogin, () => EditFtpLoginAsync(profile, login));
+				edit.IsEnabled = ViewModel.CanChange;
+				item.Items.Add(edit);
+
+				var remove = CreateItem(HostsText.RemoveLogin, () => RemoveFtpLoginAsync(profile, login));
+				remove.IsEnabled = ViewModel.CanChange;
+				item.Items.Add(remove);
+
+				menu.Items.Add(item);
+			}
+
 			if (menu.Items.Count > 0)
 				menu.Items.Add(new MenuFlyoutSeparator());
 
@@ -357,8 +440,21 @@ namespace Files.App.Workspace.Hosts
 			add.IsEnabled = ViewModel.CanChange;
 			menu.Items.Add(add);
 
+			var addFtp = CreateItem(HostsText.AddFtpLogin, () => EditFtpLoginAsync(profile, existing: null));
+			addFtp.IsEnabled = ViewModel.CanChange;
+			menu.Items.Add(addFtp);
+
 			menu.ShowAt(anchor);
 		}
+
+		/// <summary>How an FTP login connects, as the menus say it. A protection that this version does not know is never described as encrypted.</summary>
+		private static string Describe(FtpSecurity security)
+			=> security switch
+			{
+				FtpSecurity.ExplicitTls => HostsText.KindFtpExplicit,
+				FtpSecurity.ImplicitTls => HostsText.KindFtpImplicit,
+				_ => HostsText.KindFtpPlain,
+			};
 
 		private static string Describe(SshLoginLimit limit)
 			=> limit switch
@@ -409,6 +505,38 @@ namespace Files.App.Workspace.Hosts
 			var problem = await ViewModel.RemoveLoginAsync(profile, login);
 			if (problem is not null)
 				await DialogDisplayHelper.ShowDialogAsync(HostsText.RemoveLoginFailedTitle, problem);
+		}
+
+		/// <summary>Shows the dialog of an FTP login, and returns what was saved, or <see langword="null"/> when nothing was.</summary>
+		private async Task<FtpLoginSaved?> EditFtpLoginAsync(HostProfile profile, FtpEndpoint? existing)
+		{
+			FtpLoginSaved? saved = null;
+
+			await FtpLoginDialog.ShowAsync(profile, existing, async input =>
+			{
+				var outcome = await ViewModel.SaveFtpLoginAsync(profile, existing?.Id, input);
+				saved = outcome.Saved;
+
+				return outcome.Problem;
+			});
+
+			return saved;
+		}
+
+		private async Task RemoveFtpLoginAsync(HostProfile profile, FtpEndpoint login)
+		{
+			var confirmed = await DialogDisplayHelper.ShowDialogAsync(
+				HostsText.RemoveFtpLoginTitle,
+				string.Format(CultureInfo.CurrentCulture, HostsText.RemoveFtpLoginMessage, FtpLogins.Label(profile, login)),
+				HostsText.Remove,
+				HostsText.Cancel);
+
+			if (!confirmed)
+				return;
+
+			var problem = await ViewModel.RemoveFtpLoginAsync(profile, login);
+			if (problem is not null)
+				await DialogDisplayHelper.ShowDialogAsync(HostsText.RemoveFtpLoginFailedTitle, problem);
 		}
 
 		private Task EditAsync(HostProfile? existing)
