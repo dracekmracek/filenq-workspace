@@ -33,8 +33,6 @@ internal sealed class TransferSpeed
 	/// <summary>Adds what the transfer has moved at <paramref name="timestamp"/> (a timestamp of <paramref name="time"/>).</summary>
 	public void Add(TimeProvider time, long timestamp, long bytes)
 	{
-		Purge(time, timestamp);
-
 		// A count that went back is another run (a retry of a folder starts at 0): the old samples say nothing about it.
 		if (_count > 0 && bytes < At(_count - 1).Bytes)
 			Reset();

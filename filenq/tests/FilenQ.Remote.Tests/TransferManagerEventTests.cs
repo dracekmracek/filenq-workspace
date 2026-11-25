@@ -402,6 +402,44 @@ public sealed class TransferManagerEventTests
 
 	[TestMethod]
 	[Timeout(TestTimeoutMilliseconds)]
+	public async Task A_transfer_that_ended_has_no_speed_even_when_it_moved_data_a_moment_ago()
+	{
+		await using ScriptedWorld world = new();
+		TransferClock clock = new();
+		TransferManager manager = world.CreateManager(Options(), clock);
+
+		for (int attempt = 1; attempt <= 3; attempt++)
+		{
+			Guid id = manager.Enqueue(world.Download(ScriptedWorld.Login("a" + attempt))).Id;
+			ScriptedTransfer transfer = await world.WaitForTransferAsync(attempt, Token);
+
+			transfer.Report(0, 10_000_000);
+			clock.Advance(TimeSpan.FromSeconds(1));
+			transfer.Report(1_000_000, 10_000_000);
+
+			Assert.AreEqual(1_000_000, manager.Get(id)!.BytesPerSecond!.Value, 0.5, "it is running and has moved data");
+
+			switch (attempt)
+			{
+				case 1:
+					transfer.Complete(10_000_000);
+					break;
+				case 2:
+					transfer.Fail(new IOException("The disk is full."));
+					break;
+				default:
+					Assert.IsTrue(manager.Cancel(id));
+					break;
+			}
+
+			await WaitUntilAsync(() => manager.Get(id)!.IsFinished, "the transfer ended");
+
+			Assert.IsNull(manager.Get(id)!.BytesPerSecond, "the samples are a second old and still in the window, but it does not run");
+		}
+	}
+
+	[TestMethod]
+	[Timeout(TestTimeoutMilliseconds)]
 	public async Task A_fast_link_that_reports_thousands_of_times_a_second_still_has_a_speed()
 	{
 		await using ScriptedWorld world = new();

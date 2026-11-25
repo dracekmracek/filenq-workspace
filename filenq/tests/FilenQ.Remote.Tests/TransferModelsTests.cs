@@ -126,6 +126,29 @@ public sealed class TransferModelsTests
 		Assert.AreEqual(Login.DisplayName, root.Name);
 	}
 
+	[TestMethod]
+	public void An_item_whose_name_is_one_character_is_named_by_that_character()
+	{
+		Assert.AreEqual("a", TransferRequest.DownloadInto(Login, "/data/a", TransferItemKind.File, LocalFolder).Name);
+		Assert.AreEqual("x", TransferRequest.UploadInto(Login, Path.Combine(LocalFolder, "x"), TransferItemKind.File, "/srv").Name);
+	}
+
+	[TestMethod]
+	public void A_request_that_says_nothing_about_files_that_are_there_fails_them_and_keeps_their_times()
+	{
+		TransferRequest byHand = new()
+		{
+			Target = Login,
+			Direction = TransferDirection.Upload,
+			Kind = TransferItemKind.File,
+			RemotePath = "/srv/file.txt",
+			LocalPath = Path.Combine(LocalFolder, "file.txt"),
+		};
+
+		Assert.AreEqual(RemoteExistingFilePolicy.Fail, byHand.ExistingFiles, "nothing is replaced or left out unless somebody said so");
+		Assert.IsTrue(byHand.PreserveModifiedTime);
+	}
+
 	// ---- What a transfer says about itself ----
 
 	[TestMethod]

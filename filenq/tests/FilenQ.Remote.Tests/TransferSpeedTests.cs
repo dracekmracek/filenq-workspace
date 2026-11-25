@@ -153,6 +153,42 @@ public sealed class TransferSpeedTests
 	}
 
 	[TestMethod]
+	public void A_full_ring_drops_its_oldest_sample_and_keeps_the_newest()
+	{
+		// 70 samples 50 ms apart are more than the 64 that the ring holds. The first 19 steps move nothing, the rest 2,000 bytes per second.
+		Step(TimeSpan.Zero, 0);
+
+		for (int step = 1; step <= 69; step++)
+			Step(TimeSpan.FromMilliseconds(50), step <= 19 ? 0 : (step - 19) * 100L);
+
+		// The ring holds the samples 6 to 69: from 0.30 s with no bytes to 3.45 s with 5,000.
+		Assert.AreEqual(5_000 / 3.15, Now()!.Value, 0.01);
+	}
+
+	[TestMethod]
+	public void A_report_that_moved_nothing_is_a_stand_still_and_not_a_new_start()
+	{
+		Step(TimeSpan.Zero, 0);
+		Step(TimeSpan.FromSeconds(1), 1_000);
+		Step(TimeSpan.FromMilliseconds(200), 1_000);
+
+		Assert.AreEqual(1_000 / 1.2, Now()!.Value, 0.001, "the stand still is part of the span");
+	}
+
+	[TestMethod]
+	public void A_report_exactly_one_interval_after_the_sample_before_the_newest_is_a_sample_of_its_own()
+	{
+		Step(TimeSpan.Zero, 0);
+		Step(TimeSpan.FromMilliseconds(50), 1_000);
+		Step(TimeSpan.FromMilliseconds(50), 2_000);
+
+		// The oldest sample is older than the window now, the second one is not: it is the start of the span, because the third one did not take its place.
+		Step(TimeSpan.FromMilliseconds(4_930), 6_000);
+
+		Assert.AreEqual(5_000 / 4.98, Now()!.Value, 0.001);
+	}
+
+	[TestMethod]
 	public void The_constants_are_what_the_documentation_says()
 	{
 		Assert.AreEqual(TimeSpan.FromSeconds(5), TransferSpeed.Window);
