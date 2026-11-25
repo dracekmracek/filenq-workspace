@@ -442,6 +442,66 @@ public sealed class ImportPlannerTests
 		Assert.AreEqual(2, second.Skipped.Length);
 	}
 
+	[TestMethod]
+	public void A_jump_host_that_is_in_the_list_with_other_logins_too_is_the_endpoint_with_its_own_port_and_user()
+	{
+		HostProfile present = Samples.Profile(1, "Existing bastion") with
+		{
+			Address = "b.example.test",
+			Endpoints =
+			[
+				new SshEndpoint { Id = Samples.Id(501), Port = 2222, UserName = "carol" },
+				new SshEndpoint { Id = Samples.Id(502), Port = 2222, UserName = "bob" },
+			],
+		};
+
+		ImportCandidate bastion = Ssh("bastion", "b.example.test", e =>
+		{
+			e.Port = 2222;
+			e.UserName = "bob";
+		});
+
+		ImportCandidate inner = Ssh("inner", "i.example.test", e => e.JumpHostName = "bastion");
+
+		ImportPlan plan = Plan([inner], available: [inner, bastion], existing: [present]);
+
+		SshEndpoint innerEndpoint = (SshEndpoint)plan.Profiles.Single().Profile.Endpoints.Single();
+
+		Assert.AreEqual(new EndpointRef(Samples.Id(1), Samples.Id(502)), innerEndpoint.JumpHost);
+	}
+
+	[TestMethod]
+	public void The_problems_of_a_plan_are_those_of_the_whole_list_when_something_is_added_and_none_when_nothing_is()
+	{
+		// Two profiles with one name: the store refuses such a list whatever is added to it.
+		ImmutableArray<HostProfile> existing = [Samples.Profile(1, "Same"), Samples.Profile(2, "same")];
+
+		ImportPlan added = Plan([Ssh("new", "n.example.test")], existing: existing);
+		ImportPlan nothing = Plan([Ssh("bad", "not an address")], existing: existing);
+
+		Assert.AreEqual(1, added.Profiles.Length);
+		Assert.IsFalse(added.Problems.IsEmpty);
+		Assert.AreEqual(0, nothing.Profiles.Length);
+		Assert.AreEqual(0, nothing.Problems.Length);
+	}
+
+	[TestMethod]
+	public void Notes_that_fill_what_a_profile_takes_exactly_are_not_cut_and_one_more_character_is()
+	{
+		int bare = Plan([Ssh("a")]).Profiles.Single().Profile.Notes!.Length;
+
+		// A warning is added as a line break, a dash, a space and its text.
+		string Notes(int messageLength)
+			=> Plan([Ssh("a", edit: e => e.Notes.Add(new ImportNote(ImportNoteKind.Warning, new string('x', messageLength))))]).Profiles.Single().Profile.Notes!;
+
+		string fits = Notes(ProfileLimits.MaxNotesLength - 4 - bare);
+		string over = Notes(ProfileLimits.MaxNotesLength - 3 - bare);
+
+		Assert.AreEqual(ProfileLimits.MaxNotesLength - 1, fits.Length);
+		Assert.IsTrue(fits.EndsWith("xx", StringComparison.Ordinal));
+		Assert.IsTrue(over.EndsWith("- …", StringComparison.Ordinal));
+	}
+
 	/// <summary>The fields of a candidate that a test wants to set, so that a candidate (a record with required members) can be built in one place.</summary>
 	private sealed class ImportCandidateEdit
 	{

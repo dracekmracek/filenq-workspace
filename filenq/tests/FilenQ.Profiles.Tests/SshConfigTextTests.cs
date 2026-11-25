@@ -31,6 +31,10 @@ public sealed class SshConfigTextTests
 	[DataRow("Host a\\nb", "Host", new[] { "a\\nb" })]
 	[DataRow("Host web\r", "Host", new[] { "web" })]
 	[DataRow("Host web \f", "Host", new[] { "web" })]
+	[DataRow("HostName a\\", "HostName", new[] { "a\\" })]
+	[DataRow("Host x \ry", "Host", new[] { "x", "\ry" })]
+	[DataRow("\rHost web", "Host", new[] { "web" })]
+	[DataRow("Host\r web", "Host", new[] { "web" })]
 	[DataRow("Key", "Key", new string[] { })]
 	[DataRow("Key =", "Key", new string[] { })]
 	public void A_line_is_split_into_its_keyword_and_its_words_the_way_OpenSSH_splits_it(string line, string keyword, string[] expectedWords)

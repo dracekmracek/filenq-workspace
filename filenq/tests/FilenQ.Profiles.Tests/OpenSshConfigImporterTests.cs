@@ -447,4 +447,87 @@ public sealed class OpenSshConfigImporterTests
 
 		Assert.IsFalse(everything.Contains("hunter2", StringComparison.Ordinal), "the command of a ProxyCommand is not copied into a note");
 	}
+
+	[TestMethod]
+	public void Exactly_as_many_hosts_as_the_limit_are_all_offered_without_a_word_about_it()
+	{
+		ImportScan exact = Scan(string.Concat(Enumerable.Range(0, OpenSshConfigImporter.MaxAliases).Select(number => $"Host h{number}\n")));
+		ImportScan over = Scan(string.Concat(Enumerable.Range(0, OpenSshConfigImporter.MaxAliases + 1).Select(number => $"Host h{number}\n")));
+
+		Assert.AreEqual(OpenSshConfigImporter.MaxAliases, exact.Candidates.Length);
+		Assert.IsFalse(HasNote(exact.Notes, ImportNoteKind.Warning, "are offered"));
+		Assert.AreEqual(OpenSshConfigImporter.MaxAliases, over.Candidates.Length);
+		Assert.IsTrue(HasNote(over.Notes, ImportNoteKind.Warning, "are offered"));
+	}
+
+	[TestMethod]
+	public void A_single_key_file_has_no_note_about_keys_that_are_not_used()
+	{
+		ImportCandidate candidate = One("Host web\n\tIdentityFile ~/.ssh/only\n", "web");
+
+		Assert.AreEqual(Path.Combine(FakeImportFileSystem.Home, ".ssh", "only"), candidate.PrivateKeyPath);
+		Assert.AreEqual(0, candidate.Notes.Length);
+	}
+
+	[TestMethod]
+	public void A_key_path_may_be_as_long_as_a_profile_takes_and_not_longer()
+	{
+		string longest = "/" + new string('k', ProfileLimits.MaxPathLength - 1);
+
+		ImportCandidate fits = One($"Host web\n\tIdentityFile {longest}\n", "web");
+		ImportCandidate over = One($"Host web\n\tIdentityFile {longest}k\n", "web");
+
+		Assert.AreEqual(longest, fits.PrivateKeyPath);
+		Assert.IsNull(over.PrivateKeyPath);
+		Assert.IsTrue(HasNote(over.Notes, ImportNoteKind.Warning, "was not used"));
+	}
+
+	[TestMethod]
+	[DataRow("LocalForward 8080 localhost:80")]
+	[DataRow("RemoteForward 9000 localhost:9000")]
+	[DataRow("DynamicForward 1080")]
+	public void Each_kind_of_port_forward_alone_is_said_not_to_be_imported(string line)
+	{
+		ImportCandidate candidate = One($"Host web\n\t{line}\n", "web");
+
+		Assert.AreEqual(1, candidate.Notes.Count(note => note.Message.Contains("Port forwards", StringComparison.Ordinal)), line);
+	}
+
+	[TestMethod]
+	public void Exactly_as_many_statements_as_the_limit_are_all_read_and_the_next_one_is_said_to_be_left_out()
+	{
+		// The first line and the last are two statements; the lines between them are the rest.
+		string filler = string.Concat(Enumerable.Repeat("\tUser x\n", SshConfigParser.MaxStatements - 2));
+
+		ImportScan exact = Scan($"Host first\n{filler}Host last\n");
+		ImportScan over = Scan($"Host first\n{filler}Host last\nHost beyond\n");
+
+		CollectionAssert.AreEqual(new[] { "first", "last" }, exact.Candidates.Select(candidate => candidate.Name).ToArray());
+		Assert.IsFalse(HasNote(exact.Notes, ImportNoteKind.Warning, "statements"));
+		CollectionAssert.AreEqual(new[] { "first", "last" }, over.Candidates.Select(candidate => candidate.Name).ToArray());
+		Assert.IsTrue(HasNote(over.Notes, ImportNoteKind.Warning, $"more than {SshConfigParser.MaxStatements} statements"));
+	}
+
+	[TestMethod]
+	public void Files_that_include_files_are_followed_down_to_the_limit_and_the_include_beyond_it_is_said_to_be_left_out()
+	{
+		// The configuration includes 1.conf, which includes 2.conf, and so on: the file at the limit is read, and the include in it is not followed.
+		FakeImportFileSystem files = new();
+
+		for (int level = 1; level <= SshConfigParser.MaxIncludeDepth; level++)
+		{
+			string body = level < SshConfigParser.MaxIncludeDepth
+				? $"Include {level + 1}.conf\n"
+				: $"Host last\n\tHostName last.example\nInclude {level + 1}.conf\n";
+
+			_ = files.Add(FakeImportFileSystem.UnderHome(".ssh", $"{level}.conf"), body);
+		}
+
+		_ = files.Add(FakeImportFileSystem.UnderHome(".ssh", $"{SshConfigParser.MaxIncludeDepth + 1}.conf"), "Host beyond\n");
+
+		ImportScan scan = Scan("Include 1.conf\n", files);
+
+		CollectionAssert.AreEqual(new[] { "last" }, scan.Candidates.Select(candidate => candidate.Name).ToArray());
+		Assert.IsTrue(HasNote(scan.Notes, ImportNoteKind.Warning, "was not followed"));
+	}
 }

@@ -301,4 +301,19 @@ public sealed class SshConfigResolverTests
 		Assert.AreEqual("sixteen", Resolve("Include u16.conf\n", "a", files).First("user"));
 		Assert.AreEqual("bommed", Resolve("Include bom.conf\n", "b", files).First("user"));
 	}
+
+	[TestMethod]
+	public void A_keyword_without_an_argument_has_no_first_value()
+	{
+		ResolvedSshHost host = new()
+		{
+			Alias = "web",
+			Values = new Dictionary<string, ImmutableArray<string>> { ["port"] = [] },
+			IdentityFiles = [],
+			SkippedMatches = [],
+		};
+
+		Assert.IsNull(host.First("port"));
+		Assert.IsNull(host.First("missing"));
+	}
 }

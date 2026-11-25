@@ -38,6 +38,8 @@ public sealed class SshConfigPathsTests
 	[DataRow("bb", "b[a-]", false)]
 	[DataRow("b[", "b[", true)]
 	[DataRow("b[x", "b[x", true)]
+	[DataRow("[a-", "[a-", true)]
+	[DataRow("b[a-", "b[a-", true)]
 	[DataRow("ab", "a?", true)]
 	[DataRow("a", "a*", true)]
 	[DataRow("work", "w*k", true)]
@@ -87,5 +89,23 @@ public sealed class SshConfigPathsTests
 		string[] expected = [FakeImportFileSystem.UnderHome("sites", "one", "ssh.conf"), FakeImportFileSystem.UnderHome("sites", "two", "ssh.conf")];
 
 		CollectionAssert.AreEqual(expected, SshConfigPaths.Expand(files, Path.Combine(FakeImportFileSystem.Home, "sites", "*", "ssh.conf")).ToArray());
+	}
+
+	[TestMethod]
+	public void A_tilde_with_a_backslash_is_the_home_folder_only_where_the_backslash_is_the_separator()
+	{
+		string home = FakeImportFileSystem.Home;
+		string expected = OperatingSystem.IsWindows() ? Path.Combine(home, "a") : "~\\a";
+
+		Assert.AreEqual(expected, SshConfigPaths.ExpandHome("~\\a", home));
+	}
+
+	[TestMethod]
+	public void A_backslash_in_a_folder_name_is_a_character_of_the_name_where_it_is_not_the_separator()
+	{
+		string file = Path.Combine(FakeImportFileSystem.Home, "odd\\name", "x.conf");
+		FakeImportFileSystem files = new FakeImportFileSystem().Add(file, "x");
+
+		CollectionAssert.AreEqual(new[] { file }, SshConfigPaths.Expand(files, Path.Combine(FakeImportFileSystem.Home, "odd\\name", "*.conf")).ToArray());
 	}
 }
