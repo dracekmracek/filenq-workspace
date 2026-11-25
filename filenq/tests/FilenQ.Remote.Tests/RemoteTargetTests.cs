@@ -153,7 +153,8 @@ public sealed class RemoteTargetTests
 		SshEndpoint endpoint = Endpoint();
 
 		Assert.Throws<ArgumentNullException>(() => RemoteTarget.ForProfile(null!, endpoint));
-		Assert.Throws<ArgumentNullException>(() => RemoteTarget.ForProfile(Profile(endpoints: endpoint), null!));
+		Assert.Throws<ArgumentNullException>(() => RemoteTarget.ForProfile(Profile(endpoints: endpoint), (SshEndpoint)null!));
+		Assert.Throws<ArgumentNullException>(() => RemoteTarget.ForProfile(Profile(endpoints: endpoint), (FtpEndpoint)null!));
 		Assert.Throws<ArgumentNullException>(() => RemoteTarget.ForUrl(null!));
 	}
 

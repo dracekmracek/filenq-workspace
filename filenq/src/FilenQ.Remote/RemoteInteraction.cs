@@ -10,6 +10,16 @@ namespace FilenQ.Remote;
 /// <param name="ProfileName">The name of the profile that is being connected, or <see langword="null"/> for an address that was typed.</param>
 public sealed record HostKeyPrompt(HostEndpoint Endpoint, HostPublicKey Key, string? ProfileName);
 
+/// <summary>
+/// A server presented a certificate that this computer cannot vouch for, and no certificate is trusted for the server yet. The person decides whether it is the server they mean.
+/// </summary>
+/// <param name="Endpoint">The host and port as the store of trusted certificates knows them.</param>
+/// <param name="Certificate">The certificate; <see cref="ServerCertificate.FingerprintSha256"/> is what the person compares with what the administrator told them.</param>
+/// <param name="Problems">What is wrong with it, so that the dialog can say it: an authority that is not known, a name that is not listed, a validity that is over.</param>
+/// <param name="ServerName">The name that the certificate had to list: the name of the server, or the one that the login names when it is not the address.</param>
+/// <param name="ProfileName">The name of the profile that is being connected, or <see langword="null"/> for an address that was typed.</param>
+public sealed record CertificatePrompt(HostEndpoint Endpoint, ServerCertificate Certificate, CertificateProblems Problems, string ServerName, string? ProfileName);
+
 /// <summary>No user name is known for the connection.</summary>
 public sealed record UserNamePrompt(HostEndpoint Endpoint, string? ProfileName);
 
@@ -35,6 +45,13 @@ public interface IRemoteInteraction
 	/// never put to the person as a question that "yes" settles, see <see cref="RemoteConnectionFailure.HostKeyChanged"/>.
 	/// </summary>
 	ValueTask<bool> ConfirmHostKeyAsync(HostKeyPrompt prompt, CancellationToken cancellationToken);
+
+	/// <summary>
+	/// Asks whether to trust the certificate of an FTPS server that this computer cannot vouch for. Only a server without a trusted certificate is asked about: a certificate that
+	/// has <i>changed</i> is never put to the person as a question that "yes" settles, see <see cref="RemoteConnectionFailure.CertificateChanged"/>. "Yes" trusts exactly this
+	/// certificate for this server, from now on and whatever it says about itself.
+	/// </summary>
+	ValueTask<bool> ConfirmCertificateAsync(CertificatePrompt prompt, CancellationToken cancellationToken);
 
 	ValueTask<string?> RequestUserNameAsync(UserNamePrompt prompt, CancellationToken cancellationToken);
 

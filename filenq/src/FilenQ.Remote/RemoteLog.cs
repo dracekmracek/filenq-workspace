@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Connections.HostKeys;
+using FilenQ.Ftp;
 using FilenQ.RemoteFiles;
 using Microsoft.Extensions.Logging;
 
@@ -84,4 +85,28 @@ internal static partial class RemoteLog
 
 	[LoggerMessage(EventId = 324, Level = LogLevel.Information, Message = "Connecting to {Endpoint}, a jump host.")]
 	public static partial void ConnectingJumpHost(ILogger logger, HostEndpoint endpoint);
+
+	/// <summary>How an FTP login protects the connection, for a log line.</summary>
+	public static string Name(FtpEncryption encryption)
+		=> encryption switch
+		{
+			FtpEncryption.Explicit => "explicit TLS",
+			FtpEncryption.Implicit => "implicit TLS",
+			_ => "no encryption",
+		};
+
+	[LoggerMessage(EventId = 325, Level = LogLevel.Information, Message = "Connecting to {Endpoint} over FTP ({Security}).")]
+	public static partial void ConnectingFtp(ILogger logger, HostEndpoint endpoint, string security);
+
+	[LoggerMessage(EventId = 326, Level = LogLevel.Information, Message = "The user trusted the certificate of {Endpoint} ({Fingerprint}).")]
+	public static partial void CertificateTrusted(ILogger logger, HostEndpoint endpoint, string fingerprint);
+
+	[LoggerMessage(EventId = 327, Level = LogLevel.Information, Message = "The user did not trust the certificate of {Endpoint} ({Fingerprint}).")]
+	public static partial void CertificateDeclined(ILogger logger, HostEndpoint endpoint, string fingerprint);
+
+	[LoggerMessage(EventId = 328, Level = LogLevel.Warning, Message = "The certificate of {Endpoint} is not the trusted one ({Reason}); the connection was refused.")]
+	public static partial void CertificateRefused(ILogger logger, HostEndpoint endpoint, RemoteConnectionFailure reason);
+
+	[LoggerMessage(EventId = 329, Level = LogLevel.Warning, Message = "The login to {Endpoint} has no encryption, as its endpoint says: the password and every file cross the network in the clear.")]
+	public static partial void PlainFtp(ILogger logger, HostEndpoint endpoint);
 }

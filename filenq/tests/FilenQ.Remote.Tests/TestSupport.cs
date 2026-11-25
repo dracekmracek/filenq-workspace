@@ -3,6 +3,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using FilenQ.Connections.Agent;
+using FilenQ.Connections.Certificates;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
@@ -106,6 +107,8 @@ internal sealed class ScriptedInteraction : IRemoteInteraction
 
 	public Func<HostKeyPrompt, bool> OnHostKey { get; set; } = static prompt => throw Unexpected("whether to trust the key of " + prompt.Endpoint);
 
+	public Func<CertificatePrompt, bool> OnCertificate { get; set; } = static prompt => throw Unexpected("whether to trust the certificate of " + prompt.Endpoint);
+
 	public Func<UserNamePrompt, string?> OnUserName { get; set; } = static prompt => throw Unexpected("a user name for " + prompt.Endpoint);
 
 	public Func<PasswordPrompt, string?> OnPassword { get; set; } = static prompt => throw Unexpected("a password for " + prompt.Endpoint);
@@ -113,6 +116,8 @@ internal sealed class ScriptedInteraction : IRemoteInteraction
 	public Func<PassphrasePrompt, string?> OnPassphrase { get; set; } = static prompt => throw Unexpected("a passphrase for " + prompt.KeyFileName);
 
 	public List<HostKeyPrompt> HostKeyPrompts { get; } = [];
+
+	public List<CertificatePrompt> CertificatePrompts { get; } = [];
 
 	public List<UserNamePrompt> UserNamePrompts { get; } = [];
 
@@ -125,7 +130,7 @@ internal sealed class ScriptedInteraction : IRemoteInteraction
 		get
 		{
 			lock (_gate)
-				return HostKeyPrompts.Count + UserNamePrompts.Count + PasswordPrompts.Count + PassphrasePrompts.Count;
+				return HostKeyPrompts.Count + CertificatePrompts.Count + UserNamePrompts.Count + PasswordPrompts.Count + PassphrasePrompts.Count;
 		}
 	}
 
@@ -135,6 +140,14 @@ internal sealed class ScriptedInteraction : IRemoteInteraction
 			HostKeyPrompts.Add(prompt);
 
 		return ValueTask.FromResult(OnHostKey(prompt));
+	}
+
+	public ValueTask<bool> ConfirmCertificateAsync(CertificatePrompt prompt, CancellationToken cancellationToken)
+	{
+		lock (_gate)
+			CertificatePrompts.Add(prompt);
+
+		return ValueTask.FromResult(OnCertificate(prompt));
 	}
 
 	public ValueTask<string?> RequestUserNameAsync(UserNamePrompt prompt, CancellationToken cancellationToken)
@@ -209,9 +222,11 @@ internal sealed class Harness
 	/// <param name="hostKeys">The trusted host keys; none are trusted by default.</param>
 	/// <param name="secrets">The saved secrets.</param>
 	/// <param name="agent">How a login that signs in with an SSH agent reaches it: a test that uses one gives the agent that it started, never the agent of the person who runs the test.</param>
-	public Harness(IHostKeyStore? hostKeys = null, ISecretStore? secrets = null, ISshAgentTransport? agent = null)
+	/// <param name="certificates">The trusted certificates of FTPS servers; none are trusted by default.</param>
+	public Harness(IHostKeyStore? hostKeys = null, ISecretStore? secrets = null, ISshAgentTransport? agent = null, ICertificateStore? certificates = null)
 	{
 		HostKeys = hostKeys ?? new InMemoryHostKeyStore();
+		Certificates = certificates ?? new InMemoryCertificateStore();
 		Secrets = secrets ?? new CountingSecretStore();
 		Connector = new RemoteConnector(
 			HostKeys,
@@ -220,13 +235,16 @@ internal sealed class Harness
 			Logger,
 			new FixedTimeProvider(Now),
 			_ => ValueTask.FromResult<IReadOnlyList<HostProfile>>([.. Saved]),
-			agent);
+			agent,
+			Certificates);
 	}
 
 	/// <summary>The saved hosts that the connector finds jump hosts in: a test adds the profiles that its logins refer to.</summary>
 	public List<HostProfile> Saved { get; } = [];
 
 	public IHostKeyStore HostKeys { get; }
+
+	public ICertificateStore Certificates { get; }
 
 	public ISecretStore Secrets { get; }
 

@@ -92,6 +92,9 @@ internal sealed class NoQuestions : IRemoteInteraction, IDatabaseInteraction
 	public ValueTask<bool> ConfirmHostKeyAsync(HostKeyPrompt prompt, CancellationToken cancellationToken)
 		=> throw Unexpected();
 
+	public ValueTask<bool> ConfirmCertificateAsync(CertificatePrompt prompt, CancellationToken cancellationToken)
+		=> throw Unexpected();
+
 	public ValueTask<string?> RequestUserNameAsync(UserNamePrompt prompt, CancellationToken cancellationToken)
 		=> throw Unexpected();
 

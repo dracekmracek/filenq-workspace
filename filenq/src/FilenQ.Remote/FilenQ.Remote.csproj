@@ -8,12 +8,14 @@
 
 	<!--
 		The layer between the libraries that know one thing each (profiles and their secrets, the SSH connection and its host keys, the SFTP session,
-		the terminal session) and an application that shows them: it turns a profile or an address into an open session and asks the user, through an
+		the FTP session and its certificates, the terminal session) and an application that shows them: it turns a profile or an address into an open session and asks the user, through an
 		interface, for what is missing. It has no user interface and nothing that is specific to an operating system.
 	-->
 	<ItemGroup>
 		<ProjectReference Include="..\FilenQ.Connections\FilenQ.Connections.csproj" />
+		<ProjectReference Include="..\FilenQ.Ftp\FilenQ.Ftp.csproj" />
 		<ProjectReference Include="..\FilenQ.Profiles\FilenQ.Profiles.csproj" />
+		<ProjectReference Include="..\FilenQ.RemoteFiles\FilenQ.RemoteFiles.csproj" />
 		<ProjectReference Include="..\FilenQ.Sftp\FilenQ.Sftp.csproj" />
 		<ProjectReference Include="..\FilenQ.Terminal\FilenQ.Terminal.csproj" />
 	</ItemGroup>

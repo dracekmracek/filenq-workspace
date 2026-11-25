@@ -1,8 +1,10 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Connections.Agent;
+using FilenQ.Connections.Certificates;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Connections.Ssh;
+using FilenQ.Ftp;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.Profiles.Secrets;
@@ -31,7 +33,7 @@ public sealed record RemoteSftpConnection(SftpSession Session, string StartPath,
 /// a password the person is asked again (up to <see cref="MaxPasswordAttempts"/> passwords in all, the stored one included). A question the person
 /// cancels ends the connection with an <see cref="OperationCanceledException"/>, not with an error.
 /// </remarks>
-public sealed class RemoteConnector
+public sealed partial class RemoteConnector
 {
 	/// <summary>How many passwords the server may refuse (the stored one counts) before the connection is given up.</summary>
 	public const int MaxPasswordAttempts = 3;
@@ -52,6 +54,7 @@ public sealed class RemoteConnector
 	private readonly TimeProvider _time;
 	private readonly Func<CancellationToken, ValueTask<IReadOnlyList<HostProfile>>>? _profiles;
 	private readonly ISshAgentTransport? _agent;
+	private readonly ICertificateStore _certificates;
 
 	/// <param name="hostKeys">The keys the person trusts. A key becomes trusted only through <see cref="IRemoteInteraction.ConfirmHostKeyAsync"/>.</param>
 	/// <param name="secrets">Where the secrets that profiles refer to are kept.</param>
@@ -66,6 +69,10 @@ public sealed class RemoteConnector
 	/// How the SSH agent of a login that signs in with one is reached. Without it the agent of the session is used, found when a connection needs it (<see cref="SshAgentLocator.Locate"/>:
 	/// the socket that <c>SSH_AUTH_SOCK</c> names, on Windows the pipe of the OpenSSH agent); a test gives the agent that it started, so that the agent of the person who runs it is never touched.
 	/// </param>
+	/// <param name="certificates">
+	/// The certificates that the person trusts for FTPS servers. A certificate becomes trusted only through <see cref="IRemoteInteraction.ConfirmCertificateAsync"/>. Without a store what the
+	/// person trusts is remembered as long as this connector lives, and the person is asked again after that.
+	/// </param>
 	public RemoteConnector(
 		IHostKeyStore hostKeys,
 		ISecretStore secrets,
@@ -73,7 +80,8 @@ public sealed class RemoteConnector
 		ILogger? logger = null,
 		TimeProvider? timeProvider = null,
 		Func<CancellationToken, ValueTask<IReadOnlyList<HostProfile>>>? profiles = null,
-		ISshAgentTransport? agent = null)
+		ISshAgentTransport? agent = null,
+		ICertificateStore? certificates = null)
 	{
 		ArgumentNullException.ThrowIfNull(hostKeys);
 		ArgumentNullException.ThrowIfNull(secrets);
@@ -86,6 +94,7 @@ public sealed class RemoteConnector
 		_time = timeProvider ?? TimeProvider.System;
 		_profiles = profiles;
 		_agent = agent;
+		_certificates = certificates ?? new InMemoryCertificateStore();
 	}
 
 	/// <summary>Opens an SFTP session to an SSH endpoint of a profile.</summary>
@@ -193,7 +202,9 @@ public sealed class RemoteConnector
 		ArgumentNullException.ThrowIfNull(target);
 		ArgumentNullException.ThrowIfNull(options);
 
-		return await ConnectSftpSessionAsync(target, options.Sftp, credentials, cancellationToken).ConfigureAwait(false);
+		return target.Protocol is RemoteProtocol.Ftp
+			? await ConnectFtpSessionAsync(target, options.Ftp, credentials, cancellationToken).ConfigureAwait(false)
+			: await ConnectSftpSessionAsync(target, options.Sftp, credentials, cancellationToken).ConfigureAwait(false);
 	}
 
 	/// <summary>The SFTP session of a login that speaks SSH, opened as <see cref="ConnectFilesAsync"/> does.</summary>
@@ -304,6 +315,18 @@ public sealed class RemoteConnector
 		ArgumentNullException.ThrowIfNull(endpoint);
 
 		return _hostKeys.RemoveHostAsync(endpoint, cancellationToken);
+	}
+
+	/// <summary>
+	/// Forgets the certificate that is trusted for an FTPS server, so that the next connection asks again whether to trust what the server presents. This is the one way to accept a server
+	/// whose certificate has changed, and it is for the person to choose, after the administrator confirmed the new fingerprint.
+	/// </summary>
+	/// <returns><see langword="true"/> when a certificate was forgotten.</returns>
+	public ValueTask<bool> ForgetCertificateAsync(HostEndpoint endpoint, CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(endpoint);
+
+		return _certificates.RemoveHostAsync(endpoint, cancellationToken);
 	}
 
 	/// <summary>Test seam: starts the tunnel of <see cref="ConnectTunnelAsync"/>. A test makes it fail the way the layer below does, which a real server cannot be made to.</summary>
@@ -553,7 +576,7 @@ public sealed class RemoteConnector
 		// The server's identity first: nobody is asked for a user name or a password for a server they have not recognised.
 		await EnsureHostKeyIsDecidedAsync(plan, route, cancellationToken).ConfigureAwait(false);
 
-		string userName = plan.UserName ?? await AskUserNameAsync(plan, cancellationToken).ConfigureAwait(false);
+		string userName = plan.UserName ?? await AskUserNameAsync(plan.Address, plan.ProfileName, null, cancellationToken).ConfigureAwait(false);
 		Credentials credentials = new(this, plan, userName, credentialCache);
 
 		while (true)
@@ -634,13 +657,17 @@ public sealed class RemoteConnector
 		return Failure(reason, message, endpoint, inner);
 	}
 
-	private async Task<string> AskUserNameAsync(Plan plan, CancellationToken cancellationToken)
+	/// <param name="beforeAsking">Runs before the person is asked, for what has to be settled first (the identity of the server); <see langword="null"/> for nothing.</param>
+	private async Task<string> AskUserNameAsync(HostEndpoint address, string? profileName, Func<CancellationToken, Task>? beforeAsking, CancellationToken cancellationToken)
 	{
-		string? answer = await _interaction.RequestUserNameAsync(new UserNamePrompt(plan.Address, plan.ProfileName), cancellationToken).ConfigureAwait(false);
+		if (beforeAsking is not null)
+			await beforeAsking(cancellationToken).ConfigureAwait(false);
+
+		string? answer = await _interaction.RequestUserNameAsync(new UserNamePrompt(address, profileName), cancellationToken).ConfigureAwait(false);
 
 		if (answer is null)
 		{
-			RemoteLog.CredentialCanceled(_logger, plan.Address, "user name");
+			RemoteLog.CredentialCanceled(_logger, address, "user name");
 
 			throw new OperationCanceledException("The question for the user name was canceled.");
 		}
@@ -648,7 +675,7 @@ public sealed class RemoteConnector
 		string trimmed = answer.Trim();
 
 		if (trimmed.Length == 0 || trimmed.AsSpan().ContainsAnyInRange('\0', '\u001F'))
-			throw Failure(RemoteConnectionFailure.InvalidProfile, "No usable user name was given.", plan.Address);
+			throw Failure(RemoteConnectionFailure.InvalidProfile, "No usable user name was given.", address);
 
 		return trimmed;
 	}
@@ -752,21 +779,29 @@ public sealed class RemoteConnector
 
 	private async Task<RemoteSftpConnection> ResolveStartAsync(SftpSession session, Plan plan, CancellationToken cancellationToken)
 	{
+		RemoteStartFolder start = await ResolveStartAsync(session, plan.Address, plan.StartFolder, cancellationToken).ConfigureAwait(false);
+
+		return new RemoteSftpConnection(session, start.Path, start.FellBack);
+	}
+
+	/// <summary>The folder to show first on a session that was opened, whatever it speaks. A server that goes away while it is looked at is a failed connection, not a folder that cannot be shown.</summary>
+	private async Task<RemoteStartFolder> ResolveStartAsync(IRemoteFileSession session, HostEndpoint address, string? requested, CancellationToken cancellationToken)
+	{
 		RemoteStartFolder start;
 
 		try
 		{
-			start = await RemoteStart.ResolveAsync(session, plan.StartFolder, cancellationToken).ConfigureAwait(false);
+			start = await RemoteStart.ResolveAsync(session, requested, cancellationToken).ConfigureAwait(false);
 		}
 		catch (RemoteFileException ex)
 		{
-			throw LoggedFailure(LostConnectionReason(ex.Reason), $"The connection to {plan.Address} was lost.", plan.Address, ex);
+			throw LoggedFailure(LostConnectionReason(ex.Reason), $"The connection to {address} was lost.", address, ex);
 		}
 
 		if (start.FellBack)
-			RemoteLog.StartFolderFellBack(_logger, plan.Address);
+			RemoteLog.StartFolderFellBack(_logger, address);
 
-		return new RemoteSftpConnection(session, start.Path, start.FellBack);
+		return start;
 	}
 
 	internal sealed class Plan

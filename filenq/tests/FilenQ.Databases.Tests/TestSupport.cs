@@ -40,6 +40,9 @@ internal sealed class ScriptedSshInteraction : IRemoteInteraction
 		return ValueTask.FromResult(OnHostKey(prompt));
 	}
 
+	public ValueTask<bool> ConfirmCertificateAsync(CertificatePrompt prompt, CancellationToken cancellationToken)
+		=> throw Unexpected("whether to trust the certificate of " + prompt.Endpoint + ", which an SSH connection has none of");
+
 	public ValueTask<string?> RequestUserNameAsync(UserNamePrompt prompt, CancellationToken cancellationToken)
 		=> throw Unexpected("a user name for " + prompt.Endpoint);
 

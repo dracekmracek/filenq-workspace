@@ -33,6 +33,28 @@ public enum RemoteConnectionFailure
 	/// </summary>
 	HostKeyStoreUnusable,
 
+	/// <summary>The server presented a certificate that this computer cannot vouch for and the person did not trust it. Nothing was sent.</summary>
+	CertificateDeclined,
+
+	/// <summary>
+	/// The server presented another certificate than the one that is trusted for it, and this computer cannot vouch for the new one. This may be an administrator who replaced the
+	/// certificate, or somebody between the client and the server, and the client cannot tell which. Nothing was sent. <see cref="RemoteConnectionException.CertificateVerdict"/>
+	/// holds both certificates. What the person may do is <see cref="RemoteConnector.ForgetCertificateAsync"/> after the administrator confirmed the new fingerprint, and then connect again.
+	/// </summary>
+	CertificateChanged,
+
+	/// <summary>The login pins the fingerprint of one certificate and the server presented another one. Nothing was sent.</summary>
+	CertificatePinMismatch,
+
+	/// <summary>
+	/// The file of trusted certificates cannot be used (it is damaged, newer than this version, or in use by another process). Nothing is trusted without it, so nothing was tried.
+	/// The inner exception is a <see cref="FilenQ.Connections.Certificates.CertificateStoreException"/>.
+	/// </summary>
+	CertificateStoreUnusable,
+
+	/// <summary>The login asks for an encrypted connection and the server does not offer one (or offered it and did not do it), or the server presented no certificate. Nothing was sent: the login does not fall back to plain FTP.</summary>
+	EncryptionNotAvailable,
+
 	/// <summary>A saved password or passphrase could not be read from the secret store. The inner exception is a <see cref="FilenQ.Profiles.Secrets.SecretStoreException"/>.</summary>
 	SecretStoreFailed,
 
@@ -83,12 +105,13 @@ public enum RemoteConnectionFailure
 /// </summary>
 public sealed class RemoteConnectionException : Exception
 {
-	public RemoteConnectionException(RemoteConnectionFailure reason, string message, HostEndpoint? endpoint = null, HostKeyVerdict? hostKeyVerdict = null, Exception? innerException = null)
+	public RemoteConnectionException(RemoteConnectionFailure reason, string message, HostEndpoint? endpoint = null, HostKeyVerdict? hostKeyVerdict = null, Exception? innerException = null, CertificateVerdict? certificateVerdict = null)
 		: base(message, innerException)
 	{
 		Reason = reason;
 		Endpoint = endpoint;
 		HostKeyVerdict = hostKeyVerdict;
+		CertificateVerdict = certificateVerdict;
 	}
 
 	public RemoteConnectionFailure Reason { get; }
@@ -98,4 +121,7 @@ public sealed class RemoteConnectionException : Exception
 
 	/// <summary>For <see cref="RemoteConnectionFailure.HostKeyChanged"/>, <see cref="RemoteConnectionFailure.HostKeyPinMismatch"/> and <see cref="RemoteConnectionFailure.HostKeyDeclined"/>: the key that was presented and the keys that were trusted.</summary>
 	public HostKeyVerdict? HostKeyVerdict { get; }
+
+	/// <summary>For <see cref="RemoteConnectionFailure.CertificateChanged"/>, <see cref="RemoteConnectionFailure.CertificatePinMismatch"/> and <see cref="RemoteConnectionFailure.CertificateDeclined"/>: the certificate that was presented and what was trusted or pinned for the server.</summary>
+	public CertificateVerdict? CertificateVerdict { get; }
 }

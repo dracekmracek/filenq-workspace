@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.Connections.Certificates;
 using FilenQ.Connections.HostKeys;
 using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
@@ -11,6 +12,12 @@ namespace FilenQ.Remote.Tests;
 public sealed class RemoteFailureDescriptionTests
 {
 	private static readonly HostEndpoint Server = new("files.example.test", 2222);
+
+	private static ServerCertificate Presented(char seed)
+		=> new("CN=files.example.test", "CN=Example CA", "SHA256:" + new string(seed, 43), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero), ["files.example.test"]);
+
+	private static TrustedCertificate Trusted(char seed)
+		=> new(Server, "SHA256:" + new string(seed, 43), "CN=files.example.test", new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero));
 
 	[TestMethod]
 	public void Every_reason_of_a_connection_failure_is_told_with_its_own_words_and_the_message_of_the_failure()
@@ -207,9 +214,86 @@ public sealed class RemoteFailureDescriptionTests
 	}
 
 	[TestMethod]
+	public void A_server_that_changed_its_certificate_can_have_the_old_one_forgotten_and_the_person_is_warned_first()
+	{
+		CertificateVerdict verdict = new(Presented('B'), Trusted('A'), null);
+		RemoteConnectionException failure = new(RemoteConnectionFailure.CertificateChanged, "The certificate of the server has changed.", Server, certificateVerdict: verdict);
+
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(failure);
+
+		Assert.IsTrue(description.CanForgetCertificate);
+		Assert.IsFalse(description.CanForgetHostKey, "it is not a key");
+		Assert.AreEqual(Server, description.Endpoint);
+		Assert.AreSame(verdict, description.CertificateVerdict);
+		Assert.IsNull(description.KeyVerdict);
+		StringAssert.Contains(description.Message, "fingerprint", "it says what to do before the new certificate is trusted");
+		StringAssert.Contains(description.Message, "renewed", "a certificate that was renewed is the usual reason");
+	}
+
+	[TestMethod]
+	public void A_certificate_that_is_not_the_pinned_one_is_shown_but_forgetting_the_stored_certificate_does_not_help()
+	{
+		CertificateVerdict verdict = new(Presented('B'), null, "SHA256:" + new string('A', 43));
+
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteConnectionFailure.CertificatePinMismatch, "Not the pinned certificate.", Server, certificateVerdict: verdict));
+
+		Assert.IsFalse(description.CanForgetCertificate, "the pin is in the profile, not in the list of trusted certificates");
+		Assert.AreEqual(Server, description.Endpoint);
+		Assert.AreSame(verdict, description.CertificateVerdict);
+		Assert.AreEqual("The server does not match the pinned certificate", description.Title);
+	}
+
+	[TestMethod]
+	public void A_certificate_that_was_not_trusted_can_be_asked_about_again_by_opening_the_folder_again()
+	{
+		CertificateVerdict verdict = new(Presented('B'), null, null);
+
+		RemoteConnectionException failure = new(RemoteConnectionFailure.CertificateDeclined, "The certificate was not trusted.", Server, certificateVerdict: verdict);
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(failure);
+
+		Assert.IsFalse(description.CanForgetCertificate, "nothing is trusted, so there is nothing to forget");
+		Assert.AreSame(verdict, description.CertificateVerdict);
+		Assert.AreEqual("The certificate was not trusted. Open the folder again to be asked once more.", description.Message);
+		Assert.AreEqual("The certificate was not trusted. Connect again to be asked once more.", RemoteFailureDescription.DescribeTerminal(failure).Message);
+	}
+
+	[TestMethod]
+	public void A_changed_certificate_without_a_known_server_cannot_be_forgotten()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteConnectionFailure.CertificateChanged, "The certificate has changed."));
+
+		Assert.IsFalse(description.CanForgetCertificate, "there is no host to forget");
+		Assert.IsNull(description.Endpoint);
+	}
+
+	[TestMethod]
+	public void A_server_that_does_not_encrypt_is_told_what_a_login_without_encryption_would_mean()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteConnectionFailure.EncryptionNotAvailable, "The server does not offer the encryption that the login asks for.", Server));
+
+		Assert.AreEqual("The server does not offer encryption", description.Title);
+		StringAssert.Contains(description.Message, "does not offer the encryption that the login asks for");
+		StringAssert.Contains(description.Message, "anyone on the way can read and change them", "what the person may choose instead is not hidden from them");
+	}
+
+	[TestMethod]
+	public void Failures_that_are_not_about_a_certificate_carry_no_certificate()
+	{
+		foreach (RemoteConnectionFailure reason in Enum.GetValues<RemoteConnectionFailure>().Where(static reason => reason is not (RemoteConnectionFailure.CertificateChanged or RemoteConnectionFailure.CertificatePinMismatch or RemoteConnectionFailure.CertificateDeclined)))
+		{
+			CertificateVerdict verdict = new(Presented('B'), Trusted('A'), null);
+
+			RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(reason, "A failure.", Server, certificateVerdict: verdict));
+
+			Assert.IsNull(description.CertificateVerdict, reason.ToString());
+			Assert.IsFalse(description.CanForgetCertificate, reason.ToString());
+		}
+	}
+
+	[TestMethod]
 	public void Failures_that_are_not_about_a_key_carry_no_key()
 	{
-		foreach (RemoteConnectionFailure reason in Enum.GetValues<RemoteConnectionFailure>().Where(reason => reason is not (RemoteConnectionFailure.HostKeyChanged or RemoteConnectionFailure.HostKeyPinMismatch or RemoteConnectionFailure.HostKeyDeclined)))
+		foreach (RemoteConnectionFailure reason in Enum.GetValues<RemoteConnectionFailure>().Where(reason => reason is not (RemoteConnectionFailure.HostKeyChanged or RemoteConnectionFailure.HostKeyPinMismatch or RemoteConnectionFailure.HostKeyDeclined or RemoteConnectionFailure.CertificateChanged or RemoteConnectionFailure.CertificatePinMismatch or RemoteConnectionFailure.CertificateDeclined)))
 		{
 			HostKeyVerdict verdict = new(HostKeyTrust.UnknownHost, TestKeys.Key(1), []);
 
@@ -338,9 +422,9 @@ public sealed class RemoteFailureDescriptionTests
 	}
 
 	[TestMethod]
-	public void A_terminal_that_cannot_be_reached_is_told_like_a_folder_that_cannot_be_reached_in_every_case_but_a_declined_key()
+	public void A_terminal_that_cannot_be_reached_is_told_like_a_folder_that_cannot_be_reached_in_every_case_but_a_declined_key_or_certificate()
 	{
-		foreach (RemoteConnectionFailure reason in Enum.GetValues<RemoteConnectionFailure>().Where(static reason => reason is not RemoteConnectionFailure.HostKeyDeclined))
+		foreach (RemoteConnectionFailure reason in Enum.GetValues<RemoteConnectionFailure>().Where(static reason => reason is not (RemoteConnectionFailure.HostKeyDeclined or RemoteConnectionFailure.CertificateDeclined)))
 		{
 			RemoteConnectionException failure = new(reason, "The details of this failure.", Server);
 

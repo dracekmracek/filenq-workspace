@@ -17,7 +17,9 @@ namespace FilenQ.Remote;
 /// <param name="Endpoint">For a failure of a server's key: the host and port the key belongs to.</param>
 /// <param name="KeyVerdict">For a failure of a server's key: the key that was presented and the keys that were trusted.</param>
 /// <param name="CanForgetHostKey">True when the trusted key can be forgotten (<see cref="RemoteConnector.ForgetHostKeyAsync"/>) so that the new key is asked about: the key has changed.</param>
-public sealed record RemoteFailureDescription(string Title, string Message, HostEndpoint? Endpoint = null, HostKeyVerdict? KeyVerdict = null, bool CanForgetHostKey = false)
+/// <param name="CertificateVerdict">For a failure of a server's certificate: the certificate that was presented and the one that was trusted or pinned.</param>
+/// <param name="CanForgetCertificate">True when the trusted certificate can be forgotten (<see cref="RemoteConnector.ForgetCertificateAsync"/>) so that the new certificate is asked about: the certificate has changed.</param>
+public sealed record RemoteFailureDescription(string Title, string Message, HostEndpoint? Endpoint = null, HostKeyVerdict? KeyVerdict = null, bool CanForgetHostKey = false, CertificateVerdict? CertificateVerdict = null, bool CanForgetCertificate = false)
 {
 	/// <summary>Describes why a folder could not be opened or listed.</summary>
 	public static RemoteFailureDescription Describe(Exception failure)
@@ -103,7 +105,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 
 		return failure switch
 		{
-			RemoteConnectionException { Reason: RemoteConnectionFailure.HostKeyDeclined } declined => FromConnection(declined) with { Message = declined.Message + " Connect again to be asked once more." },
+			RemoteConnectionException { Reason: RemoteConnectionFailure.HostKeyDeclined or RemoteConnectionFailure.CertificateDeclined } declined => FromConnection(declined) with { Message = declined.Message + " Connect again to be asked once more." },
 			RemoteConnectionException connection => FromConnection(connection),
 			_ => new RemoteFailureDescription(fallbackTitle, fallbackMessage),
 		};
@@ -119,6 +121,11 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteConnectionFailure.HostKeyChanged => "The key of the server has changed",
 			RemoteConnectionFailure.HostKeyPinMismatch => "The server does not match the pinned key",
 			RemoteConnectionFailure.HostKeyStoreUnusable => "The list of trusted servers cannot be used",
+			RemoteConnectionFailure.CertificateDeclined => "The certificate of the server was not trusted",
+			RemoteConnectionFailure.CertificateChanged => "The certificate of the server has changed",
+			RemoteConnectionFailure.CertificatePinMismatch => "The server does not match the pinned certificate",
+			RemoteConnectionFailure.CertificateStoreUnusable => "The list of trusted certificates cannot be used",
+			RemoteConnectionFailure.EncryptionNotAvailable => "The server does not offer encryption",
 			RemoteConnectionFailure.SecretStoreFailed => "A saved password could not be read",
 			RemoteConnectionFailure.AuthenticationFailed => "The server refused the login",
 			RemoteConnectionFailure.KeyLoadFailed => "The private key could not be used",
@@ -136,6 +143,9 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		{
 			RemoteConnectionFailure.HostKeyDeclined => failure.Message + " Open the folder again to be asked once more.",
 			RemoteConnectionFailure.HostKeyChanged => failure.Message + " This can be a server that was rebuilt, or somebody between you and the server. Ask the administrator for the new fingerprint before you trust it.",
+			RemoteConnectionFailure.CertificateDeclined => failure.Message + " Open the folder again to be asked once more.",
+			RemoteConnectionFailure.CertificateChanged => failure.Message + " This can be a server whose certificate was renewed or replaced, or somebody between you and the server. Ask the administrator for the new fingerprint before you trust it.",
+			RemoteConnectionFailure.EncryptionNotAvailable => failure.Message + " A login can be set to use no encryption, but then the password and every file cross the network where anyone on the way can read and change them.",
 			RemoteConnectionFailure.NoCommonAlgorithm => failure.Message + " The server may need an old algorithm that is switched off because it is weak.",
 			RemoteConnectionFailure.TerminalRefused => failure.Message + " The login worked, so the server may allow files but no terminal for this user, or have no shell for it.",
 			RemoteConnectionFailure.JumpHostFailed => failure.Message + " The login to the jump host worked.",
@@ -144,13 +154,16 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		};
 
 		bool aboutKey = failure.Reason is RemoteConnectionFailure.HostKeyChanged or RemoteConnectionFailure.HostKeyPinMismatch or RemoteConnectionFailure.HostKeyDeclined;
+		bool aboutCertificate = failure.Reason is RemoteConnectionFailure.CertificateChanged or RemoteConnectionFailure.CertificatePinMismatch or RemoteConnectionFailure.CertificateDeclined;
 
 		return new RemoteFailureDescription(
 			title,
 			message,
-			aboutKey ? failure.Endpoint : null,
+			aboutKey || aboutCertificate ? failure.Endpoint : null,
 			aboutKey ? failure.HostKeyVerdict : null,
-			CanForgetHostKey: failure.Reason is RemoteConnectionFailure.HostKeyChanged && failure.Endpoint is not null);
+			CanForgetHostKey: failure.Reason is RemoteConnectionFailure.HostKeyChanged && failure.Endpoint is not null,
+			CertificateVerdict: aboutCertificate ? failure.CertificateVerdict : null,
+			CanForgetCertificate: failure.Reason is RemoteConnectionFailure.CertificateChanged && failure.Endpoint is not null);
 	}
 
 	private static RemoteFailureDescription FromOperation(RemoteFailureReason reason, string text)
