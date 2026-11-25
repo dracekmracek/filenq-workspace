@@ -370,6 +370,7 @@ public sealed class PrivateKeyFileGuardTests
 			yield return new object[] { "encrypted PEM of a DSA key, garbage read as DER", PemText("DSA PRIVATE KEY", encrypted: true), typeof(AsnContentException), true };
 			yield return new object[] { "encrypted PEM of an EC key, what SSH.NET says of an ECDSA key", PemText("EC PRIVATE KEY", encrypted: true), typeof(AsnContentException), false };
 			yield return new object[] { "encrypted PEM of an EC key, any other exception", PemText("EC PRIVATE KEY", encrypted: true), typeof(ArgumentException), true };
+			yield return new object[] { "encrypted PEM of a key that is named EC PRIVATE KEY in another case, which SSH.NET does not read as one", PemText("ec private key", encrypted: true), typeof(AsnContentException), true };
 			yield return new object[] { "PEM that is not encrypted", PemText("RSA PRIVATE KEY", encrypted: false), typeof(ArgumentException), false };
 			yield return new object[] { "PEM that is not encrypted, garbage read as DER", PemText("RSA PRIVATE KEY", encrypted: false), typeof(AsnContentException), false };
 			yield return new object[] { "PKCS#8 that is not encrypted", pkcs8Plain, typeof(ArgumentException), false };
