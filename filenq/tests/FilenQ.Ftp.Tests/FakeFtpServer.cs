@@ -59,6 +59,7 @@ internal sealed class FakeFtpServer : IAsyncDisposable
 	private readonly ConcurrentBag<Task> _connections = [];
 	private readonly ConcurrentBag<TcpClient> _clients = [];
 	private readonly TaskCompletionSource _controlClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+	private bool _halfClosed;
 
 	private FakeFtpServer(IPAddress address)
 	{
@@ -129,6 +130,30 @@ internal sealed class FakeFtpServer : IAsyncDisposable
 
 	/// <summary>When set, the verbs (of the commands that come in) at which the server resets the connection instead of answering: a server that dies in the middle of a conversation.</summary>
 	public Func<string, bool>? ResetOn { get; set; }
+
+	/// <summary>When set, the verbs (of the commands that come in) that the server reads and does not answer, with the connection open: a server that has stopped talking.</summary>
+	public Func<string, bool>? IgnoreOn { get; set; }
+
+	/// <summary>
+	/// Ends what the server sends on the control connections (the client reads the end of the stream) and goes on reading and not answering whatever arrives, so that nothing is reset: how a connection
+	/// looks to a client after the server closed it while the client was silent. The library does not take that for a lost connection and waits for the reply that does not come.
+	/// </summary>
+	public void HalfCloseControl()
+	{
+		Volatile.Write(ref _halfClosed, true);
+
+		foreach (TcpClient client in _clients)
+		{
+			try
+			{
+				client.Client.Shutdown(SocketShutdown.Send);
+			}
+			catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+			{
+				// Gone already.
+			}
+		}
+	}
 
 	/// <summary>Awaited, with the argument, before a <c>DELE</c> is answered: where a test makes the server slow.</summary>
 	public Func<string, Task>? OnDelete { get; set; }
@@ -267,6 +292,9 @@ internal sealed class FakeFtpServer : IAsyncDisposable
 				int space = line.IndexOf(' ', StringComparison.Ordinal);
 				string command = (space < 0 ? line : line[..space]).ToUpperInvariant();
 				string argument = space < 0 ? string.Empty : line[(space + 1)..];
+
+				if (Volatile.Read(ref _halfClosed) || IgnoreOn?.Invoke(command) is true)
+					continue;
 
 				if (ResetOn?.Invoke(command) is true)
 				{

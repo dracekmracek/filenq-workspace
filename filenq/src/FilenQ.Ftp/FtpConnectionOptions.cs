@@ -126,6 +126,15 @@ public sealed class FtpOptions
 	public TimeSpan KeepAliveInterval { get; init; } = TimeSpan.FromSeconds(60);
 
 	/// <summary>
+	/// How long a <c>NOOP</c> may stay unanswered when it asks whether the connection still lives: the one that keeps an idle connection alive, and the one that precedes a request after the connection has
+	/// been idle for ten seconds. The client library does not notice that a server has closed a connection (a restart, an idle limit of the server, a computer that was asleep): it sends the request and
+	/// waits for a reply that cannot come, for the whole <see cref="OperationTimeout"/>, and the person at the screen waits with it. This question finds out in this time at most, and costs a round trip
+	/// only for a request that follows a pause. A connection that does not answer is lost (<see cref="FtpFailureReason.ConnectionLost"/>). <see cref="TimeSpan.Zero"/> asks nothing before a request, and
+	/// the keep-alive <c>NOOP</c> then has <see cref="OperationTimeout"/>. A value above <see cref="OperationTimeout"/> is not more than that.
+	/// </summary>
+	public TimeSpan ConnectionCheckTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
+	/// <summary>
 	/// The most entries of one folder that a listing hands out and that the session keeps. A listing that is longer ends with an <see cref="FtpOperationException"/> after this many entries.
 	/// It bounds what the session keeps and returns, not what the client library holds while the listing arrives: the library reads a listing completely before it hands out the first entry, so
 	/// a server that never ends a listing is stopped by the caller (canceling lets the caller go at once and ends the session after <see cref="OperationTimeout"/>) or by closing the session.
@@ -148,6 +157,9 @@ public sealed class FtpOptions
 
 		if (KeepAliveInterval < TimeSpan.Zero || (KeepAliveInterval > TimeSpan.Zero && KeepAliveInterval < TimeSpan.FromSeconds(1)))
 			throw new ArgumentOutOfRangeException(nameof(KeepAliveInterval), "The keep-alive interval must be zero (off) or at least one second.");
+
+		if (ConnectionCheckTimeout < TimeSpan.Zero || (ConnectionCheckTimeout > TimeSpan.Zero && ConnectionCheckTimeout < TimeSpan.FromSeconds(1)) || ConnectionCheckTimeout > TimeSpan.FromHours(1))
+			throw new ArgumentOutOfRangeException(nameof(ConnectionCheckTimeout), "The connection check timeout must be zero (off) or between 1 second and 1 hour.");
 
 		ArgumentOutOfRangeException.ThrowIfLessThan(MaxEntriesPerFolder, MinEntriesPerFolder);
 		ArgumentOutOfRangeException.ThrowIfLessThan(BufferSize, MinBufferSize);

@@ -100,6 +100,7 @@
       "filenq.ftp": {
         "type": "Project",
         "dependencies": {
+          "FilenQ.RemoteFiles": "[1.0.0, )",
           "FluentFTP": "[55.1.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )"
         }
@@ -109,6 +110,9 @@
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )"
         }
+      },
+      "filenq.remotefiles": {
+        "type": "Project"
       },
       "filenq.testsupport": {
         "type": "Project",

@@ -591,6 +591,8 @@ public sealed partial class FtpSession : IAsyncDisposable
 			// The session may have ended while this call waited for its turn.
 			BeginOperation(CancellationToken.None);
 
+			await CheckIdleConnectionAsync().ConfigureAwait(false);
+
 			using CancellationTokenSource? stop = stopWithCaller ? CancellationTokenSource.CreateLinkedTokenSource(callerToken, _lifetime.Token) : null;
 
 			if (watch is not null)

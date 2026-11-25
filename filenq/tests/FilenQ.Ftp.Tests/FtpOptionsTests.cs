@@ -116,11 +116,18 @@ public sealed class FtpOptionsTests
 		Assert.Throws<ArgumentOutOfRangeException>(() => new FtpOptions { OperationTimeout = TimeSpan.FromHours(1) + TimeSpan.FromTicks(1) }.Validate());
 		Assert.Throws<ArgumentOutOfRangeException>(() => new FtpOptions { KeepAliveInterval = TimeSpan.FromMilliseconds(500) }.Validate());
 		Assert.Throws<ArgumentOutOfRangeException>(() => new FtpOptions { KeepAliveInterval = TimeSpan.FromSeconds(-1) }.Validate());
+		Assert.Throws<ArgumentOutOfRangeException>(() => new FtpOptions { ConnectionCheckTimeout = TimeSpan.FromMilliseconds(500) }.Validate());
+		Assert.Throws<ArgumentOutOfRangeException>(() => new FtpOptions { ConnectionCheckTimeout = TimeSpan.FromSeconds(-1) }.Validate());
+		Assert.Throws<ArgumentOutOfRangeException>(() => new FtpOptions { ConnectionCheckTimeout = TimeSpan.FromHours(1) + TimeSpan.FromTicks(1) }.Validate());
 
 		new FtpOptions { OperationTimeout = TimeSpan.FromTicks(1) }.Validate();
 		new FtpOptions { OperationTimeout = TimeSpan.FromHours(1) }.Validate();
 		new FtpOptions { KeepAliveInterval = TimeSpan.Zero }.Validate();
 		new FtpOptions { KeepAliveInterval = TimeSpan.FromSeconds(1) }.Validate();
+		new FtpOptions { ConnectionCheckTimeout = TimeSpan.Zero }.Validate();
+		new FtpOptions { ConnectionCheckTimeout = TimeSpan.FromSeconds(1) }.Validate();
+		new FtpOptions { ConnectionCheckTimeout = TimeSpan.FromHours(1) }.Validate();
+		Assert.AreEqual(TimeSpan.FromSeconds(10), new FtpOptions().ConnectionCheckTimeout, "The usual question about an idle connection is answered in ten seconds or the connection is lost.");
 	}
 
 	[TestMethod]

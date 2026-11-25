@@ -8,6 +8,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\FilenQ.Connections\FilenQ.Connections.csproj" />
+		<ProjectReference Include="..\FilenQ.RemoteFiles\FilenQ.RemoteFiles.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -17,6 +18,7 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="FilenQ.Sftp.Tests" />
+		<InternalsVisibleTo Include="FilenQ.RemoteFiles.Tests" />
 	</ItemGroup>
 
 </Project>

@@ -46,6 +46,9 @@
           "SSH.NET": "[2026.0.0, )"
         }
       },
+      "filenq.remotefiles": {
+        "type": "Project"
+      },
       "BouncyCastle.Cryptography": {
         "type": "CentralTransitive",
         "requested": "[2.7.0, )",

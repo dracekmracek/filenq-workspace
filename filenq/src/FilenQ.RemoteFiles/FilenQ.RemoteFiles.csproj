@@ -1,0 +1,17 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.RemoteFiles</RootNamespace>
+		<IsAotCompatible>true</IsAotCompatible>
+	</PropertyGroup>
+
+	<!--
+		What a file manager needs from a server's file system, said once for every protocol: entries, versions, failures, transfers and the session that does them.
+		The module knows no protocol and has no package; the SFTP and FTP libraries implement its interface, and whatever works on the interface works on both.
+	-->
+	<ItemGroup>
+		<InternalsVisibleTo Include="FilenQ.RemoteFiles.Tests" />
+	</ItemGroup>
+
+</Project>

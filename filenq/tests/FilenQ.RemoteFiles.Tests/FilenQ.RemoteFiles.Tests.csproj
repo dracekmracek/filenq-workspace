@@ -1,0 +1,15 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.RemoteFiles.Tests</RootNamespace>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\FilenQ.RemoteFiles\FilenQ.RemoteFiles.csproj" />
+		<ProjectReference Include="..\..\src\FilenQ.Sftp\FilenQ.Sftp.csproj" />
+		<ProjectReference Include="..\..\src\FilenQ.Ftp\FilenQ.Ftp.csproj" />
+		<ProjectReference Include="..\FilenQ.TestSupport\FilenQ.TestSupport.csproj" />
+	</ItemGroup>
+
+</Project>
