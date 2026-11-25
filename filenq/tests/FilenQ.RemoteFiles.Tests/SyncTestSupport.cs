@@ -32,6 +32,10 @@ internal sealed class SyncFixture : IDisposable
 	public string LocalPath(string relative)
 		=> Path.Combine(LocalRoot, relative.Replace('/', Path.DirectorySeparatorChar));
 
+	/// <summary>A file as a listing of the synchronized folder on the server gives it; without a time when <paramref name="modified"/> is <see langword="null"/>, as a listing does that has none.</summary>
+	public static RemoteEntry Listed(string name, long size, DateTimeOffset? modified)
+		=> new() { Name = name, FullPath = RemoteRoot + "/" + name, Kind = RemoteEntryKind.File, Size = size, Modified = modified, IsModifiedExact = modified is not null };
+
 	public static string RemotePath(string relative)
 		=> relative.Length is 0 ? RemoteRoot : RemoteRoot + "/" + relative;
 

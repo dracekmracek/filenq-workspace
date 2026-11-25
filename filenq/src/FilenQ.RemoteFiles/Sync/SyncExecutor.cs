@@ -13,6 +13,8 @@ internal static class SyncExecutor
 {
 	public static async Task<SyncResult> RunAsync(IRemoteFileSession session, SyncPlan plan, bool stopOnError, IProgress<SyncProgress>? progress, CancellationToken cancellationToken)
 	{
+		cancellationToken.ThrowIfCancellationRequested();
+
 		SyncTally tally = new(plan, progress, plan.Options.ProgressInterval);
 
 		foreach (SyncAction action in plan.Actions)

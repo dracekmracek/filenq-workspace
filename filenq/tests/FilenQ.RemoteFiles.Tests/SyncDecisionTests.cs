@@ -126,6 +126,8 @@ public sealed class SyncDecisionTests
 		AssertDecision(SyncDecision.Decide(Options(), Side(10, 600), Side(10, 0, usable: false), ignoreTimes: false), SyncVerdict.Same, timesNotCompared: true);
 		AssertDecision(SyncDecision.Decide(Options(), Side(11, -600), Side(10, 0, usable: false), ignoreTimes: false), SyncVerdict.SendLocal, SyncReason.SizeDiffers, timesNotCompared: true);
 		AssertDecision(SyncDecision.Decide(Options(SyncDirection.RemoteToLocal), Side(10), Side(11, 0, usable: false), ignoreTimes: false), SyncVerdict.SendRemote, SyncReason.SizeDiffers, timesNotCompared: true);
+		AssertDecision(SyncDecision.Decide(Options(), Side(10, 600, usable: false), Side(10), ignoreTimes: false), SyncVerdict.Same, timesNotCompared: true);
+		AssertDecision(SyncDecision.Decide(Options(), Side(11, 0, usable: false), Side(10, 600), ignoreTimes: false), SyncVerdict.SendLocal, SyncReason.SizeDiffers, timesNotCompared: true);
 	}
 
 	[TestMethod]

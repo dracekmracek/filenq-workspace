@@ -522,7 +522,7 @@ internal sealed class SyncPlanner
 					_ => ItemKind.Other,
 				};
 
-				items.Add(new Item(entry.Name, kind, kind is ItemKind.File ? entry.Size : null, entry.Modified, entry.Modified is not null && entry.IsModifiedExact, RemoteFileVersion.Of(entry)));
+				items.Add(new Item(entry.Name, kind, entry.Size, entry.Modified, entry.Modified is not null && entry.IsModifiedExact, RemoteFileVersion.Of(entry)));
 			}
 
 			return items;

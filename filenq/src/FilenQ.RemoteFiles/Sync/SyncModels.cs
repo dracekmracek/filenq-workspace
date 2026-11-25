@@ -172,10 +172,10 @@ public sealed record SyncAction
 	/// <summary>The bytes that a transfer moves, or that a deleted file had; 0 for a folder.</summary>
 	public long Size { get; init; }
 
-	/// <summary>The file on this computer that the action replaces or deletes, as it was; <see langword="null"/> when there is none.</summary>
+	/// <summary>The file on this computer as it was when it was compared: the one that an upload sends and that a download replaces or a deletion deletes; <see langword="null"/> when there is none.</summary>
 	public RemoteFileVersion? LocalVersion { get; init; }
 
-	/// <summary>The file on the server that the action replaces or deletes, as it was; <see langword="null"/> when there is none, or when the listing did not give its size and time.</summary>
+	/// <summary>The file on the server as it was when it was compared: the one that a download fetches and that an upload replaces or a deletion deletes; <see langword="null"/> when there is none, or when the listing did not give its size and time.</summary>
 	public RemoteFileVersion? RemoteVersion { get; init; }
 
 	public bool IsTransfer

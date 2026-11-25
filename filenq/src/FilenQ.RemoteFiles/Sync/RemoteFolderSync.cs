@@ -62,7 +62,6 @@ public static class RemoteFolderSync
 	{
 		ArgumentNullException.ThrowIfNull(session);
 		ArgumentNullException.ThrowIfNull(plan);
-		cancellationToken.ThrowIfCancellationRequested();
 
 		return SyncExecutor.RunAsync(session, plan, stopOnError, progress, cancellationToken);
 	}

@@ -89,6 +89,34 @@ public sealed class SyncPlanTests
 		Assert.AreEqual(SyncReason.Newer, action.Reason);
 		Assert.AreEqual(new RemoteFileVersion(10, SyncFixture.T0, IsExact: true), action.RemoteVersion);
 		Assert.AreEqual(new RemoteFileVersion(10, Later, IsExact: true), action.LocalVersion);
+		Assert.AreEqual(10, action.Size);
+		Assert.AreEqual(10, plan.BytesToUpload, "a file that replaces another counts as well");
+	}
+
+	[TestMethod]
+	public async Task A_transfer_carries_the_versions_of_the_files_it_was_compared_with()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("a-local-only.txt", 3);
+		_ = fx.RemoteFile("b-remote-only.txt", 4);
+		_ = fx.LocalFile("c-local-newer.txt", 5, Later).RemoteFile("c-local-newer.txt", 5);
+		_ = fx.LocalFile("d-remote-newer.txt", 6).RemoteFile("d-remote-newer.txt", 6, Later);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.Both));
+
+		SyncAction localOnly = plan.Actions.Single(static action => action.RelativePath is "a-local-only.txt");
+		SyncAction remoteOnly = plan.Actions.Single(static action => action.RelativePath is "b-remote-only.txt");
+		SyncAction localNewer = plan.Actions.Single(static action => action.RelativePath is "c-local-newer.txt");
+		SyncAction remoteNewer = plan.Actions.Single(static action => action.RelativePath is "d-remote-newer.txt");
+
+		Assert.AreEqual(new RemoteFileVersion(3, SyncFixture.T0, IsExact: true), localOnly.LocalVersion);
+		Assert.IsNull(localOnly.RemoteVersion);
+		Assert.IsNull(remoteOnly.LocalVersion);
+		Assert.AreEqual(new RemoteFileVersion(4, SyncFixture.T0, IsExact: true), remoteOnly.RemoteVersion);
+		Assert.AreEqual(new RemoteFileVersion(5, Later, IsExact: true), localNewer.LocalVersion);
+		Assert.AreEqual(new RemoteFileVersion(5, SyncFixture.T0, IsExact: true), localNewer.RemoteVersion);
+		Assert.AreEqual(new RemoteFileVersion(6, SyncFixture.T0, IsExact: true), remoteNewer.LocalVersion);
+		Assert.AreEqual(new RemoteFileVersion(6, Later, IsExact: true), remoteNewer.RemoteVersion);
 	}
 
 	[TestMethod]
@@ -329,6 +357,19 @@ public sealed class SyncPlanTests
 	}
 
 	[TestMethod]
+	public async Task The_note_that_some_times_were_not_compared_stays_for_the_whole_plan()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("a.txt", 5).LocalFile("b.txt", 5);
+		fx.Remote.ListingOverride = path => path is SyncFixture.RemoteRoot ? [SyncFixture.Listed("a.txt", 5, null), SyncFixture.Listed("b.txt", 5, SyncFixture.T0)] : null;
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options());
+
+		Assert.IsTrue(plan.IsEmpty);
+		Assert.IsTrue(plan.TimesNotCompared, "a.txt was compared by size alone, and b.txt, which comes after it, was not");
+	}
+
+	[TestMethod]
 	public async Task A_server_whose_times_are_not_exact_is_compared_by_size_and_the_plan_says_so()
 	{
 		using SyncFixture fx = new(Token);
@@ -403,6 +444,19 @@ public sealed class SyncPlanTests
 	}
 
 	[TestMethod]
+	public async Task A_local_folder_that_holds_a_link_is_not_deleted_but_what_else_is_in_it_is()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.BothFile("keep.txt", 1).LocalFile("old/gone.txt", 2).LocalFile("old/deep/gone-too.txt", 2);
+		FolderTree.CreateFileLink(fx.LocalPath("old/deep/link"), fx.LocalPath("keep.txt"));
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.RemoteToLocal, deleteOrphans: true));
+
+		CollectionAssert.AreEquivalent(new[] { "DeleteLocalFile old/gone.txt", "DeleteLocalFile old/deep/gone-too.txt" }, SyncFixture.Lines(plan));
+		Assert.AreEqual(1, plan.LeftOut);
+	}
+
+	[TestMethod]
 	public async Task A_file_and_a_folder_with_one_name_are_a_problem_and_nothing_is_done()
 	{
 		using SyncFixture fx = new(Token);
@@ -424,6 +478,19 @@ public sealed class SyncPlanTests
 
 		Assert.IsTrue(plan.IsEmpty, "not sent, not deleted: the other side may take them for one file");
 		CollectionAssert.AreEqual(new[] { "NameCollision README.TXT", "NameCollision Readme.txt", "NameCollision X", "NameCollision x" }, SyncFixture.Problems(plan));
+	}
+
+	[TestMethod]
+	public async Task A_name_that_a_listing_gives_twice_is_a_collision()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("a.txt", 1);
+		fx.Remote.ListingOverride = path => path is SyncFixture.RemoteRoot ? [SyncFixture.Listed("dup.txt", 1, SyncFixture.T0), SyncFixture.Listed("dup.txt", 1, SyncFixture.T0)] : null;
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(deleteOrphans: true));
+
+		CollectionAssert.AreEqual(new[] { "Upload a.txt" }, SyncFixture.Lines(plan), "the file that is listed twice is not deleted");
+		CollectionAssert.AreEqual(new[] { "NameCollision dup.txt" }, SyncFixture.Problems(plan));
 	}
 
 	[TestMethod]
@@ -568,6 +635,29 @@ public sealed class SyncPlanTests
 	}
 
 	[TestMethod]
+	public async Task A_deleted_local_folder_that_holds_an_excluded_file_stays()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.BothFile("keep.txt", 1).LocalFile("old/gone.txt", 1).LocalFile("old/keep.tmp", 1).LocalFile("old2/gone.txt", 1);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.RemoteToLocal, deleteOrphans: true, exclude: ["*.tmp"]));
+
+		CollectionAssert.AreEquivalent(new[] { "DeleteLocalFile old/gone.txt", "DeleteLocalFile old2/gone.txt", "DeleteLocalFolder old2" }, SyncFixture.Lines(plan));
+	}
+
+	[TestMethod]
+	public async Task A_mask_for_folders_leaves_out_a_folder_that_only_one_side_has()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("a.txt", 1).LocalFile("build/o.bin", 1).RemoteFile("cache/p.bin", 1);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(deleteOrphans: true, exclude: ["build/", "cache/"]));
+
+		CollectionAssert.AreEqual(new[] { "Upload a.txt" }, SyncFixture.Lines(plan));
+		Assert.AreEqual(2, plan.Excluded);
+	}
+
+	[TestMethod]
 	public async Task An_excluded_folder_is_not_entered_so_its_content_is_not_even_listed()
 	{
 		using SyncFixture fx = new(Token);
@@ -639,6 +729,20 @@ public sealed class SyncPlanTests
 	}
 
 	[TestMethod]
+	public async Task A_folder_that_is_given_with_a_separator_at_the_end_is_the_same_folder()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("a.txt", 1);
+
+		SyncPlan plan = await fx.Remote.PlanSyncAsync(fx.LocalRoot + Path.DirectorySeparatorChar, "/remote/", SyncFixture.Options(), null, Token);
+
+		Assert.AreEqual(fx.LocalRoot, plan.LocalFolder);
+		Assert.AreEqual("/remote", plan.RemoteFolder);
+		Assert.AreEqual(fx.LocalPath("a.txt"), plan.Actions.Single().LocalPath);
+		Assert.AreEqual("/remote/a.txt", plan.Actions.Single().RemotePath);
+	}
+
+	[TestMethod]
 	public async Task The_folder_that_files_come_from_has_to_exist()
 	{
 		using SyncFixture fx = new(Token);
@@ -663,6 +767,54 @@ public sealed class SyncPlanTests
 		RemoteFileException error = await Assert.ThrowsAsync<RemoteFileException>(() => fx.Remote.PlanSyncAsync(fx.LocalRoot, "/remote/file.txt", SyncFixture.Options(), null, Token));
 
 		Assert.AreEqual(RemoteFailureReason.NotADirectory, error.Reason);
+	}
+
+	[TestMethod]
+	public async Task A_path_of_the_server_that_is_a_link_is_not_a_folder_to_synchronize()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("a.txt", 1);
+		_ = fx.Remote.AddDirectory("/elsewhere").AddLink("/link", "/elsewhere");
+		fx.Remote.StatReportsLinks = true;
+
+		RemoteFileException error = await Assert.ThrowsAsync<RemoteFileException>(() => fx.Remote.PlanSyncAsync(fx.LocalRoot, "/link", SyncFixture.Options(), null, Token));
+
+		Assert.AreEqual(RemoteFailureReason.NotADirectory, error.Reason);
+	}
+
+	[TestMethod]
+	public async Task A_folder_of_this_computer_that_was_given_and_cannot_be_read_ends_the_plan()
+	{
+		if (OperatingSystem.IsWindows())
+			Assert.Inconclusive("The test takes the right to list away with the permission bits of a Unix file system.");
+
+		using SyncFixture fx = new(Token);
+		_ = fx.RemoteFile("a.txt", 1);
+		string root = fx.LocalRoot;
+		File.SetUnixFileMode(root, UnixFileMode.None);
+
+		try
+		{
+			bool refused = false;
+
+			try
+			{
+				_ = Directory.EnumerateFileSystemEntries(root).Any();
+			}
+			catch (UnauthorizedAccessException)
+			{
+				refused = true;
+			}
+
+			if (!refused)
+				Assert.Inconclusive("The folder can be listed in spite of its permissions (the tests run as a user who may do everything).");
+
+			_ = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fx.PlanAsync(SyncFixture.Options(SyncDirection.RemoteToLocal)));
+		}
+		finally
+		{
+			File.SetUnixFileMode(root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+		}
 	}
 
 	[TestMethod]
@@ -736,6 +888,42 @@ public sealed class SyncPlanTests
 	}
 
 	[TestMethod]
+	public async Task A_folder_nested_deeper_than_the_limit_is_not_entered_towards_this_computer_either()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.RemoteFile("a/top.txt", 1).RemoteFile("a/b/deep.txt", 1);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.RemoteToLocal, maxDepth: 1));
+
+		CollectionAssert.AreEquivalent(new[] { "CreateLocalFolder a", "Download a/top.txt" }, SyncFixture.Lines(plan));
+		CollectionAssert.AreEqual(new[] { "TooDeep a/b" }, SyncFixture.Problems(plan));
+	}
+
+	[TestMethod]
+	public async Task A_folder_to_delete_on_the_server_that_holds_one_nested_deeper_than_the_limit_stays()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.BothFile("keep.txt", 1).RemoteFile("old/x.txt", 1).RemoteFile("old/deeper/y.txt", 1).RemoteFile("also/z.txt", 1);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(deleteOrphans: true, maxDepth: 1));
+
+		CollectionAssert.AreEquivalent(new[] { "DeleteRemoteFile old/x.txt", "DeleteRemoteFile also/z.txt", "DeleteRemoteFolder also" }, SyncFixture.Lines(plan), "old holds what is not looked at, so it is not deleted");
+		CollectionAssert.AreEqual(new[] { "TooDeep old/deeper" }, SyncFixture.Problems(plan));
+	}
+
+	[TestMethod]
+	public async Task A_folder_to_delete_here_that_holds_one_nested_deeper_than_the_limit_stays()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.BothFile("keep.txt", 1).LocalFile("old/x.txt", 1).LocalFile("old/deeper/y.txt", 1).LocalFile("also/z.txt", 1);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.RemoteToLocal, deleteOrphans: true, maxDepth: 1));
+
+		CollectionAssert.AreEquivalent(new[] { "DeleteLocalFile old/x.txt", "DeleteLocalFile also/z.txt", "DeleteLocalFolder also" }, SyncFixture.Lines(plan), "old holds what is not looked at, so it is not deleted");
+		CollectionAssert.AreEqual(new[] { "TooDeep old/deeper" }, SyncFixture.Problems(plan));
+	}
+
+	[TestMethod]
 	public async Task The_problems_that_a_plan_lists_are_limited_and_the_total_is_not()
 	{
 		using SyncFixture fx = new(Token);
@@ -755,10 +943,12 @@ public sealed class SyncPlanTests
 	public async Task A_plan_is_read_with_what_removes_something_first_and_what_adds_something_last()
 	{
 		using SyncFixture fx = new(Token);
-		_ = fx.LocalFile("new.txt", 1).LocalFile("dir/inside.txt", 1).LocalFile("replaced-size.txt", 5).RemoteFile("replaced-size.txt", 6);
-		_ = fx.LocalFile("replaced-newer.txt", 5, Later).RemoteFile("replaced-newer.txt", 5);
-		_ = fx.LocalFile("overwritten.txt", 5).RemoteFile("overwritten.txt", 5, Later);
-		_ = fx.RemoteFile("orphan.txt", 1).RemoteFile("orphan-dir/x.txt", 1);
+
+		// The names are chosen so that the order of the plan (by name) is the opposite of the order of reading: what the reading changes is what the test sees.
+		_ = fx.LocalFile("a-new.txt", 1).LocalFile("a-dir/inside.txt", 1).LocalFile("b-replaced-size.txt", 5).RemoteFile("b-replaced-size.txt", 6);
+		_ = fx.LocalFile("c-replaced-newer.txt", 5, Later).RemoteFile("c-replaced-newer.txt", 5);
+		_ = fx.LocalFile("d-overwritten.txt", 5).RemoteFile("d-overwritten.txt", 5, Later);
+		_ = fx.RemoteFile("e-orphan.txt", 1).RemoteFile("e-orphan-dir/x.txt", 1);
 
 		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(deleteOrphans: true, overwriteNewer: true));
 		string[] lines = [.. plan.ByRisk().Select(static action => $"{action.Kind} {action.RelativePath}")];
@@ -766,16 +956,90 @@ public sealed class SyncPlanTests
 		Assert.HasCount(plan.Actions.Count, lines, "nothing is lost or added");
 		CollectionAssert.AreEquivalent(SyncFixture.Lines(plan), lines);
 
-		SyncFixture.AssertBefore(lines, "DeleteRemoteFile orphan.txt", "Upload overwritten.txt");
-		SyncFixture.AssertBefore(lines, "DeleteRemoteFile orphan-dir/x.txt", "Upload overwritten.txt");
-		SyncFixture.AssertBefore(lines, "DeleteRemoteFolder orphan-dir", "Upload overwritten.txt");
-		SyncFixture.AssertBefore(lines, "DeleteRemoteFile orphan-dir/x.txt", "DeleteRemoteFolder orphan-dir");
-		SyncFixture.AssertBefore(lines, "Upload overwritten.txt", "Upload replaced-newer.txt");
-		SyncFixture.AssertBefore(lines, "Upload overwritten.txt", "Upload replaced-size.txt");
-		SyncFixture.AssertBefore(lines, "Upload replaced-newer.txt", "Upload new.txt");
-		SyncFixture.AssertBefore(lines, "Upload replaced-size.txt", "Upload new.txt");
-		SyncFixture.AssertBefore(lines, "Upload new.txt", "CreateRemoteFolder dir");
-		SyncFixture.AssertBefore(lines, "Upload dir/inside.txt", "CreateRemoteFolder dir");
+		SyncFixture.AssertBefore(lines, "DeleteRemoteFile e-orphan.txt", "Upload d-overwritten.txt");
+		SyncFixture.AssertBefore(lines, "DeleteRemoteFile e-orphan-dir/x.txt", "Upload d-overwritten.txt");
+		SyncFixture.AssertBefore(lines, "DeleteRemoteFolder e-orphan-dir", "Upload d-overwritten.txt");
+		SyncFixture.AssertBefore(lines, "DeleteRemoteFile e-orphan-dir/x.txt", "DeleteRemoteFolder e-orphan-dir");
+		SyncFixture.AssertBefore(lines, "Upload d-overwritten.txt", "Upload c-replaced-newer.txt");
+		SyncFixture.AssertBefore(lines, "Upload d-overwritten.txt", "Upload b-replaced-size.txt");
+		SyncFixture.AssertBefore(lines, "Upload c-replaced-newer.txt", "Upload a-new.txt");
+		SyncFixture.AssertBefore(lines, "Upload b-replaced-size.txt", "Upload a-new.txt");
+		SyncFixture.AssertBefore(lines, "Upload a-new.txt", "CreateRemoteFolder a-dir");
+		SyncFixture.AssertBefore(lines, "Upload a-dir/inside.txt", "CreateRemoteFolder a-dir");
+		Assert.AreEqual(5, plan.UploadCount, "a-new, a-dir/inside, b-replaced-size, c-replaced-newer and d-overwritten");
+		Assert.AreEqual(1 + 1 + 5 + 5 + 5, plan.BytesToUpload, "the bytes of the files that are sent, not of those that they replace");
+		Assert.AreEqual(2, plan.FilesToDelete);
+		Assert.AreEqual(1, plan.FoldersToDelete);
+		Assert.AreEqual(1, plan.FoldersToCreate);
+	}
+
+	[TestMethod]
+	public async Task A_plan_towards_this_computer_is_read_the_same_way()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.RemoteFile("a-new.txt", 3).RemoteFile("a-dir/inside.txt", 4).RemoteFile("b-newer.txt", 5, Later).LocalFile("b-newer.txt", 5);
+		_ = fx.RemoteFile("c-overwritten.txt", 6).LocalFile("c-overwritten.txt", 6, Later);
+		_ = fx.LocalFile("e-orphan.txt", 1).LocalFile("e-orphan-dir/x.txt", 1).BothFile("keep.txt", 1);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.RemoteToLocal, deleteOrphans: true, overwriteNewer: true));
+		string[] lines = [.. plan.ByRisk().Select(static action => $"{action.Kind} {action.RelativePath}")];
+
+		CollectionAssert.AreEquivalent(SyncFixture.Lines(plan), lines);
+		SyncFixture.AssertBefore(lines, "DeleteLocalFile e-orphan.txt", "Download c-overwritten.txt");
+		SyncFixture.AssertBefore(lines, "DeleteLocalFile e-orphan-dir/x.txt", "Download c-overwritten.txt");
+		SyncFixture.AssertBefore(lines, "DeleteLocalFolder e-orphan-dir", "Download c-overwritten.txt");
+		SyncFixture.AssertBefore(lines, "Download c-overwritten.txt", "Download b-newer.txt");
+		SyncFixture.AssertBefore(lines, "Download b-newer.txt", "Download a-new.txt");
+		SyncFixture.AssertBefore(lines, "Download a-new.txt", "CreateLocalFolder a-dir");
+		Assert.AreEqual(4, plan.DownloadCount);
+		Assert.AreEqual(3 + 4 + 5 + 6, plan.BytesToDownload);
+		Assert.AreEqual(0, plan.UploadCount);
+		Assert.AreEqual(2, plan.FilesToDelete, "the files that this computer has alone");
+		Assert.AreEqual(1, plan.FoldersToDelete);
+		Assert.AreEqual(1, plan.FoldersToCreate);
+	}
+
+	[TestMethod]
+	public async Task A_plan_does_what_is_met_first_then_deletes_the_files_and_then_the_folders()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("new.txt", 1).RemoteFile("orphan.txt", 1).RemoteFile("old/x.txt", 1);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(deleteOrphans: true));
+		string[] lines = SyncFixture.Lines(plan);
+
+		SyncFixture.AssertBefore(lines, "Upload new.txt", "DeleteRemoteFile orphan.txt");
+		SyncFixture.AssertBefore(lines, "Upload new.txt", "DeleteRemoteFile old/x.txt");
+		SyncFixture.AssertBefore(lines, "DeleteRemoteFile orphan.txt", "DeleteRemoteFolder old");
+		SyncFixture.AssertBefore(lines, "DeleteRemoteFile old/x.txt", "DeleteRemoteFolder old");
+	}
+
+	[TestMethod]
+	public async Task The_entries_of_a_folder_are_planned_in_the_order_of_their_names()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("a.txt", 1).LocalFile("B.txt", 1).LocalFile("_c.txt", 1);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options());
+
+		CollectionAssert.AreEqual(new[] { "Upload B.txt", "Upload _c.txt", "Upload a.txt" }, SyncFixture.Lines(plan), "by the code of the characters: the same on every computer and every day");
+	}
+
+	[TestMethod]
+	[DataRow(SyncActionKind.Upload, true, false)]
+	[DataRow(SyncActionKind.Download, true, false)]
+	[DataRow(SyncActionKind.CreateRemoteFolder, false, false)]
+	[DataRow(SyncActionKind.CreateLocalFolder, false, false)]
+	[DataRow(SyncActionKind.DeleteRemoteFile, false, true)]
+	[DataRow(SyncActionKind.DeleteLocalFile, false, true)]
+	[DataRow(SyncActionKind.DeleteRemoteFolder, false, true)]
+	[DataRow(SyncActionKind.DeleteLocalFolder, false, true)]
+	public void What_an_action_is_follows_from_its_kind(SyncActionKind kind, bool transfer, bool delete)
+	{
+		SyncAction action = new() { Kind = kind, RelativePath = "x", LocalPath = "x", RemotePath = "x" };
+
+		Assert.AreEqual(transfer, action.IsTransfer);
+		Assert.AreEqual(delete, action.IsDelete);
 	}
 
 	// ---- A plan is a dry run ----
@@ -820,6 +1084,25 @@ public sealed class SyncPlanTests
 	}
 
 	[TestMethod]
+	public async Task The_progress_of_a_comparison_is_told_at_most_once_in_an_interval_and_once_at_the_end()
+	{
+		using SyncFixture fx = new(Token);
+
+		for (int i = 0; i < 6; i++)
+			_ = fx.LocalFile($"d{i}/x.txt", 1);
+
+		List<SyncScanProgress> reports = [];
+		SyncOptions options = new() { ProgressInterval = TimeSpan.FromHours(1) };
+
+		SyncPlan plan = await fx.Remote.PlanSyncAsync(fx.LocalRoot, SyncFixture.RemoteRoot, options, new SyncRecordedProgress<SyncScanProgress>(reports.Add), Token);
+
+		Assert.HasCount(2, reports, "the first folder and the end");
+		Assert.IsNull(reports[^1].CurrentFolder);
+		Assert.AreEqual(7, reports[^1].FoldersScanned, "the folder given and the six in it");
+		Assert.AreEqual(plan.Actions.Count, reports[^1].ActionsPlanned);
+	}
+
+	[TestMethod]
 	public async Task A_canceled_comparison_throws_and_one_that_is_canceled_on_the_way_does_too()
 	{
 		using SyncFixture fx = new(Token);
@@ -852,13 +1135,28 @@ public sealed class SyncPlanTests
 		_ = Assert.Throws<ArgumentOutOfRangeException>(() => fx.PlanAsync(new SyncOptions { Direction = (SyncDirection)7 }));
 		_ = Assert.Throws<ArgumentOutOfRangeException>(() => fx.PlanAsync(new SyncOptions { TimeTolerance = TimeSpan.FromSeconds(-1) }));
 		_ = Assert.Throws<ArgumentOutOfRangeException>(() => fx.PlanAsync(new SyncOptions { TimeTolerance = TimeSpan.FromDays(2) }));
+		_ = Assert.Throws<ArgumentOutOfRangeException>(() => fx.PlanAsync(new SyncOptions { TimeTolerance = TimeSpan.FromDays(1) + TimeSpan.FromTicks(1) }));
 		_ = Assert.Throws<ArgumentOutOfRangeException>(() => fx.PlanAsync(new SyncOptions { MaxActions = 0 }));
 		_ = Assert.Throws<ArgumentOutOfRangeException>(() => fx.PlanAsync(new SyncOptions { MaxFolders = 0 }));
 		_ = Assert.Throws<ArgumentOutOfRangeException>(() => fx.PlanAsync(new SyncOptions { MaxDepth = 0 }));
 		_ = Assert.Throws<ArgumentException>(() => fx.PlanAsync(new SyncOptions { Exclude = [""] }));
+		_ = Assert.Throws<ArgumentNullException>(() => fx.PlanAsync(new SyncOptions { Exclude = null! }));
 		_ = Assert.Throws<ArgumentNullException>(() => fx.Remote.PlanSyncAsync(fx.LocalRoot, "/remote", null!, null, Token));
 		_ = Assert.Throws<ArgumentException>(() => fx.Remote.PlanSyncAsync(" ", "/remote", new SyncOptions(), null, Token));
 		_ = Assert.Throws<ArgumentException>(() => fx.Remote.PlanSyncAsync(fx.LocalRoot, "", new SyncOptions(), null, Token));
+	}
+
+	[TestMethod]
+	public async Task A_tolerance_from_nothing_up_to_a_day_is_taken()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("a.txt", 1, SyncFixture.T0.AddSeconds(1)).RemoteFile("a.txt", 1);
+
+		SyncPlan none = await fx.PlanAsync(new SyncOptions { TimeTolerance = TimeSpan.Zero });
+		SyncPlan day = await fx.PlanAsync(new SyncOptions { TimeTolerance = TimeSpan.FromDays(1) });
+
+		Assert.AreEqual(1, none.Actions.Count, "a second is more than no tolerance");
+		Assert.IsTrue(day.IsEmpty, "and less than the largest");
 	}
 
 	[TestMethod]
@@ -872,6 +1170,12 @@ public sealed class SyncPlanTests
 		Assert.AreEqual(SyncCompare.Size | SyncCompare.Time, options.Compare);
 		Assert.AreEqual(TimeSpan.FromSeconds(2), options.TimeTolerance);
 		Assert.IsEmpty(options.Exclude);
+		Assert.AreEqual(200_000, options.MaxActions);
+		Assert.AreEqual(100_000, options.MaxFolders);
+		Assert.AreEqual(100, options.MaxDepth);
+		Assert.AreEqual(1000, SyncOptions.MaxProblemsKept);
+		Assert.AreEqual(512, SyncOptions.MaxMaskLength);
+		Assert.AreEqual(1000, SyncOptions.MaxMasks);
 
 		using SyncFixture fx = new(Token);
 		_ = fx.LocalFile("a.txt", 1);

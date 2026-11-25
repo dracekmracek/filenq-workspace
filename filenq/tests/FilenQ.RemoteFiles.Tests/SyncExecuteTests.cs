@@ -218,6 +218,111 @@ public sealed class SyncExecuteTests
 	}
 
 	[TestMethod]
+	public async Task A_file_that_appeared_here_after_the_comparison_is_not_overwritten_by_a_download()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.RemoteFile("a.txt", 10);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.RemoteToLocal));
+		_ = fx.LocalFile("a.txt", 3);
+		SyncResult result = await fx.ExecuteAsync(plan);
+
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.AreEqual(3, new FileInfo(fx.LocalPath("a.txt")).Length, "what somebody saved here is still there");
+	}
+
+	[TestMethod]
+	public async Task A_file_that_became_a_link_here_is_not_replaced_by_a_download()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.RemoteFile("a.txt", 5, Later).LocalFile("a.txt", 5).LocalFile("target.txt", 5);
+		byte[] target = File.ReadAllBytes(fx.LocalPath("target.txt"));
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.RemoteToLocal));
+		File.Delete(fx.LocalPath("a.txt"));
+		FolderTree.CreateFileLink(fx.LocalPath("a.txt"), fx.LocalPath("target.txt"));
+		SyncResult result = await fx.ExecuteAsync(plan);
+
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.IsNotNull(new FileInfo(fx.LocalPath("a.txt")).LinkTarget, "the link is still a link");
+		CollectionAssert.AreEqual(target, File.ReadAllBytes(fx.LocalPath("target.txt")), "what the link points to was never in danger");
+	}
+
+	[TestMethod]
+	public async Task A_file_whose_listing_gave_no_version_is_replaced_all_the_same_when_the_plan_says_to_replace_it()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("a.txt", 5).RemoteFile("a.txt", 6);
+		fx.Remote.ListingOverride = path => path is SyncFixture.RemoteRoot ? [SyncFixture.Listed("a.txt", 6, null)] : null;
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options());
+		fx.Remote.ListingOverride = null;
+		SyncResult result = await fx.ExecuteAsync(plan);
+
+		Assert.IsNull(plan.Actions.Single().RemoteVersion, "the listing gave no time, so there is no version to hold the replacement to");
+		Assert.AreEqual(SyncReason.SizeDiffers, plan.Actions.Single().Reason);
+		Assert.IsTrue(result.Succeeded);
+		Assert.AreEqual(5, fx.Remote.ContentOf("/remote/a.txt")!.Length);
+	}
+
+	[TestMethod]
+	public async Task A_file_that_became_a_link_on_the_server_is_not_deleted()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("keep.txt", 1).RemoteFile("keep.txt", 1).RemoteFile("orphan.txt", 5);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(deleteOrphans: true));
+		await fx.Remote.DeleteAsync("/remote/orphan.txt", cancellationToken: Token);
+		_ = fx.Remote.AddLink("/remote/orphan.txt", "/remote/keep.txt");
+		fx.Remote.StatReportsLinks = true;
+		SyncResult result = await fx.ExecuteAsync(plan);
+
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.AreEqual(RemoteFailureReason.Conflict, ((RemoteFileException)result.Failures[0].Error).Reason);
+		Assert.IsTrue(fx.Remote.Exists("/remote/orphan.txt"));
+		Assert.IsTrue(fx.Remote.Exists("/remote/keep.txt"), "what the link points to was never in danger");
+	}
+
+	[TestMethod]
+	public async Task A_file_that_cannot_even_be_looked_at_is_a_failure_and_not_a_file_that_is_gone()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("keep.txt", 1).RemoteFile("keep.txt", 1).RemoteFile("orphan.txt", 5);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(deleteOrphans: true));
+		fx.Remote.Script = (operation, path) =>
+		{
+			if (operation is "stat" && path is "/remote/orphan.txt")
+				throw new RemoteFileException(RemoteFailureReason.PermissionDenied, "Denied.", path);
+		};
+		SyncResult result = await fx.ExecuteAsync(plan);
+
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.AreEqual(RemoteFailureReason.PermissionDenied, ((RemoteFileException)result.Failures[0].Error).Reason);
+		Assert.IsTrue(fx.Remote.Exists("/remote/orphan.txt"));
+	}
+
+	[TestMethod]
+	public async Task A_folder_that_the_server_refuses_to_make_is_a_failure_with_the_reason_of_the_server()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("new/x.txt", 3);
+		fx.Remote.Script = (operation, path) =>
+		{
+			if (operation is "mkdir" && path is "/remote/new")
+				throw new RemoteFileException(RemoteFailureReason.PermissionDenied, "Denied.", path);
+		};
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options());
+		SyncResult result = await fx.ExecuteAsync(plan);
+
+		Assert.AreEqual(2, result.FailuresTotal, "the folder, and the file that was to go in it");
+		Assert.AreEqual("new", result.Failures[0].Path);
+		Assert.AreEqual(RemoteFailureReason.PermissionDenied, ((RemoteFileException)result.Failures[0].Error).Reason);
+		Assert.AreEqual(0, result.FoldersCreated);
+	}
+
+	[TestMethod]
 	public async Task A_file_that_changed_only_in_its_time_here_is_not_replaced_either()
 	{
 		using SyncFixture fx = new(Token);
@@ -528,6 +633,39 @@ public sealed class SyncExecuteTests
 	}
 
 	[TestMethod]
+	public async Task A_cancel_between_two_actions_ends_the_run_before_the_next_one()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.RemoteFolder("a").RemoteFolder("b");
+		using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.RemoteToLocal));
+		SyncRecordedProgress<SyncProgress> progress = new(report =>
+		{
+			if (report.ActionsDone >= 1)
+				cancel.Cancel();
+		});
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => fx.ExecuteAsync(plan, progress: progress, token: cancel.Token));
+
+		Assert.IsTrue(Directory.Exists(fx.LocalPath("a")));
+		Assert.IsFalse(Directory.Exists(fx.LocalPath("b")), "a local folder is made without a look at the token, so only the check between the actions can stop it");
+	}
+
+	[TestMethod]
+	public async Task An_empty_plan_with_a_token_that_is_canceled_is_a_cancel_and_not_a_success()
+	{
+		using SyncFixture fx = new(Token);
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options());
+		using CancellationTokenSource canceled = new();
+		await canceled.CancelAsync();
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => fx.ExecuteAsync(plan, token: canceled.Token));
+
+		Assert.IsTrue(plan.IsEmpty);
+	}
+
+	[TestMethod]
 	public async Task A_token_that_is_canceled_before_the_run_does_nothing()
 	{
 		using SyncFixture fx = new(Token);
@@ -602,6 +740,61 @@ public sealed class SyncExecuteTests
 
 		Assert.IsTrue(reports.Any(static report => report.BytesDone is > 0 and < 3000), "a file in progress shows what it has moved");
 		Assert.IsTrue(reports.Select(static report => report.Current).Contains("d/b.txt"));
+	}
+
+	[TestMethod]
+	public async Task The_bytes_that_a_run_moved_are_those_that_moved_and_not_those_that_were_planned()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("up.txt", 10).RemoteFile("down.txt", 20);
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.Both));
+		_ = fx.LocalFile("up.txt", 15);
+		_ = fx.RemoteFile("down.txt", 25);
+		SyncResult result = await fx.ExecuteAsync(plan);
+
+		Assert.IsTrue(result.Succeeded);
+		Assert.AreEqual(15 + 25, result.BytesTransferred, "a file that grew after the comparison is sent and fetched as it is now");
+	}
+
+	[TestMethod]
+	public async Task The_total_of_a_synchronization_in_both_directions_is_what_is_sent_and_what_is_fetched()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("up.txt", 30).RemoteFile("down.txt", 12);
+		List<SyncProgress> reports = [];
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options(SyncDirection.Both));
+		SyncResult result = await fx.ExecuteAsync(plan, progress: new SyncRecordedProgress<SyncProgress>(reports.Add));
+
+		Assert.AreEqual(42, plan.BytesToUpload + plan.BytesToDownload);
+		Assert.AreEqual(42, reports[^1].BytesTotal);
+		Assert.AreEqual(42, reports[^1].BytesDone);
+		Assert.AreEqual(42, result.BytesTransferred);
+		Assert.AreEqual(1, result.FilesUploaded);
+		Assert.AreEqual(1, result.FilesDownloaded);
+	}
+
+	[TestMethod]
+	public async Task The_bytes_of_a_file_that_failed_half_way_are_not_counted_as_moved()
+	{
+		using SyncFixture fx = new(Token);
+		_ = fx.LocalFile("a.txt", 3000).LocalFile("b.txt", 10);
+		fx.Remote.OnBlock = (path, bytes) =>
+		{
+			if (path is "/remote/a.txt" && bytes >= 2048)
+				throw new RemoteFileException(RemoteFailureReason.PermissionDenied, "Denied.", path);
+		};
+		List<SyncProgress> reports = [];
+
+		SyncPlan plan = await fx.PlanAsync(SyncFixture.Options());
+		SyncResult result = await fx.ExecuteAsync(plan, progress: new SyncRecordedProgress<SyncProgress>(reports.Add));
+
+		Assert.AreEqual(1, result.FailuresTotal);
+		Assert.AreEqual(10, result.BytesTransferred);
+		Assert.IsGreaterThanOrEqualTo(2048, reports.Where(static report => report.ActionsFailed is 0).Max(static report => report.BytesDone), "the file did move bytes before it failed");
+		Assert.AreEqual(0, reports.First(static report => report.ActionsFailed is 1).BytesDone, "and they are not counted once it failed");
+		Assert.AreEqual(10, reports[^1].BytesDone);
 	}
 
 	[TestMethod]
