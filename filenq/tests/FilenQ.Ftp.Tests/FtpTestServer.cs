@@ -64,7 +64,8 @@ internal sealed class FtpTestServer : IAsyncDisposable
 		string? password = null,
 		int? port = null,
 		ILogger? logger = null,
-		TimeSpan? connectTimeout = null)
+		TimeSpan? connectTimeout = null,
+		bool requirePinned = false)
 	{
 		FtpEncryption chosen = encryption ?? Fixture.Options.Mode switch
 		{
@@ -83,6 +84,7 @@ internal sealed class FtpTestServer : IAsyncDisposable
 			ServerName = nameTheServer && Fixture.Pki is not null ? Fixture.CertificateName : null,
 			RootCertificates = trustAuthority && Fixture.Pki is not null ? [Fixture.Pki.CreateRootCertificate()] : null,
 			TrustedCertificateFingerprints = pins,
+			RequirePinnedCertificate = requirePinned,
 			ConnectTimeout = connectTimeout ?? TimeSpan.FromSeconds(15),
 			Logger = logger,
 		};

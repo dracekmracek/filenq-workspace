@@ -15,7 +15,8 @@ public sealed class FtpOptionsTests
 		FtpEncryption encryption = FtpEncryption.Explicit,
 		string? serverName = null,
 		TimeSpan? connectTimeout = null,
-		IReadOnlyCollection<string>? pins = null)
+		IReadOnlyCollection<string>? pins = null,
+		bool requirePinned = false)
 		=> new()
 		{
 			Host = host,
@@ -26,6 +27,7 @@ public sealed class FtpOptionsTests
 			ServerName = serverName,
 			ConnectTimeout = connectTimeout ?? TimeSpan.FromSeconds(5),
 			TrustedCertificateFingerprints = pins,
+			RequirePinnedCertificate = requirePinned,
 		};
 
 	[TestMethod]
@@ -102,6 +104,17 @@ public sealed class FtpOptionsTests
 
 		Assert.Throws<ArgumentException>(() => Valid(pins: ["not a fingerprint"]).Validate());
 		Assert.Throws<ArgumentException>(() => Valid(pins: [Pin, "SHA1:abc"]).Validate());
+	}
+
+	[TestMethod]
+	public void A_connection_that_accepts_only_a_pinned_certificate_needs_a_pin_and_is_not_that_way_by_default()
+	{
+		Assert.IsFalse(Valid().RequirePinnedCertificate);
+
+		Assert.Throws<ArgumentException>(() => Valid(requirePinned: true).Validate());
+		Assert.Throws<ArgumentException>(() => Valid(requirePinned: true, pins: []).Validate());
+		Valid(requirePinned: true, pins: [Pin]).Validate();
+		Valid(requirePinned: false, pins: []).Validate();
 	}
 
 	[TestMethod]

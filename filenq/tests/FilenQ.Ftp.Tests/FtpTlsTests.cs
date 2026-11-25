@@ -232,6 +232,43 @@ public sealed class FtpTlsTests
 		Assert.IsEmpty(Received(server.Fixture, "USER"));
 	}
 
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_certificate_that_passes_every_check_is_refused_when_only_another_one_may_be_accepted()
+	{
+		await using FtpTestServer server = await Integration.RequireAsync(() => FtpTestServer.StartAsync());
+		await using TcpRecordingProxy proxy = new(server.Fixture.Port);
+
+		// The authority is trusted and the name is listed: without the requirement this connection opens (the other tests of this file show it).
+		FtpCertificateException failure = await Assert.ThrowsAsync<FtpCertificateException>(
+			() => FtpSession.ConnectAsync(
+				server.Connection(pins: [FtpCertificateFingerprint.Compute(new byte[] { 1, 2, 3 })], requirePinned: true, port: proxy.Port),
+				FtpTestServer.QuietOptions,
+				TestContext.CancellationToken));
+
+		Assert.AreEqual(FtpCertificateProblems.NotPinned, failure.Problems);
+		Assert.AreEqual(server.ServerFingerprint, failure.Certificate!.FingerprintSha256, "A person has to be shown the certificate that was refused.");
+		Assert.IsEmpty(Received(server.Fixture, "USER"));
+		Assert.IsEmpty(Received(server.Fixture, "PASS"));
+		Assert.DoesNotContain(server.Fixture.Password, proxy.ClientText, StringComparison.Ordinal);
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task The_pinned_certificate_opens_the_connection_and_its_data_connections_when_only_a_pinned_one_may_be_accepted()
+	{
+		await using FtpTestServer server = await Integration.RequireAsync(() => FtpTestServer.StartAsync(new FtpServerOptions { RequireTlsData = true }));
+		await File.WriteAllTextAsync(server.Path("a.txt"), "content", TestContext.CancellationToken);
+
+		await using FtpSession session = await FtpSession.ConnectAsync(
+			server.Connection(trustAuthority: false, nameTheServer: false, pins: [server.ServerFingerprint], requirePinned: true),
+			FtpTestServer.QuietOptions,
+			TestContext.CancellationToken);
+
+		Assert.IsTrue(session.IsEncrypted);
+		CollectionAssert.AreEqual(new[] { "a.txt" }, Names(await session.ListAsync("/", TestContext.CancellationToken).ReadAsync(TestContext.CancellationToken)));
+	}
+
 	// ------------------------------------------------------------------ login and reaching the server
 
 	[TestMethod]

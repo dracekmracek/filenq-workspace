@@ -102,7 +102,7 @@ public sealed partial class FtpSession : IAsyncDisposable
 		_logger = connection.Logger ?? NullLogger.Instance;
 		_options = options;
 		_encryption = connection.Encryption;
-		_validator = new FtpCertificateValidator(connection.CertificateName, connection.RootCertificates, connection.TrustedCertificateFingerprints);
+		_validator = new FtpCertificateValidator(connection.CertificateName, connection.RootCertificates, connection.TrustedCertificateFingerprints, requirePinned: connection.RequirePinnedCertificate);
 		_client = CreateClient(connection, options, _validator);
 
 		// Closing the connection says goodbye to the server and waits for the socket, so it never runs on the caller's thread.

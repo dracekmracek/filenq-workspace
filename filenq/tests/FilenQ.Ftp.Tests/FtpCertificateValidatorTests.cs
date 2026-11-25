@@ -179,6 +179,78 @@ public sealed class FtpCertificateValidatorTests
 	}
 
 	[TestMethod]
+	public void A_pin_is_one_more_certificate_that_is_accepted_and_does_not_shut_out_the_rest_unless_it_is_required()
+	{
+		using X509Certificate2 authority = TestCertificates.CreateAuthority("authority");
+		using X509Certificate2 root = TestCertificates.PublicPart(authority);
+		using X509Certificate2 leaf = TestCertificates.CreateLeaf(authority, "x", s_names);
+		using X509Certificate2 pinned = TestCertificates.CreateLeaf(authority, "y", ["other.test.local"]);
+
+		string[] pins = [FtpCertificateFingerprint.Compute(pinned)];
+
+		Assert.IsTrue(new FtpCertificateValidator("ftp.test.local", [root], pins).Evaluate(leaf, null, false).Accepted, "it passes the checks on its own");
+		Assert.IsTrue(new FtpCertificateValidator("ftp.test.local", [root], pins, requirePinned: false).Evaluate(pinned, null, false).Accepted, "and so does the pinned one, whatever its names");
+	}
+
+	[TestMethod]
+	public void When_only_a_pinned_certificate_may_be_accepted_one_that_passes_every_check_is_refused()
+	{
+		using X509Certificate2 authority = TestCertificates.CreateAuthority("authority");
+		using X509Certificate2 root = TestCertificates.PublicPart(authority);
+		using X509Certificate2 leaf = TestCertificates.CreateLeaf(authority, "x", s_names);
+		using X509Certificate2 pinned = TestCertificates.CreateLeaf(authority, "y", s_names);
+
+		FtpCertificateValidator validator = new("ftp.test.local", [root], [FtpCertificateFingerprint.Compute(pinned)], requirePinned: true);
+
+		FtpCertificateVerdict verdict = validator.Evaluate(leaf, null, false);
+
+		Assert.IsFalse(verdict.Accepted);
+		Assert.AreEqual(FtpCertificateProblems.NotPinned, verdict.Problems, "the chain and the names were not looked at, so they are not part of the reason");
+		Assert.AreEqual(FtpCertificateFingerprint.Compute(leaf), verdict.Certificate!.FingerprintSha256, "a person has to be shown what was refused");
+		Assert.AreEqual(verdict, validator.LastRejected);
+	}
+
+	[TestMethod]
+	public void When_only_a_pinned_certificate_may_be_accepted_the_pinned_one_is_accepted_whatever_its_chain_names_and_validity_are()
+	{
+		using X509Certificate2 authority = TestCertificates.CreateAuthority("authority");
+		using X509Certificate2 leaf = TestCertificates.CreateLeaf(authority, "x", ["unrelated.example"], notBefore: DateTimeOffset.UtcNow.AddDays(-10), notAfter: DateTimeOffset.UtcNow.AddDays(-5));
+
+		FtpCertificateValidator validator = new("ftp.test.local", null, [FtpCertificateFingerprint.Compute(leaf)], requirePinned: true);
+
+		FtpCertificateVerdict verdict = validator.Evaluate(leaf, null, false);
+
+		Assert.IsTrue(verdict.Accepted);
+		Assert.AreEqual(FtpCertificateProblems.None, verdict.Problems);
+		Assert.IsNull(validator.LastRejected);
+	}
+
+	[TestMethod]
+	public void When_only_a_pinned_certificate_may_be_accepted_without_any_pin_nothing_is_accepted()
+	{
+		using X509Certificate2 authority = TestCertificates.CreateAuthority("authority");
+		using X509Certificate2 root = TestCertificates.PublicPart(authority);
+		using X509Certificate2 leaf = TestCertificates.CreateLeaf(authority, "x", s_names);
+
+		Assert.AreEqual(FtpCertificateProblems.NotPinned, new FtpCertificateValidator("ftp.test.local", [root], null, requirePinned: true).Evaluate(leaf, null, false).Problems);
+		Assert.AreEqual(FtpCertificateProblems.NotPinned, new FtpCertificateValidator("ftp.test.local", [root], [], requirePinned: true).Evaluate(leaf, null, false).Problems);
+		Assert.AreEqual(FtpCertificateProblems.NotPresented, new FtpCertificateValidator("ftp.test.local", [root], null, requirePinned: true).Evaluate(null, null, false).Problems, "nothing presented stays what it is");
+	}
+
+	[TestMethod]
+	public void When_only_a_pinned_certificate_may_be_accepted_a_data_connection_still_has_to_present_the_control_certificate()
+	{
+		using X509Certificate2 authority = TestCertificates.CreateAuthority("authority");
+		using X509Certificate2 control = TestCertificates.CreateLeaf(authority, "x", s_names);
+		using X509Certificate2 other = TestCertificates.CreateLeaf(authority, "x", s_names);
+
+		FtpCertificateValidator validator = new("ftp.test.local", null, [FtpCertificateFingerprint.Compute(control), FtpCertificateFingerprint.Compute(other)], requirePinned: true);
+
+		Assert.IsTrue(validator.Evaluate(control, null, isDataConnection: false).Accepted);
+		Assert.AreEqual(FtpCertificateProblems.NotTheControlCertificate, validator.Evaluate(other, null, isDataConnection: true).Problems, "pinned, and still not the certificate of this server's control connection");
+	}
+
+	[TestMethod]
 	public void A_data_connection_must_present_the_certificate_of_the_control_connection()
 	{
 		using X509Certificate2 authority = TestCertificates.CreateAuthority("authority");

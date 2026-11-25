@@ -52,6 +52,13 @@ public sealed class FtpConnectionOptions
 	/// </summary>
 	public IReadOnlyCollection<string>? TrustedCertificateFingerprints { get; init; }
 
+	/// <summary>
+	/// Accept only a certificate whose fingerprint is in <see cref="TrustedCertificateFingerprints"/>, which must then hold one. The chain, the names and the validity of any other certificate are not
+	/// looked at, so a certificate that an authority signed for this very name is refused as well: this is for a person who pinned the certificate of a server and wants nothing else to answer in its
+	/// place. Without it, a pin only lets one more certificate through, and the certificates that pass the checks are accepted beside it.
+	/// </summary>
+	public bool RequirePinnedCertificate { get; init; }
+
 	/// <summary>How long the connection, the encryption and the login may take together.</summary>
 	public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(15);
 
@@ -95,6 +102,9 @@ public sealed class FtpConnectionOptions
 					throw new ArgumentException("Pinned certificate fingerprints must use the 'SHA256:<base64>' format.", nameof(TrustedCertificateFingerprints));
 			}
 		}
+
+		if (RequirePinnedCertificate && TrustedCertificateFingerprints is not { Count: > 0 })
+			throw new ArgumentException("A connection that accepts only a pinned certificate needs a pin.", nameof(RequirePinnedCertificate));
 	}
 
 	/// <summary>A command of the protocol is one line, so what goes into one must not hold a line break (or any other control character).</summary>

@@ -13,7 +13,7 @@ internal readonly record struct FtpCertificateVerdict(bool Accepted, FtpCertific
 
 /// <summary>
 /// Decides whether the certificate of an FTPS server is accepted. It is the only place that does, and it has no switch that accepts what it cannot verify: a
-/// certificate is accepted when its fingerprint is pinned, or when its chain leads to a trusted authority and it lists the name that was connected to.
+/// certificate is accepted when its fingerprint is pinned, or (unless only a pinned certificate may be accepted) when its chain leads to a trusted authority and it lists the name that was connected to.
 /// The result of the operating system's own check is not used, so a name that the connection was made with (an address, say) cannot change what is checked.
 /// </summary>
 /// <remarks>
@@ -33,6 +33,7 @@ internal sealed class FtpCertificateValidator
 	private readonly string _serverName;
 	private readonly X509Certificate2[]? _roots;
 	private readonly HashSet<string> _pinned;
+	private readonly bool _requirePinned;
 	private readonly TimeProvider _time;
 	private readonly Lock _gate = new();
 	private string? _controlFingerprint;
@@ -42,13 +43,15 @@ internal sealed class FtpCertificateValidator
 	/// <param name="rootCertificates">The authorities to trust instead of those of the operating system, or <see langword="null"/> or empty for the system's.</param>
 	/// <param name="pinnedFingerprints">Fingerprints (<see cref="FtpCertificateFingerprint"/>) of certificates that are accepted whatever their chain and names are.</param>
 	/// <param name="time">The clock for the validity period; tests move it.</param>
-	public FtpCertificateValidator(string serverName, IReadOnlyCollection<X509Certificate2>? rootCertificates, IReadOnlyCollection<string>? pinnedFingerprints, TimeProvider? time = null)
+	/// <param name="requirePinned">True to accept nothing but a pinned certificate: the chain and the names of any other are not consulted.</param>
+	public FtpCertificateValidator(string serverName, IReadOnlyCollection<X509Certificate2>? rootCertificates, IReadOnlyCollection<string>? pinnedFingerprints, TimeProvider? time = null, bool requirePinned = false)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(serverName);
 
 		_serverName = FtpServerName.Normalize(serverName);
 		_roots = rootCertificates is { Count: > 0 } ? [.. rootCertificates] : null;
 		_pinned = new HashSet<string>(pinnedFingerprints ?? [], StringComparer.Ordinal);
+		_requirePinned = requirePinned;
 		_time = time ?? TimeProvider.System;
 	}
 
@@ -104,6 +107,9 @@ internal sealed class FtpCertificateValidator
 
 			if (_pinned.Contains(info.FingerprintSha256))
 				return new FtpCertificateVerdict(true, info, FtpCertificateProblems.None);
+
+			if (_requirePinned)
+				return new FtpCertificateVerdict(false, info, FtpCertificateProblems.NotPinned);
 
 			FtpCertificateProblems problems = CheckChain(leaf, presentedChain);
 

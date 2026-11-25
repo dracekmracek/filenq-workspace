@@ -31,6 +31,9 @@ public enum FtpCertificateProblems
 
 	/// <summary>A data connection was answered with another certificate than the control connection. One server has one certificate; anything else is not accepted.</summary>
 	NotTheControlCertificate = 32,
+
+	/// <summary>The connection accepts only a certificate that was pinned (<see cref="FtpConnectionOptions.RequirePinnedCertificate"/>) and this one was not; its chain and its names were not looked at.</summary>
+	NotPinned = 64,
 }
 
 /// <summary>A certificate as a person decides about it: who it is for, who vouched for it and its fingerprint. Nothing of it is secret.</summary>
