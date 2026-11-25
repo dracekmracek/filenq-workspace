@@ -3,7 +3,7 @@
 namespace FilenQ.Connections.HostKeys;
 
 /// <summary>
-/// Identity of an SSH server as seen by the user: a normalized host name (or IP literal) plus port.
+/// Identity of a server as seen by the user (an SSH server, an FTPS server): a normalized host name (or IP literal) plus port.
 /// Two endpoints are the same host for trust purposes only when both parts match.
 /// </summary>
 public sealed record HostEndpoint
