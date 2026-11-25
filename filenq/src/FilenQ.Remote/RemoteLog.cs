@@ -109,4 +109,16 @@ internal static partial class RemoteLog
 
 	[LoggerMessage(EventId = 329, Level = LogLevel.Warning, Message = "The login to {Endpoint} has no encryption, as its endpoint says: the password and every file cross the network in the clear.")]
 	public static partial void PlainFtp(ILogger logger, HostEndpoint endpoint);
+
+	[LoggerMessage(EventId = 330, Level = LogLevel.Information, Message = "Read {Candidates} host(s) to import from {Kind}, with {Notes} remark(s).")]
+	public static partial void ImportScanned(ILogger logger, HostImportKind kind, int candidates, int notes);
+
+	[LoggerMessage(EventId = 331, Level = LogLevel.Information, Message = "Imported {Added} of {Planned} planned host(s).")]
+	public static partial void ImportApplied(ILogger logger, int added, int planned);
+
+	[LoggerMessage(EventId = 332, Level = LogLevel.Warning, Message = "The import of hosts stopped after {Added} of {Planned} planned host(s): {Failure}.")]
+	public static partial void ImportStopped(ILogger logger, int added, int planned, string failure);
+
+	[LoggerMessage(EventId = 333, Level = LogLevel.Information, Message = "Took over {Added} host key(s) from a known_hosts file; {Conflicts} key(s) were left out because a different key was trusted meanwhile.")]
+	public static partial void HostKeysImported(ILogger logger, int added, int conflicts);
 }
