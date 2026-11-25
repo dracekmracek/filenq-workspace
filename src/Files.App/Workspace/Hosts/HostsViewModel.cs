@@ -695,10 +695,10 @@ namespace Files.App.Workspace.Hosts
 		/// <summary>What <see cref="ApplyImportAsync"/> did: the hosts that were added, and why it stopped when it did not reach the end of the plan.</summary>
 		internal readonly record struct ImportApplyOutcome(ImmutableArray<HostProfile> Added, string? Problem);
 
-		/// <summary>Adds the hosts of a plan one at a time. What was added before a failure stays.</summary>
-		public async Task<ImportApplyOutcome> ApplyImportAsync(ImportPlan plan)
+		/// <summary>Adds the hosts of a plan one at a time. What was added before a failure stays. A plan that needs an agreement is added only with it.</summary>
+		public async Task<ImportApplyOutcome> ApplyImportAsync(ImportPlan plan, ImportConsent consent)
 		{
-			var result = await Imports.ApplyAsync(plan, _lifetime.Token);
+			var result = await Imports.ApplyAsync(plan, consent, _lifetime.Token);
 
 			return new ImportApplyOutcome(result.Added, result.Failure is null ? null : DescribeImportFailure(result.Failure));
 		}
@@ -711,6 +711,8 @@ namespace Files.App.Workspace.Hosts
 					return string.Join(Environment.NewLine, validation.Problems.Select(Describe).Distinct());
 				case ProfileConflictException:
 					return HostsText.ChangedElsewhere;
+				case ImportConsentMissingException:
+					return HostsText.ImportConsentMissing;
 				case OperationCanceledException:
 					return HostsText.ImportCanceled;
 				default:

@@ -97,15 +97,25 @@ public sealed class HostImports
 	}
 
 	/// <summary>
-	/// Writes the hosts of a plan, in its order, each as one change of the host list. A plan whose set of profiles is invalid is not written at all. It stops at the first change that the list refuses
-	/// and says so in the result, with what was written before.
+	/// Writes the hosts of a plan, in its order, each as one change of the host list. A plan whose set of profiles is invalid is not written at all, and neither is a plan that needs an agreement
+	/// (<see cref="ImportPlan.RequiredConsent"/>) that <paramref name="consent"/> does not hold. It stops at the first change that the list refuses and says so in the result, with what was written before.
 	/// </summary>
-	public async Task<HostImportResult> ApplyAsync(ImportPlan plan, CancellationToken cancellationToken)
+	/// <param name="consent">What the person agreed to after seeing the plan; the caller passes only what the person did agree to.</param>
+	public async Task<HostImportResult> ApplyAsync(ImportPlan plan, ImportConsent consent, CancellationToken cancellationToken)
 	{
 		ArgumentNullException.ThrowIfNull(plan);
 
 		if (!plan.Problems.IsDefaultOrEmpty)
 			return new HostImportResult([], new ProfileValidationException(plan.Problems));
+
+		ImportConsent missing = plan.RequiredConsent & ~consent;
+
+		if (missing != ImportConsent.None)
+		{
+			RemoteLog.ImportRefused(_logger, plan.PlainFtpProfiles.Length);
+
+			return new HostImportResult([], new ImportConsentMissingException(missing));
+		}
 
 		ImmutableArray<HostProfile>.Builder added = ImmutableArray.CreateBuilder<HostProfile>(plan.Profiles.Length);
 

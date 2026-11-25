@@ -24,6 +24,9 @@ public sealed class HostImportsTests
 	private const string JumpConfig = "Host app\n\tHostName app.example\n\tUser deploy\n\tProxyJump bastion\n\nHost bastion\n\tHostName bastion.example\n\tUser jump\n";
 	private const string PuttyHive = @"HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions";
 	private const string WinScpHive = @"HKEY_CURRENT_USER\Software\Martin Prikryl\WinSCP 2\Sessions";
+	private const string WinScpSftpSite = "[Sessions\\Shell]\nHostName=shell.example\nFSProtocol=2\n\n";
+	private const string WinScpTlsSite = "[Sessions\\Secure]\nHostName=secure.example\nFSProtocol=5\nFtps=3\n\n";
+	private const string WinScpPlainSite = "[Sessions\\Plain]\nHostName=plain.example\nFSProtocol=5\nUserName=anonymous\nFtps=0\n\n";
 
 	public TestContext TestContext { get; set; } = null!;
 
@@ -200,7 +203,7 @@ public sealed class HostImportsTests
 		ImportCandidate app = scan.Candidates.Single(candidate => candidate.Name == "app");
 
 		ImportPlan plan = await fx.Imports.PlanAsync(HostImportKind.OpenSshConfig, null, scan, [app], Token);
-		HostImportResult result = await fx.Imports.ApplyAsync(plan, Token);
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, ImportConsent.None, Token);
 
 		Assert.IsTrue(result.IsComplete);
 		Assert.IsNull(result.Failure);
@@ -218,7 +221,7 @@ public sealed class HostImportsTests
 	{
 		using Fixture fx = new();
 
-		HostImportResult result = await fx.Imports.ApplyAsync(ImportPlan.Empty, Token);
+		HostImportResult result = await fx.Imports.ApplyAsync(ImportPlan.Empty, ImportConsent.None, Token);
 
 		Assert.IsTrue(result.IsComplete);
 		Assert.IsEmpty(result.Added);
@@ -231,13 +234,91 @@ public sealed class HostImportsTests
 		using Fixture fx = new();
 		ImportPlan plan = new([new PlannedProfile(new ImportCandidate { Source = ImportSource.PuTTY, Name = "x", Address = "x.example" }, Profile("x", "x.example", 22, "u"), PulledIn: false)], [], [new ProfileProblem("profiles", "broken on purpose")]);
 
-		HostImportResult result = await fx.Imports.ApplyAsync(plan, Token);
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, ImportConsent.None, Token);
 
 		Assert.IsFalse(result.IsComplete);
 		Assert.IsEmpty(result.Added);
 		ProfileValidationException failure = Assert.IsInstanceOfType<ProfileValidationException>(result.Failure);
 		Assert.AreEqual("broken on purpose", Assert.ContainsSingle(failure.Problems).Message);
 		Assert.IsEmpty((await fx.Store.LoadAsync(Token)).Profiles);
+	}
+
+	[TestMethod]
+	public async Task A_plan_with_a_login_without_encryption_is_not_written_without_the_agreement_not_even_the_hosts_that_need_none()
+	{
+		using Fixture fx = new();
+		ImportPlan plan = await PlanWinScpAsync(fx, WinScpSftpSite, WinScpPlainSite);
+
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, ImportConsent.None, Token);
+
+		Assert.AreEqual(2, plan.Profiles.Length, "the SSH host comes first and could have been written before the refusal");
+		Assert.IsFalse(result.IsComplete);
+		Assert.IsEmpty(result.Added);
+		ImportConsentMissingException refused = Assert.IsInstanceOfType<ImportConsentMissingException>(result.Failure);
+		Assert.AreEqual(ImportConsent.PlainFtp, refused.Missing);
+		Assert.IsFalse(File.Exists(fx.ProfilePath), "nothing was written, so the file was not made");
+		Assert.IsEmpty((await fx.Store.LoadAsync(Token)).Profiles);
+	}
+
+	[TestMethod]
+	public async Task A_plan_with_a_login_without_encryption_is_written_with_the_agreement_and_the_login_stays_without_encryption()
+	{
+		using Fixture fx = new();
+		ImportPlan plan = await PlanWinScpAsync(fx, WinScpSftpSite, WinScpPlainSite);
+
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, ImportConsent.PlainFtp, Token);
+
+		Assert.IsTrue(result.IsComplete);
+		Assert.IsNull(result.Failure);
+		ProfileStoreSnapshot stored = await fx.Store.LoadAsync(Token);
+		Assert.HasCount(2, stored.Profiles);
+		FtpEndpoint login = stored.Profiles.Single(static profile => profile.Address == "plain.example").Endpoints.OfType<FtpEndpoint>().Single();
+		Assert.AreEqual(FtpSecurity.None, login.Security);
+	}
+
+	[TestMethod]
+	[DataRow(ImportConsent.None)]
+	[DataRow(ImportConsent.PlainFtp)]
+	public async Task A_plan_without_a_login_without_encryption_needs_no_agreement_and_is_written_whatever_agreement_is_given(ImportConsent consent)
+	{
+		using Fixture fx = new();
+		ImportPlan plan = await PlanWinScpAsync(fx, WinScpSftpSite, WinScpTlsSite);
+
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, consent, Token);
+
+		Assert.AreEqual(ImportConsent.None, plan.RequiredConsent);
+		Assert.IsTrue(result.IsComplete);
+		Assert.HasCount(2, result.Added);
+		Assert.HasCount(2, (await fx.Store.LoadAsync(Token)).Profiles);
+	}
+
+	[TestMethod]
+	public async Task A_plan_that_is_invalid_is_reported_as_invalid_and_not_as_missing_an_agreement()
+	{
+		using Fixture fx = new();
+		HostProfile plain = Profile("p", "p.example", 21, "u") with { Endpoints = [new FtpEndpoint { Id = HostProfile.NewId(), Port = 21, UserName = "u", Security = FtpSecurity.None }] };
+		ImportPlan plan = new([new PlannedProfile(new ImportCandidate { Source = ImportSource.WinScp, Name = "p", Address = "p.example" }, plain, PulledIn: false)], [], [new ProfileProblem("profiles", "broken on purpose")]);
+
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, ImportConsent.None, Token);
+
+		_ = Assert.IsInstanceOfType<ProfileValidationException>(result.Failure);
+		Assert.IsEmpty(result.Added);
+	}
+
+	[TestMethod]
+	public async Task A_refusal_for_the_missing_agreement_is_logged_with_the_count_and_without_a_name_or_an_address()
+	{
+		CapturingLogger log = new();
+		using Fixture fx = new(logger: log);
+		ImportPlan plan = await PlanWinScpAsync(fx, "[Sessions\\secret-shell]\nHostName=secret-shell.example\nFSProtocol=2\n\n", "[Sessions\\secret-site]\nHostName=secret-host.example\nFSProtocol=5\nUserName=secret-user\nFtps=0\n");
+
+		_ = await fx.Imports.ApplyAsync(plan, ImportConsent.None, Token);
+
+		Assert.HasCount(2, plan.Profiles, "the count in the log is that of the logins without encryption, not that of the plan");
+		Assert.HasCount(2, log.Messages, log.All);
+		Assert.Contains("The import of hosts was not written: 1 login(s) without encryption were not agreed to.", log.Messages[1], StringComparison.Ordinal);
+		Assert.DoesNotContain("secret", log.All, StringComparison.OrdinalIgnoreCase);
+		Assert.DoesNotContain(fx.Home, log.All, StringComparison.Ordinal);
 	}
 
 	[TestMethod]
@@ -249,7 +330,7 @@ public sealed class HostImportsTests
 		ImportPlan plan = await fx.Imports.PlanAsync(HostImportKind.OpenSshConfig, null, scan, scan.Candidates, Token);
 		_ = await fx.Store.AddAsync(Profile("b", "taken.example", 22, "u"), Token);
 
-		HostImportResult result = await fx.Imports.ApplyAsync(plan, Token);
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, ImportConsent.None, Token);
 
 		Assert.IsFalse(result.IsComplete);
 		_ = Assert.IsInstanceOfType<ProfileValidationException>(result.Failure);
@@ -267,7 +348,7 @@ public sealed class HostImportsTests
 		using CancellationTokenSource canceled = new();
 		await canceled.CancelAsync();
 
-		HostImportResult result = await fx.Imports.ApplyAsync(plan, canceled.Token);
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, ImportConsent.None, canceled.Token);
 
 		Assert.IsFalse(result.IsComplete);
 		_ = Assert.IsInstanceOfType<OperationCanceledException>(result.Failure);
@@ -284,7 +365,7 @@ public sealed class HostImportsTests
 		Fixture.Write(fx.ProfilePath, "this is not a list of hosts");
 		ImportPlan plan = await fx.Imports.PlanAsync(HostImportKind.OpenSshConfig, null, scan, scan.Candidates, Token);
 
-		HostImportResult result = await fx.Imports.ApplyAsync(plan, Token);
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, ImportConsent.None, Token);
 
 		_ = Assert.IsInstanceOfType<ProfileStoreUnavailableException>(result.Failure);
 		Assert.IsEmpty(result.Added);
@@ -458,11 +539,11 @@ public sealed class HostImportsTests
 
 		ImportScan scan = await fx.Imports.ScanAsync(HostImportKind.OpenSshConfig, null, Token);
 		ImportPlan plan = await fx.Imports.PlanAsync(HostImportKind.OpenSshConfig, null, scan, scan.Candidates, Token);
-		HostImportResult result = await fx.Imports.ApplyAsync(plan, Token);
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, ImportConsent.None, Token);
 		HostKeyImportPreview preview = await fx.Imports.PlanHostKeysAsync(result.Added, fx.KnownHostsPath, Token);
 		_ = await fx.Imports.ApplyHostKeysAsync(preview.Plan!, Token);
 		Fixture.Write(fx.ProfilePath, "not a list");
-		_ = await fx.Imports.ApplyAsync(plan, Token);
+		_ = await fx.Imports.ApplyAsync(plan, ImportConsent.None, Token);
 
 		Assert.HasCount(4, log.Messages, log.All);
 		Assert.DoesNotContain("secret", log.All, StringComparison.OrdinalIgnoreCase);
@@ -482,7 +563,7 @@ public sealed class HostImportsTests
 		ImportPlan plan = await fx.Imports.PlanAsync(HostImportKind.OpenSshConfig, null, scan, scan.Candidates, Token);
 
 		await using FileStream foreign = new(fx.ProfilePath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-		HostImportResult result = await fx.Imports.ApplyAsync(plan, Token);
+		HostImportResult result = await fx.Imports.ApplyAsync(plan, ImportConsent.None, Token);
 
 		_ = Assert.IsInstanceOfType<ProfileStoreBusyException>(result.Failure);
 		Assert.IsEmpty(result.Added);
@@ -514,7 +595,7 @@ public sealed class HostImportsTests
 				return;
 			}
 
-			HostImportResult result = await fx.Imports.ApplyAsync(plan, Token);
+			HostImportResult result = await fx.Imports.ApplyAsync(plan, ImportConsent.None, Token);
 
 			_ = Assert.IsInstanceOfType<UnauthorizedAccessException>(result.Failure);
 			Assert.IsEmpty(result.Added);
@@ -544,7 +625,7 @@ public sealed class HostImportsTests
 
 		ArgumentNullException noScan = await Assert.ThrowsAsync<ArgumentNullException>(() => fx.Imports.PlanAsync(HostImportKind.OpenSshConfig, null, null!, [], Token));
 		ArgumentNullException noChosen = await Assert.ThrowsAsync<ArgumentNullException>(() => fx.Imports.PlanAsync(HostImportKind.OpenSshConfig, null, scan, null!, Token));
-		ArgumentNullException noPlan = await Assert.ThrowsAsync<ArgumentNullException>(() => fx.Imports.ApplyAsync(null!, Token));
+		ArgumentNullException noPlan = await Assert.ThrowsAsync<ArgumentNullException>(() => fx.Imports.ApplyAsync(null!, ImportConsent.None, Token));
 		ArgumentNullException noImported = await Assert.ThrowsAsync<ArgumentNullException>(() => fx.Imports.PlanHostKeysAsync(null!, fx.KnownHostsPath, Token));
 		ArgumentException noPath = await Assert.ThrowsAsync<ArgumentException>(() => fx.Imports.PlanHostKeysAsync([], "  ", Token));
 		ArgumentNullException noKeyPlan = await Assert.ThrowsAsync<ArgumentNullException>(() => fx.Imports.ApplyHostKeysAsync(null!, Token));
@@ -569,6 +650,15 @@ public sealed class HostImportsTests
 		_ = Assert.Throws<ArgumentNullException>(() => new HostImports(fx.Store, keys, null!, "/h", "u"));
 		_ = Assert.Throws<ArgumentException>(() => new HostImports(fx.Store, keys, files, " ", "u"));
 		_ = Assert.Throws<ArgumentException>(() => new HostImports(fx.Store, keys, files, "/h", " "));
+	}
+
+	/// <summary>The sites of a WinSCP file, read and planned as a person does who chooses all of them.</summary>
+	private async Task<ImportPlan> PlanWinScpAsync(Fixture fx, params string[] sites)
+	{
+		string file = Fixture.Write(Path.Combine(fx.Home, "winscp.ini"), string.Concat(sites));
+		ImportScan scan = await fx.Imports.ScanAsync(HostImportKind.WinScpIni, file, Token);
+
+		return await fx.Imports.PlanAsync(HostImportKind.WinScpIni, file, scan, scan.Candidates, Token);
 	}
 
 	private static string OpenSshLine(HostPublicKey key)

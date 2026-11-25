@@ -390,6 +390,70 @@ public sealed class ImportPlannerTests
 	}
 
 	[TestMethod]
+	public void The_logins_without_encryption_of_a_plan_are_named_in_its_order_and_the_plan_asks_for_the_agreement_to_them()
+	{
+		ImportPlan plan = Plan([Ssh("shell"), Ftp("explicit", "e.example.test"), Ftp("plain", "p.example.test", FtpSecurity.None), Ftp("implicit", "i.example.test", FtpSecurity.ImplicitTls), Ftp("plain-too", "q.example.test", FtpSecurity.None)]);
+
+		CollectionAssert.AreEqual(new[] { "plain", "plain-too" }, plan.PlainFtpProfiles.Select(static planned => planned.Candidate.Name).ToArray());
+		Assert.AreEqual(ImportConsent.PlainFtp, plan.RequiredConsent);
+	}
+
+	[TestMethod]
+	public void A_plan_with_only_encrypted_logins_asks_for_no_agreement()
+	{
+		ImportPlan plan = Plan([Ssh("shell"), Ftp("explicit", "e.example.test"), Ftp("implicit", "i.example.test", FtpSecurity.ImplicitTls)]);
+
+		Assert.IsEmpty(plan.PlainFtpProfiles);
+		Assert.AreEqual(ImportConsent.None, plan.RequiredConsent);
+	}
+
+	[TestMethod]
+	public void A_plan_that_has_nothing_or_was_never_filled_in_asks_for_no_agreement()
+	{
+		ImportPlan unset = new(default, default, default);
+
+		Assert.IsEmpty(ImportPlan.Empty.PlainFtpProfiles);
+		Assert.AreEqual(ImportConsent.None, ImportPlan.Empty.RequiredConsent);
+		Assert.IsEmpty(unset.PlainFtpProfiles);
+		Assert.AreEqual(ImportConsent.None, unset.RequiredConsent);
+	}
+
+	[TestMethod]
+	public void A_login_without_encryption_that_is_left_out_because_it_is_there_already_is_not_counted()
+	{
+		HostProfile present = Samples.Profile(1, "Existing") with
+		{
+			Address = "p.example.test",
+			Endpoints = [new FtpEndpoint { Id = Samples.Id(501), Port = 21 }],
+		};
+
+		ImportPlan plan = Plan([Ftp("again", "p.example.test", FtpSecurity.None), Ftp("new", "n.example.test", FtpSecurity.None)], existing: [present]);
+
+		Assert.AreEqual("again", plan.Skipped.Single().Candidate.Name);
+		Assert.AreEqual("new", plan.PlainFtpProfiles.Single().Candidate.Name);
+	}
+
+	[TestMethod]
+	public void A_profile_counts_once_when_any_of_its_ftp_logins_has_no_encryption_and_not_when_only_other_logins_have_none()
+	{
+		ImportCandidate candidate = Ftp("any");
+		PlannedProfile Planned(params ProfileEndpoint[] logins)
+			=> new(candidate, Samples.Profile(1) with { Endpoints = [.. logins] }, PulledIn: false);
+
+		FtpEndpoint plain = new() { Id = Samples.Id(501), Port = 21, Security = FtpSecurity.None };
+		FtpEndpoint encrypted = new() { Id = Samples.Id(502), Port = 21, Security = FtpSecurity.ExplicitTls };
+		PlannedProfile bothKinds = Planned(encrypted, plain);
+		PlannedProfile twice = Planned(plain, plain with { Id = Samples.Id(503) });
+		PlannedProfile sshOnly = Planned(Samples.Ssh(1));
+		PlannedProfile sshAndEncrypted = Planned(Samples.Ssh(1), encrypted);
+		PlannedProfile none = Planned();
+
+		ImportPlan plan = new([sshOnly, bothKinds, sshAndEncrypted, twice, none], [], []);
+
+		CollectionAssert.AreEqual(new[] { bothKinds, twice }, plan.PlainFtpProfiles.ToArray());
+	}
+
+	[TestMethod]
 	public void An_FTP_candidate_with_a_jump_host_name_does_not_get_one()
 	{
 		ImportCandidate bastion = Ssh("bastion", "b.example.test");

@@ -471,6 +471,13 @@ namespace Files.App.Workspace.Hosts
 
 		public static string ImportNothingToAdd => "None of the chosen hosts would be added.";
 
+		public static string ImportPlainFtpWarning => "Some of these hosts would be added as FTP logins without encryption. Plain FTP sends the password and every file across the network as they are, so anyone on the way can read and change them. Use it only on a network that you control.";
+
+		/// <summary>A format: {0} more hosts are not named.</summary>
+		public static string ImportPlainFtpMore => "... and {0:N0} more";
+
+		public static string ImportConsentMissing => "Nothing was added: the logins without encryption were not confirmed.";
+
 		/// <summary>A format: {0} lines are not shown.</summary>
 		public static string ImportMoreLines => "... and {0:N0} more lines";
 

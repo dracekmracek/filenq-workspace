@@ -1246,6 +1246,7 @@ GeneratedSshKey.cs	GK09b-default-rounds-8-at-use	killed			int kdfRounds = Defaul
 GeneratedSshKey.cs	GK10-max-rounds-100	rejected	rejected	MSTEST0025: the test that names the constant becomes an assertion that always fails; the same defect is made where the constant is used (GK10b).	MaxKdfRounds = 1000; => MaxKdfRounds = 100;
 GeneratedSshKey.cs	GK10b-max-rounds-100-at-use	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(kdfRounds, MaxKdfRounds); => ArgumentOutOfRangeException.ThrowIfGreaterThan(kdfRounds, MaxKdfRounds / 10);
 GeneratedSshKey.cs	GK11-public-line-without-comment-space	killed			$"{keyType} {Convert.ToBase64String(publicBlob)} {comment}" => $"{keyType} {Convert.ToBase64String(publicBlob)}{comment}"
+HostImportModels.cs	he-missing-none	killed			public ImportConsent Missing { get; } = missing; => public ImportConsent Missing { get; } = ImportConsent.None;
 HostImports.cs	hi-L107-nn2	killed			if (!plan.Problems.IsDefaultOrEmpty) => if (plan.Problems.IsDefaultOrEmpty)
 HostImports.cs	hi-L169-nn2	killed			if (!Enum.IsDefined(kind)) => if (Enum.IsDefined(kind))
 HostImports.cs	hi-L194-nn2	rejected	rejected	The compiler or an analyzer refuses it (CA1416: This call site is reachable on all platforms. 'PuttyImporter.ScanRegistry()' is only supported on: 'windows').	if (!OperatingSystem.IsWindows()) => if (OperatingSystem.IsWindows())
@@ -1315,6 +1316,16 @@ HostImports.cs	hi-s6	killed			HostImportKind.PuttyRegFile => new PuttyImporter(_
 HostImports.cs	hi-s7	killed			HostImportKind.WinScpIni => new WinScpImporter(_files).ScanIniFile(file!), => HostImportKind.WinScpIni => new WinScpImporter(_files).ScanRegFile(file!),
 HostImports.cs	hi-s8	killed			HostImportKind.WinScpRegFile => new WinScpImporter(_files).ScanRegFile(file!), => HostImportKind.WinScpRegFile => new WinScpImporter(_files).ScanIniFile(file!),
 HostImports.cs	hi-s9	killed			HostImportKind.PuttyRegFile => new PuttyImporter(_files).ScanRegFile(file!), => HostImportKind.PuttyRegFile => new WinScpImporter(_files).ScanRegFile(file!),
+HostImports.cs	hi-always-missing	killed			ImportConsent missing = plan.RequiredConsent & ~consent; => ImportConsent missing = plan.RequiredConsent;
+HostImports.cs	hi-and-consent	killed			ImportConsent missing = plan.RequiredConsent & ~consent; => ImportConsent missing = plan.RequiredConsent & consent;
+HostImports.cs	hi-consent-before-problems	killed			if (!plan.Problems.IsDefaultOrEmpty) => if (!plan.Problems.IsDefaultOrEmpty && plan.RequiredConsent == ImportConsent.None)
+HostImports.cs	hi-if-equal	killed			if (missing != ImportConsent.None) => if (missing == ImportConsent.None)
+HostImports.cs	hi-log-all-profiles	killed			RemoteLog.ImportRefused(_logger, plan.PlainFtpProfiles.Length); => RemoteLog.ImportRefused(_logger, plan.Profiles.Length);
+HostImports.cs	hi-no-log	killed			RemoteLog.ImportRefused(_logger, plan.PlainFtpProfiles.Length); => (removed)
+HostImports.cs	hi-no-requirement	killed			ImportConsent missing = plan.RequiredConsent & ~consent; => ImportConsent missing = ImportConsent.None;
+HostImports.cs	hi-or-not-consent	killed			ImportConsent missing = plan.RequiredConsent & ~consent; => ImportConsent missing = plan.RequiredConsent | ~consent;
+HostImports.cs	hi-wrong-missing	killed			new ImportConsentMissingException(missing) => new ImportConsentMissingException(ImportConsent.None)
+HostImports.cs	hi-xor	killed			ImportConsent missing = plan.RequiredConsent & ~consent; => ImportConsent missing = plan.RequiredConsent ^ consent;
 HostKeyFile.cs	escaping-default	killed			Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, => (removed)
 HostKeyFile.cs	not-indented	killed			WriteIndented = true, => WriteIndented = false,
 HostKeyFile.cs	nullable-off	killed			RespectNullableAnnotations = true, => (removed)
@@ -1359,6 +1370,19 @@ ImportPlanner.cs	ipl-L82-eq135	killed			if (candidate.Protocol == ImportProtocol
 ImportPlanner.cs	ipl-L82-eq27	killed			if (candidate.Protocol == ImportProtocol.Ssh && duplicate.Endpoints.OfType<SshEndpoint>().FirstOrDefault(endp… => if (candidate.Protocol != ImportProtocol.Ssh && duplicate.Endpoints.OfType<SshEndpoint>().FirstOrDefault(endp…
 ImportPlanner.cs	ipl-L92-and46	rejected	rejected	The compiler or an analyzer refuses it (CS0165: Use of unassigned local variable 'jumpName').	if (candidate.JumpHostName is { } jumpName && candidate.Protocol == ImportProtocol.Ssh) => if (candidate.JumpHostName is { } jumpName || candidate.Protocol == ImportProtocol.Ssh)
 ImportPlanner.cs	ipl-L92-eq68	killed			if (candidate.JumpHostName is { } jumpName && candidate.Protocol == ImportProtocol.Ssh) => if (candidate.JumpHostName is { } jumpName && candidate.Protocol != ImportProtocol.Ssh)
+ImportPlanner.cs	ip-any-all	killed			: [.. Profiles.Where(static planned => planned.Profile.Endpoints.OfType<FtpEndpoint>().Any(static login => lo… => : [.. Profiles.Where(static planned => planned.Profile.Endpoints.OfType<FtpEndpoint>().All(static login => lo…
+ImportPlanner.cs	ip-any-endpoint-but-ssh	killed			: [.. Profiles.Where(static planned => planned.Profile.Endpoints.OfType<FtpEndpoint>().Any(static login => lo… => : [.. Profiles.Where(static planned => planned.Profile.Endpoints.Any(static login => login is not SshEndpoint…
+ImportPlanner.cs	ip-every-profile	killed			: [.. Profiles.Where(static planned => planned.Profile.Endpoints.OfType<FtpEndpoint>().Any(static login => lo… => : [.. Profiles];
+ImportPlanner.cs	ip-none-explicit	killed			: [.. Profiles.Where(static planned => planned.Profile.Endpoints.OfType<FtpEndpoint>().Any(static login => lo… => : [.. Profiles.Where(static planned => planned.Profile.Endpoints.OfType<FtpEndpoint>().Any(static login => lo…
+ImportPlanner.cs	ip-none-not-equal	killed			: [.. Profiles.Where(static planned => planned.Profile.Endpoints.OfType<FtpEndpoint>().Any(static login => lo… => : [.. Profiles.Where(static planned => planned.Profile.Endpoints.OfType<FtpEndpoint>().Any(static login => lo…
+ImportPlanner.cs	ip-ssh-logins	rejected	rejected	The compiler or an analyzer refuses it (CS1061: 'SshEndpoint' does not contain a definition for 'Security' and no accessible extension method 'Security' accepting a first argument of type 'SshEndpoint' could).	: [.. Profiles.Where(static planned => planned.Profile.Endpoints.OfType<FtpEndpoint>().Any(static login => lo… => : [.. Profiles.Where(static planned => planned.Profile.Endpoints.OfType<SshEndpoint>().Any(static login => lo…
+ImportPlanner.cs	ip-unset-is-empty	killed			=> Profiles.IsDefaultOrEmpty => => Profiles.IsEmpty
+ImportPlanner.cs	ip-unset-never	killed			=> Profiles.IsDefaultOrEmpty ? [] => => false ? []
+ImportPlanner.cs	rc-always-none	rejected	rejected	The compiler or an analyzer refuses it (CA1822: Member 'RequiredConsent' does not access instance data and can be marked as static).	=> PlainFtpProfiles.IsEmpty ? ImportConsent.None : ImportConsent.PlainFtp; => => ImportConsent.None;
+ImportPlanner.cs	rc-always-none-2	killed			=> PlainFtpProfiles.IsEmpty ? ImportConsent.None : ImportConsent.PlainFtp; => => PlainFtpProfiles.IsEmpty ? ImportConsent.None : ImportConsent.None;
+ImportPlanner.cs	rc-always-plain	rejected	rejected	The compiler or an analyzer refuses it (CA1822: Member 'RequiredConsent' does not access instance data and can be marked as static).	=> PlainFtpProfiles.IsEmpty ? ImportConsent.None : ImportConsent.PlainFtp; => => ImportConsent.PlainFtp;
+ImportPlanner.cs	rc-always-plain-2	killed			=> PlainFtpProfiles.IsEmpty ? ImportConsent.None : ImportConsent.PlainFtp; => => PlainFtpProfiles.IsEmpty ? ImportConsent.PlainFtp : ImportConsent.PlainFtp;
+ImportPlanner.cs	rc-swapped	killed			=> PlainFtpProfiles.IsEmpty ? ImportConsent.None : ImportConsent.PlainFtp; => => PlainFtpProfiles.IsEmpty ? ImportConsent.PlainFtp : ImportConsent.None;
 ImportSection.cs	is-L100-or58	killed			return path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith('/'); => return path.StartsWith(@"\\", StringComparison.Ordinal) && path.StartsWith('/');
 ImportSection.cs	is-L106-in11	killed			if (text is not null => if (text is null
 ImportSection.cs	is-L107-and3	rejected	rejected	The compiler or an analyzer refuses it (CS0165: Use of unassigned local variable 'parsed').	&& int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed) => || int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed)

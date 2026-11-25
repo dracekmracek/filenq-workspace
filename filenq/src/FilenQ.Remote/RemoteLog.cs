@@ -121,4 +121,7 @@ internal static partial class RemoteLog
 
 	[LoggerMessage(EventId = 333, Level = LogLevel.Information, Message = "Took over {Added} host key(s) from a known_hosts file; {Conflicts} key(s) were left out because a different key was trusted meanwhile.")]
 	public static partial void HostKeysImported(ILogger logger, int added, int conflicts);
+
+	[LoggerMessage(EventId = 334, Level = LogLevel.Warning, Message = "The import of hosts was not written: {PlainFtp} login(s) without encryption were not agreed to.")]
+	public static partial void ImportRefused(ILogger logger, int plainFtp);
 }

@@ -23,6 +23,16 @@ public sealed record ImportSkip(ImportCandidate Candidate, string Reason);
 public sealed record ImportPlan(ImmutableArray<PlannedProfile> Profiles, ImmutableArray<ImportSkip> Skipped, ImmutableArray<ProfileProblem> Problems)
 {
 	public static ImportPlan Empty { get; } = new([], [], []);
+
+	/// <summary>The profiles of the plan that have an FTP login without encryption: its password and every file would cross the network as they are.</summary>
+	public ImmutableArray<PlannedProfile> PlainFtpProfiles
+		=> Profiles.IsDefaultOrEmpty
+			? []
+			: [.. Profiles.Where(static planned => planned.Profile.Endpoints.OfType<FtpEndpoint>().Any(static login => login.Security == FtpSecurity.None))];
+
+	/// <summary>What a person has to agree to before this plan is written. A caller that writes it without that agreement is refused.</summary>
+	public ImportConsent RequiredConsent
+		=> PlainFtpProfiles.IsEmpty ? ImportConsent.None : ImportConsent.PlainFtp;
 }
 
 /// <summary>

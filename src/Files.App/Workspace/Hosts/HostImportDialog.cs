@@ -63,6 +63,7 @@ namespace Files.App.Workspace.Hosts
 		private ComboBox? _sourceBox;
 		private TextBox? _fileBox;
 		private ListView? _hostList;
+		private CheckBox? _plainFtpBox;
 		private TextBox? _keysFileBox;
 
 		private enum Step
@@ -208,7 +209,7 @@ namespace Files.App.Workspace.Hosts
 				case Step.Review:
 					primary = string.Format(CultureInfo.CurrentCulture, HostsText.ImportApply, _plan.Profiles.Length);
 					secondary = HostsText.ImportBack;
-					primaryEnabled = _plan.Profiles.Length > 0 && _plan.Problems.IsDefaultOrEmpty;
+					primaryEnabled = _plan.Profiles.Length > 0 && _plan.Problems.IsDefaultOrEmpty && (_plan.RequiredConsent & ~GivenConsent) == ImportConsent.None;
 					break;
 				case Step.KeysSource:
 					primary = HostsText.ImportKeysFind;
@@ -536,16 +537,71 @@ namespace Files.App.Workspace.Hosts
 					review.Add($"  {skipped.Candidate.Name}: {skipped.Reason}");
 			}
 
-			_page.Content = CreateScrolledText(review.ToString());
+			var page = new StackPanel { Spacing = 12 };
+
+			_plainFtpBox = null;
+
+			// A plan that adds logins without encryption is applied only after the person has read the warning and ticked the box; the list of hosts alone could hide them among its lines.
+			if ((_plan.RequiredConsent & ImportConsent.PlainFtp) != ImportConsent.None)
+			{
+				page.Children.Add(new InfoBar { Severity = InfoBarSeverity.Warning, IsClosable = false, IsOpen = true, Message = HostsText.ImportPlainFtpWarning });
+				page.Children.Add(CreateScrolledText(ListPlainFtp(), 100));
+
+				_plainFtpBox = new CheckBox { Content = HostsText.FtpNoEncryptionConfirm };
+				_plainFtpBox.Checked += (_, _) => OnConsentChanged();
+				_plainFtpBox.Unchecked += (_, _) => OnConsentChanged();
+				page.Children.Add(_plainFtpBox);
+			}
+
+			page.Children.Add(CreateScrolledText(review.ToString()));
+
+			_page.Content = page;
 			_hostList = null;
 			ApplyButtons();
+		}
+
+		/// <summary>What the person has agreed to in the review: nothing that the review asks for is agreed to before its box is ticked.</summary>
+		private ImportConsent GivenConsent
+			=> _plainFtpBox?.IsChecked == true ? ImportConsent.PlainFtp : ImportConsent.None;
+
+		private void OnConsentChanged()
+		{
+			// While a step runs, the buttons stay off; the step turns them on again when it ends.
+			if (!_busy)
+				ApplyButtons();
+		}
+
+		/// <summary>The first few hosts that would be added without encryption, and how many more there are.</summary>
+		private string ListPlainFtp()
+		{
+			const int Shown = 5;
+
+			var plain = _plan.PlainFtpProfiles;
+			var list = new ListText();
+
+			foreach (var planned in plain.Take(Shown))
+				list.Add(Describe(planned.Candidate));
+
+			if (plain.Length > Shown)
+				list.Add(string.Format(CultureInfo.CurrentCulture, HostsText.ImportPlainFtpMore, plain.Length - Shown));
+
+			return list.ToString();
 		}
 
 		private async Task ApplyAsync()
 		{
 			ClearMessage();
 
-			var outcome = await _viewModel.ApplyImportAsync(_plan);
+			var consent = GivenConsent;
+
+			// The button cannot be used without the agreement; a plan is still never handed on without it.
+			if ((_plan.RequiredConsent & ~consent) != ImportConsent.None)
+			{
+				ShowMessage(InfoBarSeverity.Error, HostsText.ImportConsentMissing);
+				return;
+			}
+
+			var outcome = await _viewModel.ApplyImportAsync(_plan, consent);
 			_added = outcome.Added;
 
 			if (outcome.Problem is { } problem)

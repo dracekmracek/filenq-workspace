@@ -3,6 +3,7 @@
 using System.Collections.Immutable;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Profiles;
+using FilenQ.Profiles.Import;
 
 namespace FilenQ.Remote;
 
@@ -38,6 +39,17 @@ public sealed record HostImportResult(ImmutableArray<HostProfile> Added, Excepti
 {
 	/// <summary>Whether every profile of the plan was written.</summary>
 	public bool IsComplete => Failure is null;
+}
+
+/// <summary>
+/// A plan was handed to <see cref="HostImports.ApplyAsync"/> without the agreement that it needs (<see cref="ImportPlan.RequiredConsent"/>). Nothing was written, not even the hosts of the plan that
+/// need no agreement: the person agreed to a plan as a whole.
+/// </summary>
+public sealed class ImportConsentMissingException(ImportConsent missing)
+	: InvalidOperationException($"The import needs an agreement that was not given ({missing}). Nothing was written.")
+{
+	/// <summary>What the plan needs and the caller did not give.</summary>
+	public ImportConsent Missing { get; } = missing;
 }
 
 /// <summary>What the host keys of a <c>known_hosts</c> file would add for the hosts that were imported.</summary>

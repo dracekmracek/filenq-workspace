@@ -28,6 +28,17 @@ public enum ImportProtocol
 	Ftp = 1,
 }
 
+/// <summary>What a person has to agree to before a plan is written, besides having seen it.</summary>
+[Flags]
+public enum ImportConsent
+{
+	/// <summary>The plan needs nothing beyond having been shown.</summary>
+	None = 0,
+
+	/// <summary>The plan adds FTP logins without encryption: their passwords and every file would cross the network as they are.</summary>
+	PlainFtp = 1,
+}
+
 /// <summary>How much a remark about an imported host matters.</summary>
 public enum ImportNoteKind
 {
