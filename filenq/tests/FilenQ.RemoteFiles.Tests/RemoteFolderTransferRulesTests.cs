@@ -96,6 +96,7 @@ public sealed class RemoteFolderTransferRulesTests
 		=> Assert.AreEqual(expected, RemoteFolderTransfer.Combine(folder, name));
 
 	[TestMethod]
+	[DataRow("", "")]
 	[DataRow("/", "/")]
 	[DataRow("//", "/")]
 	[DataRow("/a", "/a")]
@@ -116,6 +117,12 @@ public sealed class RemoteFolderTransferRulesTests
 	[DataRow(null, false)]
 	[DataRow("a/b", false)]
 	[DataRow("a\0b", false)]
+	[DataRow("/", false)]
+	[DataRow("/a", false)]
+	[DataRow("a/", false)]
+	[DataRow("\0", false)]
+	[DataRow("\0a", false)]
+	[DataRow("a\0", false)]
 	public void Only_what_is_a_name_can_be_mapped_to_a_local_name(string? name, bool expected)
 		=> Assert.AreEqual(expected, LocalFileName.CanMap(name));
 

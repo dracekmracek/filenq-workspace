@@ -125,6 +125,40 @@ public sealed class SftpRemoteMappingTests
 	}
 
 	[TestMethod]
+	public void The_failures_of_the_protocol_in_a_result_of_a_change_of_permissions_are_told_in_the_neutral_words_and_the_rest_is_as_it_was()
+	{
+		SftpOperationException sftp = new(SftpFailureReason.PermissionDenied, "refused", "/d/a");
+		InvalidOperationException other = new("not of the protocol");
+		PermissionChangeResult original = new(3, 2, 1, 1, 2, [new PermissionChangeFailure("/d/a", sftp), new PermissionChangeFailure("/d/b", other)]);
+
+		PermissionChangeResult neutral = SftpRemoteMapping.ToNeutral(original);
+
+		Assert.AreEqual((3, 2, 1, 1, 2), (neutral.Changed, neutral.Unchanged, neutral.LinksSkipped, neutral.OthersSkipped, neutral.FailuresTotal));
+		Assert.HasCount(2, neutral.Failures);
+		Assert.AreEqual("/d/a", neutral.Failures[0].Path);
+		RemoteFileException mapped = Assert.IsInstanceOfType<RemoteFileException>(neutral.Failures[0].Error);
+		Assert.AreEqual(RemoteFailureReason.PermissionDenied, mapped.Reason);
+		Assert.AreSame(sftp, mapped.InnerException);
+		Assert.AreEqual("/d/b", neutral.Failures[1].Path);
+		Assert.AreSame(other, neutral.Failures[1].Error, "a cause that is not one of the protocol is left as it is");
+		Assert.AreSame(sftp, original.Failures[0].Error, "the result that was given is not changed");
+	}
+
+	[TestMethod]
+	public void A_result_of_a_change_of_permissions_without_a_failure_of_the_protocol_is_given_back_as_it_is()
+	{
+		PermissionChangeResult plain = new(1, 0, 0, 0, 1, [new PermissionChangeFailure("/a", new RemoteFileException(RemoteFailureReason.NotFound, "gone", "/a"))]);
+		PermissionChangeResult clean = new(2, 0, 0, 0, 0, []);
+
+		Assert.AreSame(plain, SftpRemoteMapping.ToNeutral(plain));
+		Assert.AreSame(clean, SftpRemoteMapping.ToNeutral(clean));
+	}
+
+	[TestMethod]
+	public void No_result_of_a_change_of_permissions_is_refused()
+		=> _ = Assert.Throws<ArgumentNullException>(() => SftpRemoteMapping.ToNeutral((PermissionChangeResult)null!));
+
+	[TestMethod]
 	public void A_finished_download_is_told_in_the_same_numbers()
 	{
 		RemoteDownloadResult neutral = SftpRemoteMapping.ToNeutral(new SftpDownloadResult(1_000, 400));

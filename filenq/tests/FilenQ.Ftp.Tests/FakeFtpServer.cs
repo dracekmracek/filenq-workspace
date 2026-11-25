@@ -17,6 +17,12 @@ internal sealed class FakeFile(byte[] content, DateTimeOffset modified)
 	public byte[] Content { get; set; } = content;
 
 	public DateTimeOffset Modified { get; set; } = modified;
+
+	/// <summary>Facts that the machine-readable answer has besides the usual ones, each with its semicolon, for example <c>UNIX.mode=0640;UNIX.owner=alice;</c>.</summary>
+	public string MachineFacts { get; set; } = string.Empty;
+
+	/// <summary>When set, the listing in the style of <c>ls -l</c> shows the item as a link to this target, whatever the machine-readable answer says: a server whose machine-readable answer follows links.</summary>
+	public string? ListedAsLinkTo { get; set; }
 }
 
 /// <summary>One data transfer as the test script of <see cref="FakeFtpServer"/> sees it.</summary>
@@ -118,6 +124,12 @@ internal sealed class FakeFtpServer : IAsyncDisposable
 
 	/// <summary>What the server says to <c>PWD</c>: the folder in which the connection starts.</summary>
 	public string WorkingDirectory { get; set; } = "/";
+
+	/// <summary>
+	/// Folders that the server has (their names, as paths). The machine-readable answer for one says <c>dir</c>, and a listing of one has the files that are directly in it. Without any, the server has no folders
+	/// and lists every file that it has whatever folder is asked for.
+	/// </summary>
+	public HashSet<string> Directories { get; } = new(StringComparer.Ordinal);
 
 	/// <summary>When set, the reply to every <c>MKD</c>. Without it the server answers 502: it makes no folders, and what a test looks at is what the client asked for.</summary>
 	public string? MakeDirectoryReply { get; set; }
@@ -352,8 +364,10 @@ internal sealed class FakeFtpServer : IAsyncDisposable
 						return;
 					case "MLST":
 						await Reply(TryFind(argument, out _, out FakeFile? known)
-							? $"250-Listing {argument}\r\n type=file;size={known.Content.Length.ToString(CultureInfo.InvariantCulture)};{(OmitModifiedTime ? string.Empty : $"modify={Stamp(known.Modified)};")} {argument}\r\n250 End"
-							: NotFoundReply ?? "550 Not found.").ConfigureAwait(false);
+							? $"250-Listing {argument}\r\n type=file;size={known.Content.Length.ToString(CultureInfo.InvariantCulture)};{(OmitModifiedTime ? string.Empty : $"modify={Stamp(known.Modified)};")}{known.MachineFacts} {argument}\r\n250 End"
+							: Directories.Contains(argument)
+								? $"250-Listing {argument}\r\n type=dir;{(OmitModifiedTime ? string.Empty : $"modify={Stamp(new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero))};")} {argument}\r\n250 End"
+								: NotFoundReply ?? "550 Not found.").ConfigureAwait(false);
 						break;
 					case "SIZE":
 						await Reply(TryFind(argument, out _, out FakeFile? sized) ? $"213 {sized.Content.Length.ToString(CultureInfo.InvariantCulture)}" : "550 Not found.").ConfigureAwait(false);
@@ -563,12 +577,32 @@ internal sealed class FakeFtpServer : IAsyncDisposable
 
 	private async Task ListAsync(FakeTransfer transfer)
 	{
+		// The argument may begin with the option that asks for the entries that start with a dot.
+		string argument = transfer.Path.StartsWith("-a", StringComparison.Ordinal) ? transfer.Path[2..].TrimStart() : transfer.Path;
+		string folder = argument.Length is 0 ? "/" : argument;
+		bool inFolder = Directories.Contains(folder);
 		StringBuilder text = new();
 
 		foreach ((string path, FakeFile file) in Files.OrderBy(static pair => pair.Key, StringComparer.Ordinal))
-			text.Append(CultureInfo.InvariantCulture, $"-rw-r--r-- 1 user group {file.Content.Length} Jan  2  2020 {path.TrimStart('/')}\r\n");
+		{
+			if (inFolder && !string.Equals(ParentOf(path), folder, StringComparison.Ordinal))
+				continue;
+
+			string name = inFolder ? path[(folder.Length + 1)..] : path.TrimStart('/');
+			string kind = file.ListedAsLinkTo is null ? "-rw-r--r--" : "lrwxrwxrwx";
+			string target = file.ListedAsLinkTo is { } to ? $" -> {to}" : string.Empty;
+
+			text.Append(CultureInfo.InvariantCulture, $"{kind} 1 user group {file.Content.Length} Jan  2  2020 {name}{target}\r\n");
+		}
 
 		await transfer.Data.WriteAsync(Encoding.UTF8.GetBytes(text.ToString()), _stop.Token).ConfigureAwait(false);
+	}
+
+	private static string ParentOf(string path)
+	{
+		int slash = path.LastIndexOf('/');
+
+		return slash <= 0 ? "/" : path[..slash];
 	}
 
 	private string Stamp(DateTimeOffset time)

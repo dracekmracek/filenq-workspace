@@ -98,6 +98,24 @@ public sealed class RemoteFolderDownloadTests
 	}
 
 	[TestMethod]
+	public async Task A_name_that_the_session_does_not_take_fails_its_entry_though_the_local_file_system_could_have_it()
+	{
+		// The rule of this session is stricter than the one of the computer: its names are at most ten bytes long. What a server lists is not trusted, whoever the server is.
+		FakeRemoteSession remote = new FakeRemoteSession { MaxNameBytes = 10 }.AddFile("/src/ten-bytes!", 3).AddFile("/src/eleven-byte", 4);
+		using TempDirectory local = new("filenq-folder-down");
+
+		RemoteFolderTransferResult result = await remote.DownloadFolderAsync("/src", local.Path, Quick(), null, Token);
+
+		Assert.AreEqual(1, result.FilesTransferred);
+		RemoteTransferFailure failure = Assert.ContainsSingle(result.Failures);
+		Assert.AreEqual("/src/eleven-byte", failure.Path);
+		Assert.IsInstanceOfType<RemoteFileException>(failure.Error);
+		Assert.IsTrue(File.Exists(Path.Combine(local.Path, "ten-bytes!")));
+		Assert.IsFalse(File.Exists(Path.Combine(local.Path, "eleven-byte")));
+		Assert.DoesNotContain("download /src/eleven-byte", remote.Calls, "a name that is refused is not asked for");
+	}
+
+	[TestMethod]
 	public async Task Overwrite_replaces_a_file_that_exists()
 	{
 		FakeRemoteSession remote = new FakeRemoteSession().AddFile("/src/a.txt", 10);

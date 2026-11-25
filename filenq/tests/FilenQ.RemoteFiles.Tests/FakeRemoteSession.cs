@@ -49,6 +49,9 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 	/// <summary>Runs at the start of every call (<c>list</c>, <c>stat</c>, <c>exists</c>, <c>mkdir</c>, <c>download</c>, <c>upload</c>) with the path; it may throw to make the call fail.</summary>
 	public Action<string, string>? Script { get; set; }
 
+	/// <summary>When true, no listing, look or change reads its token, as with a protocol whose cheap calls do not: a walk that is to stop on a cancel must stop by looking itself.</summary>
+	public bool IgnoreCancellation { get; set; }
+
 	/// <summary>Runs after each block of a transfer has moved, with the path of the remote file and the bytes moved so far; the test may cancel here.</summary>
 	public Action<string, long>? OnBlock { get; set; }
 
@@ -230,7 +233,9 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 
 		foreach (RemoteEntry child in children)
 		{
-			cancellationToken.ThrowIfCancellationRequested();
+			if (!IgnoreCancellation)
+				cancellationToken.ThrowIfCancellationRequested();
+
 			await Task.Yield();
 
 			yield return child;
@@ -431,7 +436,8 @@ internal sealed class FakeRemoteSession : IRemoteFileSession
 
 	private void Begin(string operation, string path, CancellationToken cancellationToken)
 	{
-		cancellationToken.ThrowIfCancellationRequested();
+		if (!IgnoreCancellation)
+			cancellationToken.ThrowIfCancellationRequested();
 
 		ObjectDisposedException.ThrowIf(State is RemoteSessionState.Closed, this);
 
