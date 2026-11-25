@@ -415,6 +415,38 @@ public sealed class HostImportsTests
 	}
 
 	[TestMethod]
+	public async Task The_user_of_this_computer_fills_in_the_sequences_of_a_key_path_for_a_host_without_a_user()
+	{
+		using Fixture fx = new();
+		Fixture.Write(fx.ConfigPath, "Host plain\n\tHostName plain.example\n\tIdentityFile /keys/%u_%r\n");
+
+		ImportScan scan = await fx.Imports.ScanAsync(HostImportKind.OpenSshConfig, null, Token);
+
+		Assert.AreEqual("/keys/tester_tester", Assert.ContainsSingle(scan.Candidates).PrivateKeyPath);
+	}
+
+	[TestMethod]
+	public async Task Missing_arguments_are_refused_by_name()
+	{
+		using Fixture fx = new();
+		ImportScan scan = ImportScan.Empty;
+
+		ArgumentNullException noScan = await Assert.ThrowsAsync<ArgumentNullException>(() => fx.Imports.PlanAsync(HostImportKind.OpenSshConfig, null, null!, [], Token));
+		ArgumentNullException noChosen = await Assert.ThrowsAsync<ArgumentNullException>(() => fx.Imports.PlanAsync(HostImportKind.OpenSshConfig, null, scan, null!, Token));
+		ArgumentNullException noPlan = await Assert.ThrowsAsync<ArgumentNullException>(() => fx.Imports.ApplyAsync(null!, Token));
+		ArgumentNullException noImported = await Assert.ThrowsAsync<ArgumentNullException>(() => fx.Imports.PlanHostKeysAsync(null!, fx.KnownHostsPath, Token));
+		ArgumentException noPath = await Assert.ThrowsAsync<ArgumentException>(() => fx.Imports.PlanHostKeysAsync([], "  ", Token));
+		ArgumentNullException noKeyPlan = await Assert.ThrowsAsync<ArgumentNullException>(() => fx.Imports.ApplyHostKeysAsync(null!, Token));
+
+		Assert.AreEqual("scan", noScan.ParamName);
+		Assert.AreEqual("chosen", noChosen.ParamName);
+		Assert.AreEqual("plan", noPlan.ParamName);
+		Assert.AreEqual("imported", noImported.ParamName);
+		Assert.AreEqual("knownHostsPath", noPath.ParamName);
+		Assert.AreEqual("plan", noKeyPlan.ParamName);
+	}
+
+	[TestMethod]
 	public void The_service_needs_what_it_works_with()
 	{
 		using Fixture fx = new();
