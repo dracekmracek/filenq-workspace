@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using FilenQ.Connections.Keys;
@@ -322,6 +323,31 @@ public sealed class PrivateKeyFileGuardTests
 
 		Assert.Contains("4294967295 rounds of bcrypt", PrivateKeyFileGuard.FindExcessiveCost(OpenSshKeyEdit.Armor(container)) ?? string.Empty);
 		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(OpenSshKeyEdit.Armor(container[..^1])), "one byte short of the rounds");
+	}
+
+	[TestMethod]
+	public void A_text_that_is_the_start_of_a_container_only_when_the_case_is_ignored_is_not_one()
+	{
+		byte[] container = OpenSshKeyEdit.ContainerWithBcryptRounds(EncryptedOpenSshKey(), 4000000000);
+		byte[] lookalike = Convert.FromBase64String("B3BLBNNZAC1RZXKTDJEA");
+		Assert.HasCount(15, lookalike);
+		lookalike.CopyTo(container, 0);
+
+		Assert.IsNull(PrivateKeyFileGuard.FindExcessiveCost(OpenSshKeyEdit.Armor(container)), "SSH.NET refuses this file for its magic, and the guard has nothing to look at");
+	}
+
+	[TestMethod]
+	public void A_file_that_is_nothing_but_starts_of_containers_is_read_in_a_time_that_does_not_grow_with_its_square()
+	{
+		byte[] file = Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("b3BlbnNzaC1rZXktdjEA", 12000)));
+		Assert.IsLessThan(PrivateKeyFileGuard.MaxFileBytes, file.Length, "the file is within what a key file may be");
+
+		long started = Stopwatch.GetTimestamp();
+		string? excess = PrivateKeyFileGuard.FindExcessiveCost(file);
+		TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
+
+		Assert.IsNull(excess);
+		Assert.IsLessThan(TimeSpan.FromSeconds(2), elapsed, "every character is looked at once");
 	}
 
 	private static byte[] EncryptedOpenSshKey()

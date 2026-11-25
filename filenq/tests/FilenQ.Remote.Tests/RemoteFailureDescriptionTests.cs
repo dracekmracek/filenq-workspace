@@ -47,6 +47,7 @@ public sealed class RemoteFailureDescriptionTests
 		Assert.Contains("PKCS#8", description.Message);
 		Assert.Contains("ssh-keygen -p -o -f", description.Message);
 		Assert.Contains("OpenSSH format", description.Message);
+		Assert.Contains("make a copy first", description.Message);
 	}
 
 	[TestMethod]

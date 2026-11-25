@@ -172,7 +172,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteConnectionFailure.TerminalRefused => failure.Message + " The login worked, so the server may allow files but no terminal for this user, or have no shell for it.",
 			RemoteConnectionFailure.JumpHostFailed => failure.Message + " The login to the jump host worked.",
 			RemoteConnectionFailure.TooManyAttempts => failure.Message + " Edit the login and name the key to use (the file of its public key), so that the agent offers that one only.",
-			RemoteConnectionFailure.KeyLoadFailed => failure.Message + " The passphrase may be wrong, the file may be damaged or far too large to be a key, or the key may be one that FilenQ cannot read: an ECDSA key in the PEM format (BEGIN EC PRIVATE KEY) or in the PKCS#8 format. The command ssh-keygen -p -o -f, followed by the name of the file, writes a key again in the OpenSSH format, which can be read.",
+			RemoteConnectionFailure.KeyLoadFailed => failure.Message + " The passphrase may be wrong, the file may be damaged or far too large to be a key, or the key may be one that FilenQ cannot read: an ECDSA key in the PEM format (BEGIN EC PRIVATE KEY) or in the PKCS#8 format. The command ssh-keygen -p -o -f, followed by the name of the file, writes a key again in the OpenSSH format, which can be read; it replaces the file, so make a copy first.",
 			_ => failure.Message,
 		};
 
