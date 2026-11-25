@@ -29,7 +29,7 @@ public sealed partial class RemoteSessionsTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(async () => await sessions.LeaseBrowsingAsync(target, Token));
 
-		Assert.AreEqual(RemoteFailureReason.ConnectionFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.ConnectionFailed, failure.Reason);
 		Assert.AreEqual(RemoteSessions.MaxLostOnArrival, connections, "it tried a few times and then said so");
 		Assert.IsEmpty(sessions.GetLogins());
 

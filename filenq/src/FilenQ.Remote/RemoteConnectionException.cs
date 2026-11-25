@@ -6,7 +6,7 @@ using FilenQ.Connections.Ssh;
 namespace FilenQ.Remote;
 
 /// <summary>Why a connection to a profile's endpoint or to an address could not be made. What a person does about it differs for every one of them.</summary>
-public enum RemoteFailureReason
+public enum RemoteConnectionFailure
 {
 	/// <summary>What was asked for cannot be connected as it is: the endpoint does not belong to the profile, there is no host, user name or key file to use, or a jump host cannot be found, goes round in a circle or makes the chain too long.</summary>
 	InvalidProfile,
@@ -83,7 +83,7 @@ public enum RemoteFailureReason
 /// </summary>
 public sealed class RemoteConnectionException : Exception
 {
-	public RemoteConnectionException(RemoteFailureReason reason, string message, HostEndpoint? endpoint = null, HostKeyVerdict? hostKeyVerdict = null, Exception? innerException = null)
+	public RemoteConnectionException(RemoteConnectionFailure reason, string message, HostEndpoint? endpoint = null, HostKeyVerdict? hostKeyVerdict = null, Exception? innerException = null)
 		: base(message, innerException)
 	{
 		Reason = reason;
@@ -91,11 +91,11 @@ public sealed class RemoteConnectionException : Exception
 		HostKeyVerdict = hostKeyVerdict;
 	}
 
-	public RemoteFailureReason Reason { get; }
+	public RemoteConnectionFailure Reason { get; }
 
 	/// <summary>The host and port that were being connected, when they are known.</summary>
 	public HostEndpoint? Endpoint { get; }
 
-	/// <summary>For <see cref="RemoteFailureReason.HostKeyChanged"/>, <see cref="RemoteFailureReason.HostKeyPinMismatch"/> and <see cref="RemoteFailureReason.HostKeyDeclined"/>: the key that was presented and the keys that were trusted.</summary>
+	/// <summary>For <see cref="RemoteConnectionFailure.HostKeyChanged"/>, <see cref="RemoteConnectionFailure.HostKeyPinMismatch"/> and <see cref="RemoteConnectionFailure.HostKeyDeclined"/>: the key that was presented and the keys that were trusted.</summary>
 	public HostKeyVerdict? HostKeyVerdict { get; }
 }

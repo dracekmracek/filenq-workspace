@@ -5,6 +5,7 @@ using Files.App.Workspace.Terminal;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Databases;
 using FilenQ.Remote;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -210,7 +211,7 @@ namespace Files.App.Workspace.Remote
 		/// Asks what to do with a file whose copy on this computer has changes and whose original on the server changed too. <paramref name="serverNow"/> is what the
 		/// server has now, or <see langword="null"/> when the file was removed there. Closing the dialog decides nothing.
 		/// </summary>
-		public async Task<RemoteConflictChoice> AskConflictAsync(string fileName, SftpEntry? serverNow, CancellationToken cancellationToken)
+		public async Task<RemoteConflictChoice> AskConflictAsync(string fileName, RemoteEntry? serverNow, CancellationToken cancellationToken)
 		{
 			var (result, _) = await AskAsync(() => BuildConflict(fileName, serverNow), cancellationToken);
 
@@ -413,13 +414,16 @@ namespace Files.App.Workspace.Remote
 			});
 		}
 
-		private static Question BuildConflict(string fileName, SftpEntry? serverNow)
+		private static Question BuildConflict(string fileName, RemoteEntry? serverNow)
 		{
 			var panel = new StackPanel { Spacing = 12 };
 			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, RemoteText.ConflictIntro, fileName)));
-			panel.Children.Add(Text(serverNow is null
-				? RemoteText.ConflictServerGone
-				: string.Format(CultureInfo.CurrentCulture, RemoteText.ConflictServerNow, serverNow.Size, serverNow.Modified.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))));
+			panel.Children.Add(Text(serverNow switch
+			{
+				null => RemoteText.ConflictServerGone,
+				{ Size: { } size, Modified: { } changed } => string.Format(CultureInfo.CurrentCulture, RemoteText.ConflictServerNow, size, changed.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)),
+				_ => RemoteText.ConflictServerNowUnknown,
+			}));
 
 			return new Question(new ContentDialog
 			{

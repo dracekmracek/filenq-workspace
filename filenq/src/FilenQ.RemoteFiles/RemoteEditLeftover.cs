@@ -1,6 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-namespace FilenQ.Sftp;
+namespace FilenQ.RemoteFiles;
 
 /// <summary>What a working folder that nobody uses holds, and so what can be done with it.</summary>
 public enum RemoteEditLeftoverKind

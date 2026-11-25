@@ -2,7 +2,7 @@
 
 using System.Text.RegularExpressions;
 
-namespace FilenQ.Sftp;
+namespace FilenQ.RemoteFiles;
 
 /// <summary>
 /// Finds the working folders that a run of the application left behind (it crashed, was killed, or ended while a save could not be made) and says what each one holds, so that

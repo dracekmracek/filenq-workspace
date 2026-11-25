@@ -38,7 +38,7 @@ public sealed class DatabaseFailureDescriptionTests
 	{
 		HostPublicKey key = new(Convert.FromBase64String("AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g"));
 		HostKeyVerdict verdict = new(HostKeyTrust.KeyChanged, key, []);
-		RemoteConnectionException inner = new(RemoteFailureReason.HostKeyChanged, "The key of the server has changed.", Jump, verdict);
+		RemoteConnectionException inner = new(RemoteConnectionFailure.HostKeyChanged, "The key of the server has changed.", Jump, verdict);
 		DatabaseConnectionException failure = new(DatabaseFailureReason.TunnelFailed, inner.Message, innerException: inner);
 
 		DatabaseFailureDescription description = DatabaseFailureDescription.Describe(failure);
@@ -54,7 +54,7 @@ public sealed class DatabaseFailureDescriptionTests
 	[TestMethod]
 	public void A_server_that_was_not_trusted_is_asked_about_again_by_connecting_again()
 	{
-		RemoteConnectionException inner = new(RemoteFailureReason.HostKeyDeclined, "The key was not trusted.", Jump);
+		RemoteConnectionException inner = new(RemoteConnectionFailure.HostKeyDeclined, "The key was not trusted.", Jump);
 		DatabaseConnectionException failure = new(DatabaseFailureReason.TunnelFailed, inner.Message, innerException: inner);
 
 		DatabaseFailureDescription description = DatabaseFailureDescription.Describe(failure);

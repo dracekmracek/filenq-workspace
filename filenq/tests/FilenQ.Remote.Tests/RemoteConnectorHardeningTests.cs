@@ -222,7 +222,7 @@ public sealed class RemoteConnectorHardeningTests
 	{
 		foreach (SftpFailureReason reason in Enum.GetValues<SftpFailureReason>())
 		{
-			RemoteFailureReason expected = reason is SftpFailureReason.OperationTimedOut ? RemoteFailureReason.ConnectTimeout : RemoteFailureReason.ConnectionFailed;
+			RemoteConnectionFailure expected = reason is SftpFailureReason.OperationTimedOut ? RemoteConnectionFailure.ConnectTimeout : RemoteConnectionFailure.ConnectionFailed;
 
 			Assert.AreEqual(expected, RemoteConnector.LostConnectionReason(reason), reason.ToString());
 		}
@@ -248,7 +248,7 @@ public sealed class RemoteConnectorHardeningTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.ConnectionFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.ConnectionFailed, failure.Reason);
 		Assert.AreEqual(new HostEndpoint("127.0.0.1", link.Port), failure.Endpoint);
 		Assert.Contains("failed: ConnectionFailed.", harness.Logger.All, StringComparison.Ordinal);
 		Assert.IsNotNull(opened);
@@ -275,7 +275,7 @@ public sealed class RemoteConnectorHardeningTests
 			RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(
 				() => harness.Connector.ConnectSftpAsync(profile, endpoint, new SftpOptions { OperationTimeout = TimeSpan.FromSeconds(2) }, Token));
 
-			Assert.AreEqual(RemoteFailureReason.ConnectTimeout, failure.Reason, "a server that does not answer is a timeout and not a lost connection");
+			Assert.AreEqual(RemoteConnectionFailure.ConnectTimeout, failure.Reason, "a server that does not answer is a timeout and not a lost connection");
 			Assert.AreEqual(TestProfiles.EndpointOf(sshd), failure.Endpoint);
 			Assert.IsNotNull(opened);
 			Assert.AreEqual(SftpSessionState.Closed, opened.State, "a connection that nobody was given is not left open");
@@ -323,7 +323,7 @@ public sealed class RemoteConnectorHardeningTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyChanged, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyChanged, failure.Reason);
 		Assert.AreEqual(TestProfiles.EndpointOf(sshd), failure.Endpoint);
 		Assert.AreEqual(HostKeyTrust.KeyChanged, failure.HostKeyVerdict?.Trust);
 		Assert.AreEqual(sshd.HostKey, failure.HostKeyVerdict?.Presented, "what the server offered");
@@ -346,7 +346,7 @@ public sealed class RemoteConnectorHardeningTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyStoreUnusable, failure.Reason, "the person said yes and the store forgot: that is a problem with the store, not a changed key");
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyStoreUnusable, failure.Reason, "the person said yes and the store forgot: that is a problem with the store, not a changed key");
 		Assert.AreEqual(HostKeyTrust.UnknownHost, failure.HostKeyVerdict?.Trust);
 		Assert.AreEqual(1, harness.Interaction.Questions);
 		await ServerAssert.NothingWasSentAsync(sshd);
@@ -423,7 +423,7 @@ public sealed class RemoteConnectorHardeningTests
 	{
 		RemoteConnectionException failure = Assert.Throws<RemoteConnectionException>(() => RemoteConnector.CreateEndpoint(address, port));
 
-		Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason);
 	}
 
 	// ---- What the connection itself refuses, and what is not a reason to ask for a password again ----
@@ -467,7 +467,7 @@ public sealed class RemoteConnectorHardeningTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(SftpUrl.Create("127.0.0.1", closedPort, "someone"), cancellationToken: limit.Token));
 
-		Assert.AreEqual(RemoteFailureReason.ConnectionFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.ConnectionFailed, failure.Reason);
 		Assert.HasCount(1, harness.Interaction.PasswordPrompts, "the person is not asked again for a password that nobody refused");
 		Assert.DoesNotContain("refused the password", harness.Logger.All, StringComparison.Ordinal, "a refused connection is not a refused password");
 	}
@@ -483,7 +483,7 @@ public sealed class RemoteConnectorHardeningTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyStoreUnusable, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyStoreUnusable, failure.Reason);
 		Assert.IsInstanceOfType<HostKeyStoreException>(failure.InnerException);
 		Assert.AreEqual(0, harness.Interaction.Questions);
 		Assert.Contains("failed: HostKeyStoreUnusable.", harness.Logger.All, StringComparison.Ordinal);

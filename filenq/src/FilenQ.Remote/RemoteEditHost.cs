@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -91,14 +92,14 @@ public sealed class RemoteEditHost : IAsyncDisposable
 	/// </summary>
 	/// <param name="progress">Told how far the download is. Only the call that starts the download is told: one that joins a download that is under way is not.</param>
 	/// <exception cref="RemoteEditException">The file is larger than <see cref="RemoteEditHostOptions.MaxFileSize"/>, or changed while it was downloaded.</exception>
-	/// <exception cref="SftpOperationException">The path does not exist, is no regular file, or the server failed.</exception>
+	/// <exception cref="RemoteFileException">The path does not exist, is no regular file, or the server failed.</exception>
 	/// <exception cref="RemoteConnectionException">No connection could be made.</exception>
-	public async ValueTask<RemoteEdit> OpenAsync(RemoteTarget target, string remotePath, IProgress<SftpTransferProgress>? progress = null, CancellationToken cancellationToken = default)
+	public async ValueTask<RemoteEdit> OpenAsync(RemoteTarget target, string remotePath, IProgress<RemoteTransferProgress>? progress = null, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(target);
 		ArgumentException.ThrowIfNullOrEmpty(remotePath);
 
-		string path = SftpPath.Normalize(remotePath);
+		string path = RemotePaths.Normalize(remotePath);
 		string key = string.Concat(target.Key, "\n", path);
 
 		while (true)
@@ -157,7 +158,7 @@ public sealed class RemoteEditHost : IAsyncDisposable
 		}
 	}
 
-	internal async Task<SftpEntry?> InspectRemoteAsync(RemoteEdit edit, CancellationToken cancellationToken)
+	internal async Task<RemoteEntry?> InspectRemoteAsync(RemoteEdit edit, CancellationToken cancellationToken)
 	{
 		await edit.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -213,7 +214,7 @@ public sealed class RemoteEditHost : IAsyncDisposable
 			{
 				return await SaveHeldAsync(edit, cancellationToken).ConfigureAwait(false);
 			}
-			catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.PermissionDenied)
+			catch (RemoteFileException ex) when (ex.Reason is RemoteFailureReason.PermissionDenied)
 			{
 				// The file itself cannot be written either: what was allowed does not help, so it is not left on.
 				edit.Session.SetWriteInPlace(false);
@@ -228,7 +229,7 @@ public sealed class RemoteEditHost : IAsyncDisposable
 		}
 	}
 
-	internal async Task<SftpEntry> SaveCopyAsync(RemoteEdit edit, string remoteCopyPath, CancellationToken cancellationToken)
+	internal async Task<RemoteEntry> SaveCopyAsync(RemoteEdit edit, string remoteCopyPath, CancellationToken cancellationToken)
 	{
 		await edit.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -244,8 +245,8 @@ public sealed class RemoteEditHost : IAsyncDisposable
 
 	internal async Task<string> SaveCopyBesideAsync(RemoteEdit edit, string label, CancellationToken cancellationToken)
 	{
-		string folder = SftpPath.GetParent(edit.RemotePath) ?? "/";
-		string name = SftpPath.GetName(edit.RemotePath);
+		string folder = RemotePaths.GetParent(edit.RemotePath) ?? "/";
+		string name = RemotePaths.GetName(edit.RemotePath);
 
 		// Checked here, before anything is sent: a name that is taken would otherwise be found out only when the whole file has been uploaded.
 		_ = RemoteNaming.WithLabel(name, label);
@@ -257,11 +258,14 @@ public sealed class RemoteEditHost : IAsyncDisposable
 			await using RemoteSessionLease lease = await _lease(edit.Target, cancellationToken).ConfigureAwait(false);
 			await edit.Session.UseSessionAsync(lease.Session, cancellationToken).ConfigureAwait(false);
 
+			// Asked as the edit session asks, so that every failure of the server comes as one kind.
+			IRemoteFileSession server = lease.Session;
+
 			for (int attempt = 1; attempt <= MaxCopyNameAttempts; attempt++)
 			{
-				string candidate = SftpPath.Combine(folder, RemoteNaming.WithLabel(name, label, attempt));
+				string candidate = RemotePaths.Combine(folder, RemoteNaming.WithLabel(name, label, attempt));
 
-				if (await lease.Session.ExistsAsync(candidate, cancellationToken).ConfigureAwait(false))
+				if (await server.ExistsAsync(candidate, cancellationToken).ConfigureAwait(false))
 					continue;
 
 				try
@@ -270,13 +274,13 @@ public sealed class RemoteEditHost : IAsyncDisposable
 
 					return candidate;
 				}
-				catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.AlreadyExists)
+				catch (RemoteFileException ex) when (ex.Reason is RemoteFailureReason.AlreadyExists)
 				{
 					// Somebody took the name between the look and the upload: the next name is tried.
 				}
 			}
 
-			throw new SftpOperationException(SftpFailureReason.AlreadyExists, $"No free name was found for a copy after {MaxCopyNameAttempts} tries.", edit.RemotePath);
+			throw new RemoteFileException(RemoteFailureReason.AlreadyExists, $"No free name was found for a copy after {MaxCopyNameAttempts} tries.", edit.RemotePath);
 		}
 		finally
 		{
@@ -389,7 +393,7 @@ public sealed class RemoteEditHost : IAsyncDisposable
 			{
 				edits = [.. edits, await task.ConfigureAwait(false)];
 			}
-			catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or SftpOperationException or RemoteConnectionException or RemoteEditException or IOException)
+			catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or RemoteFileException or RemoteConnectionException or RemoteEditException or IOException)
 			{
 				// Nothing was opened.
 			}
@@ -405,7 +409,7 @@ public sealed class RemoteEditHost : IAsyncDisposable
 	}
 
 	/// <summary>Runs the download that <paramref name="started"/> stands for and tells whoever waits for it how it ended.</summary>
-	private async Task RunOpenAsync(RemoteTarget target, string path, string key, IProgress<SftpTransferProgress>? progress, TaskCompletionSource<RemoteEdit> started)
+	private async Task RunOpenAsync(RemoteTarget target, string path, string key, IProgress<RemoteTransferProgress>? progress, TaskCompletionSource<RemoteEdit> started)
 	{
 		RemoteEdit edit;
 
@@ -432,7 +436,7 @@ public sealed class RemoteEditHost : IAsyncDisposable
 		_ = started.TrySetResult(edit);
 	}
 
-	private async Task<RemoteEdit> OpenCoreAsync(RemoteTarget target, string path, string key, IProgress<SftpTransferProgress>? progress)
+	private async Task<RemoteEdit> OpenCoreAsync(RemoteTarget target, string path, string key, IProgress<RemoteTransferProgress>? progress)
 	{
 		CancellationToken token = _stop.Token;
 		RemoteEditSession session;
@@ -620,7 +624,7 @@ public sealed class RemoteEditHost : IAsyncDisposable
 			{
 				_ = await WithSessionAsync(edit, async session => await session.RefreshFromServerAsync(progress: null, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
 			}
-			catch (Exception ex) when (ex is IOException or SftpOperationException or RemoteConnectionException or RemoteEditException)
+			catch (Exception ex) when (ex is IOException or RemoteFileException or RemoteConnectionException or RemoteEditException)
 			{
 				Type errorType = ex.GetType();
 				RemoteLog.ReopenKeptCopy(_logger, errorType);
@@ -724,7 +728,7 @@ public sealed class RemoteEditHost : IAsyncDisposable
 
 			return await SaveHeldAsync(edit, cancellationToken).ConfigureAwait(false) is not RemoteEditSaveOutcome.Conflict;
 		}
-		catch (Exception ex) when (ex is SftpOperationException or RemoteConnectionException or RemoteEditException or IOException
+		catch (Exception ex) when (ex is RemoteFileException or RemoteConnectionException or RemoteEditException or IOException
 			|| (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
 		{
 			return false;
@@ -790,7 +794,7 @@ public sealed class RemoteEditHost : IAsyncDisposable
 		{
 			_ = await SaveHeldAsync(edit, cancellationToken).ConfigureAwait(false);
 		}
-		catch (Exception ex) when (ex is SftpOperationException or RemoteConnectionException or RemoteEditException or IOException
+		catch (Exception ex) when (ex is RemoteFileException or RemoteConnectionException or RemoteEditException or IOException
 			|| (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
 		{
 			// Told and remembered by SaveHeldAsync; the next try is later.

@@ -2,6 +2,7 @@
 
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using FilenQ.TestSupport;
 
@@ -159,7 +160,7 @@ public sealed partial class RemoteEditHostTests
 		}
 
 		public string RemotePath(string name)
-			=> SftpPath.Combine(Remote.Path, name);
+			=> RemotePaths.Combine(Remote.Path, name);
 
 		public string Seed(string name, string content)
 		{
@@ -294,8 +295,8 @@ public sealed partial class RemoteEditHostTests
 		string missing = edits.RemotePath("later.txt");
 
 		await Assert.ThrowsAsync<RemoteEditException>(async () => await edits.Host.OpenAsync(edits.Target, big, cancellationToken: Token));
-		SftpOperationException notFound = await Assert.ThrowsAsync<SftpOperationException>(async () => await edits.Host.OpenAsync(edits.Target, missing, cancellationToken: Token));
-		Assert.AreEqual(SftpFailureReason.NotFound, notFound.Reason);
+		RemoteFileException notFound = await Assert.ThrowsAsync<RemoteFileException>(async () => await edits.Host.OpenAsync(edits.Target, missing, cancellationToken: Token));
+		Assert.AreEqual(RemoteFailureReason.NotFound, notFound.Reason);
 
 		Assert.IsEmpty(edits.Host.Edits);
 		Assert.IsEmpty(edits.Changes);
@@ -319,18 +320,18 @@ public sealed partial class RemoteEditHostTests
 
 		RemoteEdit edit = await edits.Host.OpenAsync(edits.Target, edits.RemotePath("big.bin"), reports, Token);
 
-		SftpTransferProgress[] seen = reports.Seen;
+		RemoteTransferProgress[] seen = reports.Seen;
 		Assert.IsNotEmpty(seen, "the download was told");
 		Assert.AreEqual(content.Length, seen[^1].BytesTransferred);
 		Assert.AreEqual(content.Length, seen[^1].TotalBytes);
 		CollectionAssert.AreEqual(content, await File.ReadAllBytesAsync(edit.LocalPath, Token));
 	}
 
-	private sealed class Reports : IProgress<SftpTransferProgress>
+	private sealed class Reports : IProgress<RemoteTransferProgress>
 	{
-		private readonly List<SftpTransferProgress> _seen = [];
+		private readonly List<RemoteTransferProgress> _seen = [];
 
-		public SftpTransferProgress[] Seen
+		public RemoteTransferProgress[] Seen
 		{
 			get
 			{
@@ -339,7 +340,7 @@ public sealed partial class RemoteEditHostTests
 			}
 		}
 
-		public void Report(SftpTransferProgress value)
+		public void Report(RemoteTransferProgress value)
 		{
 			lock (_seen)
 				_seen.Add(value);
@@ -542,7 +543,7 @@ public sealed partial class RemoteEditHostTests
 		ChangeOnServer(edits, "doc.txt", "theirs");
 		await edits.RestAndTickAsync(Token);
 
-		SftpEntry copy = await edit.SaveCopyAsync(edits.RemotePath("doc (mine).txt"), Token);
+		RemoteEntry copy = await edit.SaveCopyAsync(edits.RemotePath("doc (mine).txt"), Token);
 
 		Assert.AreEqual("mine", ServerContent(edits, "doc (mine).txt"));
 		Assert.AreEqual("doc (mine).txt", copy.Name);
@@ -623,7 +624,7 @@ public sealed partial class RemoteEditHostTests
 
 			Assert.AreEqual(1, edit.Failures);
 			CollectionAssert.AreEqual(new[] { RemoteEditChange.Opened, RemoteEditChange.SaveFailed }, edits.Changes);
-			Assert.IsInstanceOfType<SftpOperationException>(edits.Events[^1].Error);
+			Assert.IsInstanceOfType<RemoteFileException>(edits.Events[^1].Error);
 			Assert.AreEqual(RemoteEditState.Modified, edit.State, "the changes are kept");
 			Assert.IsNotNull(edit.LastError);
 			Assert.AreEqual("one", ServerContent(edits, "doc.txt"));

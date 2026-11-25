@@ -128,8 +128,8 @@ public sealed class FtpContractServer : ContractServer
 	public override string ExpectedEndpoint
 		=> $"{FtpServerFixture.Host}:{_fixture.Port}";
 
-	public static async Task<FtpContractServer> StartAsync()
-		=> new(await FtpServerFixture.StartAsync(new FtpServerOptions()).ConfigureAwait(false));
+	public static async Task<FtpContractServer> StartAsync(FtpServerOptions? options = null)
+		=> new(await FtpServerFixture.StartAsync(options ?? new FtpServerOptions()).ConfigureAwait(false));
 
 	public override async Task<IRemoteFileSession> ConnectAsync(CancellationToken cancellationToken)
 	{

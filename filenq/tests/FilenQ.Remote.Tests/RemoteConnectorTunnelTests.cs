@@ -92,7 +92,7 @@ public sealed class RemoteConnectorTunnelTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTunnelAsync(profile, endpoint, "127.0.0.1", 5432, Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyDeclined, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyDeclined, failure.Reason);
 		Assert.AreEqual(TestProfiles.EndpointOf(sshd), failure.Endpoint);
 		Assert.AreEqual(1, harness.Interaction.Questions);
 		await ServerAssert.NothingWasSentAsync(sshd);
@@ -109,7 +109,7 @@ public sealed class RemoteConnectorTunnelTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTunnelAsync(profile, endpoint, "127.0.0.1", 5432, Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyChanged, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyChanged, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions, "a changed key is never a question that a yes settles");
 		await ServerAssert.NothingWasSentAsync(sshd);
 	}
@@ -150,7 +150,7 @@ public sealed class RemoteConnectorTunnelTests
 		(_, SshEndpoint stranger) = Offline();
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTunnelAsync(profile, stranger, "db.example.test", 5432, Token));
 
-		Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions, "nothing was asked and nothing was connected");
 	}
 
@@ -203,7 +203,7 @@ public sealed class RemoteConnectorTunnelTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTunnelAsync(profile, endpoint, "db.example.test", 5432, Token));
 
-		Assert.AreEqual(RemoteFailureReason.TunnelFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.TunnelFailed, failure.Reason);
 		Assert.AreEqual(new HostEndpoint("ssh.example.test", 22), failure.Endpoint);
 		Assert.AreSame(cause, failure.InnerException);
 		StringAssert.Contains(failure.Message, "ssh.example.test", "the message says which server it was");

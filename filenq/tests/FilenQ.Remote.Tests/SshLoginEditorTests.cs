@@ -1284,7 +1284,7 @@ public sealed class SshLoginEditorTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(host, login, cancellationToken: Token));
 
-		Assert.AreNotEqual(RemoteFailureReason.NotSupported, failure.Reason);
+		Assert.AreNotEqual(RemoteConnectionFailure.NotSupported, failure.Reason);
 	}
 
 	[TestMethod]

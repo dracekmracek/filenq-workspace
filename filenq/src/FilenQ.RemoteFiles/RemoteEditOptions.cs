@@ -1,6 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
-namespace FilenQ.Sftp;
+namespace FilenQ.RemoteFiles;
 
 /// <summary>Where a <see cref="RemoteEditSession"/> stands between its working copy and the file on the server.</summary>
 public enum RemoteEditState
@@ -47,7 +47,7 @@ public enum RemoteEditResolution
 	TakeRemote,
 }
 
-/// <summary>Why a remote edit could not start or go on, other than the server and the network failing (<see cref="SftpOperationException"/>) or the local file system (<see cref="IOException"/>).</summary>
+/// <summary>Why a remote edit could not start or go on, other than the server and the network failing (<see cref="RemoteFileException"/>) or the local file system (<see cref="IOException"/>).</summary>
 public enum RemoteEditFailure
 {
 	/// <summary>The file is larger than <see cref="RemoteEditOptions.MaxFileSize"/>: an editor is not what one opens such a file with, and it should not be downloaded for nothing.</summary>
@@ -67,6 +67,9 @@ public enum RemoteEditFailure
 
 	/// <summary>The file is open in another edit already, so a working copy that was left behind for it cannot be taken up beside that one.</summary>
 	AlreadyOpen,
+
+	/// <summary>The server lists neither a size nor a modification time that is exact for the file, so a change on the server would never be noticed: the file is not opened for editing.</summary>
+	NoVersion,
 }
 
 public sealed class RemoteEditException(RemoteEditFailure reason, string message) : Exception(message)

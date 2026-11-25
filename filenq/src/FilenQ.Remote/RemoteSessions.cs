@@ -80,7 +80,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 	/// Leases the shared session of a login: browsing and small operations. It is opened when there is none, and replaced when the last one was lost.
 	/// The first lease of a login asks what has to be asked.
 	/// </summary>
-	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteFailureReason"/>.</exception>
+	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteConnectionFailure"/>.</exception>
 	/// <exception cref="OperationCanceledException">The token was canceled, the person canceled a question, or the login was closed meanwhile.</exception>
 	/// <exception cref="ObjectDisposedException">The object was disposed.</exception>
 	public async ValueTask<RemoteSessionLease> LeaseBrowsingAsync(RemoteTarget target, CancellationToken cancellationToken = default)
@@ -96,7 +96,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 	/// Leases a session of its own, for one big transfer or a series of them. It needs no question once the login is open. At most
 	/// <see cref="RemoteSessionsOptions.MaxTransferSessions"/> are open per login; a further lease waits for one to end.
 	/// </summary>
-	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteFailureReason"/>.</exception>
+	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteConnectionFailure"/>.</exception>
 	/// <exception cref="OperationCanceledException">The token was canceled, the person canceled a question, or the login was closed meanwhile.</exception>
 	/// <exception cref="ObjectDisposedException">The object was disposed.</exception>
 	public async ValueTask<RemoteSessionLease> LeaseTransferAsync(RemoteTarget target, CancellationToken cancellationToken = default)
@@ -374,7 +374,7 @@ public sealed class RemoteSessions : IAsyncDisposable
 
 			// Lost before this caller got to it: look again, but not for ever with a server that drops every connection it accepts.
 			if (++lostOnArrival >= MaxLostOnArrival)
-				throw new RemoteConnectionException(RemoteFailureReason.ConnectionFailed, "The connection was lost again and again as soon as it was made.", shared.Session.Endpoint);
+				throw new RemoteConnectionException(RemoteConnectionFailure.ConnectionFailed, "The connection was lost again and again as soon as it was made.", shared.Session.Endpoint);
 		}
 	}
 

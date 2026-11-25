@@ -161,7 +161,7 @@ public sealed class RemoteConnectorAgentTests
 		(HostProfile profile, SshEndpoint login) = AgentLogin(sshd);
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => rig.Harness.Connector.ConnectSftpAsync(profile, login, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.TooManyAttempts, failure.Reason, "the server stops asking after its limit, so the last key of the agent is never tried");
+		Assert.AreEqual(RemoteConnectionFailure.TooManyAttempts, failure.Reason, "the server stops asking after its limit, so the last key of the agent is never tried");
 		Assert.Contains("too many credentials were refused", failure.Message);
 		Assert.DoesNotContain("Accepted publickey", sshd.Log, StringComparison.Ordinal);
 		Assert.AreEqual(0, rig.Harness.Interaction.Questions, "the person is not asked for a password because of it");
@@ -233,7 +233,7 @@ public sealed class RemoteConnectorAgentTests
 
 		RemoteConnectionException declined = await Assert.ThrowsAsync<RemoteConnectionException>(() => rig.Harness.Connector.ConnectSftpAsync(profile, login, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyDeclined, declined.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyDeclined, declined.Reason);
 		await ServerAssert.NothingWasSentAsync(sshd);
 		Assert.IsFalse(File.Exists(asked), "the agent was not asked for a signature, so the person was not asked to confirm the key either");
 
@@ -258,7 +258,7 @@ public sealed class RemoteConnectorAgentTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, login, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AgentUnavailable, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AgentUnavailable, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions);
 		Assert.Contains("failed: AgentUnavailable", harness.Logger.All, StringComparison.Ordinal, "the failure is logged like every other failure to connect");
 		Assert.DoesNotContain(folder.Path, failure.Message, StringComparison.Ordinal, "the message does not tell where the agent was looked for");
@@ -268,7 +268,7 @@ public sealed class RemoteConnectorAgentTests
 
 		RemoteConnectionException terminal = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTerminalAsync(profile, login, TerminalSize.Default, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AgentUnavailable, terminal.Reason, "a terminal is told the same");
+		Assert.AreEqual(RemoteConnectionFailure.AgentUnavailable, terminal.Reason, "a terminal is told the same");
 		Assert.IsFalse(listener.Pending());
 	}
 
@@ -298,7 +298,7 @@ public sealed class RemoteConnectorAgentTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => rig.Harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AgentUnavailable, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AgentUnavailable, failure.Reason);
 		Assert.AreEqual(new HostEndpoint("127.0.0.1", hopPort), failure.Endpoint, "the failure says which login of the chain has the agent that cannot be used");
 		Assert.AreEqual(0, rig.Harness.Interaction.Questions);
 		Assert.Contains($"Connecting to {failure.Endpoint} failed: AgentUnavailable", rig.Harness.Logger.All, StringComparison.Ordinal, "and the log says it of that login");
@@ -318,7 +318,7 @@ public sealed class RemoteConnectorAgentTests
 
 		RemoteConnectionException empty = await Assert.ThrowsAsync<RemoteConnectionException>(() => rig.Harness.Connector.ConnectSftpAsync(profile, login, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AgentUnavailable, empty.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AgentUnavailable, empty.Reason);
 		Assert.Contains("holds no key", empty.Message);
 
 		AgentTestKey key = await rig.AddKeyAsync("lockable", authorizedBy: [sshd]);
@@ -326,7 +326,7 @@ public sealed class RemoteConnectorAgentTests
 
 		RemoteConnectionException locked = await Assert.ThrowsAsync<RemoteConnectionException>(() => rig.Harness.Connector.ConnectSftpAsync(profile, login, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AgentUnavailable, locked.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AgentUnavailable, locked.Reason);
 		Assert.Contains("may be locked", locked.Message, "the person is told what to try");
 		Assert.DoesNotContain("Accepted publickey", sshd.Log, StringComparison.Ordinal);
 
@@ -352,13 +352,13 @@ public sealed class RemoteConnectorAgentTests
 		(HostProfile profile, SshEndpoint login) = AgentLogin(port, keyFile: notHeld.PublicPath);
 		RemoteConnectionException wrongKey = await Assert.ThrowsAsync<RemoteConnectionException>(() => rig.Harness.Connector.ConnectSftpAsync(profile, login, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AgentUnavailable, wrongKey.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AgentUnavailable, wrongKey.Reason);
 		Assert.Contains("does not hold the key that was chosen", wrongKey.Message);
 
 		(HostProfile missingProfile, SshEndpoint missingLogin) = AgentLogin(port, keyFile: missing);
 		RemoteConnectionException unreadable = await Assert.ThrowsAsync<RemoteConnectionException>(() => rig.Harness.Connector.ConnectSftpAsync(missingProfile, missingLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AgentUnavailable, unreadable.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AgentUnavailable, unreadable.Reason);
 		Assert.Contains("missing-file.pub", unreadable.Message, "the file is named");
 		Assert.DoesNotContain(rig.Agent.Folder, unreadable.Message, StringComparison.Ordinal, "and its folder is not");
 		Assert.DoesNotContain(rig.Agent.Folder, rig.Harness.Logger.All, StringComparison.Ordinal);
@@ -379,7 +379,7 @@ public sealed class RemoteConnectorAgentTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => rig.Harness.Connector.ConnectSftpAsync(profile, login, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AuthenticationFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AuthenticationFailed, failure.Reason);
 		Assert.AreEqual(0, rig.Harness.Interaction.Questions, "an agent login has nothing to ask for again");
 		Assert.AreEqual(0, rig.Harness.CountingSecrets.Reads);
 		Assert.DoesNotContain("Accepted publickey", sshd.Log, StringComparison.Ordinal);

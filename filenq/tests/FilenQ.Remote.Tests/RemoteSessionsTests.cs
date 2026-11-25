@@ -329,7 +329,7 @@ public sealed partial class RemoteSessionsTests
 		{
 			RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => lease);
 
-			Assert.AreEqual(RemoteFailureReason.HostKeyDeclined, failure.Reason);
+			Assert.AreEqual(RemoteConnectionFailure.HostKeyDeclined, failure.Reason);
 		}
 
 		Assert.HasCount(1, harness.Interaction.HostKeyPrompts, "one question for all three");
@@ -988,7 +988,7 @@ public sealed partial class RemoteSessionsTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(async () => await sessions.LeaseBrowsingAsync(target, Token));
 
-		Assert.AreEqual(RemoteFailureReason.ConnectionFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.ConnectionFailed, failure.Reason);
 		Assert.IsEmpty(sessions.GetLogins());
 	}
 }

@@ -22,25 +22,25 @@ public sealed class RemoteFileSystemErrorsTests
 		[SftpFailureReason.Failure] = typeof(IOException),
 	};
 
-	private static readonly Dictionary<RemoteFailureReason, Type> ConnectionDecisions = new()
+	private static readonly Dictionary<RemoteConnectionFailure, Type> ConnectionDecisions = new()
 	{
-		[RemoteFailureReason.InvalidProfile] = typeof(IOException),
-		[RemoteFailureReason.NotSupported] = typeof(NotSupportedException),
-		[RemoteFailureReason.HostKeyDeclined] = typeof(UnauthorizedAccessException),
-		[RemoteFailureReason.HostKeyChanged] = typeof(UnauthorizedAccessException),
-		[RemoteFailureReason.HostKeyPinMismatch] = typeof(UnauthorizedAccessException),
-		[RemoteFailureReason.HostKeyStoreUnusable] = typeof(IOException),
-		[RemoteFailureReason.SecretStoreFailed] = typeof(IOException),
-		[RemoteFailureReason.AuthenticationFailed] = typeof(UnauthorizedAccessException),
-		[RemoteFailureReason.KeyLoadFailed] = typeof(UnauthorizedAccessException),
-		[RemoteFailureReason.AgentUnavailable] = typeof(UnauthorizedAccessException),
-		[RemoteFailureReason.TooManyAttempts] = typeof(UnauthorizedAccessException),
-		[RemoteFailureReason.ConnectionFailed] = typeof(IOException),
-		[RemoteFailureReason.ConnectTimeout] = typeof(TimeoutException),
-		[RemoteFailureReason.NoCommonAlgorithm] = typeof(NotSupportedException),
-		[RemoteFailureReason.TerminalRefused] = typeof(NotSupportedException),
-		[RemoteFailureReason.TunnelFailed] = typeof(IOException),
-		[RemoteFailureReason.JumpHostFailed] = typeof(IOException),
+		[RemoteConnectionFailure.InvalidProfile] = typeof(IOException),
+		[RemoteConnectionFailure.NotSupported] = typeof(NotSupportedException),
+		[RemoteConnectionFailure.HostKeyDeclined] = typeof(UnauthorizedAccessException),
+		[RemoteConnectionFailure.HostKeyChanged] = typeof(UnauthorizedAccessException),
+		[RemoteConnectionFailure.HostKeyPinMismatch] = typeof(UnauthorizedAccessException),
+		[RemoteConnectionFailure.HostKeyStoreUnusable] = typeof(IOException),
+		[RemoteConnectionFailure.SecretStoreFailed] = typeof(IOException),
+		[RemoteConnectionFailure.AuthenticationFailed] = typeof(UnauthorizedAccessException),
+		[RemoteConnectionFailure.KeyLoadFailed] = typeof(UnauthorizedAccessException),
+		[RemoteConnectionFailure.AgentUnavailable] = typeof(UnauthorizedAccessException),
+		[RemoteConnectionFailure.TooManyAttempts] = typeof(UnauthorizedAccessException),
+		[RemoteConnectionFailure.ConnectionFailed] = typeof(IOException),
+		[RemoteConnectionFailure.ConnectTimeout] = typeof(TimeoutException),
+		[RemoteConnectionFailure.NoCommonAlgorithm] = typeof(NotSupportedException),
+		[RemoteConnectionFailure.TerminalRefused] = typeof(NotSupportedException),
+		[RemoteConnectionFailure.TunnelFailed] = typeof(IOException),
+		[RemoteConnectionFailure.JumpHostFailed] = typeof(IOException),
 	};
 
 	[TestMethod]
@@ -49,7 +49,7 @@ public sealed class RemoteFileSystemErrorsTests
 
 	[TestMethod]
 	public void Every_reason_of_a_connection_failure_has_a_decision()
-		=> CollectionAssert.AreEquivalent(Enum.GetValues<RemoteFailureReason>(), ConnectionDecisions.Keys.ToList(), "a new reason needs a decision here and in RemoteFileSystemErrors");
+		=> CollectionAssert.AreEquivalent(Enum.GetValues<RemoteConnectionFailure>(), ConnectionDecisions.Keys.ToList(), "a new reason needs a decision here and in RemoteFileSystemErrors");
 
 	[TestMethod]
 	public void An_operation_failure_becomes_the_failure_of_a_local_drive_that_means_the_same()
@@ -69,7 +69,7 @@ public sealed class RemoteFileSystemErrorsTests
 	[TestMethod]
 	public void A_connection_failure_becomes_the_failure_of_a_local_drive_that_means_the_same()
 	{
-		foreach ((RemoteFailureReason reason, Type expected) in ConnectionDecisions)
+		foreach ((RemoteConnectionFailure reason, Type expected) in ConnectionDecisions)
 		{
 			RemoteConnectionException original = new(reason, $"message of {reason}");
 
@@ -112,8 +112,8 @@ public sealed class RemoteFileSystemErrorsTests
 	public void A_refusal_is_an_access_failure_whoever_refuses()
 	{
 		Assert.IsInstanceOfType<UnauthorizedAccessException>(RemoteFileSystemErrors.Translate(new SftpOperationException(SftpFailureReason.PermissionDenied, "no")));
-		Assert.IsInstanceOfType<UnauthorizedAccessException>(RemoteFileSystemErrors.Translate(new RemoteConnectionException(RemoteFailureReason.AuthenticationFailed, "no")));
-		Assert.IsInstanceOfType<UnauthorizedAccessException>(RemoteFileSystemErrors.Translate(new RemoteConnectionException(RemoteFailureReason.HostKeyChanged, "no")));
+		Assert.IsInstanceOfType<UnauthorizedAccessException>(RemoteFileSystemErrors.Translate(new RemoteConnectionException(RemoteConnectionFailure.AuthenticationFailed, "no")));
+		Assert.IsInstanceOfType<UnauthorizedAccessException>(RemoteFileSystemErrors.Translate(new RemoteConnectionException(RemoteConnectionFailure.HostKeyChanged, "no")));
 	}
 
 	[TestMethod]
@@ -145,7 +145,7 @@ public sealed class RemoteFileSystemErrorsTests
 	public void A_reason_that_does_not_exist_is_still_a_failure_with_the_message_of_the_original()
 	{
 		SftpOperationException operation = new((SftpFailureReason)999, "from the future");
-		RemoteConnectionException connection = new((RemoteFailureReason)999, "from the future");
+		RemoteConnectionException connection = new((RemoteConnectionFailure)999, "from the future");
 
 		Exception first = RemoteFileSystemErrors.Translate(operation);
 		Exception second = RemoteFileSystemErrors.Translate(connection);

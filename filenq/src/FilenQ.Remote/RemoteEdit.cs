@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 
 namespace FilenQ.Remote;
@@ -49,7 +50,7 @@ public sealed class RemoteEdit
 	/// or a save is refused by the server for another reason.
 	/// </summary>
 	public bool CanWriteInPlace
-		=> !Session.WritesInPlace && State is RemoteEditState.Modified && Session.LastError is SftpOperationException { Reason: SftpFailureReason.PermissionDenied };
+		=> !Session.WritesInPlace && State is RemoteEditState.Modified && Session.LastError is RemoteFileException { Reason: RemoteFailureReason.PermissionDenied };
 
 	/// <summary>When the last save finished, or <see langword="null"/> when none has since the file was opened.</summary>
 	public DateTimeOffset? LastSaved
@@ -88,7 +89,7 @@ public sealed class RemoteEdit
 	/// <summary>
 	/// Saves the changes by writing into the file on the server and keeps doing so for this edit, after the person agreed to it (<see cref="CanWriteInPlace"/>). The file keeps its
 	/// owner, group, links and attributes, and a connection that fails in the middle of a save leaves it damaged: that is what the person agreed to, so the call is for after the question.
-	/// When the file cannot be written either (<see cref="SftpFailureReason.PermissionDenied"/>), the failure is thrown and the edit goes back to replacing the file.
+	/// When the file cannot be written either (<see cref="RemoteFailureReason.PermissionDenied"/>), the failure is thrown and the edit goes back to replacing the file.
 	/// </summary>
 	/// <returns>The same outcomes as <see cref="SaveAsync"/>.</returns>
 	/// <exception cref="InvalidOperationException">The changes are not held back by that refusal (<see cref="CanWriteInPlace"/> is <see langword="false"/>): there is nothing to allow.</exception>
@@ -96,7 +97,7 @@ public sealed class RemoteEdit
 		=> _host.AllowWriteInPlaceAsync(this, cancellationToken);
 
 	/// <summary>What the server has at the path now; <see langword="null"/> when the file is gone. For a person who has to decide a conflict.</summary>
-	public Task<SftpEntry?> InspectRemoteAsync(CancellationToken cancellationToken = default)
+	public Task<RemoteEntry?> InspectRemoteAsync(CancellationToken cancellationToken = default)
 		=> _host.InspectRemoteAsync(this, cancellationToken);
 
 	/// <summary>Decides a <see cref="RemoteEditState.Conflict"/>; see <see cref="RemoteEditSession.ResolveConflictAsync(RemoteEditResolution, CancellationToken)"/>.</summary>
@@ -104,7 +105,7 @@ public sealed class RemoteEdit
 		=> _host.ResolveConflictAsync(this, resolution, cancellationToken);
 
 	/// <summary>Saves the working copy as a new file at <paramref name="remoteCopyPath"/>, which must not exist, and leaves the edit as it is.</summary>
-	public Task<SftpEntry> SaveCopyAsync(string remoteCopyPath, CancellationToken cancellationToken = default)
+	public Task<RemoteEntry> SaveCopyAsync(string remoteCopyPath, CancellationToken cancellationToken = default)
 		=> _host.SaveCopyAsync(this, remoteCopyPath, cancellationToken);
 
 	/// <summary>

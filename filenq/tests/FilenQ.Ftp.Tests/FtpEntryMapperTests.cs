@@ -70,6 +70,20 @@ public sealed class FtpEntryMapperTests
 	}
 
 	[TestMethod]
+	[DataRow(DateTimeKind.Utc)]
+	[DataRow(DateTimeKind.Unspecified)]
+	public void A_time_with_fractions_of_a_second_is_given_to_the_second(DateTimeKind kind)
+	{
+		FtpListItem item = Item("f");
+		item.Modified = new DateTime(2024, 5, 6, 7, 8, 9, kind).AddTicks(9_999_999);
+
+		Assert.IsTrue(FtpEntryMapper.TryCreate(item, "/", out FtpEntry? entry));
+
+		Assert.AreEqual(new DateTimeOffset(2024, 5, 6, 7, 8, 9, TimeSpan.Zero), entry.Modified, "cut, not rounded");
+		Assert.AreEqual(kind is DateTimeKind.Utc, entry.IsModifiedExact);
+	}
+
+	[TestMethod]
 	public void A_time_without_a_zone_is_shown_but_not_taken_for_exact()
 	{
 		FtpListItem item = Item("f");

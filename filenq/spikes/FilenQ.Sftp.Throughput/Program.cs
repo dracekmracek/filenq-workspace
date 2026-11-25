@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Connections.Ssh;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using FilenQ.TestSupport;
 

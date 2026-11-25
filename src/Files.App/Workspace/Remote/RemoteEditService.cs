@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Remote;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.AppNotifications;
@@ -112,7 +113,7 @@ namespace Files.App.Workspace.Remote
 				// A question of the connection was declined: the person chose not to connect.
 				return null;
 			}
-			catch (Exception ex) when (ex is RemoteConnectionException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
+			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
 			{
 				App.Logger.LogWarning(ex, "A file of a server could not be fetched to be opened.");
 
@@ -350,7 +351,7 @@ namespace Files.App.Workspace.Remote
 			{
 				// A question of the connection was declined: the changes stay, and they are sent again by themselves.
 			}
-			catch (Exception ex) when (ex is RemoteConnectionException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
+			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
 			{
 				App.Logger.LogWarning(ex, "Changes to a file of a server that an earlier run did not send could not be sent now either.");
 			}
@@ -459,7 +460,7 @@ namespace Files.App.Workspace.Remote
 			{
 				// The window is closing, or a question of the connection was declined: the changes stay, and they are sent again by themselves.
 			}
-			catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.PermissionDenied)
+			catch (RemoteFileException ex) when (ex.Reason is RemoteFailureReason.PermissionDenied)
 			{
 				App.Logger.LogWarning("The server does not let the changes to a file be written into the file either.");
 
@@ -468,7 +469,7 @@ namespace Files.App.Workspace.Remote
 					string.Format(CultureInfo.CurrentCulture, RemoteText.WriteInPlaceRefusedMessage, SftpPath.GetName(edit.RemotePath)),
 					CancellationToken.None);
 			}
-			catch (Exception ex) when (ex is RemoteConnectionException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
+			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException)
 			{
 				App.Logger.LogWarning(ex, "The changes to a file of a server could not be written into the file.");
 
@@ -528,7 +529,7 @@ namespace Files.App.Workspace.Remote
 			{
 				return false;
 			}
-			catch (Exception ex) when (ex is RemoteConnectionException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException or ArgumentException)
+			catch (Exception ex) when (ex is RemoteConnectionException or RemoteFileException or SftpOperationException or RemoteEditException or SystemIO.IOException or UnauthorizedAccessException or ArgumentException)
 			{
 				App.Logger.LogWarning(ex, "The decision about a file that changed on the server could not be carried out.");
 

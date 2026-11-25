@@ -56,20 +56,20 @@ public sealed class RemoteConnectorLogicTests
 		{
 			RemoteConnectionException failure = Assert.Throws<RemoteConnectionException>(() => RemoteConnector.MapLegacyAlgorithms(bad));
 
-			Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason, $"{(int)bad}");
+			Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason, $"{(int)bad}");
 		}
 	}
 
 	// ---- What the connection layer reports becomes what the person is told ----
 
 	[TestMethod]
-	[DataRow(SshConnectionFailureReason.AuthenticationFailed, RemoteFailureReason.AuthenticationFailed)]
-	[DataRow(SshConnectionFailureReason.KeyLoadFailed, RemoteFailureReason.KeyLoadFailed)]
-	[DataRow(SshConnectionFailureReason.ConnectTimeout, RemoteFailureReason.ConnectTimeout)]
-	[DataRow(SshConnectionFailureReason.NoCommonAlgorithm, RemoteFailureReason.NoCommonAlgorithm)]
-	[DataRow(SshConnectionFailureReason.ConnectionFailed, RemoteFailureReason.ConnectionFailed)]
-	[DataRow(SshConnectionFailureReason.HostKeyRejected, RemoteFailureReason.ConnectionFailed)]
-	public void Every_failure_of_the_connection_is_reported_as_what_it_is(SshConnectionFailureReason reason, RemoteFailureReason expected)
+	[DataRow(SshConnectionFailureReason.AuthenticationFailed, RemoteConnectionFailure.AuthenticationFailed)]
+	[DataRow(SshConnectionFailureReason.KeyLoadFailed, RemoteConnectionFailure.KeyLoadFailed)]
+	[DataRow(SshConnectionFailureReason.ConnectTimeout, RemoteConnectionFailure.ConnectTimeout)]
+	[DataRow(SshConnectionFailureReason.NoCommonAlgorithm, RemoteConnectionFailure.NoCommonAlgorithm)]
+	[DataRow(SshConnectionFailureReason.ConnectionFailed, RemoteConnectionFailure.ConnectionFailed)]
+	[DataRow(SshConnectionFailureReason.HostKeyRejected, RemoteConnectionFailure.ConnectionFailed)]
+	public void Every_failure_of_the_connection_is_reported_as_what_it_is(SshConnectionFailureReason reason, RemoteConnectionFailure expected)
 	{
 		HostEndpoint endpoint = new("example.test", 2222);
 		SshConnectionFailedException cause = new(reason, "words of the layer below");
@@ -84,9 +84,9 @@ public sealed class RemoteConnectorLogicTests
 	}
 
 	[TestMethod]
-	[DataRow(SshConnectionFailureReason.AgentUnavailable, RemoteFailureReason.AgentUnavailable)]
-	[DataRow(SshConnectionFailureReason.TooManyAttempts, RemoteFailureReason.TooManyAttempts)]
-	public void The_failures_of_the_agent_and_of_the_limit_of_tries_keep_the_words_of_the_layer_below_because_the_words_say_which_it_was(SshConnectionFailureReason reason, RemoteFailureReason expected)
+	[DataRow(SshConnectionFailureReason.AgentUnavailable, RemoteConnectionFailure.AgentUnavailable)]
+	[DataRow(SshConnectionFailureReason.TooManyAttempts, RemoteConnectionFailure.TooManyAttempts)]
+	public void The_failures_of_the_agent_and_of_the_limit_of_tries_keep_the_words_of_the_layer_below_because_the_words_say_which_it_was(SshConnectionFailureReason reason, RemoteConnectionFailure expected)
 	{
 		HostEndpoint endpoint = new("example.test", 2222);
 		SshConnectionFailedException cause = new(reason, "words of the layer below");
@@ -209,7 +209,7 @@ public sealed class RemoteConnectorLogicTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, outside, cancellationToken: TestContext.CancellationToken));
 
-		Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions);
 	}
 
@@ -251,7 +251,7 @@ public sealed class RemoteConnectorLogicTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: TestContext.CancellationToken));
 
-		Assert.AreEqual(RemoteFailureReason.NotSupported, failure.Reason, what);
+		Assert.AreEqual(RemoteConnectionFailure.NotSupported, failure.Reason, what);
 		Assert.AreNotEqual(SshLoginLimit.None, SshLogins.LimitOf(endpoint), $"the list of logins must say what the connection refuses: {what}");
 		Assert.AreEqual(0, harness.Interaction.Questions);
 		Assert.IsFalse(listener.Pending(), "nothing may be sent to the server");
@@ -270,7 +270,7 @@ public sealed class RemoteConnectorLogicTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: TestContext.CancellationToken));
 
-		Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions);
 	}
 
@@ -285,7 +285,7 @@ public sealed class RemoteConnectorLogicTests
 
 			RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: TestContext.CancellationToken));
 
-			Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason);
+			Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason);
 		}
 
 		Assert.AreEqual(0, harness.Interaction.Questions);
@@ -300,7 +300,7 @@ public sealed class RemoteConnectorLogicTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: TestContext.CancellationToken));
 
-		Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason);
 		Assert.IsFalse(listener.Pending());
 	}
 

@@ -141,7 +141,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.JumpHostFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.JumpHostFailed, failure.Reason);
 		Assert.AreEqual(EndpointOf(target), failure.Endpoint, "the failure is about the server that was to be reached");
 		Assert.Contains(EndpointOf(bastion).ToString(), failure.Message, "and it names the jump host that did not connect on");
 		Assert.Contains(EndpointOf(target).ToString(), failure.Message);
@@ -165,7 +165,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AuthenticationFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AuthenticationFailed, failure.Reason);
 		Assert.AreEqual(EndpointOf(bastion), failure.Endpoint, "it is the jump host that refused, and the failure says so");
 		Assert.HasCount(1, harness.Interaction.HostKeyPrompts);
 		await ServerAssert.NoConnectionAsync(target, baseline);
@@ -185,7 +185,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyDeclined, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyDeclined, failure.Reason);
 		Assert.AreEqual(EndpointOf(bastion), failure.Endpoint);
 		Assert.AreEqual(1, harness.Interaction.Questions);
 		await ServerAssert.NothingWasSentAsync(bastion);
@@ -206,7 +206,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyDeclined, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyDeclined, failure.Reason);
 		Assert.AreEqual(EndpointOf(target), failure.Endpoint, "the key that was refused is the one of the server behind the jump host");
 		Assert.AreEqual(target.HostKey, failure.HostKeyVerdict?.Presented);
 		Assert.HasCount(1, harness.Interaction.HostKeyPrompts, "the jump host was known; only the server behind it was asked about");
@@ -229,7 +229,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyChanged, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyChanged, failure.Reason);
 		Assert.AreEqual(EndpointOf(bastion), failure.Endpoint);
 		Assert.AreEqual(0, harness.Interaction.Questions, "a key that changed is not a question");
 		await ServerAssert.NothingWasSentAsync(bastion);
@@ -398,7 +398,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AuthenticationFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AuthenticationFailed, failure.Reason);
 		Assert.AreEqual(EndpointOf(target), failure.Endpoint, "it is the server behind the jump host that refused");
 		Assert.Contains("Accepted publickey", bastion.Log, "the jump host itself was logged in to");
 		await WaitUntilAsync(async () => await bastion.CountConnectionsAsync() == 0, "the jump host to be disconnected after the server behind it refused the login");
@@ -496,7 +496,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason);
 		Assert.Contains("cycle", failure.Message);
 		Assert.AreEqual(0, harness.Interaction.Questions);
 	}
@@ -512,7 +512,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(emptyHost, empty, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.ConnectionFailed, failure.Reason, "it was connected to, and nobody listens: not a problem of the profile");
+		Assert.AreEqual(RemoteConnectionFailure.ConnectionFailed, failure.Reason, "it was connected to, and nobody listens: not a problem of the profile");
 		Assert.AreEqual(new HostEndpoint("127.0.0.1", port), failure.Endpoint);
 	}
 
@@ -529,7 +529,7 @@ public sealed class RemoteConnectorJumpHostTests
 		Assert.AreEqual(hop, lost.Endpoint, "the jump host that was lost is the one that the failure names");
 		Assert.Contains(hop.ToString(), lost.Message);
 		Assert.AreEqual(server, own.Endpoint, "a failure that names no server is about the one that was asked for");
-		Assert.AreEqual(RemoteFailureReason.JumpHostFailed, forward.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.JumpHostFailed, forward.Reason);
 		Assert.AreEqual("The jump host did not connect on.", forward.Message, "the words of the layer below, which name both servers, are kept");
 		Assert.AreEqual(server, forward.Endpoint);
 	}
@@ -545,7 +545,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(selfishHost, selfish, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions);
 	}
 
@@ -563,7 +563,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 			RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(lostHost, lost, cancellationToken: Token));
 
-			Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason, reference.ToString());
+			Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason, reference.ToString());
 			Assert.Contains("not among the saved hosts", failure.Message);
 		}
 
@@ -579,13 +579,13 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException reached = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.ConnectionFailed, reached.Reason, "the jump host is found, and nobody listens at its address");
+		Assert.AreEqual(RemoteConnectionFailure.ConnectionFailed, reached.Reason, "the jump host is found, and nobody listens at its address");
 
 		_ = harness.Saved.RemoveAll(host => host.Id == hop.Id);
 
 		RemoteConnectionException removed = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.InvalidProfile, removed.Reason, "the jump host is gone from the saved hosts now");
+		Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, removed.Reason, "the jump host is gone from the saved hosts now");
 	}
 
 	[TestMethod]
@@ -617,13 +617,13 @@ public sealed class RemoteConnectorJumpHostTests
 
 				if (length > 5)
 				{
-					Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason, "six jump hosts are too many");
+					Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason, "six jump hosts are too many");
 					Assert.IsFalse(listeners.Any(static listener => listener.Pending()), "nothing was connected");
 				}
 				else
 				{
 					// The chain is accepted, and it fails where it starts: nobody listens at the address of the outermost jump host any more.
-					Assert.AreEqual(RemoteFailureReason.ConnectionFailed, failure.Reason, "five jump hosts are the most that is allowed: " + failure.Message);
+					Assert.AreEqual(RemoteConnectionFailure.ConnectionFailed, failure.Reason, "five jump hosts are the most that is allowed: " + failure.Message);
 					Assert.AreEqual(new HostEndpoint("127.0.0.1", ports[0]), failure.Endpoint, "it is the outermost jump host that is connected to first");
 				}
 
@@ -647,7 +647,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason);
 		Assert.Contains("cannot look up saved hosts", failure.Message, "the person is told why, and not that the jump host is missing");
 		Assert.AreEqual(0, harness.Interaction.Questions);
 	}
@@ -664,7 +664,7 @@ public sealed class RemoteConnectorJumpHostTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.NotSupported, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.NotSupported, failure.Reason);
 		Assert.AreEqual(new HostEndpoint("127.0.0.1", ((IPEndPoint)hopListener.LocalEndpoint).Port), failure.Endpoint, "the failure says which login of the chain it cannot use");
 		Assert.AreEqual(0, harness.Interaction.Questions);
 		await Task.Delay(100, Token);

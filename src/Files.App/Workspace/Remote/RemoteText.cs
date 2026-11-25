@@ -145,6 +145,8 @@ namespace Files.App.Workspace.Remote
 
 		public static string ConflictServerGone => "The file was removed from the server.";
 
+		public static string ConflictServerNowUnknown => "The file is on the server, but the server does not say how large it is or when it changed.";
+
 		public static string ConflictKeepServersSaveMine => "Keep the server's file, save mine as a copy";
 
 		public static string ConflictReplaceServers => "Replace the server's file with mine";

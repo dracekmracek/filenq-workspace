@@ -1,9 +1,8 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Security.Cryptography;
-using FilenQ.RemoteFiles;
 
-namespace FilenQ.Sftp;
+namespace FilenQ.RemoteFiles;
 
 /// <summary>
 /// A file on the server that is opened for editing: it is downloaded into a folder of its own, a program edits that working copy, and a save puts the changes
@@ -12,7 +11,7 @@ namespace FilenQ.Sftp;
 /// server's file still is the version that was downloaded.
 /// <para>
 /// Changes are never lost quietly. A save puts the working copy into a private copy first, so what is sent cannot change under the transfer, and the server's
-/// file is replaced only when it still is the version that was downloaded (<see cref="SftpUploadOptions.ExpectedRemoteVersion"/>); otherwise the session is in
+/// file is replaced only when it still is the version that was downloaded (<see cref="RemoteUploadOptions.ExpectedRemoteVersion"/>); otherwise the session is in
 /// conflict and waits for the caller. A session that is disposed with unsaved changes keeps its folder, and so do they.
 /// </para>
 /// <para>
@@ -20,7 +19,7 @@ namespace FilenQ.Sftp;
 /// downloaded or saved last), changed with every download and every save, and a lock that the system lets go of when the process ends however it ends. What a crash leaves is
 /// found by <see cref="RemoteEditRecovery.FindAsync"/> and taken up again by <see cref="AttachAsync"/>, which asks nothing of the server until the changes are sent.
 /// </para>
-/// A session is not tied to a connection: every call uses the <see cref="SftpSession"/> it was opened with, or the one that <see cref="UseSessionAsync"/> gave it last,
+/// A session is not tied to a connection: every call uses the <see cref="IRemoteFileSession"/> it was opened with, or the one that <see cref="UseSessionAsync"/> gave it last,
 /// which must be usable for the call. A session that was taken up again has none until it is given one.
 /// </summary>
 public sealed class RemoteEditSession : IAsyncDisposable
@@ -32,14 +31,14 @@ public sealed class RemoteEditSession : IAsyncDisposable
 
 	private static readonly TimeSpan StageRetryDelay = TimeSpan.FromMilliseconds(250);
 
-	private SftpSession? _sftp;
+	private IRemoteFileSession? _server;
 	private readonly string _folder;
 	private readonly string _context;
 	private readonly DateTimeOffset _openedUtc;
 	private readonly SemaphoreSlim _gate = new(1, 1);
 	private EditFolderLock? _lock;
 	private bool _journalStale;
-	private SftpFileVersion _remoteBaseline;
+	private RemoteFileVersion _remoteBaseline;
 	private byte[] _contentBaseline;
 	private LocalStamp _stampBaseline;
 	private ServerFile? _conflictSeen;
@@ -48,19 +47,19 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	private bool _writeInPlace;
 
 	private RemoteEditSession(
-		SftpSession? sftp,
+		IRemoteFileSession? server,
 		RemoteEditOptions options,
 		string remotePath,
 		string folder,
 		string localPath,
-		SftpFileVersion remote,
+		RemoteFileVersion remote,
 		byte[] content,
 		LocalStamp stamp,
 		string context,
 		DateTimeOffset openedUtc,
 		EditFolderLock folderLock)
 	{
-		_sftp = sftp;
+		_server = server;
 		_writeInPlace = options.WriteInPlace;
 		_folder = folder;
 		_context = context;
@@ -101,32 +100,34 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	public void SetWriteInPlace(bool inPlace)
 		=> Volatile.Write(ref _writeInPlace, inPlace);
 
-	private SftpSession Sftp
-		=> _sftp ?? throw new InvalidOperationException("The session has no connection yet: UseSessionAsync gives it one.");
+	private IRemoteFileSession Server
+		=> _server ?? throw new InvalidOperationException("The session has no connection yet: UseSessionAsync gives it one.");
 
 	/// <summary>
 	/// Downloads <paramref name="remotePath"/> into a new working copy. Nothing is left behind when it fails.
 	/// </summary>
 	/// <exception cref="RemoteEditException">The file is too large, or changed while it was downloaded.</exception>
-	/// <exception cref="SftpOperationException">The path does not exist, is no regular file (<see cref="SftpFailureReason.NotAFile"/>), or the server or connection failed.</exception>
+	/// <exception cref="RemoteFileException">The path does not exist, is no regular file (<see cref="RemoteFailureReason.NotAFile"/>), or the server or connection failed.</exception>
 	public static async Task<RemoteEditSession> OpenAsync(
-		SftpSession sftp,
+		IRemoteFileSession server,
 		string remotePath,
 		RemoteEditOptions options,
-		IProgress<SftpTransferProgress>? progress = null,
+		IProgress<RemoteTransferProgress>? progress = null,
 		CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(sftp);
+		ArgumentNullException.ThrowIfNull(server);
 		ArgumentNullException.ThrowIfNull(options);
-		SftpPath.ThrowIfInvalid(remotePath, nameof(remotePath));
-		SftpPath.ThrowIfNamesNoEntry(remotePath, nameof(remotePath));
+		RemotePaths.ThrowIfInvalid(remotePath, nameof(remotePath));
+		RemotePaths.ThrowIfNamesNoEntry(remotePath, nameof(remotePath));
 		options.Validate();
 
-		string remote = SftpPath.Normalize(remotePath);
-		SftpEntry entry = await sftp.StatAsync(remote, cancellationToken).ConfigureAwait(false);
+		string remote = RemotePaths.Normalize(remotePath);
+		RemoteEntry entry = await server.StatAsync(remote, cancellationToken).ConfigureAwait(false);
 
-		if (entry.Kind is not SftpEntryKind.File)
-			throw new SftpOperationException(SftpFailureReason.NotAFile, "The remote path is not a regular file.", remote);
+		if (entry.Kind is not RemoteEntryKind.File)
+			throw new RemoteFileException(RemoteFailureReason.NotAFile, "The remote path is not a regular file.", remote);
+
+		RemoteFileVersion remoteVersion = VersionOf(entry);
 
 		if (entry.Size > options.MaxFileSize)
 			throw new RemoteEditException(RemoteEditFailure.TooLarge, "The file is larger than the limit for editing.");
@@ -140,15 +141,15 @@ public sealed class RemoteEditSession : IAsyncDisposable
 			folderLock = EditFolderLock.Create(folder);
 
 			int nameBudget = Math.Clamp(MaxLocalPathLength - folder.Length - 1, LocalFileName.MinMaxBytes, LocalFileName.MaxBytes);
-			string local = Path.Combine(folder, LocalFileName.Map(EditJournalFile.AvoidOwnNames(SftpPath.GetName(remote)), nameBudget).Name);
+			string local = Path.Combine(folder, LocalFileName.Map(EditJournalFile.AvoidOwnNames(RemotePaths.GetName(remote)), nameBudget).Name);
 
 			// The working copy has the time of the file on the server, which is what the user sees in the program that opens it; any save by a program has another.
-			_ = await sftp.DownloadFileAsync(remote, local, new SftpDownloadOptions { Resume = false, PreserveModifiedTime = true }, progress, cancellationToken).ConfigureAwait(false);
+			_ = await server.DownloadFileAsync(remote, local, new RemoteDownloadOptions { Resume = false, PreserveModifiedTime = true }, progress, cancellationToken).ConfigureAwait(false);
 
 			// One version, or none: a file that changed while it was read is not a working copy of anything.
-			SftpEntry after = await sftp.StatAsync(remote, cancellationToken).ConfigureAwait(false);
+			RemoteEntry after = await server.StatAsync(remote, cancellationToken).ConfigureAwait(false);
 
-			if (!SftpFileVersion.Of(entry).Matches(SftpFileVersion.Of(after)))
+			if (!remoteVersion.Matches(VersionOf(after)))
 				throw new RemoteEditException(RemoteEditFailure.ChangedWhileDownloading, "The file changed on the server while it was downloaded.");
 
 			MakePrivate(local);
@@ -157,12 +158,12 @@ public sealed class RemoteEditSession : IAsyncDisposable
 			byte[] content = await HashAsync(local, cancellationToken).ConfigureAwait(false);
 
 			RemoteEditSession session = new(
-				sftp,
+				server,
 				options,
 				remote,
 				folder,
 				local,
-				SftpFileVersion.Of(after),
+				remoteVersion,
 				content,
 				new LocalStamp(info.Length, info.LastWriteTimeUtc),
 				options.Context ?? string.Empty,
@@ -235,7 +236,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 				throw new RemoteEditException(RemoteEditFailure.NotRecoverable, "The journal of the folder names another file or login than when the folder was found.");
 
 			RemoteEditSession session = new(
-				sftp: null,
+				server: null,
 				options,
 				journal.RemotePath,
 				folder,
@@ -283,12 +284,12 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	}
 
 	/// <summary>
-	/// Makes <paramref name="sftp"/> the session that the following calls use: the one the session was opened with may have been lost, or returned to a pool that
+	/// Makes <paramref name="server"/> the session that the following calls use: the one the session was opened with may have been lost, or returned to a pool that
 	/// does not keep it for as long as a program edits the file. A call that is running keeps the session it started with; this waits for it.
 	/// </summary>
-	public async Task UseSessionAsync(SftpSession sftp, CancellationToken cancellationToken = default)
+	public async Task UseSessionAsync(IRemoteFileSession server, CancellationToken cancellationToken = default)
 	{
-		ArgumentNullException.ThrowIfNull(sftp);
+		ArgumentNullException.ThrowIfNull(server);
 
 		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -296,7 +297,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 		{
 			ThrowIfClosed();
 
-			_sftp = sftp;
+			_server = server;
 		}
 		finally
 		{
@@ -312,7 +313,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	/// <returns><see langword="true"/> when the working copy was replaced.</returns>
 	/// <exception cref="IOException">The working copy is held by a program that does not let it be replaced (on Windows): it stays as it was.</exception>
 	/// <exception cref="RemoteEditException">The file changed on the server while it was downloaded: the working copy stays as it was.</exception>
-	public async Task<bool> RefreshFromServerAsync(IProgress<SftpTransferProgress>? progress = null, CancellationToken cancellationToken = default)
+	public async Task<bool> RefreshFromServerAsync(IProgress<RemoteTransferProgress>? progress = null, CancellationToken cancellationToken = default)
 	{
 		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -323,9 +324,9 @@ public sealed class RemoteEditSession : IAsyncDisposable
 			if (State is not RemoteEditState.Clean || await IsWorkingCopyModifiedAsync(cancellationToken).ConfigureAwait(false))
 				return false;
 
-			SftpEntry? current = await TryStatRemoteAsync(cancellationToken).ConfigureAwait(false);
+			RemoteEntry? current = await TryStatRemoteAsync(cancellationToken).ConfigureAwait(false);
 
-			if (current is not { Kind: SftpEntryKind.File } || SftpFileVersion.Of(current).Matches(_remoteBaseline))
+			if (current is not { Kind: RemoteEntryKind.File } || TryVersionOf(current) is not { } currentVersion || currentVersion.Matches(_remoteBaseline))
 				return false;
 
 			await TakeRemoteAsync(progress, cancellationToken).ConfigureAwait(false);
@@ -345,7 +346,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	/// <see cref="RemoteEditSaveOutcome.Conflict"/> when somebody else changed or removed the file (the state is then <see cref="RemoteEditState.Conflict"/> and
 	/// stays so until it is resolved; every later save says the same without asking the server again).
 	/// </returns>
-	/// <exception cref="SftpOperationException">The save failed on the server's side or on the way. The changes are not lost: the state is <see cref="RemoteEditState.Modified"/> and the call can be repeated.</exception>
+	/// <exception cref="RemoteFileException">The save failed on the server's side or on the way. The changes are not lost: the state is <see cref="RemoteEditState.Modified"/> and the call can be repeated.</exception>
 	/// <exception cref="RemoteEditException">The working copy kept changing while it was copied.</exception>
 	/// <exception cref="IOException">The working copy cannot be read (see <see cref="RefreshAsync"/>).</exception>
 	public Task<RemoteEditSaveOutcome> SaveAsync(CancellationToken cancellationToken = default)
@@ -354,7 +355,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	/// <inheritdoc cref="SaveAsync(CancellationToken)"/>
 	/// <param name="progress">Told how far the upload of the changes is.</param>
 	/// <param name="cancellationToken">Cancels the save; the changes stay in the working copy and the server's file as it was.</param>
-	public async Task<RemoteEditSaveOutcome> SaveAsync(IProgress<SftpTransferProgress>? progress, CancellationToken cancellationToken)
+	public async Task<RemoteEditSaveOutcome> SaveAsync(IProgress<RemoteTransferProgress>? progress, CancellationToken cancellationToken)
 	{
 		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -378,7 +379,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	/// removed. While the session is in conflict this is also the version that a decision is about: <see cref="ResolveConflictAsync(RemoteEditResolution, CancellationToken)"/> with
 	/// <see cref="RemoteEditResolution.OverwriteRemote"/> replaces what was looked at last, and nothing newer.
 	/// </summary>
-	public async Task<SftpEntry?> InspectRemoteAsync(CancellationToken cancellationToken = default)
+	public async Task<RemoteEntry?> InspectRemoteAsync(CancellationToken cancellationToken = default)
 	{
 		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -386,7 +387,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 		{
 			ThrowIfClosed();
 
-			SftpEntry? current = await TryStatRemoteAsync(cancellationToken).ConfigureAwait(false);
+			RemoteEntry? current = await TryStatRemoteAsync(cancellationToken).ConfigureAwait(false);
 
 			if (State is RemoteEditState.Conflict)
 				_conflictSeen = ServerFile.Of(current);
@@ -412,7 +413,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	/// <param name="resolution">What to do.</param>
 	/// <param name="progress">Told how far the transfer is: the upload of the working copy, or the download of the server's version.</param>
 	/// <param name="cancellationToken">Cancels the call; nothing is lost.</param>
-	public async Task<RemoteEditSaveOutcome> ResolveConflictAsync(RemoteEditResolution resolution, IProgress<SftpTransferProgress>? progress, CancellationToken cancellationToken)
+	public async Task<RemoteEditSaveOutcome> ResolveConflictAsync(RemoteEditResolution resolution, IProgress<RemoteTransferProgress>? progress, CancellationToken cancellationToken)
 	{
 		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -463,18 +464,18 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	/// conflict that keeps both versions.
 	/// </summary>
 	/// <returns>What the server now has at the path.</returns>
-	/// <exception cref="SftpOperationException"><see cref="SftpFailureReason.AlreadyExists"/> when something is at the path.</exception>
-	public Task<SftpEntry> SaveCopyAsync(string remoteCopyPath, CancellationToken cancellationToken = default)
+	/// <exception cref="RemoteFileException"><see cref="RemoteFailureReason.AlreadyExists"/> when something is at the path.</exception>
+	public Task<RemoteEntry> SaveCopyAsync(string remoteCopyPath, CancellationToken cancellationToken = default)
 		=> SaveCopyAsync(remoteCopyPath, null, cancellationToken);
 
 	/// <inheritdoc cref="SaveCopyAsync(string, CancellationToken)"/>
 	/// <param name="remoteCopyPath">Where the copy goes.</param>
 	/// <param name="progress">Told how far the upload is.</param>
 	/// <param name="cancellationToken">Cancels the call; nothing is left on the server.</param>
-	public async Task<SftpEntry> SaveCopyAsync(string remoteCopyPath, IProgress<SftpTransferProgress>? progress, CancellationToken cancellationToken)
+	public async Task<RemoteEntry> SaveCopyAsync(string remoteCopyPath, IProgress<RemoteTransferProgress>? progress, CancellationToken cancellationToken)
 	{
-		SftpPath.ThrowIfInvalid(remoteCopyPath, nameof(remoteCopyPath));
-		SftpPath.ThrowIfNamesNoEntry(remoteCopyPath, nameof(remoteCopyPath));
+		RemotePaths.ThrowIfInvalid(remoteCopyPath, nameof(remoteCopyPath));
+		RemotePaths.ThrowIfNamesNoEntry(remoteCopyPath, nameof(remoteCopyPath));
 
 		await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -486,7 +487,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 
 			try
 			{
-				return await Sftp.UploadFileAsync(staged.Path, remoteCopyPath, new SftpUploadOptions { Overwrite = false }, progress, cancellationToken).ConfigureAwait(false);
+				return await Server.UploadFileAsync(staged.Path, remoteCopyPath, new RemoteUploadOptions { Overwrite = false }, progress, cancellationToken).ConfigureAwait(false);
 			}
 			finally
 			{
@@ -594,7 +595,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 		}
 	}
 
-	private async Task<RemoteEditSaveOutcome> SaveCoreAsync(SftpFileVersion expected, bool expectRemote, bool force, IProgress<SftpTransferProgress>? progress, CancellationToken cancellationToken)
+	private async Task<RemoteEditSaveOutcome> SaveCoreAsync(RemoteFileVersion expected, bool expectRemote, bool force, IProgress<RemoteTransferProgress>? progress, CancellationToken cancellationToken)
 	{
 		StagedCopy? staged;
 
@@ -623,10 +624,10 @@ public sealed class RemoteEditSession : IAsyncDisposable
 
 		try
 		{
-			SftpEntry saved = await Sftp.UploadFileAsync(
+			RemoteEntry saved = await Server.UploadFileAsync(
 				staged.Path,
 				RemotePath,
-				new SftpUploadOptions
+				new RemoteUploadOptions
 				{
 					ExpectedRemoteVersion = expectRemote ? expected : null,
 					WriteDirectly = WritesInPlace,
@@ -635,7 +636,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 				progress,
 				cancellationToken).ConfigureAwait(false);
 
-			_remoteBaseline = SftpFileVersion.Of(saved);
+			_remoteBaseline = TryVersionOf(saved) ?? VersionOf(await StatRemoteAsync(cancellationToken).ConfigureAwait(false));
 			_contentBaseline = staged.Content;
 			_stampBaseline = staged.Source;
 			_conflictSeen = null;
@@ -647,7 +648,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 
 			return RemoteEditSaveOutcome.Saved;
 		}
-		catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.Conflict || (!expectRemote && ex.Reason is SftpFailureReason.AlreadyExists))
+		catch (RemoteFileException ex) when (ex.Reason is RemoteFailureReason.Conflict || (!expectRemote && ex.Reason is RemoteFailureReason.AlreadyExists))
 		{
 			// Somebody else wrote the file, or (when it was removed and is being put back) created it again. What the server has now is what the decision is about.
 			_conflictSeen = null;
@@ -676,13 +677,27 @@ public sealed class RemoteEditSession : IAsyncDisposable
 		}
 	}
 
-	private async Task<SftpEntry?> TryStatRemoteAsync(CancellationToken cancellationToken)
+	/// <summary>
+	/// What identifies one version of a remote file for the conflict checks: its size and a modification time that is exact to the second. A server whose listing gives neither cannot have a file
+	/// edited safely, because a change on the server would never be noticed.
+	/// </summary>
+	/// <exception cref="RemoteEditException"><see cref="RemoteEditFailure.NoVersion"/>.</exception>
+	private static RemoteFileVersion VersionOf(RemoteEntry entry)
+		=> TryVersionOf(entry) ?? throw new RemoteEditException(RemoteEditFailure.NoVersion, "The server lists no size or no exact modification time for the file, so a change on the server could not be noticed.");
+
+	private static RemoteFileVersion? TryVersionOf(RemoteEntry entry)
+		=> RemoteFileVersion.Of(entry) is { IsExact: true } version ? version : null;
+
+	private Task<RemoteEntry> StatRemoteAsync(CancellationToken cancellationToken)
+		=> Server.StatAsync(RemotePath, cancellationToken);
+
+	private async Task<RemoteEntry?> TryStatRemoteAsync(CancellationToken cancellationToken)
 	{
 		try
 		{
-			return await Sftp.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
+			return await Server.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
 		}
-		catch (SftpOperationException ex) when (ex.Reason is SftpFailureReason.NotFound)
+		catch (RemoteFileException ex) when (ex.Reason is RemoteFailureReason.NotFound)
 		{
 			return null;
 		}
@@ -695,25 +710,27 @@ public sealed class RemoteEditSession : IAsyncDisposable
 		{
 			return ServerFile.Of(await TryStatRemoteAsync(cancellationToken).ConfigureAwait(false));
 		}
-		catch (SftpOperationException)
+		catch (RemoteFileException)
 		{
 			return null;
 		}
 	}
 
-	private async Task TakeRemoteAsync(IProgress<SftpTransferProgress>? progress, CancellationToken cancellationToken)
+	private async Task TakeRemoteAsync(IProgress<RemoteTransferProgress>? progress, CancellationToken cancellationToken)
 	{
-		SftpSession sftp = Sftp;
-		SftpEntry before = await sftp.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
+		IRemoteFileSession server = Server;
+		RemoteEntry before = await server.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
 		string reload = Path.Combine(_folder, $".reload-{Guid.NewGuid():N}");
 
 		try
 		{
-			_ = await sftp.DownloadFileAsync(RemotePath, reload, new SftpDownloadOptions { Resume = false, PreserveModifiedTime = true }, progress, cancellationToken).ConfigureAwait(false);
+			_ = await server.DownloadFileAsync(RemotePath, reload, new RemoteDownloadOptions { Resume = false, PreserveModifiedTime = true }, progress, cancellationToken).ConfigureAwait(false);
 
-			SftpEntry after = await sftp.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
+			RemoteEntry after = await server.StatAsync(RemotePath, cancellationToken).ConfigureAwait(false);
 
-			if (!SftpFileVersion.Of(before).Matches(SftpFileVersion.Of(after)))
+			RemoteFileVersion afterVersion = VersionOf(after);
+
+			if (!VersionOf(before).Matches(afterVersion))
 				throw new RemoteEditException(RemoteEditFailure.ChangedWhileDownloading, "The file changed on the server while it was downloaded.");
 
 			byte[] content = await HashAsync(reload, cancellationToken).ConfigureAwait(false);
@@ -723,7 +740,7 @@ public sealed class RemoteEditSession : IAsyncDisposable
 			File.Move(reload, LocalPath, overwrite: true);
 
 			FileInfo info = new(LocalPath);
-			_remoteBaseline = SftpFileVersion.Of(after);
+			_remoteBaseline = afterVersion;
 			_contentBaseline = content;
 			_stampBaseline = new LocalStamp(info.Length, info.LastWriteTimeUtc);
 			_conflictSeen = null;
@@ -946,10 +963,10 @@ public sealed class RemoteEditSession : IAsyncDisposable
 	private readonly record struct LocalStamp(long Length, DateTime ModifiedUtc);
 
 	/// <summary>What the server has at the path: a file of some version, or nothing.</summary>
-	private readonly record struct ServerFile(bool Exists, SftpFileVersion Version)
+	private readonly record struct ServerFile(bool Exists, RemoteFileVersion Version)
 	{
-		public static ServerFile Of(SftpEntry? entry)
-			=> entry is null ? default : new ServerFile(true, SftpFileVersion.Of(entry));
+		public static ServerFile Of(RemoteEntry? entry)
+			=> entry is null ? default : new ServerFile(true, TryVersionOf(entry) ?? default);
 	}
 
 	private sealed record StagedCopy(string Path, byte[] Content, LocalStamp Source);

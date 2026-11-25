@@ -4,9 +4,8 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using FilenQ.RemoteFiles;
 
-namespace FilenQ.Sftp;
+namespace FilenQ.RemoteFiles;
 
 /// <summary>
 /// The layout of the journal of a working folder, version 1: what the folder remembers about its edit, so that a crash does not lose it. Every member is required and an
@@ -67,7 +66,7 @@ internal sealed record EditJournal(
 	string RemotePath,
 	string LocalName,
 	string Context,
-	SftpFileVersion Remote,
+	RemoteFileVersion Remote,
 	byte[] ContentSha256,
 	long LocalLength,
 	DateTime LocalModifiedUtc,
@@ -223,7 +222,7 @@ internal static class EditJournalFile
 				stored.RemotePath,
 				stored.LocalName,
 				stored.Context,
-				new SftpFileVersion(stored.RemoteSize, remoteModified),
+				new RemoteFileVersion(stored.RemoteSize, remoteModified, IsExact: true),
 				Convert.FromHexString(stored.ContentSha256),
 				stored.LocalLength,
 				stored.LocalModifiedUtc.UtcDateTime,
@@ -236,15 +235,15 @@ internal static class EditJournalFile
 	{
 		try
 		{
-			SftpPath.ThrowIfInvalid(path, nameof(path));
-			SftpPath.ThrowIfNamesNoEntry(path, nameof(path));
+			RemotePaths.ThrowIfInvalid(path, nameof(path));
+			RemotePaths.ThrowIfNamesNoEntry(path, nameof(path));
 		}
 		catch (ArgumentException)
 		{
 			return false;
 		}
 
-		return SftpPath.IsAbsolute(path) && string.Equals(SftpPath.Normalize(path), path, StringComparison.Ordinal);
+		return RemotePaths.IsAbsolute(path) && string.Equals(RemotePaths.Normalize(path), path, StringComparison.Ordinal);
 	}
 
 	/// <summary>

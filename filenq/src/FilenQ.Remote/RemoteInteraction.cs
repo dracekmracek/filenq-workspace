@@ -32,7 +32,7 @@ public interface IRemoteInteraction
 {
 	/// <summary>
 	/// Asks whether to trust the key of a server that is not known yet. Only an unknown server is asked about: a key that has <i>changed</i> is
-	/// never put to the person as a question that "yes" settles, see <see cref="RemoteFailureReason.HostKeyChanged"/>.
+	/// never put to the person as a question that "yes" settles, see <see cref="RemoteConnectionFailure.HostKeyChanged"/>.
 	/// </summary>
 	ValueTask<bool> ConfirmHostKeyAsync(HostKeyPrompt prompt, CancellationToken cancellationToken);
 

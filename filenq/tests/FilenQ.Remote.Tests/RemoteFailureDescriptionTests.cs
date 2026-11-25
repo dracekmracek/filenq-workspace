@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Connections.HostKeys;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 
 namespace FilenQ.Remote.Tests;
@@ -15,15 +16,15 @@ public sealed class RemoteFailureDescriptionTests
 	public void Every_reason_of_a_connection_failure_is_told_with_its_own_words_and_the_message_of_the_failure()
 	{
 		const string message = "The details of this failure.";
-		Dictionary<string, RemoteFailureReason> titles = [];
+		Dictionary<string, RemoteConnectionFailure> titles = [];
 
-		foreach (RemoteFailureReason reason in Enum.GetValues<RemoteFailureReason>())
+		foreach (RemoteConnectionFailure reason in Enum.GetValues<RemoteConnectionFailure>())
 		{
 			RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(reason, message, Server));
 
 			Assert.IsFalse(string.IsNullOrWhiteSpace(description.Title), $"{reason} has a title");
 			StringAssert.StartsWith(description.Message, message, $"{reason} tells what the failure says");
-			Assert.IsTrue(titles.TryAdd(description.Title, reason), $"{reason} has the title of {(titles.TryGetValue(description.Title, out RemoteFailureReason other) ? other : reason)}");
+			Assert.IsTrue(titles.TryAdd(description.Title, reason), $"{reason} has the title of {(titles.TryGetValue(description.Title, out RemoteConnectionFailure other) ? other : reason)}");
 		}
 	}
 
@@ -32,8 +33,8 @@ public sealed class RemoteFailureDescriptionTests
 	{
 		const string message = "The details of this failure.";
 
-		RemoteFailureDescription agent = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteFailureReason.AgentUnavailable, message, Server));
-		RemoteFailureDescription tooMany = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteFailureReason.TooManyAttempts, message, Server));
+		RemoteFailureDescription agent = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteConnectionFailure.AgentUnavailable, message, Server));
+		RemoteFailureDescription tooMany = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteConnectionFailure.TooManyAttempts, message, Server));
 
 		Assert.AreEqual("The SSH agent cannot be used", agent.Title);
 		Assert.AreEqual(message, agent.Message, "what is wrong with the agent is the message, and nothing is added to it");
@@ -126,7 +127,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void Permissions_of_an_item_that_cannot_be_reached_are_told_like_a_folder_that_cannot_be_reached()
 	{
-		RemoteConnectionException failure = new(RemoteFailureReason.HostKeyChanged, "The key of the server has changed.", Server);
+		RemoteConnectionException failure = new(RemoteConnectionFailure.HostKeyChanged, "The key of the server has changed.", Server);
 
 		Assert.AreEqual(RemoteFailureDescription.Describe(failure), RemoteFailureDescription.DescribePermissions(failure));
 	}
@@ -145,7 +146,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void A_file_that_cannot_be_reached_is_told_like_a_folder_that_cannot_be_reached()
 	{
-		RemoteConnectionException failure = new(RemoteFailureReason.AuthenticationFailed, "The server refused the login.", Server);
+		RemoteConnectionException failure = new(RemoteConnectionFailure.AuthenticationFailed, "The server refused the login.", Server);
 
 		Assert.AreEqual(RemoteFailureDescription.Describe(failure), RemoteFailureDescription.DescribeFile(failure));
 	}
@@ -165,7 +166,7 @@ public sealed class RemoteFailureDescriptionTests
 	public void A_server_that_changed_its_key_can_have_its_old_key_forgotten_and_the_person_is_warned_first()
 	{
 		HostKeyVerdict verdict = new(HostKeyTrust.KeyChanged, TestKeys.Key(1), [TestKeys.Key(2)]);
-		RemoteConnectionException failure = new(RemoteFailureReason.HostKeyChanged, "The key of the server has changed.", Server, verdict);
+		RemoteConnectionException failure = new(RemoteConnectionFailure.HostKeyChanged, "The key of the server has changed.", Server, verdict);
 
 		RemoteFailureDescription description = RemoteFailureDescription.Describe(failure);
 
@@ -180,7 +181,7 @@ public sealed class RemoteFailureDescriptionTests
 	{
 		HostKeyVerdict verdict = new(HostKeyTrust.PinMismatch, TestKeys.Key(1), []);
 
-		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteFailureReason.HostKeyPinMismatch, "Not the pinned key.", Server, verdict));
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteConnectionFailure.HostKeyPinMismatch, "Not the pinned key.", Server, verdict));
 
 		Assert.IsFalse(description.CanForgetHostKey, "the pin is in the profile, not in the list of trusted keys");
 		Assert.AreEqual(Server, description.Endpoint);
@@ -190,7 +191,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void A_server_that_was_not_trusted_can_be_asked_about_again_by_opening_the_folder_again()
 	{
-		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteFailureReason.HostKeyDeclined, "The key was not trusted.", Server));
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteConnectionFailure.HostKeyDeclined, "The key was not trusted.", Server));
 
 		Assert.IsFalse(description.CanForgetHostKey, "nothing is trusted, so there is nothing to forget");
 		StringAssert.Contains(description.Message, "again");
@@ -199,7 +200,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void A_changed_key_without_a_known_server_cannot_be_forgotten()
 	{
-		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteFailureReason.HostKeyChanged, "The key has changed."));
+		RemoteFailureDescription description = RemoteFailureDescription.Describe(new RemoteConnectionException(RemoteConnectionFailure.HostKeyChanged, "The key has changed."));
 
 		Assert.IsFalse(description.CanForgetHostKey, "there is no host to forget");
 		Assert.IsNull(description.Endpoint);
@@ -208,7 +209,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void Failures_that_are_not_about_a_key_carry_no_key()
 	{
-		foreach (RemoteFailureReason reason in Enum.GetValues<RemoteFailureReason>().Where(reason => reason is not (RemoteFailureReason.HostKeyChanged or RemoteFailureReason.HostKeyPinMismatch or RemoteFailureReason.HostKeyDeclined)))
+		foreach (RemoteConnectionFailure reason in Enum.GetValues<RemoteConnectionFailure>().Where(reason => reason is not (RemoteConnectionFailure.HostKeyChanged or RemoteConnectionFailure.HostKeyPinMismatch or RemoteConnectionFailure.HostKeyDeclined)))
 		{
 			HostKeyVerdict verdict = new(HostKeyTrust.UnknownHost, TestKeys.Key(1), []);
 
@@ -319,7 +320,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void A_server_that_cannot_be_reached_for_a_key_is_told_like_a_folder_that_cannot_be_reached()
 	{
-		RemoteConnectionException failure = new(RemoteFailureReason.HostKeyChanged, "The key of the server has changed.", Server);
+		RemoteConnectionException failure = new(RemoteConnectionFailure.HostKeyChanged, "The key of the server has changed.", Server);
 
 		Assert.AreEqual(RemoteFailureDescription.Describe(failure), RemoteFailureDescription.DescribeKeyInstall(failure));
 	}
@@ -339,7 +340,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void A_terminal_that_cannot_be_reached_is_told_like_a_folder_that_cannot_be_reached_in_every_case_but_a_declined_key()
 	{
-		foreach (RemoteFailureReason reason in Enum.GetValues<RemoteFailureReason>().Where(static reason => reason is not RemoteFailureReason.HostKeyDeclined))
+		foreach (RemoteConnectionFailure reason in Enum.GetValues<RemoteConnectionFailure>().Where(static reason => reason is not RemoteConnectionFailure.HostKeyDeclined))
 		{
 			RemoteConnectionException failure = new(reason, "The details of this failure.", Server);
 
@@ -350,7 +351,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void A_server_that_was_not_trusted_is_asked_about_again_by_connecting_again_and_keeps_what_the_key_says()
 	{
-		RemoteConnectionException failure = new(RemoteFailureReason.HostKeyDeclined, "The key was not trusted.", Server);
+		RemoteConnectionException failure = new(RemoteConnectionFailure.HostKeyDeclined, "The key was not trusted.", Server);
 
 		RemoteFailureDescription terminal = RemoteFailureDescription.DescribeTerminal(failure);
 		RemoteFailureDescription folder = RemoteFailureDescription.Describe(failure);
@@ -374,7 +375,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void A_terminal_that_a_server_refused_says_what_the_failure_says_and_what_the_account_may_lack()
 	{
-		RemoteConnectionException failure = new(RemoteFailureReason.TerminalRefused, "The server did not give a terminal.", Server);
+		RemoteConnectionException failure = new(RemoteConnectionFailure.TerminalRefused, "The server did not give a terminal.", Server);
 
 		RemoteFailureDescription description = RemoteFailureDescription.DescribeTerminal(failure);
 
@@ -386,7 +387,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void A_connection_through_a_server_is_told_like_a_terminal_that_cannot_be_reached_in_every_case_the_failure_names()
 	{
-		foreach (RemoteFailureReason reason in Enum.GetValues<RemoteFailureReason>())
+		foreach (RemoteConnectionFailure reason in Enum.GetValues<RemoteConnectionFailure>())
 		{
 			RemoteConnectionException failure = new(reason, "The details of this failure.", Server);
 
@@ -397,7 +398,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void A_forward_that_could_not_be_opened_after_a_good_login_says_so_and_is_not_about_the_key()
 	{
-		RemoteConnectionException failure = new(RemoteFailureReason.TunnelFailed, "The login worked, but the local port could not be opened.", Server);
+		RemoteConnectionException failure = new(RemoteConnectionFailure.TunnelFailed, "The login worked, but the local port could not be opened.", Server);
 
 		RemoteFailureDescription description = RemoteFailureDescription.DescribeTunnel(failure);
 
@@ -410,7 +411,7 @@ public sealed class RemoteFailureDescriptionTests
 	[TestMethod]
 	public void A_jump_host_that_did_not_connect_on_says_so_and_that_the_login_to_it_worked_and_is_not_about_the_key()
 	{
-		RemoteConnectionException failure = new(RemoteFailureReason.JumpHostFailed, "The jump host bastion.example.test:22 did not connect on to server.example.test:22.", Server);
+		RemoteConnectionException failure = new(RemoteConnectionFailure.JumpHostFailed, "The jump host bastion.example.test:22 did not connect on to server.example.test:22.", Server);
 
 		foreach (RemoteFailureDescription description in new[] { RemoteFailureDescription.DescribeTerminal(failure), RemoteFailureDescription.DescribeTunnel(failure) })
 		{
@@ -430,5 +431,73 @@ public sealed class RemoteFailureDescriptionTests
 		Assert.DoesNotContain("id_ed25519", description.Message, StringComparison.Ordinal);
 		Assert.AreEqual("The connection through the server cannot be made", description.Title);
 		Assert.Throws<ArgumentNullException>(() => RemoteFailureDescription.DescribeTunnel(null!));
+	}
+
+	[TestMethod]
+	public void A_failure_of_the_interface_that_every_protocol_shares_is_told_as_the_failure_of_the_SFTP_library_with_the_same_reason_is()
+	{
+		(SftpFailureReason Sftp, RemoteFailureReason Shared)[] pairs =
+		[
+			(SftpFailureReason.NotFound, RemoteFailureReason.NotFound),
+			(SftpFailureReason.PermissionDenied, RemoteFailureReason.PermissionDenied),
+			(SftpFailureReason.AlreadyExists, RemoteFailureReason.AlreadyExists),
+			(SftpFailureReason.NotAFile, RemoteFailureReason.NotAFile),
+			(SftpFailureReason.NotADirectory, RemoteFailureReason.NotADirectory),
+			(SftpFailureReason.ConnectionLost, RemoteFailureReason.ConnectionLost),
+			(SftpFailureReason.OperationTimedOut, RemoteFailureReason.OperationTimedOut),
+			(SftpFailureReason.Conflict, RemoteFailureReason.Conflict),
+			(SftpFailureReason.Unsupported, RemoteFailureReason.Unsupported),
+			(SftpFailureReason.Failure, RemoteFailureReason.Failure),
+		];
+
+		Assert.HasCount(Enum.GetValues<SftpFailureReason>().Length, pairs, "a new reason of the SFTP library needs its pair here");
+
+		foreach ((SftpFailureReason sftp, RemoteFailureReason shared) in pairs)
+		{
+			SftpOperationException own = new(sftp, "It did not work.", "/srv/x");
+			RemoteFileException other = new(shared, "It did not work.", "/srv/x");
+
+			Assert.AreEqual(RemoteFailureDescription.Describe(own), RemoteFailureDescription.Describe(other), $"folder, {shared}");
+			Assert.AreEqual(RemoteFailureDescription.DescribeFile(own), RemoteFailureDescription.DescribeFile(other), $"file, {shared}");
+			Assert.AreEqual(RemoteFailureDescription.DescribePermissions(own), RemoteFailureDescription.DescribePermissions(other), $"permissions, {shared}");
+			Assert.AreEqual(RemoteFailureDescription.DescribeKeyInstall(own), RemoteFailureDescription.DescribeKeyInstall(other), $"key, {shared}");
+		}
+	}
+
+	[TestMethod]
+	public void A_server_without_room_for_the_changes_of_a_file_is_told_so()
+	{
+		RemoteFailureDescription description = RemoteFailureDescription.DescribeFile(new RemoteFileException(RemoteFailureReason.InsufficientStorage, "The server has no room left.", "/srv/a.txt"));
+
+		Assert.AreEqual("The server has no room for the file", description.Title);
+		Assert.AreEqual("The server has no room left.", description.Message);
+	}
+
+	[TestMethod]
+	public void A_reason_that_only_some_protocols_have_is_told_in_general_words_with_the_message_of_the_failure()
+	{
+		RemoteFailureReason[] onlyOfSomeProtocols =
+		[
+			RemoteFailureReason.EncryptionNotAvailable,
+			RemoteFailureReason.CertificateNotTrusted,
+			RemoteFailureReason.LoginFailed,
+			RemoteFailureReason.ServiceUnavailable,
+			RemoteFailureReason.ConnectionFailed,
+			RemoteFailureReason.FolderTooLarge,
+			RemoteFailureReason.InsufficientStorage,
+		];
+
+		foreach (RemoteFailureReason reason in onlyOfSomeProtocols)
+		{
+			RemoteFileException failure = new(reason, "What the server said.", "/srv/x");
+
+			Assert.AreEqual("The folder cannot be shown", RemoteFailureDescription.Describe(failure).Title, reason.ToString());
+			Assert.AreEqual("What the server said.", RemoteFailureDescription.Describe(failure).Message, reason.ToString());
+			Assert.AreEqual("The server could not do this", RemoteFailureDescription.DescribePermissions(failure).Title, reason.ToString());
+			Assert.AreEqual("What the server said.", RemoteFailureDescription.DescribeKeyInstall(failure).Message, reason.ToString());
+
+			if (reason is not RemoteFailureReason.InsufficientStorage)
+				Assert.AreEqual("The server could not do this", RemoteFailureDescription.DescribeFile(failure).Title, reason.ToString());
+		}
 	}
 }

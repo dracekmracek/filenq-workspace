@@ -12,6 +12,7 @@
 	-->
 	<ItemGroup>
 		<InternalsVisibleTo Include="FilenQ.RemoteFiles.Tests" />
+		<InternalsVisibleTo Include="FilenQ.Sftp.Tests" />
 	</ItemGroup>
 
 </Project>

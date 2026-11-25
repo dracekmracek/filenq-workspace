@@ -3,6 +3,7 @@
 using System.Text.Json.Nodes;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 using FilenQ.TestSupport;
 
@@ -143,7 +144,7 @@ public sealed partial class RemoteEditHostTests
 		await edits.RestAndTickAsync(next, Token);
 		Assert.AreEqual(RemoteEditState.Conflict, recovered.State);
 
-		SftpEntry copy = await recovered.SaveCopyAsync(edits.RemotePath("doc (mine).txt"), Token);
+		RemoteEntry copy = await recovered.SaveCopyAsync(edits.RemotePath("doc (mine).txt"), Token);
 
 		Assert.AreEqual("doc (mine).txt", copy.Name);
 		Assert.AreEqual(ChangedContent, ServerContent(edits, "doc (mine).txt"), "what was changed is kept as a copy first");

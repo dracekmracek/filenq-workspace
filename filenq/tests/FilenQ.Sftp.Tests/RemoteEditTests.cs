@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Diagnostics;
+using FilenQ.RemoteFiles;
 using FilenQ.TestSupport;
 using static FilenQ.Sftp.Tests.SftpTestHelpers;
 
@@ -24,9 +25,9 @@ public sealed class RemoteEditTests
 		string remote = Seed(server, "notes.txt", "hello\n", UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
 
 		await using SftpSession sftp = await server.ConnectAsync(TestContext.CancellationToken);
-		List<SftpTransferProgress> reports = [];
+		List<RemoteTransferProgress> reports = [];
 
-		await using RemoteEditSession edit = await RemoteEditSession.OpenAsync(sftp, remote, Options(work), new SyncProgress<SftpTransferProgress>(reports.Add), TestContext.CancellationToken);
+		await using RemoteEditSession edit = await RemoteEditSession.OpenAsync(sftp, remote, Options(work), new SyncProgress<RemoteTransferProgress>(reports.Add), TestContext.CancellationToken);
 
 		Assert.AreEqual(RemoteEditState.Clean, edit.State);
 		Assert.AreEqual(remote, edit.RemotePath);
@@ -283,7 +284,7 @@ public sealed class RemoteEditTests
 		ChangeOnServer(server, "doc.txt", "somebody else's change");
 		Assert.AreEqual(RemoteEditSaveOutcome.Conflict, await edit.SaveAsync(TestContext.CancellationToken));
 
-		SftpEntry copy = await edit.SaveCopyAsync(server.Remote("doc (mine).txt"), TestContext.CancellationToken);
+		RemoteEntry copy = await edit.SaveCopyAsync(server.Remote("doc (mine).txt"), TestContext.CancellationToken);
 
 		Assert.AreEqual(server.Remote("doc (mine).txt"), copy.FullPath);
 		Assert.AreEqual("my change", await File.ReadAllTextAsync(server.Path("doc (mine).txt"), TestContext.CancellationToken));
@@ -291,8 +292,8 @@ public sealed class RemoteEditTests
 		Assert.AreEqual(RemoteEditState.Conflict, edit.State, "the session is where it was");
 		CollectionAssert.AreEqual(new[] { "doc.txt" }, WorkingNames(Path.GetDirectoryName(edit.LocalPath)!), "and the copy that was sent is gone from the working folder");
 
-		SftpOperationException refused = await Assert.ThrowsAsync<SftpOperationException>(() => edit.SaveCopyAsync(server.Remote("doc (mine).txt"), TestContext.CancellationToken));
-		Assert.AreEqual(SftpFailureReason.AlreadyExists, refused.Reason);
+		RemoteFileException refused = await Assert.ThrowsAsync<RemoteFileException>(() => edit.SaveCopyAsync(server.Remote("doc (mine).txt"), TestContext.CancellationToken));
+		Assert.AreEqual(RemoteFailureReason.AlreadyExists, refused.Reason);
 		CollectionAssert.AreEqual(new[] { "doc (mine).txt", "doc.txt" }, LocalNames(server.Root));
 	}
 
@@ -367,7 +368,7 @@ public sealed class RemoteEditTests
 		if (lookedAtIt)
 		{
 			// The caller shows the user what is on the server now; what the user then decides is about that.
-			SftpEntry? shown = await edit.InspectRemoteAsync(TestContext.CancellationToken);
+			RemoteEntry? shown = await edit.InspectRemoteAsync(TestContext.CancellationToken);
 
 			Assert.IsNotNull(shown);
 			Assert.AreEqual("second other change, which is longer".Length, shown.Size);
@@ -395,7 +396,7 @@ public sealed class RemoteEditTests
 		await using SftpSession sftp = await server.ConnectAsync(TestContext.CancellationToken);
 		await using RemoteEditSession edit = await RemoteEditSession.OpenAsync(sftp, remote, Options(work), cancellationToken: TestContext.CancellationToken);
 
-		SftpEntry? present = await edit.InspectRemoteAsync(TestContext.CancellationToken);
+		RemoteEntry? present = await edit.InspectRemoteAsync(TestContext.CancellationToken);
 		Assert.IsNotNull(present);
 		Assert.AreEqual(remote, present.FullPath);
 		Assert.AreEqual(8, present.Size);
@@ -421,9 +422,9 @@ public sealed class RemoteEditTests
 		File.Delete(server.Path("doc.txt"));
 		Assert.AreEqual(RemoteEditSaveOutcome.Conflict, await edit.SaveAsync(TestContext.CancellationToken));
 
-		SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(() => edit.ResolveConflictAsync(RemoteEditResolution.TakeRemote, TestContext.CancellationToken));
+		RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(() => edit.ResolveConflictAsync(RemoteEditResolution.TakeRemote, TestContext.CancellationToken));
 
-		Assert.AreEqual(SftpFailureReason.NotFound, failure.Reason);
+		Assert.AreEqual(RemoteFailureReason.NotFound, failure.Reason);
 		Assert.AreEqual(RemoteEditState.Conflict, edit.State);
 		Assert.AreEqual("my change", await File.ReadAllTextAsync(edit.LocalPath, TestContext.CancellationToken), "the changes were not dropped for nothing");
 		CollectionAssert.AreEqual(new[] { "doc.txt" }, WorkingNames(Path.GetDirectoryName(edit.LocalPath)!), "and no download is left behind");
@@ -473,11 +474,11 @@ public sealed class RemoteEditTests
 
 		await using SftpSession sftp = await server.ConnectAsync(TestContext.CancellationToken);
 
-		SftpOperationException folder = await Assert.ThrowsAsync<SftpOperationException>(() => RemoteEditSession.OpenAsync(sftp, server.Remote("folder"), Options(work), cancellationToken: TestContext.CancellationToken));
-		Assert.AreEqual(SftpFailureReason.NotAFile, folder.Reason);
+		RemoteFileException folder = await Assert.ThrowsAsync<RemoteFileException>(() => RemoteEditSession.OpenAsync(sftp, server.Remote("folder"), Options(work), cancellationToken: TestContext.CancellationToken));
+		Assert.AreEqual(RemoteFailureReason.NotAFile, folder.Reason);
 
-		SftpOperationException missing = await Assert.ThrowsAsync<SftpOperationException>(() => RemoteEditSession.OpenAsync(sftp, server.Remote("missing.txt"), Options(work), cancellationToken: TestContext.CancellationToken));
-		Assert.AreEqual(SftpFailureReason.NotFound, missing.Reason);
+		RemoteFileException missing = await Assert.ThrowsAsync<RemoteFileException>(() => RemoteEditSession.OpenAsync(sftp, server.Remote("missing.txt"), Options(work), cancellationToken: TestContext.CancellationToken));
+		Assert.AreEqual(RemoteFailureReason.NotFound, missing.Reason);
 
 		await Assert.ThrowsAsync<ArgumentException>(() => RemoteEditSession.OpenAsync(sftp, "/", Options(work), cancellationToken: TestContext.CancellationToken));
 
@@ -496,7 +497,7 @@ public sealed class RemoteEditTests
 		int changed = 0;
 
 		// Appended to when a quarter of it has arrived; the version that the working copy would be a copy of is gone by the time it is complete.
-		SyncProgress<SftpTransferProgress> progress = new(report =>
+		SyncProgress<RemoteTransferProgress> progress = new(report =>
 		{
 			if (report.BytesTransferred < 4 * MiB || Interlocked.Exchange(ref changed, 1) is not 0)
 				return;
@@ -534,9 +535,9 @@ public sealed class RemoteEditTests
 
 		try
 		{
-			SftpOperationException failure = await Assert.ThrowsAsync<SftpOperationException>(() => edit.SaveAsync(TestContext.CancellationToken));
+			RemoteFileException failure = await Assert.ThrowsAsync<RemoteFileException>(() => edit.SaveAsync(TestContext.CancellationToken));
 
-			Assert.AreEqual(SftpFailureReason.PermissionDenied, failure.Reason);
+			Assert.AreEqual(RemoteFailureReason.PermissionDenied, failure.Reason);
 			Assert.AreEqual(RemoteEditState.Modified, edit.State);
 			Assert.AreSame(failure, edit.LastError);
 			Assert.AreEqual("my change", await File.ReadAllTextAsync(edit.LocalPath, TestContext.CancellationToken), "the changes are where they were");
@@ -593,8 +594,8 @@ public sealed class RemoteEditTests
 
 		try
 		{
-			SftpOperationException refused = await Assert.ThrowsAsync<SftpOperationException>(() => edit.SaveAsync(TestContext.CancellationToken));
-			Assert.AreEqual(SftpFailureReason.PermissionDenied, refused.Reason, "a replacing save needs to create a file in the folder");
+			RemoteFileException refused = await Assert.ThrowsAsync<RemoteFileException>(() => edit.SaveAsync(TestContext.CancellationToken));
+			Assert.AreEqual(RemoteFailureReason.PermissionDenied, refused.Reason, "a replacing save needs to create a file in the folder");
 
 			edit.SetWriteInPlace(true);
 
@@ -606,8 +607,8 @@ public sealed class RemoteEditTests
 			edit.SetWriteInPlace(false);
 			Edit(edit, "another change");
 
-			SftpOperationException refusedAgain = await Assert.ThrowsAsync<SftpOperationException>(() => edit.SaveAsync(TestContext.CancellationToken));
-			Assert.AreEqual(SftpFailureReason.PermissionDenied, refusedAgain.Reason, "the switch back took effect for the next save");
+			RemoteFileException refusedAgain = await Assert.ThrowsAsync<RemoteFileException>(() => edit.SaveAsync(TestContext.CancellationToken));
+			Assert.AreEqual(RemoteFailureReason.PermissionDenied, refusedAgain.Reason, "the switch back took effect for the next save");
 			Assert.AreEqual("my change", await File.ReadAllTextAsync(server.Path("doc.txt"), TestContext.CancellationToken), "and the server still has what was saved");
 		}
 		finally
@@ -635,7 +636,7 @@ public sealed class RemoteEditTests
 		using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
 
 		// Canceled when the upload of the staged copy is a megabyte under way.
-		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => edit.SaveAsync(CancelAt(MiB, cancel), cancel.Token));
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => edit.SaveAsync(CancelEditAt(MiB, cancel), cancel.Token));
 
 		Assert.AreEqual(RemoteEditState.Modified, edit.State);
 		Assert.AreEqual("original", await File.ReadAllTextAsync(server.Path("big.bin"), TestContext.CancellationToken), "the old file is as it was");
@@ -659,9 +660,9 @@ public sealed class RemoteEditTests
 		await using RemoteEditSession edit = await RemoteEditSession.OpenAsync(sftp, remote, Options(work), cancellationToken: TestContext.CancellationToken);
 
 		Edit(edit, "a longer text than before");
-		List<SftpTransferProgress> reports = [];
+		List<RemoteTransferProgress> reports = [];
 
-		Assert.AreEqual(RemoteEditSaveOutcome.Saved, await edit.SaveAsync(new SyncProgress<SftpTransferProgress>(reports.Add), TestContext.CancellationToken));
+		Assert.AreEqual(RemoteEditSaveOutcome.Saved, await edit.SaveAsync(new SyncProgress<RemoteTransferProgress>(reports.Add), TestContext.CancellationToken));
 
 		Assert.IsNotEmpty(reports);
 		Assert.AreEqual(25, reports[^1].BytesTransferred);
@@ -936,7 +937,7 @@ public sealed class RemoteEditTests
 		await using SftpSession sftp = await server.ConnectAsync(TestContext.CancellationToken);
 		await using RemoteEditSession edit = await RemoteEditSession.OpenAsync(sftp, remote, Options(work), cancellationToken: TestContext.CancellationToken);
 
-		SftpEntry copy = await edit.SaveCopyAsync(server.Remote("doc copy.txt"), TestContext.CancellationToken);
+		RemoteEntry copy = await edit.SaveCopyAsync(server.Remote("doc copy.txt"), TestContext.CancellationToken);
 
 		Assert.AreEqual(8, copy.Size);
 		Assert.AreEqual("original", await File.ReadAllTextAsync(server.Path("doc copy.txt"), TestContext.CancellationToken));
@@ -1016,7 +1017,7 @@ public sealed class RemoteEditTests
 		Edit(edit, "first version of the text");
 		int written = 0;
 
-		SyncProgress<SftpTransferProgress> progress = new(_ =>
+		SyncProgress<RemoteTransferProgress> progress = new(_ =>
 		{
 			if (Interlocked.Exchange(ref written, 1) is 0)
 				Edit(edit, "second version, written during the save");
@@ -1050,7 +1051,7 @@ public sealed class RemoteEditTests
 
 		List<UnixFileMode> modes = [];
 
-		SyncProgress<SftpTransferProgress> progress = new(_ =>
+		SyncProgress<RemoteTransferProgress> progress = new(_ =>
 		{
 			foreach (string path in Directory.EnumerateFiles(folder, ".stage-*"))
 				modes.Add(File.GetUnixFileMode(path));
@@ -1126,7 +1127,7 @@ public sealed class RemoteEditTests
 
 		int changed = 0;
 
-		SyncProgress<SftpTransferProgress> progress = new(report =>
+		SyncProgress<RemoteTransferProgress> progress = new(report =>
 		{
 			if (report.BytesTransferred < 4 * MiB || Interlocked.Exchange(ref changed, 1) is not 0)
 				return;
@@ -1166,7 +1167,7 @@ public sealed class RemoteEditTests
 
 		try
 		{
-			_ = await Assert.ThrowsAsync<SftpOperationException>(() => edit.SaveAsync(TestContext.CancellationToken));
+			_ = await Assert.ThrowsAsync<RemoteFileException>(() => edit.SaveAsync(TestContext.CancellationToken));
 			Assert.IsNotNull(edit.LastError);
 		}
 		finally

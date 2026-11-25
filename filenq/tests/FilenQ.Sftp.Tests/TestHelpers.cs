@@ -1,5 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.RemoteFiles;
+
 namespace FilenQ.Sftp.Tests;
 
 /// <summary>A progress that runs its handler on the reporting thread, in order. <see cref="Progress{T}"/> posts and would let a test see reports late and unordered.</summary>
@@ -67,6 +69,14 @@ internal static class SftpTestHelpers
 	/// <summary>Cancels <paramref name="source"/> when a transfer has moved <paramref name="bytes"/>, to stop it at a known point.</summary>
 	public static IProgress<SftpTransferProgress> CancelAt(long bytes, CancellationTokenSource source)
 		=> new SyncProgress<SftpTransferProgress>(progress =>
+		{
+			if (progress.BytesTransferred >= bytes)
+				source.Cancel();
+		});
+
+	/// <summary>The same for a transfer made through the interface that every protocol shares, as an edit session does.</summary>
+	public static IProgress<RemoteTransferProgress> CancelEditAt(long bytes, CancellationTokenSource source)
+		=> new SyncProgress<RemoteTransferProgress>(progress =>
 		{
 			if (progress.BytesTransferred >= bytes)
 				source.Cancel();

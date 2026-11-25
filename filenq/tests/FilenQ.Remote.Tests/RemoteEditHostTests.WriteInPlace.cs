@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Runtime.Versioning;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 
 namespace FilenQ.Remote.Tests;
@@ -136,9 +137,9 @@ public sealed partial class RemoteEditHostTests
 
 			Assert.IsTrue(edit.CanWriteInPlace);
 
-			SftpOperationException refused = await Assert.ThrowsAsync<SftpOperationException>(async () => await edit.AllowWriteInPlaceAsync(Token));
+			RemoteFileException refused = await Assert.ThrowsAsync<RemoteFileException>(async () => await edit.AllowWriteInPlaceAsync(Token));
 
-			Assert.AreEqual(SftpFailureReason.PermissionDenied, refused.Reason);
+			Assert.AreEqual(RemoteFailureReason.PermissionDenied, refused.Reason);
 			Assert.IsFalse(edit.Session.WritesInPlace, "what was allowed did not help, so it is not left on");
 			Assert.Contains(AllowedInLog, edits.Logger.All);
 			Assert.Contains(RefusedInLog, edits.Logger.All);
@@ -345,9 +346,9 @@ public sealed partial class RemoteEditHostTests
 				return;
 			}
 
-			SftpOperationException refused = Assert.IsInstanceOfType<SftpOperationException>(edit.LastError);
+			RemoteFileException refused = Assert.IsInstanceOfType<RemoteFileException>(edit.LastError);
 
-			Assert.AreEqual(SftpFailureReason.PermissionDenied, refused.Reason);
+			Assert.AreEqual(RemoteFailureReason.PermissionDenied, refused.Reason);
 			Assert.IsTrue(edit.Session.WritesInPlace);
 			Assert.IsFalse(edit.CanWriteInPlace, "it is written in place already: there is nothing more to allow");
 			_ = await Assert.ThrowsAsync<InvalidOperationException>(async () => await edit.AllowWriteInPlaceAsync(Token));
@@ -374,8 +375,8 @@ public sealed partial class RemoteEditHostTests
 		await edits.RestAndTickAsync(Token);
 
 		Assert.AreEqual(RemoteEditChange.SaveFailed, edits.Changes[^1]);
-		SftpOperationException failure = Assert.IsInstanceOfType<SftpOperationException>(edit.LastError);
-		Assert.AreNotEqual(SftpFailureReason.PermissionDenied, failure.Reason);
+		RemoteFileException failure = Assert.IsInstanceOfType<RemoteFileException>(edit.LastError);
+		Assert.AreNotEqual(RemoteFailureReason.PermissionDenied, failure.Reason);
 		Assert.AreEqual(RemoteEditState.Modified, edit.State);
 		Assert.IsFalse(edit.CanWriteInPlace);
 		_ = await Assert.ThrowsAsync<InvalidOperationException>(async () => await edit.AllowWriteInPlaceAsync(Token));

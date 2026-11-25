@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Connections.HostKeys;
+using FilenQ.RemoteFiles;
 using FilenQ.Sftp;
 
 namespace FilenQ.Remote;
@@ -26,7 +27,8 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		return failure switch
 		{
 			RemoteConnectionException connection => FromConnection(connection),
-			SftpOperationException operation => FromOperation(operation),
+			SftpOperationException operation => FromOperation(Neutral(operation.Reason), operation.Message),
+			RemoteFileException file => FromOperation(file.Reason, file.Message),
 			_ => new RemoteFailureDescription("The folder cannot be shown", "Something went wrong while the folder was read. Try again; if it happens again, the log tells what it was."),
 		};
 	}
@@ -42,7 +44,8 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		return failure switch
 		{
 			RemoteConnectionException connection => FromConnection(connection),
-			SftpOperationException operation => FileFromOperation(operation),
+			SftpOperationException operation => FileFromOperation(Neutral(operation.Reason), operation.Message),
+			RemoteFileException file => FileFromOperation(file.Reason, file.Message),
 			RemoteEditException edit => FileFromEdit(edit),
 			_ => new RemoteFailureDescription("The file cannot be opened", "Something went wrong while the file was fetched or saved. Try again; if it happens again, the log tells what it was."),
 		};
@@ -58,7 +61,8 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		return failure switch
 		{
 			RemoteConnectionException connection => FromConnection(connection),
-			SftpOperationException operation => PermissionsFromOperation(operation),
+			SftpOperationException operation => PermissionsFromOperation(Neutral(operation.Reason), operation.Message),
+			RemoteFileException file => PermissionsFromOperation(file.Reason, file.Message),
 			_ => new RemoteFailureDescription("The permissions cannot be shown or changed", "Something went wrong while the permissions were read or written. Try again; if it happens again, the log tells what it was."),
 		};
 	}
@@ -73,7 +77,8 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		return failure switch
 		{
 			RemoteConnectionException connection => FromConnection(connection),
-			SftpOperationException operation => KeyInstallFromOperation(operation),
+			SftpOperationException operation => KeyInstallFromOperation(Neutral(operation.Reason), operation.Message),
+			RemoteFileException file => KeyInstallFromOperation(file.Reason, file.Message),
 			_ => new RemoteFailureDescription("The key could not be installed", "Something went wrong while the key was put on the server. The file of keys on the server is either as it was or complete with the key; look at it before you try again. If it happens again, the log tells what it was."),
 		};
 	}
@@ -98,7 +103,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 
 		return failure switch
 		{
-			RemoteConnectionException { Reason: RemoteFailureReason.HostKeyDeclined } declined => FromConnection(declined) with { Message = declined.Message + " Connect again to be asked once more." },
+			RemoteConnectionException { Reason: RemoteConnectionFailure.HostKeyDeclined } declined => FromConnection(declined) with { Message = declined.Message + " Connect again to be asked once more." },
 			RemoteConnectionException connection => FromConnection(connection),
 			_ => new RemoteFailureDescription(fallbackTitle, fallbackMessage),
 		};
@@ -108,119 +113,136 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 	{
 		string title = failure.Reason switch
 		{
-			RemoteFailureReason.InvalidProfile => "The connection is not set up correctly",
-			RemoteFailureReason.NotSupported => "This kind of connection is not available yet",
-			RemoteFailureReason.HostKeyDeclined => "The server was not trusted",
-			RemoteFailureReason.HostKeyChanged => "The key of the server has changed",
-			RemoteFailureReason.HostKeyPinMismatch => "The server does not match the pinned key",
-			RemoteFailureReason.HostKeyStoreUnusable => "The list of trusted servers cannot be used",
-			RemoteFailureReason.SecretStoreFailed => "A saved password could not be read",
-			RemoteFailureReason.AuthenticationFailed => "The server refused the login",
-			RemoteFailureReason.KeyLoadFailed => "The private key could not be used",
-			RemoteFailureReason.AgentUnavailable => "The SSH agent cannot be used",
-			RemoteFailureReason.TooManyAttempts => "The server stopped asking for keys",
-			RemoteFailureReason.ConnectTimeout => "The server did not answer in time",
-			RemoteFailureReason.NoCommonAlgorithm => "No common encryption method",
-			RemoteFailureReason.TerminalRefused => "The server did not open a terminal",
-			RemoteFailureReason.TunnelFailed => "The connection through the server could not be set up",
-			RemoteFailureReason.JumpHostFailed => "The server cannot be reached through the jump host",
+			RemoteConnectionFailure.InvalidProfile => "The connection is not set up correctly",
+			RemoteConnectionFailure.NotSupported => "This kind of connection is not available yet",
+			RemoteConnectionFailure.HostKeyDeclined => "The server was not trusted",
+			RemoteConnectionFailure.HostKeyChanged => "The key of the server has changed",
+			RemoteConnectionFailure.HostKeyPinMismatch => "The server does not match the pinned key",
+			RemoteConnectionFailure.HostKeyStoreUnusable => "The list of trusted servers cannot be used",
+			RemoteConnectionFailure.SecretStoreFailed => "A saved password could not be read",
+			RemoteConnectionFailure.AuthenticationFailed => "The server refused the login",
+			RemoteConnectionFailure.KeyLoadFailed => "The private key could not be used",
+			RemoteConnectionFailure.AgentUnavailable => "The SSH agent cannot be used",
+			RemoteConnectionFailure.TooManyAttempts => "The server stopped asking for keys",
+			RemoteConnectionFailure.ConnectTimeout => "The server did not answer in time",
+			RemoteConnectionFailure.NoCommonAlgorithm => "No common encryption method",
+			RemoteConnectionFailure.TerminalRefused => "The server did not open a terminal",
+			RemoteConnectionFailure.TunnelFailed => "The connection through the server could not be set up",
+			RemoteConnectionFailure.JumpHostFailed => "The server cannot be reached through the jump host",
 			_ => "The server cannot be reached",
 		};
 
 		string message = failure.Reason switch
 		{
-			RemoteFailureReason.HostKeyDeclined => failure.Message + " Open the folder again to be asked once more.",
-			RemoteFailureReason.HostKeyChanged => failure.Message + " This can be a server that was rebuilt, or somebody between you and the server. Ask the administrator for the new fingerprint before you trust it.",
-			RemoteFailureReason.NoCommonAlgorithm => failure.Message + " The server may need an old algorithm that is switched off because it is weak.",
-			RemoteFailureReason.TerminalRefused => failure.Message + " The login worked, so the server may allow files but no terminal for this user, or have no shell for it.",
-			RemoteFailureReason.JumpHostFailed => failure.Message + " The login to the jump host worked.",
-			RemoteFailureReason.TooManyAttempts => failure.Message + " Edit the login and name the key to use (the file of its public key), so that the agent offers that one only.",
+			RemoteConnectionFailure.HostKeyDeclined => failure.Message + " Open the folder again to be asked once more.",
+			RemoteConnectionFailure.HostKeyChanged => failure.Message + " This can be a server that was rebuilt, or somebody between you and the server. Ask the administrator for the new fingerprint before you trust it.",
+			RemoteConnectionFailure.NoCommonAlgorithm => failure.Message + " The server may need an old algorithm that is switched off because it is weak.",
+			RemoteConnectionFailure.TerminalRefused => failure.Message + " The login worked, so the server may allow files but no terminal for this user, or have no shell for it.",
+			RemoteConnectionFailure.JumpHostFailed => failure.Message + " The login to the jump host worked.",
+			RemoteConnectionFailure.TooManyAttempts => failure.Message + " Edit the login and name the key to use (the file of its public key), so that the agent offers that one only.",
 			_ => failure.Message,
 		};
 
-		bool aboutKey = failure.Reason is RemoteFailureReason.HostKeyChanged or RemoteFailureReason.HostKeyPinMismatch or RemoteFailureReason.HostKeyDeclined;
+		bool aboutKey = failure.Reason is RemoteConnectionFailure.HostKeyChanged or RemoteConnectionFailure.HostKeyPinMismatch or RemoteConnectionFailure.HostKeyDeclined;
 
 		return new RemoteFailureDescription(
 			title,
 			message,
 			aboutKey ? failure.Endpoint : null,
 			aboutKey ? failure.HostKeyVerdict : null,
-			CanForgetHostKey: failure.Reason is RemoteFailureReason.HostKeyChanged && failure.Endpoint is not null);
+			CanForgetHostKey: failure.Reason is RemoteConnectionFailure.HostKeyChanged && failure.Endpoint is not null);
 	}
 
-	private static RemoteFailureDescription FromOperation(SftpOperationException failure)
-	{
-		string title = failure.Reason switch
+	/// <summary>What the SFTP library's reasons are on the interface that every protocol shares. Goes when this layer works on that interface only.</summary>
+	private static RemoteFailureReason Neutral(SftpFailureReason reason)
+		=> reason switch
 		{
-			SftpFailureReason.NotFound or SftpFailureReason.NotADirectory => "The folder was not found",
-			SftpFailureReason.PermissionDenied => "Access denied",
-			SftpFailureReason.ConnectionLost => "The connection was lost",
-			SftpFailureReason.OperationTimedOut => "The server did not answer in time",
-			SftpFailureReason.Unsupported => "The server does not support this",
+			SftpFailureReason.NotFound => RemoteFailureReason.NotFound,
+			SftpFailureReason.PermissionDenied => RemoteFailureReason.PermissionDenied,
+			SftpFailureReason.AlreadyExists => RemoteFailureReason.AlreadyExists,
+			SftpFailureReason.NotAFile => RemoteFailureReason.NotAFile,
+			SftpFailureReason.NotADirectory => RemoteFailureReason.NotADirectory,
+			SftpFailureReason.ConnectionLost => RemoteFailureReason.ConnectionLost,
+			SftpFailureReason.OperationTimedOut => RemoteFailureReason.OperationTimedOut,
+			SftpFailureReason.Conflict => RemoteFailureReason.Conflict,
+			SftpFailureReason.Unsupported => RemoteFailureReason.Unsupported,
+			_ => RemoteFailureReason.Failure,
+		};
+
+	private static RemoteFailureDescription FromOperation(RemoteFailureReason reason, string text)
+	{
+		string title = reason switch
+		{
+			RemoteFailureReason.NotFound or RemoteFailureReason.NotADirectory => "The folder was not found",
+			RemoteFailureReason.PermissionDenied => "Access denied",
+			RemoteFailureReason.ConnectionLost => "The connection was lost",
+			RemoteFailureReason.OperationTimedOut => "The server did not answer in time",
+			RemoteFailureReason.Unsupported => "The server does not support this",
 			_ => "The folder cannot be shown",
 		};
 
-		return new RemoteFailureDescription(title, failure.Message);
+		return new RemoteFailureDescription(title, text);
 	}
 
-	private static RemoteFailureDescription FileFromOperation(SftpOperationException failure)
+	private static RemoteFailureDescription FileFromOperation(RemoteFailureReason reason, string text)
 	{
-		string title = failure.Reason switch
+		string title = reason switch
 		{
-			SftpFailureReason.NotFound => "The file was not found",
-			SftpFailureReason.NotAFile or SftpFailureReason.NotADirectory => "This is not a file that can be opened",
-			SftpFailureReason.PermissionDenied => "Access denied",
-			SftpFailureReason.AlreadyExists => "A file with this name exists already",
-			SftpFailureReason.Conflict => "The file changed on the server",
-			SftpFailureReason.ConnectionLost => "The connection was lost",
-			SftpFailureReason.OperationTimedOut => "The server did not answer in time",
-			SftpFailureReason.Unsupported => "The server does not support this",
+			RemoteFailureReason.NotFound => "The file was not found",
+			RemoteFailureReason.NotAFile or RemoteFailureReason.NotADirectory => "This is not a file that can be opened",
+			RemoteFailureReason.PermissionDenied => "Access denied",
+			RemoteFailureReason.AlreadyExists => "A file with this name exists already",
+			RemoteFailureReason.Conflict => "The file changed on the server",
+			RemoteFailureReason.ConnectionLost => "The connection was lost",
+			RemoteFailureReason.OperationTimedOut => "The server did not answer in time",
+			RemoteFailureReason.Unsupported => "The server does not support this",
+			RemoteFailureReason.InsufficientStorage => "The server has no room for the file",
 			_ => "The server could not do this",
 		};
 
-		return new RemoteFailureDescription(title, failure.Message);
+		return new RemoteFailureDescription(title, text);
 	}
 
-	private static RemoteFailureDescription PermissionsFromOperation(SftpOperationException failure)
+	private static RemoteFailureDescription PermissionsFromOperation(RemoteFailureReason reason, string text)
 	{
-		string title = failure.Reason switch
+		string title = reason switch
 		{
-			SftpFailureReason.NotFound => "The item was not found",
-			SftpFailureReason.PermissionDenied => "Not allowed",
-			SftpFailureReason.ConnectionLost => "The connection was lost",
-			SftpFailureReason.OperationTimedOut => "The server did not answer in time",
-			SftpFailureReason.Unsupported => "The server does not support this",
+			RemoteFailureReason.NotFound => "The item was not found",
+			RemoteFailureReason.PermissionDenied => "Not allowed",
+			RemoteFailureReason.ConnectionLost => "The connection was lost",
+			RemoteFailureReason.OperationTimedOut => "The server did not answer in time",
+			RemoteFailureReason.Unsupported => "The server does not support this",
 			_ => "The server could not do this",
 		};
 
 		// The server's refusal is nearly always the same cause, and the generic words of the library do not say it.
-		string message = failure.Reason is SftpFailureReason.PermissionDenied
+		string message = reason is RemoteFailureReason.PermissionDenied
 			? "The server did not let you do this. As a rule only the owner of an item, or an administrator, can change its permissions."
-			: failure.Message;
+			: text;
 
 		return new RemoteFailureDescription(title, message);
 	}
 
-	private static RemoteFailureDescription KeyInstallFromOperation(SftpOperationException failure)
+	private static RemoteFailureDescription KeyInstallFromOperation(RemoteFailureReason reason, string text)
 	{
-		string title = failure.Reason switch
+		string title = reason switch
 		{
-			SftpFailureReason.NotFound => "The home folder was not found",
-			SftpFailureReason.NotADirectory => "The home folder or .ssh is not a folder",
-			SftpFailureReason.NotAFile => "authorized_keys is not a file",
-			SftpFailureReason.PermissionDenied => "Not allowed",
-			SftpFailureReason.AlreadyExists or SftpFailureReason.Conflict => "The file of keys keeps changing",
-			SftpFailureReason.ConnectionLost => "The connection was lost",
-			SftpFailureReason.OperationTimedOut => "The server did not answer in time",
-			SftpFailureReason.Unsupported => "The server does not support this",
+			RemoteFailureReason.NotFound => "The home folder was not found",
+			RemoteFailureReason.NotADirectory => "The home folder or .ssh is not a folder",
+			RemoteFailureReason.NotAFile => "authorized_keys is not a file",
+			RemoteFailureReason.PermissionDenied => "Not allowed",
+			RemoteFailureReason.AlreadyExists or RemoteFailureReason.Conflict => "The file of keys keeps changing",
+			RemoteFailureReason.ConnectionLost => "The connection was lost",
+			RemoteFailureReason.OperationTimedOut => "The server did not answer in time",
+			RemoteFailureReason.Unsupported => "The server does not support this",
 			_ => "The server could not do this",
 		};
 
-		string message = failure.Reason switch
+		string message = reason switch
 		{
-			SftpFailureReason.PermissionDenied => "The server did not let this account write the file of keys. The account needs to be allowed to write in its home folder and in the .ssh folder, and in the file if it exists.",
-			SftpFailureReason.AlreadyExists or SftpFailureReason.Conflict => "Somebody else changed the file of keys on the server several times while the key was being added. Nothing was lost and nothing was overwritten. Try again in a moment.",
-			_ => failure.Message,
+			RemoteFailureReason.PermissionDenied => "The server did not let this account write the file of keys. The account needs to be allowed to write in its home folder and in the .ssh folder, and in the file if it exists.",
+			RemoteFailureReason.AlreadyExists or RemoteFailureReason.Conflict => "Somebody else changed the file of keys on the server several times while the key was being added. Nothing was lost and nothing was overwritten. Try again in a moment.",
+			_ => text,
 		};
 
 		return new RemoteFailureDescription(title, message);
@@ -236,6 +258,7 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 			RemoteEditFailure.FolderInUse => "The copy on this computer is in use",
 			RemoteEditFailure.NotRecoverable => "The copy on this computer cannot be taken up again",
 			RemoteEditFailure.AlreadyOpen => "The file is open already",
+			RemoteEditFailure.NoVersion => "The server does not say enough about this file",
 			_ => "The file cannot be opened",
 		};
 

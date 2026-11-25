@@ -30,13 +30,13 @@ public sealed class RemoteConnectorTerminalTests
 
 	private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-	private static readonly Dictionary<TerminalFailureReason, RemoteFailureReason> TerminalDecisions = new()
+	private static readonly Dictionary<TerminalFailureReason, RemoteConnectionFailure> TerminalDecisions = new()
 	{
-		[TerminalFailureReason.Refused] = RemoteFailureReason.TerminalRefused,
-		[TerminalFailureReason.TimedOut] = RemoteFailureReason.ConnectTimeout,
-		[TerminalFailureReason.Closed] = RemoteFailureReason.ConnectionFailed,
-		[TerminalFailureReason.ConnectionLost] = RemoteFailureReason.ConnectionFailed,
-		[TerminalFailureReason.Failed] = RemoteFailureReason.ConnectionFailed,
+		[TerminalFailureReason.Refused] = RemoteConnectionFailure.TerminalRefused,
+		[TerminalFailureReason.TimedOut] = RemoteConnectionFailure.ConnectTimeout,
+		[TerminalFailureReason.Closed] = RemoteConnectionFailure.ConnectionFailed,
+		[TerminalFailureReason.ConnectionLost] = RemoteConnectionFailure.ConnectionFailed,
+		[TerminalFailureReason.Failed] = RemoteConnectionFailure.ConnectionFailed,
 	};
 
 	public TestContext TestContext { get; set; } = null!;
@@ -87,7 +87,7 @@ public sealed class RemoteConnectorTerminalTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTerminalAsync(profile, endpoint, TerminalSize.Default, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyDeclined, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyDeclined, failure.Reason);
 		Assert.AreEqual(TestProfiles.EndpointOf(server.Sshd), failure.Endpoint);
 		Assert.AreEqual(1, harness.Interaction.Questions);
 		await ServerAssert.NothingWasSentAsync(server.Sshd);
@@ -105,7 +105,7 @@ public sealed class RemoteConnectorTerminalTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTerminalAsync(profile, endpoint, TerminalSize.Default, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyChanged, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyChanged, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions, "a changed key is never a question that a yes settles");
 		await ServerAssert.NothingWasSentAsync(server.Sshd);
 	}
@@ -121,7 +121,7 @@ public sealed class RemoteConnectorTerminalTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTerminalAsync(profile, endpoint, TerminalSize.Default, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.TerminalRefused, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.TerminalRefused, failure.Reason);
 		Assert.AreEqual(TestProfiles.EndpointOf(server.Sshd), failure.Endpoint);
 		Assert.IsInstanceOfType<TerminalException>(failure.InnerException);
 		Assert.AreEqual(0, harness.Interaction.Questions);
@@ -161,7 +161,7 @@ public sealed class RemoteConnectorTerminalTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTerminalAsync(profile, endpoint, TerminalSize.Default, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.NotSupported, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.NotSupported, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions);
 		await Task.Delay(100, Token);
 		Assert.IsFalse(listener.Pending(), "nothing may be sent to the server");
@@ -177,7 +177,7 @@ public sealed class RemoteConnectorTerminalTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTerminalAsync(profile, stranger, TerminalSize.Default, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason);
 		Assert.IsFalse(listener.Pending());
 	}
 
@@ -211,7 +211,7 @@ public sealed class RemoteConnectorTerminalTests
 	{
 		HostEndpoint server = new("files.example.test", 2222);
 
-		foreach ((TerminalFailureReason reason, RemoteFailureReason expected) in TerminalDecisions)
+		foreach ((TerminalFailureReason reason, RemoteConnectionFailure expected) in TerminalDecisions)
 		{
 			TerminalException failure = new(reason, "The inner message.");
 

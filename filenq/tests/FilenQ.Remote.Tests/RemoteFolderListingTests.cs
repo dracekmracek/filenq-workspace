@@ -719,14 +719,14 @@ public sealed class RemoteFolderListingTests
 		{
 			calls++;
 
-			throw new RemoteConnectionException(RemoteFailureReason.ConnectionFailed, "refused");
+			throw new RemoteConnectionException(RemoteConnectionFailure.ConnectionFailed, "refused");
 		}, "/");
 
 		RemoteConnectionException first = await Assert.ThrowsAsync<RemoteConnectionException>(() => listing.ReadAsync(0, 8, Token).AsTask());
 		RemoteConnectionException second = await Assert.ThrowsAsync<RemoteConnectionException>(() => listing.ReadAsync(8, 8, Token).AsTask());
 
-		Assert.AreEqual(RemoteFailureReason.ConnectionFailed, first.Reason);
-		Assert.AreEqual(RemoteFailureReason.ConnectionFailed, second.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.ConnectionFailed, first.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.ConnectionFailed, second.Reason);
 		Assert.AreEqual(2, calls, "each read asks for a lease, because none was held");
 	}
 

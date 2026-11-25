@@ -59,7 +59,7 @@ public sealed class RemoteConnector
 	/// <param name="timeProvider">The time a key is recorded as trusted; the system time unless a test says otherwise.</param>
 	/// <param name="profiles">
 	/// The saved hosts as they are now, asked for when a login goes through a jump host: a jump host is another saved login, in this host or in another one, and is found by
-	/// the reference that the login keeps. Without it a login that goes through a jump host cannot be connected (<see cref="RemoteFailureReason.InvalidProfile"/>).
+	/// the reference that the login keeps. Without it a login that goes through a jump host cannot be connected (<see cref="RemoteConnectionFailure.InvalidProfile"/>).
 	/// </param>
 	/// <param name="agent">
 	/// How the SSH agent of a login that signs in with one is reached. Without it the agent of the session is used, found when a connection needs it (<see cref="SshAgentLocator.Locate"/>:
@@ -88,7 +88,7 @@ public sealed class RemoteConnector
 	}
 
 	/// <summary>Opens an SFTP session to an SSH endpoint of a profile.</summary>
-	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteFailureReason"/>.</exception>
+	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteConnectionFailure"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled, or the person canceled a question.</exception>
 	public async Task<RemoteSftpConnection> ConnectSftpAsync(HostProfile profile, SshEndpoint endpoint, SftpOptions? options = null, CancellationToken cancellationToken = default)
 	{
@@ -112,7 +112,7 @@ public sealed class RemoteConnector
 	/// <param name="size">The size of the pseudo-terminal when it is opened; the session is resized when its window knows its size.</param>
 	/// <param name="options">The settings of the session; the defaults when null.</param>
 	/// <param name="cancellationToken">Cancels the connection.</param>
-	/// <exception cref="RemoteConnectionException">The connection could not be made, or the server gave no terminal (<see cref="RemoteFailureReason.TerminalRefused"/>).</exception>
+	/// <exception cref="RemoteConnectionException">The connection could not be made, or the server gave no terminal (<see cref="RemoteConnectionFailure.TerminalRefused"/>).</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled, or the person canceled a question.</exception>
 	public async Task<SshTerminalSession> ConnectTerminalAsync(HostProfile profile, SshEndpoint endpoint, TerminalSize size, SshTerminalOptions? options = null, CancellationToken cancellationToken = default)
 	{
@@ -144,7 +144,7 @@ public sealed class RemoteConnector
 	/// <param name="remoteHost">The host the server connects to, as the server sees it.</param>
 	/// <param name="remotePort">The port the server connects to.</param>
 	/// <param name="cancellationToken">Cancels the connection.</param>
-	/// <exception cref="RemoteConnectionException">The connection could not be made, or the local port could not be opened (<see cref="RemoteFailureReason.TunnelFailed"/>).</exception>
+	/// <exception cref="RemoteConnectionException">The connection could not be made, or the local port could not be opened (<see cref="RemoteConnectionFailure.TunnelFailed"/>).</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled, or the person canceled a question.</exception>
 	public async Task<SshTunnel> ConnectTunnelAsync(HostProfile profile, SshEndpoint endpoint, string remoteHost, int remotePort, CancellationToken cancellationToken = default)
 	{
@@ -171,7 +171,7 @@ public sealed class RemoteConnector
 	/// Opens an SFTP session to an address that was typed. There is no profile, so the person is asked for the password (and for the user name when the
 	/// address names none); nothing is stored.
 	/// </summary>
-	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteFailureReason"/>.</exception>
+	/// <exception cref="RemoteConnectionException">The connection could not be made; see <see cref="RemoteConnectionFailure"/>.</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled, or the person canceled a question.</exception>
 	public async Task<RemoteSftpConnection> ConnectSftpAsync(SftpUrl url, SftpOptions? options = null, CancellationToken cancellationToken = default)
 	{
@@ -205,12 +205,12 @@ public sealed class RemoteConnector
 	internal static Plan CreatePlan(HostProfile profile, SshEndpoint endpoint, bool withStartFolder)
 	{
 		if (!profile.Endpoints.Any(candidate => candidate.Id == endpoint.Id))
-			throw new RemoteConnectionException(RemoteFailureReason.InvalidProfile, "The endpoint does not belong to the profile.");
+			throw new RemoteConnectionException(RemoteConnectionFailure.InvalidProfile, "The endpoint does not belong to the profile.");
 
 		HostEndpoint address = CreateEndpoint(endpoint.Host ?? profile.Address, endpoint.Port);
 
 		if (endpoint.Authentication is SshAuthMethod.PrivateKey && string.IsNullOrWhiteSpace(endpoint.PrivateKeyPath))
-			throw new RemoteConnectionException(RemoteFailureReason.InvalidProfile, "The endpoint logs in with a private key but names no key file.", address);
+			throw new RemoteConnectionException(RemoteConnectionFailure.InvalidProfile, "The endpoint logs in with a private key but names no key file.", address);
 
 		return new Plan
 		{
@@ -239,7 +239,7 @@ public sealed class RemoteConnector
 		if (plan.JumpReference is { } first)
 		{
 			IReadOnlyList<HostProfile> saved = _profiles is null
-				? throw Failure(RemoteFailureReason.InvalidProfile, "The login goes through a jump host, and this connection cannot look up saved hosts.", plan.Address)
+				? throw Failure(RemoteConnectionFailure.InvalidProfile, "The login goes through a jump host, and this connection cannot look up saved hosts.", plan.Address)
 				: await _profiles(cancellationToken).ConfigureAwait(false);
 
 			HashSet<EndpointRef> seen = [new EndpointRef(profile.Id, endpoint.Id)];
@@ -251,16 +251,16 @@ public sealed class RemoteConnector
 			while (next is { } reference)
 			{
 				if (++hops > SshConnectionOptions.MaxJumpHosts)
-					throw Failure(RemoteFailureReason.InvalidProfile, $"The login goes through more than {SshConnectionOptions.MaxJumpHosts} jump hosts.", plan.Address);
+					throw Failure(RemoteConnectionFailure.InvalidProfile, $"The login goes through more than {SshConnectionOptions.MaxJumpHosts} jump hosts.", plan.Address);
 
 				if (!seen.Add(reference))
-					throw Failure(RemoteFailureReason.InvalidProfile, "The jump hosts of the login form a cycle.", plan.Address);
+					throw Failure(RemoteConnectionFailure.InvalidProfile, "The jump hosts of the login form a cycle.", plan.Address);
 
 				HostProfile? jumpProfile = saved.FirstOrDefault(candidate => candidate.Id == reference.ProfileId);
 				SshEndpoint? jumpEndpoint = jumpProfile is null ? null : SshLogins.Of(jumpProfile).FirstOrDefault(candidate => candidate.Id == reference.EndpointId);
 
 				if (jumpProfile is null || jumpEndpoint is null)
-					throw Failure(RemoteFailureReason.InvalidProfile, "A jump host of the login is not among the saved hosts.", plan.Address);
+					throw Failure(RemoteConnectionFailure.InvalidProfile, "A jump host of the login is not among the saved hosts.", plan.Address);
 
 				Plan hop = CreatePlan(jumpProfile, jumpEndpoint, withStartFolder: false);
 				hop.Reference = reference;
@@ -317,7 +317,7 @@ public sealed class RemoteConnector
 		}
 
 		if (flags is not LegacySshAlgorithms.None)
-			throw new RemoteConnectionException(RemoteFailureReason.InvalidProfile, "The endpoint asks for an old SSH algorithm that this version does not know.", endpoint);
+			throw new RemoteConnectionException(RemoteConnectionFailure.InvalidProfile, "The endpoint asks for an old SSH algorithm that this version does not know.", endpoint);
 
 		return result;
 	}
@@ -358,7 +358,7 @@ public sealed class RemoteConnector
 	internal static HostEndpoint CreateEndpoint(string host, int port)
 	{
 		if (port is < 1 or > 65535 || !HostAddress.TryNormalize(host, out string? normalized, out _))
-			throw new RemoteConnectionException(RemoteFailureReason.InvalidProfile, "The address or the port of the endpoint is not valid.");
+			throw new RemoteConnectionException(RemoteConnectionFailure.InvalidProfile, "The address or the port of the endpoint is not valid.");
 
 		try
 		{
@@ -366,11 +366,11 @@ public sealed class RemoteConnector
 		}
 		catch (ArgumentException ex)
 		{
-			throw new RemoteConnectionException(RemoteFailureReason.InvalidProfile, "The address or the port of the endpoint is not valid.", innerException: ex);
+			throw new RemoteConnectionException(RemoteConnectionFailure.InvalidProfile, "The address or the port of the endpoint is not valid.", innerException: ex);
 		}
 	}
 
-	private static RemoteConnectionException Failure(RemoteFailureReason reason, string message, HostEndpoint endpoint, Exception? inner = null)
+	private static RemoteConnectionException Failure(RemoteConnectionFailure reason, string message, HostEndpoint endpoint, Exception? inner = null)
 		=> new(reason, message, endpoint, innerException: inner);
 
 	internal static RemoteConnectionException Map(SshConnectionFailedException ex, HostEndpoint endpoint)
@@ -378,18 +378,18 @@ public sealed class RemoteConnector
 		// The failure is about the server that the layer below says, which can be a jump host and not the one that was asked for.
 		endpoint = ex.Server ?? endpoint;
 
-		(RemoteFailureReason reason, string message) = ex.Reason switch
+		(RemoteConnectionFailure reason, string message) = ex.Reason switch
 		{
-			SshConnectionFailureReason.AuthenticationFailed => (RemoteFailureReason.AuthenticationFailed, $"The server {endpoint} refused the credentials."),
-			SshConnectionFailureReason.KeyLoadFailed => (RemoteFailureReason.KeyLoadFailed, "The private key could not be used."),
-			SshConnectionFailureReason.ConnectTimeout => (RemoteFailureReason.ConnectTimeout, $"Connecting to {endpoint} timed out."),
-			SshConnectionFailureReason.NoCommonAlgorithm => (RemoteFailureReason.NoCommonAlgorithm, $"{endpoint} and this client share no algorithm."),
-			SshConnectionFailureReason.ForwardFailed => (RemoteFailureReason.JumpHostFailed, ex.Message),
+			SshConnectionFailureReason.AuthenticationFailed => (RemoteConnectionFailure.AuthenticationFailed, $"The server {endpoint} refused the credentials."),
+			SshConnectionFailureReason.KeyLoadFailed => (RemoteConnectionFailure.KeyLoadFailed, "The private key could not be used."),
+			SshConnectionFailureReason.ConnectTimeout => (RemoteConnectionFailure.ConnectTimeout, $"Connecting to {endpoint} timed out."),
+			SshConnectionFailureReason.NoCommonAlgorithm => (RemoteConnectionFailure.NoCommonAlgorithm, $"{endpoint} and this client share no algorithm."),
+			SshConnectionFailureReason.ForwardFailed => (RemoteConnectionFailure.JumpHostFailed, ex.Message),
 
 			// The words of these two are the library's: they name the agent, the file that names the key, or the server, and never an address of an agent, a signature or a key.
-			SshConnectionFailureReason.AgentUnavailable => (RemoteFailureReason.AgentUnavailable, ex.Message),
-			SshConnectionFailureReason.TooManyAttempts => (RemoteFailureReason.TooManyAttempts, ex.Message),
-			_ => (RemoteFailureReason.ConnectionFailed, $"Could not connect to {endpoint}."),
+			SshConnectionFailureReason.AgentUnavailable => (RemoteConnectionFailure.AgentUnavailable, ex.Message),
+			SshConnectionFailureReason.TooManyAttempts => (RemoteConnectionFailure.TooManyAttempts, ex.Message),
+			_ => (RemoteConnectionFailure.ConnectionFailed, $"Could not connect to {endpoint}."),
 		};
 
 		return new RemoteConnectionException(reason, message, endpoint, innerException: ex);
@@ -398,11 +398,11 @@ public sealed class RemoteConnector
 	/// <summary>A terminal that could not be opened on a connection that worked: the server gave none, or did not answer, or the connection was lost on the way.</summary>
 	internal static RemoteConnectionException Map(TerminalException ex, HostEndpoint endpoint)
 	{
-		(RemoteFailureReason reason, string message) = ex.Reason switch
+		(RemoteConnectionFailure reason, string message) = ex.Reason switch
 		{
-			TerminalFailureReason.Refused => (RemoteFailureReason.TerminalRefused, $"The server {endpoint} did not start a terminal for this login."),
-			TerminalFailureReason.TimedOut => (RemoteFailureReason.ConnectTimeout, $"Opening a terminal on {endpoint} timed out."),
-			_ => (RemoteFailureReason.ConnectionFailed, $"The connection to {endpoint} was lost while the terminal was opened."),
+			TerminalFailureReason.Refused => (RemoteConnectionFailure.TerminalRefused, $"The server {endpoint} did not start a terminal for this login."),
+			TerminalFailureReason.TimedOut => (RemoteConnectionFailure.ConnectTimeout, $"Opening a terminal on {endpoint} timed out."),
+			_ => (RemoteConnectionFailure.ConnectionFailed, $"The connection to {endpoint} was lost while the terminal was opened."),
 		};
 
 		return new RemoteConnectionException(reason, message, endpoint, innerException: ex);
@@ -463,7 +463,7 @@ public sealed class RemoteConnector
 	private static void RefuseWhatIsNotSupported(Plan plan)
 	{
 		if (plan.Authentication is SshAuthMethod.KeyboardInteractive)
-			throw Failure(RemoteFailureReason.NotSupported, "Keyboard-interactive login is not supported by this version.", plan.Address);
+			throw Failure(RemoteConnectionFailure.NotSupported, "Keyboard-interactive login is not supported by this version.", plan.Address);
 	}
 
 	/// <summary>The agent of a login, and the key that the login names in it, if any. The agent asks the person for whatever it wants to know itself; nothing is asked here, and nothing secret is held.</summary>
@@ -473,7 +473,7 @@ public sealed class RemoteConnector
 			logger: _logger,
 			keyFile: string.IsNullOrWhiteSpace(plan.PrivateKeyPath) ? null : ExpandKeyPath(plan.PrivateKeyPath, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
 
-	/// <exception cref="RemoteConnectionException">The login signs in with an agent that cannot be used (<see cref="RemoteFailureReason.AgentUnavailable"/>).</exception>
+	/// <exception cref="RemoteConnectionException">The login signs in with an agent that cannot be used (<see cref="RemoteConnectionFailure.AgentUnavailable"/>).</exception>
 	private async Task CheckAgentAsync(Plan plan, CancellationToken cancellationToken)
 	{
 		if (plan.Authentication is not SshAuthMethod.Agent)
@@ -598,15 +598,15 @@ public sealed class RemoteConnector
 			}
 			catch (SshTunnelException ex)
 			{
-				throw LoggedFailure(RemoteFailureReason.TunnelFailed, $"The login to {endpoint} worked, but the local port for the connection through it could not be opened.", endpoint, ex);
+				throw LoggedFailure(RemoteConnectionFailure.TunnelFailed, $"The login to {endpoint} worked, but the local port for the connection through it could not be opened.", endpoint, ex);
 			}
 			catch (HostKeyStoreException ex)
 			{
-				throw LoggedFailure(RemoteFailureReason.HostKeyStoreUnusable, "The file of trusted host keys cannot be used, so no server can be trusted.", endpoint, ex);
+				throw LoggedFailure(RemoteConnectionFailure.HostKeyStoreUnusable, "The file of trusted host keys cannot be used, so no server can be trusted.", endpoint, ex);
 			}
 			catch (SecretStoreException ex)
 			{
-				throw LoggedFailure(RemoteFailureReason.SecretStoreFailed, "A saved password or passphrase could not be read.", endpoint, ex);
+				throw LoggedFailure(RemoteConnectionFailure.SecretStoreFailed, "A saved password or passphrase could not be read.", endpoint, ex);
 			}
 			finally
 			{
@@ -617,7 +617,7 @@ public sealed class RemoteConnector
 		}
 	}
 
-	private RemoteConnectionException LoggedFailure(RemoteFailureReason reason, string message, HostEndpoint endpoint, Exception? inner = null)
+	private RemoteConnectionException LoggedFailure(RemoteConnectionFailure reason, string message, HostEndpoint endpoint, Exception? inner = null)
 	{
 		RemoteLog.Failed(_logger, endpoint, reason);
 
@@ -638,7 +638,7 @@ public sealed class RemoteConnector
 		string trimmed = answer.Trim();
 
 		if (trimmed.Length == 0 || trimmed.AsSpan().ContainsAnyInRange('\0', '\u001F'))
-			throw Failure(RemoteFailureReason.InvalidProfile, "No usable user name was given.", plan.Address);
+			throw Failure(RemoteConnectionFailure.InvalidProfile, "No usable user name was given.", plan.Address);
 
 		return trimmed;
 	}
@@ -672,7 +672,7 @@ public sealed class RemoteConnector
 		}
 		catch (HostKeyStoreException ex)
 		{
-			throw LoggedFailure(RemoteFailureReason.HostKeyStoreUnusable, "The file of trusted host keys cannot be used, so no server can be trusted.", endpoint, ex);
+			throw LoggedFailure(RemoteConnectionFailure.HostKeyStoreUnusable, "The file of trusted host keys cannot be used, so no server can be trusted.", endpoint, ex);
 		}
 	}
 
@@ -684,7 +684,7 @@ public sealed class RemoteConnector
 		{
 			RemoteLog.HostKeyDeclined(_logger, endpoint, key.KeyType, key.FingerprintSha256);
 
-			throw new RemoteConnectionException(RemoteFailureReason.HostKeyDeclined, $"The key of {endpoint} was not trusted.", endpoint, new HostKeyVerdict(HostKeyTrust.UnknownHost, key, []));
+			throw new RemoteConnectionException(RemoteConnectionFailure.HostKeyDeclined, $"The key of {endpoint} was not trusted.", endpoint, new HostKeyVerdict(HostKeyTrust.UnknownHost, key, []));
 		}
 
 		try
@@ -697,7 +697,7 @@ public sealed class RemoteConnector
 			HostKeyVerdict verdict = new(HostKeyTrust.KeyChanged, conflict.Offered, [conflict.Trusted]);
 			RemoteLog.HostKeyRefused(_logger, endpoint, verdict.Trust);
 
-			throw new RemoteConnectionException(RemoteFailureReason.HostKeyChanged, ChangedMessage(endpoint), endpoint, verdict, conflict);
+			throw new RemoteConnectionException(RemoteConnectionFailure.HostKeyChanged, ChangedMessage(endpoint), endpoint, verdict, conflict);
 		}
 
 		RemoteLog.HostKeyTrusted(_logger, endpoint, key.KeyType, key.FingerprintSha256);
@@ -711,9 +711,9 @@ public sealed class RemoteConnector
 
 		return verdict.Trust switch
 		{
-			HostKeyTrust.KeyChanged => new RemoteConnectionException(RemoteFailureReason.HostKeyChanged, ChangedMessage(endpoint), endpoint, verdict, failure),
+			HostKeyTrust.KeyChanged => new RemoteConnectionException(RemoteConnectionFailure.HostKeyChanged, ChangedMessage(endpoint), endpoint, verdict, failure),
 			HostKeyTrust.PinMismatch => new RemoteConnectionException(
-				RemoteFailureReason.HostKeyPinMismatch,
+				RemoteConnectionFailure.HostKeyPinMismatch,
 				$"The key of {endpoint} is not the one that the profile pins.",
 				endpoint,
 				verdict,
@@ -721,7 +721,7 @@ public sealed class RemoteConnector
 
 			// Unknown again after the person trusted the key a moment ago: the store did not keep it.
 			_ => new RemoteConnectionException(
-				RemoteFailureReason.HostKeyStoreUnusable,
+				RemoteConnectionFailure.HostKeyStoreUnusable,
 				"The trusted key was not found again after it was saved, so the server cannot be trusted.",
 				endpoint,
 				verdict,
@@ -737,8 +737,8 @@ public sealed class RemoteConnector
 		=> failure is ArgumentException or SftpOperationException { Reason: SftpFailureReason.NotFound or SftpFailureReason.PermissionDenied or SftpFailureReason.NotADirectory or SftpFailureReason.Failure or SftpFailureReason.Unsupported };
 
 	/// <summary>The reason to report when the connection was lost, or the server stopped answering, while the start folder was looked at.</summary>
-	internal static RemoteFailureReason LostConnectionReason(SftpFailureReason reason)
-		=> reason is SftpFailureReason.OperationTimedOut ? RemoteFailureReason.ConnectTimeout : RemoteFailureReason.ConnectionFailed;
+	internal static RemoteConnectionFailure LostConnectionReason(SftpFailureReason reason)
+		=> reason is SftpFailureReason.OperationTimedOut ? RemoteConnectionFailure.ConnectTimeout : RemoteConnectionFailure.ConnectionFailed;
 
 	private async Task<RemoteSftpConnection> ResolveStartAsync(SftpSession session, Plan plan, CancellationToken cancellationToken)
 	{

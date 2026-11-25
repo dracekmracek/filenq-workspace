@@ -78,7 +78,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyDeclined, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyDeclined, failure.Reason);
 		Assert.AreEqual(TestProfiles.EndpointOf(sshd), failure.Endpoint);
 		Assert.AreEqual(HostKeyTrust.UnknownHost, failure.HostKeyVerdict?.Trust);
 		Assert.AreEqual(sshd.HostKey, failure.HostKeyVerdict?.Presented);
@@ -115,7 +115,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyChanged, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyChanged, failure.Reason);
 		Assert.AreEqual(HostKeyTrust.KeyChanged, failure.HostKeyVerdict?.Trust);
 		Assert.AreEqual(sshd.HostKey, failure.HostKeyVerdict?.Presented, "the person can see both keys");
 		Assert.HasCount(1, failure.HostKeyVerdict!.Expected);
@@ -158,7 +158,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyPinMismatch, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyPinMismatch, failure.Reason);
 		Assert.AreEqual(HostKeyTrust.PinMismatch, failure.HostKeyVerdict?.Trust);
 		Assert.AreEqual(sshd.HostKey, failure.HostKeyVerdict?.Presented);
 		Assert.AreEqual(0, harness.Interaction.Questions);
@@ -235,7 +235,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.InvalidProfile, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.InvalidProfile, failure.Reason);
 		await ServerAssert.NoConnectionAsync(sshd, baseline);
 	}
 
@@ -252,7 +252,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AuthenticationFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AuthenticationFailed, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions, "a key that is refused cannot be mended by asking for a password");
 		Assert.DoesNotContain(sshd.UnauthorizedClientKeyPath, failure.Message, StringComparison.Ordinal);
 	}
@@ -274,7 +274,7 @@ public sealed class RemoteConnectorServerTests
 
 			RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-			Assert.AreEqual(RemoteFailureReason.KeyLoadFailed, failure.Reason, path);
+			Assert.AreEqual(RemoteConnectionFailure.KeyLoadFailed, failure.Reason, path);
 			Assert.DoesNotContain(directory.Path, failure.Message, StringComparison.Ordinal);
 		}
 
@@ -390,7 +390,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.KeyLoadFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.KeyLoadFailed, failure.Reason);
 		Assert.AreEqual(3, harness.Interaction.PassphrasePrompts.Count);
 		Assert.IsTrue(harness.Interaction.PassphrasePrompts.All(prompt => prompt.PreviousWasRefused), "the stored one was refused before the first question");
 		ServerAssert.NoSecretIsIn(failure.ToString(), harness.Logger.All, sshd.PassphraseProtectedClientKeyPath, StoredSecret, TypedSecret, sshd.Passphrase);
@@ -410,7 +410,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(SftpUrl.Create("127.0.0.1", sshd.Port), cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AuthenticationFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AuthenticationFailed, failure.Reason);
 		Assert.HasCount(1, harness.Interaction.UserNamePrompts);
 		Assert.IsNull(harness.Interaction.UserNamePrompts[0].ProfileName, "an address that was typed belongs to no profile");
 		CollectionAssert.AreEqual(new[] { false, true, true }, harness.Interaction.PasswordPrompts.Select(prompt => prompt.PreviousWasRefused).ToArray());
@@ -461,7 +461,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.AuthenticationFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.AuthenticationFailed, failure.Reason);
 		CollectionAssert.AreEqual(new[] { true, true }, harness.Interaction.PasswordPrompts.Select(prompt => prompt.PreviousWasRefused).ToArray(), "the stored password was the first of three tries");
 		Assert.AreEqual(1, harness.CountingSecrets.Reads, "it is read from the vault once, not for every try");
 		Assert.AreEqual(TestProfiles.ProfileName, harness.Interaction.PasswordPrompts[0].ProfileName);
@@ -585,7 +585,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(modern, modernEndpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.NoCommonAlgorithm, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.NoCommonAlgorithm, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions, "there is no key to ask about when no algorithm is shared");
 
 		await using SftpSession session = (await harness.Connector.ConnectSftpAsync(legacy, legacyEndpoint, cancellationToken: Token)).Session;
@@ -608,7 +608,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.SecretStoreFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.SecretStoreFailed, failure.Reason);
 		Assert.IsInstanceOfType<SecretStoreException>(failure.InnerException);
 		Assert.AreEqual(0, harness.Interaction.Questions);
 		await ServerAssert.NoConnectionAsync(sshd, baseline);
@@ -628,7 +628,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.HostKeyStoreUnusable, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyStoreUnusable, failure.Reason);
 		Assert.IsInstanceOfType<HostKeyStoreCorruptException>(failure.InnerException);
 		Assert.AreEqual(0, harness.Interaction.Questions, "nothing can be trusted without the file, so nobody is asked to trust");
 		await ServerAssert.NoConnectionAsync(sshd, baseline);
@@ -650,7 +650,7 @@ public sealed class RemoteConnectorServerTests
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(SftpUrl.Create("127.0.0.1", closedPort, "u"), cancellationToken: Token));
 
-		Assert.AreEqual(RemoteFailureReason.ConnectionFailed, failure.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.ConnectionFailed, failure.Reason);
 		Assert.AreEqual(0, harness.Interaction.Questions, "nobody is asked for a password for a server that is not there");
 	}
 

@@ -102,7 +102,7 @@ namespace Files.App.Workspace.Remote
 				// Also a question that the person declined: that is an OperationCanceledException of a token that was not canceled.
 				services.Failures.Record(target, ex);
 
-				if (ex is RemoteConnectionException { Reason: RemoteFailureReason.AuthenticationFailed, Endpoint: { } endpoint })
+				if (ex is RemoteConnectionException { Reason: RemoteConnectionFailure.AuthenticationFailed, Endpoint: { } endpoint })
 					RemoteInteraction.Instance.ForgetUserName(endpoint);
 
 				throw;

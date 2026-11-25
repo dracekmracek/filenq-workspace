@@ -27,7 +27,7 @@ internal static partial class RemoteLog
 	public static partial void PasswordRefused(ILogger logger, HostEndpoint endpoint, int attempt);
 
 	[LoggerMessage(EventId = 306, Level = LogLevel.Warning, Message = "Connecting to {Endpoint} failed: {Reason}.")]
-	public static partial void Failed(ILogger logger, HostEndpoint endpoint, RemoteFailureReason reason);
+	public static partial void Failed(ILogger logger, HostEndpoint endpoint, RemoteConnectionFailure reason);
 
 	[LoggerMessage(EventId = 307, Level = LogLevel.Information, Message = "Connected to {Endpoint}; the folder that was asked for cannot be shown, so the folder the server starts in is.")]
 	public static partial void StartFolderFellBack(ILogger logger, HostEndpoint endpoint);

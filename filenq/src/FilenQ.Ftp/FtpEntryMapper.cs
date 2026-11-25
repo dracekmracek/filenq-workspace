@@ -50,7 +50,10 @@ internal static class FtpEntryMapper
 		return true;
 	}
 
-	/// <summary>The time of a listing item. A time with no zone is the server's local time and is read as UTC: it is only shown, see <see cref="FtpEntry.IsModifiedExact"/>.</summary>
+	/// <summary>
+	/// The time of a listing item, to the second: a server may list fractions of a second, but a version of a file that is kept (an edit's journal) and compared with a later listing is to the second, as
+	/// the other protocols give it. A time with no zone is the server's local time and is read as UTC: it is only shown, see <see cref="FtpEntry.IsModifiedExact"/>.
+	/// </summary>
 	private static DateTimeOffset? ModifiedOf(FtpListItem item)
 	{
 		DateTime time = item.Modified;
@@ -58,7 +61,7 @@ internal static class FtpEntryMapper
 		if (time == DateTime.MinValue || time.Year < 1970)
 			return null;
 
-		return new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Utc));
+		return new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Utc).AddTicks(-(time.Ticks % TimeSpan.TicksPerSecond)));
 	}
 
 	/// <summary>The permission bits of a listing in the style of <c>ls -l</c>, or <see langword="null"/> when the listing had none (a machine-readable listing, a listing of another kind of server).</summary>

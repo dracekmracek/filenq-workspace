@@ -3,6 +3,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using FilenQ.RemoteFiles;
 using FilenQ.TestSupport;
 using static FilenQ.Sftp.Tests.SftpTestHelpers;
 
@@ -270,7 +271,7 @@ public sealed class RemoteEditRecoveryTests
 
 		// Where the journal is written first there is a folder, so that the write cannot be made. It is the last step of an open (the download is over by then),
 		// and it is the only thing that fails here: the same on every system and for every user.
-		SyncProgress<SftpTransferProgress> blockJournal = new(report =>
+		SyncProgress<RemoteTransferProgress> blockJournal = new(report =>
 		{
 			foreach (string folder in Directory.GetDirectories(work.Path))
 				_ = Directory.CreateDirectory(Path.Combine(folder, ".filenq-edit.json.tmp"));
@@ -316,7 +317,7 @@ public sealed class RemoteEditRecoveryTests
 		await using SftpSession sftp = await server.ConnectAsync(Token);
 
 		// The folder is made read-only as the download starts: the download fails, and so does the removal of the folder by the failed open (it has no right to remove what is in it).
-		SyncProgress<SftpTransferProgress> closeFolder = new(_ =>
+		SyncProgress<RemoteTransferProgress> closeFolder = new(_ =>
 		{
 			foreach (string folder in Directory.GetDirectories(work.Path))
 				File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
@@ -1589,7 +1590,7 @@ public sealed class RemoteEditRecoveryTests
 			path,
 			"a _quoted_ + plus & ampersand _tag_.txt",
 			"sftp://user@host.example:2222",
-			new SftpFileVersion(123456789012, DateTimeOffset.FromUnixTimeSeconds(1_700_000_000)),
+			new RemoteFileVersion(123456789012, DateTimeOffset.FromUnixTimeSeconds(1_700_000_000), IsExact: true),
 			SHA256.HashData("x"u8),
 			42,
 			new DateTime(2026, 11, 21, 12, 34, 56, 789, DateTimeKind.Utc).AddTicks(1234),
@@ -1640,7 +1641,7 @@ public sealed class RemoteEditRecoveryTests
 		using TempDirectory work = new("filenq-recovery");
 		string folder = await MakeFolderAsync(work, "doc.txt", "original", journal: false);
 		string target = Path.Combine(folder, ".filenq-edit.json");
-		EditJournal journal = new("/srv/doc.txt", "doc.txt", string.Empty, new SftpFileVersion(8, DateTimeOffset.UnixEpoch), SHA256.HashData("x"u8), 8, FixedTime, DateTimeOffset.UnixEpoch);
+		EditJournal journal = new("/srv/doc.txt", "doc.txt", string.Empty, new RemoteFileVersion(8, DateTimeOffset.UnixEpoch, IsExact: true), SHA256.HashData("x"u8), 8, FixedTime, DateTimeOffset.UnixEpoch);
 
 		// A directory where the journal goes: the temporary file is written, and moving it over the directory fails.
 		_ = Directory.CreateDirectory(target);
@@ -1663,7 +1664,7 @@ public sealed class RemoteEditRecoveryTests
 		string file = Path.Combine(folder, ".filenq-edit.json");
 		File.Delete(file);
 
-		await EditJournalFile.WriteAsync(folder, new EditJournal("/srv/doc.txt", "doc.txt", string.Empty, new SftpFileVersion(8, DateTimeOffset.UnixEpoch), SHA256.HashData("x"u8), 8, FixedTime, DateTimeOffset.UnixEpoch), Token);
+		await EditJournalFile.WriteAsync(folder, new EditJournal("/srv/doc.txt", "doc.txt", string.Empty, new RemoteFileVersion(8, DateTimeOffset.UnixEpoch, IsExact: true), SHA256.HashData("x"u8), 8, FixedTime, DateTimeOffset.UnixEpoch), Token);
 
 		Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
 	}
@@ -1754,7 +1755,7 @@ public sealed class RemoteEditRecoveryTests
 					"/srv/" + name,
 					name,
 					context,
-					new SftpFileVersion(content.Length, new DateTimeOffset(FixedTime)),
+					new RemoteFileVersion(content.Length, new DateTimeOffset(FixedTime), IsExact: true),
 					SHA256.HashData(Encoding.UTF8.GetBytes(content)),
 					content.Length,
 					FixedTime,

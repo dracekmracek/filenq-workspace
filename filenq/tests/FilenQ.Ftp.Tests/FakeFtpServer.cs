@@ -95,6 +95,9 @@ internal sealed class FakeFtpServer : IAsyncDisposable
 	/// <summary>True: the server keeps no modification time: <c>MLST</c> has no such fact and there is no <c>MDTM</c>.</summary>
 	public bool OmitModifiedTime { get; set; }
 
+	/// <summary>True: the times that the server gives (<c>MLST</c> and <c>MDTM</c>) have milliseconds, as RFC 3659 allows.</summary>
+	public bool GiveFractionsOfSeconds { get; set; }
+
 	/// <summary>When set, the reply to every <c>RNTO</c> instead of the rename: a server that refuses to give a file its name.</summary>
 	public string? RenameToReply { get; set; }
 
@@ -568,6 +571,6 @@ internal sealed class FakeFtpServer : IAsyncDisposable
 		await transfer.Data.WriteAsync(Encoding.UTF8.GetBytes(text.ToString()), _stop.Token).ConfigureAwait(false);
 	}
 
-	private static string Stamp(DateTimeOffset time)
-		=> time.UtcDateTime.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+	private string Stamp(DateTimeOffset time)
+		=> time.UtcDateTime.ToString(GiveFractionsOfSeconds ? "yyyyMMddHHmmss.fff" : "yyyyMMddHHmmss", CultureInfo.InvariantCulture);
 }

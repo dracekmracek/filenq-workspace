@@ -19,6 +19,23 @@ public sealed class FtpCommandTests
 	private static string[] Sent(FakeFtpServer server, string command)
 		=> [.. server.Commands.Where(line => line == command || line.StartsWith(command + " ", StringComparison.Ordinal))];
 
+	// ------------------------------------------------------------------ the times that are read
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_server_that_gives_fractions_of_a_second_gives_a_time_to_the_second_that_is_still_exact()
+	{
+		await using FakeFtpServer server = FakeFtpServer.Start();
+		server.GiveFractionsOfSeconds = true;
+		server.Add("/a.txt", [1, 2, 3], new DateTimeOffset(2021, 6, 7, 8, 9, 10, 987, TimeSpan.Zero));
+		await using FtpSession session = await server.ConnectAsync(Token);
+
+		FtpEntry entry = await session.StatAsync("/a.txt", Token);
+
+		Assert.AreEqual(new DateTimeOffset(2021, 6, 7, 8, 9, 10, TimeSpan.Zero), entry.Modified, "the same time, to the second, as a time that a journal keeps");
+		Assert.IsTrue(entry.IsModifiedExact);
+	}
+
 	// ------------------------------------------------------------------ the values that are sent
 
 	[TestMethod]

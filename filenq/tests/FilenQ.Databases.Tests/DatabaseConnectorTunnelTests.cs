@@ -131,7 +131,7 @@ public sealed class DatabaseConnectorTunnelTests
 		DatabaseConnectionException failure = await Assert.ThrowsAsync<DatabaseConnectionException>(() => harness.Connector.ConnectPostgreSqlAsync(profile, endpoint, cancellationToken: Token));
 
 		Assert.AreEqual(DatabaseFailureReason.TunnelFailed, failure.Reason);
-		Assert.AreEqual(RemoteFailureReason.HostKeyDeclined, failure.TunnelFailure?.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyDeclined, failure.TunnelFailure?.Reason);
 		Assert.AreEqual(new HostEndpoint("127.0.0.1", sshd.Port), failure.TunnelFailure?.Endpoint);
 		Assert.AreEqual(1, harness.Ssh.Questions);
 		Assert.AreEqual(0, harness.Interaction.Questions, "no password is asked through a server that was not trusted");
@@ -159,7 +159,7 @@ public sealed class DatabaseConnectorTunnelTests
 		DatabaseConnectionException failure = await Assert.ThrowsAsync<DatabaseConnectionException>(() => harness.Connector.ConnectPostgreSqlAsync(profile, endpoint, cancellationToken: Token));
 
 		Assert.AreEqual(DatabaseFailureReason.TunnelFailed, failure.Reason);
-		Assert.AreEqual(RemoteFailureReason.HostKeyChanged, failure.TunnelFailure?.Reason);
+		Assert.AreEqual(RemoteConnectionFailure.HostKeyChanged, failure.TunnelFailure?.Reason);
 		Assert.AreEqual(0, harness.Ssh.Questions, "a changed key is never a question that a yes settles");
 		Assert.AreEqual(0, harness.Interaction.Questions);
 		await SshServerAssert.NothingWasSentAsync(sshd);
