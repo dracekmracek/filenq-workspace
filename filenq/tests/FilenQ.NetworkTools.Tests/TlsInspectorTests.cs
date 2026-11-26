@@ -710,6 +710,8 @@ public sealed class TlsInspectorTests
 	{
 		Assert.IsNull(TlsInspector.DescribeApplicationProtocol([]));
 		Assert.AreEqual("h2", TlsInspector.DescribeApplicationProtocol("h2"u8));
+		Assert.AreEqual("x", TlsInspector.DescribeApplicationProtocol("x"u8));
+		Assert.AreEqual("h\u00E9", TlsInspector.DescribeApplicationProtocol("h\u00E9"u8), "The name is read as UTF-8, as the greeting of a server is.");
 		Assert.AreEqual("a?b?c", TlsInspector.DescribeApplicationProtocol("a\u001Bb\nc"u8));
 
 		string cut = TlsInspector.DescribeApplicationProtocol(Enumerable.Repeat((byte)'x', 200).ToArray())!;
