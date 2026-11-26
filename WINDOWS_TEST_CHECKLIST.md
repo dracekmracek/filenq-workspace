@@ -221,6 +221,16 @@
 - [ ] **Zrušení a velký strom.** „Cancel“ za běhu synchronizace: dialog „Synchronization stopped“ říká, že se zastavila na požadavek a že to, co se stalo, zůstává; pod cílovým jménem nesmí zůstat půl souboru. Strom s 50 000 soubory: zapsat dobu porovnání, zda ukazatel „folders looked at“ roste a zda jde porovnání zrušit; přehled ukazuje nejvýše 5 000 řádků a zbytek počtem.
 - [ ] **Log a hesla.** Po těchto krocích zkontrolovat log aplikace: žádné heslo, cesta, jméno souboru ani adresa (jen počty a důvody). V záložce Transfers se cesty ukazují (to je záměr).
 
+## Síťové nástroje: kontrola portu a prohlížeč TLS (W1; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; je to jen knihovna, žádné okno, příkaz ani záložka)
+
+Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihovny (nebo je spustí první běh CI) a nahlásit, co řeknou. Anglicky a podrobněji: `docs/WINDOWS_BUILD_AND_TEST.md`, oddíl 14.
+
+- [ ] `dotnet test --project filenq/tests/FilenQ.NetworkTools.Tests/FilenQ.NetworkTools.Tests.csproj --configuration Release` (.NET SDK 10): všechny testy projdou kromě těch, které volají `openssl` a na Windows se hlásí jako neprůkazné. U každého testu, který selže, zapiš jeho jméno a zprávu: první běh na Windows je místo, kde se kód potká se SChannelem a s překladačem jmen Windows. Testy běží v invariantním režimu globalizace, který nastavují všechny projekty ve `filenq/`, takže neukážou, co udělá `IdnMapping` v aplikaci na Windows (S10).
+- [ ] Na Windows 11 zkontroluj dva testy o TLS 1.3 (`The_version_that_is_asked_for_is_the_one_that_is_used`, `A_server_that_speaks_only_tls_13_is_reached_where_the_machine_speaks_it_and_not_when_tls_12_is_demanded`): na Macu, kde vznikly, TLS 1.3 přes .NET nefunguje, takže se tam jejich větev pro 1.3 nikdy nespustila.
+- [ ] Během běhu testů nesmí vzniknout žádné spojení na adresu mimo tento počítač (jen smyčka, a překladač se ptá na `localhost`): ukáže to log firewallu nebo Resource Monitor. Test, který sahá do sítě, je chyba.
+
+Nahlas u každého bodu „hotovo“ nebo „selhalo“ a co jsi viděl.
+
 ## Admin moduly
 - [ ] SFTP a FTP/FTPS lokal↔server, upload/download, progress, cancel/retry, disconnect, edited file conflict.
 - [ ] PowerShell/CMD/WSL pokud dostupný, SSH terminal, escape sequences, resize (první napsaný kus je v sekci „Terminál“ výše; escape sekvence s nepřátelským výstupem a vlastnosti WebView2 jsou ještě bez kroků).

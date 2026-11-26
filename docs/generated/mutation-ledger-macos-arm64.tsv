@@ -1,4 +1,8 @@
 file	mutant	verdict	class	reason	change (old => new, shortened)
+Addressing.cs	ad-caller-cancel-as-timeout	killed			catch (OperationCanceledException) when (!caller.IsCancellationRequested) => catch (OperationCanceledException)
+Addressing.cs	ad-elapsed-zero	killed			return (resolution, time.GetElapsedTime(started)); => return (resolution, TimeSpan.Zero);
+Addressing.cs	ad-literal-resolved	killed			new Resolution(NameResolution.NotNeeded, [literal], null), TimeSpan.Zero); => new Resolution(NameResolution.Resolved, [literal], null), TimeSpan.Zero);
+Addressing.cs	ad-resolve-timeout-infinite	killed			limit.CancelAfter(resolveTimeout); => limit.CancelAfter(Timeout.InfiniteTimeSpan);
 AesCounterMode.cs	AC01-counter-length-gt	killed			if (counter.Length != BlockLength) => if (counter.Length > BlockLength)
 AesCounterMode.cs	AC02-counter-length-lt	killed			if (counter.Length != BlockLength) => if (counter.Length < BlockLength)
 AesCounterMode.cs	AC03-no-partial-block	killed			int count = Math.Min(BlockLength, data.Length - offset); => int count = BlockLength;
@@ -1330,6 +1334,12 @@ HostKeyFile.cs	escaping-default	killed			Encoder = JavaScriptEncoder.UnsafeRelax
 HostKeyFile.cs	not-indented	killed			WriteIndented = true, => WriteIndented = false,
 HostKeyFile.cs	nullable-off	killed			RespectNullableAnnotations = true, => (removed)
 HostKeyFile.cs	strict-members-off	killed			UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, => (removed)
+HostResolver.cs	hr-detail-dropped	killed			return Resolution.Of(outcome, ex.SocketErrorCode.ToString()); => return Resolution.Of(outcome);
+HostResolver.cs	hr-empty-resolved	killed			addresses.Length is 0 ? Resolution.Of(NameResolution.NoAddresses) : => addresses.Length is -1 ? Resolution.Of(NameResolution.NoAddresses) :
+HostResolver.cs	hr-no-data-failed	killed			SocketError.NoData => NameResolution.NoAddresses, => SocketError.NoData => NameResolution.Failed,
+HostResolver.cs	hr-not-distinct	killed			IPAddress[] addresses = [.. found.Distinct()]; => IPAddress[] addresses = [.. found];
+HostResolver.cs	hr-not-found-failed	killed			SocketError.HostNotFound => NameResolution.NotFound, => SocketError.HostNotFound => NameResolution.Failed,
+HostResolver.cs	hr-try-again-failed	killed			SocketError.TryAgain => NameResolution.TemporaryFailure, => SocketError.TryAgain => NameResolution.Failed,
 IImportFileSystem.cs	ifs-L33-gt35	killed			if (!info.Exists || info.Length > MaxFileBytes) => if (!info.Exists || info.Length >= MaxFileBytes)
 IImportFileSystem.cs	ifs-L33-nn3	killed			if (!info.Exists || info.Length > MaxFileBytes) => if (info.Exists || info.Length > MaxFileBytes)
 IImportFileSystem.cs	ifs-L33-or20	survived	redundant	A missing file makes the length throw into the catch that answers nothing, and a file that is too long is stopped by the limit of the read loop below; the same answer comes from the two other places.	if (!info.Exists || info.Length > MaxFileBytes) => if (!info.Exists && info.Length > MaxFileBytes)
@@ -1705,6 +1715,59 @@ LocalFileName.cs	lfn-L135-lt0	killed			=> !string.IsNullOrEmpty(name) && name is
 NamedPipeAgentTransport.cs	N01-default-pipe-message-for-every-pipe	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName.Length > 0 ? DefaultPipeNotFoundMessage :
 NamedPipeAgentTransport.cs	N02-default-pipe-message-never	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName.Length < 0 ? DefaultPipeNotFoundMessage :
 NamedPipeAgentTransport.cs	N03-default-pipe-message-for-the-other-pipes	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName != DefaultPipeName ? DefaultPipeNotFoundMessage :
+NetworkTarget.cs	nt-bracketed-close	killed			bool bracketed = value.Length > 2 && value[0] is '[' && value[^1] is ']'; => bool bracketed = value.Length > 2 && value[0] is '[';
+NetworkTarget.cs	nt-bracketed-length	survived	redundant	For the text `[]` the original reads a name and refuses it for its characters; the mutant reads an empty IPv6 address and refuses it; both throw an ArgumentException for `host`, and only the message differs, which no test pins.	bool bracketed = value.Length > 2 && value[0] is '[' && value[^1] is ']'; => bool bracketed = value.Length > 1 && value[0] is '[' && value[^1] is ']';
+NetworkTarget.cs	nt-idn-std3	killed			new IdnMapping { UseStd3AsciiRules = true } => new IdnMapping { UseStd3AsciiRules = false }
+NetworkTarget.cs	nt-label-empty	killed			if (label.Length is 0) throw new ArgumentException("A host name has no empty parts => if (label.Length is -1) throw new ArgumentException("A host name has no empty parts
+NetworkTarget.cs	nt-label-hyphen-char	killed			c is not ('-' or '_') => c is not '_'
+NetworkTarget.cs	nt-label-hyphen-end	killed			if (label[0] is '-' || label[^1] is '-') => if (label[0] is '-')
+NetworkTarget.cs	nt-label-hyphen-start	killed			if (label[0] is '-' || label[^1] is '-') => if (label[^1] is '-')
+NetworkTarget.cs	nt-label-letters	killed			if (!char.IsAsciiLetterOrDigit(c) && c is not ('-' or '_')) => if (!char.IsAsciiDigit(c) && c is not ('-' or '_'))
+NetworkTarget.cs	nt-label-max-length	killed			if (label.Length > MaxLabelLength) => if (label.Length >= MaxLabelLength)
+NetworkTarget.cs	nt-label-over-max-length	killed			if (label.Length > MaxLabelLength) => if (label.Length > MaxLabelLength + 1)
+NetworkTarget.cs	nt-label-underscore	killed			c is not ('-' or '_') => c is not '-'
+NetworkTarget.cs	nt-name-ascii-conversion	killed			if (name.Any(static c => !char.IsAscii(c))) => if (name.Any(static c => c is '\0'))
+NetworkTarget.cs	nt-name-empty-check	survived	redundant	A lone dot, the one way to an empty name, takes the IPv4 path and is refused there; were the name empty, the check of empty labels that follows refuses it with the same ArgumentException for `host`, and only the message differs, which no test pins.	if (name.Length is 0) throw new ArgumentException("The host is empty.", parameter); => (removed)
+NetworkTarget.cs	nt-name-lowercase	rejected	rejected	The compiler or an analyzer refuses it (CS1717: Assignment made to same variable; did you mean to assign something else?).	name = name.ToLowerInvariant(); => name = name;
+NetworkTarget.cs	nt-name-max-length	killed			if (name.Length > MaxHostLength) => if (name.Length >= MaxHostLength)
+NetworkTarget.cs	nt-name-over-max-length	killed			if (name.Length > MaxHostLength) => if (name.Length > MaxHostLength + 1)
+NetworkTarget.cs	nt-name-trailing-dot	killed			string name = value.EndsWith('.') ? value[..^1] : value; => string name = value;
+NetworkTarget.cs	nt-name-uppercase	killed			name = name.ToLowerInvariant(); => name = name.ToUpperInvariant();
+NetworkTarget.cs	nt-normalize-no-trim	killed			string value = host.Trim(); => string value = host;
+NetworkTarget.cs	nt-numeric-decimal	killed			label.All(char.IsAsciiDigit) || => false ||
+NetworkTarget.cs	nt-numeric-hex-digits	killed			label.Skip(2).All(char.IsAsciiHexDigit) => label.Skip(2).All(char.IsAsciiDigit)
+NetworkTarget.cs	nt-numeric-hex-prefix-len	killed			label.Length >= 2 && label[0] is '0' => label.Length >= 3 && label[0] is '0'
+NetworkTarget.cs	nt-numeric-hex-zero	killed			label[0] is '0' && (label[1] => label[0] is '1' && (label[1]
+NetworkTarget.cs	nt-numeric-last-label	killed			if (IsNumeric(labels[^1])) => if (IsNumeric(labels[0]))
+NetworkTarget.cs	nt-numeric-upper-x	survived	unreachable	The name is made lower case before ValidateName runs, so the label never holds an upper-case X.	(label[1] is 'x' or 'X') => (label[1] is 'x')
+NetworkTarget.cs	nt-parse-bracket-char	killed			if (value[0] is '[') => if (value[0] is '(')
+NetworkTarget.cs	nt-parse-bracket-off	killed			close + 1 < value.Length && (value[close + 1] => close + 1 <= value.Length && (value[close + 1]
+NetworkTarget.cs	nt-parse-bracket-trailing-char	killed			(value[close + 1] is not ':' || !TryParsePort(value.AsSpan(close + 2), out port)) => !TryParsePort(value.AsSpan(close + 2), out port)
+NetworkTarget.cs	nt-parse-bracket-trailing-port	killed			(value[close + 1] is not ':' || !TryParsePort(value.AsSpan(close + 2), out port)) => value[close + 1] is not ':'
+NetworkTarget.cs	nt-parse-host-with-port-slice	killed			host = value[..first]; => host = value[..(first + 1)];
+NetworkTarget.cs	nt-parse-last-colon	killed			if (first < 0 || first != value.LastIndexOf(':')) => if (first < 0 || first == value.LastIndexOf(':'))
+NetworkTarget.cs	nt-parse-no-trim	killed			string value = text.Trim(); => string value = text;
+NetworkTarget.cs	nt-parse-single-colon-only	killed			if (first < 0 || first != value.LastIndexOf(':')) => if (first < 0)
+NetworkTarget.cs	nt-port-65535-refused	killed			if (port is < 1 or > 65535) throw new ArgumentOutOfRangeException => if (port is < 1 or >= 65535) throw new ArgumentOutOfRangeException
+NetworkTarget.cs	nt-port-65536-allowed	killed			if (port is < 1 or > 65535) throw new ArgumentOutOfRangeException => if (port is < 1 or > 65536) throw new ArgumentOutOfRangeException
+NetworkTarget.cs	nt-port-digit-check-removed	survived	redundant	int.TryParse with NumberStyles.None accepts digits and nothing else (no sign, no space), so a text with another character is refused by the parse itself; the loop and the style guard the same thing, and the mutant of the style (nt-port-parse-styles) is not seen because of this loop.	if (!char.IsAsciiDigit(c)) return false; => (removed)
+NetworkTarget.cs	nt-port-parse-styles	survived	redundant	The loop before it refuses every character that is not an ASCII digit, so no sign reaches the parse; the style and the loop guard the same thing (see nt-port-digit-check-removed).	int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out port) && port is >= 1 and <= 65535 => int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out port) && port is >= 1 and…
+NetworkTarget.cs	nt-port-text-empty	survived	redundant	int.TryParse refuses the empty text, so TryParsePort answers false for it all the same.	if (text.Length is 0 or > 5) => if (text.Length is > 5)
+NetworkTarget.cs	nt-port-text-length	killed			if (text.Length is 0 or > 5) => if (text.Length is 0 or > 6)
+NetworkTarget.cs	nt-port-zero-allowed	killed			if (port is < 1 or > 65535) throw new ArgumentOutOfRangeException => if (port is < 0 or > 65535) throw new ArgumentOutOfRangeException
+NetworkTarget.cs	nt-tostring-v6	killed			Address is { AddressFamily: AddressFamily.InterNetworkV6 } ? => Address is not null ?
+NetworkTarget.cs	nt-v4-255-refused	killed			|| value > 255) => || value >= 255)
+NetworkTarget.cs	nt-v4-256	killed			|| value > 255) => || value > 256)
+NetworkTarget.cs	nt-v4-digits-only	killed			if (value.All(static c => char.IsAsciiDigit(c) || c is '.')) => if (value.All(static c => char.IsAsciiDigit(c)))
+NetworkTarget.cs	nt-v4-leading-zero-any	killed			(part.Length > 1 && part[0] is '0') => (part.Length > 0 && part[0] is '0')
+NetworkTarget.cs	nt-v4-leading-zero-two	killed			(part.Length > 1 && part[0] is '0') => (part.Length > 2 && part[0] is '0')
+NetworkTarget.cs	nt-v4-part-empty	survived	redundant	int.TryParse refuses an empty part, so the part is refused all the same.	if (part.Length is 0 or > 3 || (part.Length > 1 && part[0] is '0')) => if (part.Length is > 3 || (part.Length > 1 && part[0] is '0'))
+NetworkTarget.cs	nt-v4-part-long	survived	redundant	A part of four or more digits is either above 255 or has a leading zero (which the check next to it refuses), so the check of the value refuses it all the same; for more than ten digits the parse itself fails.	if (part.Length is 0 or > 3 || (part.Length > 1 && part[0] is '0')) => if (part.Length is 0 or > 4 || (part.Length > 1 && part[0] is '0'))
+NetworkTarget.cs	nt-v4-parts	killed			if (parts.Length != 4) => if (parts.Length < 4)
+NetworkTarget.cs	nt-v4-text-form	survived	equivalent	A text that was accepted has four parts without leading zeros, each from 0 to 255, so IPAddress.ToString() writes back the same text.	return (v4.ToString(), v4); => return (value, v4);
+NetworkTarget.cs	nt-v6-family-unchecked	killed			|| v6.AddressFamily is not AddressFamily.InterNetworkV6) => )
+NetworkTarget.cs	nt-v6-text-form	killed			return (v6.ToString(), v6); => return (value, v6);
+NetworkTarget.cs	nt-v6-zone-allowed	killed			if (value.Contains('%', StringComparison.Ordinal) || !IPAddress.TryParse => if (!IPAddress.TryParse
 ObjectExplorer.Rows.cs	o2-or001	killed			PostgreSqlRelationKind.Table or PostgreSqlRelationKind.PartitionedTable => ObjectGroup.Tables, => PostgreSqlRelationKind.Table => ObjectGroup.Tables,
 ObjectExplorer.Rows.cs	o2-or002	killed			PostgreSqlRelationKind.View => ObjectGroup.Views, => PostgreSqlRelationKind.View => ObjectGroup.Tables,
 ObjectExplorer.Rows.cs	o2-or003	killed			PostgreSqlRelationKind.MaterializedView => ObjectGroup.MaterializedViews, => PostgreSqlRelationKind.MaterializedView => ObjectGroup.Views,
@@ -5873,6 +5936,333 @@ TableViewerModels.cs	tm13	killed			public bool CanGoForward => State is TableVie
 TaskWaiting.cs	waiting-no-token	killed			return await task.WaitAsync(cancellationToken).ConfigureAwait(false); => return await task.ConfigureAwait(false);
 TaskWaiting.cs	waiting-observe-noop	killed			_ = task.ContinueWith( static finished => _ = finished.Exception, CancellationToken.None, TaskContinuationOpti => _ = task;
 TaskWaiting.cs	waiting-observe-only-faulted-sync	killed			TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously => TaskContinuationOptions.OnlyOnCanceled | TaskContinuationOptions.ExecuteSynchronously
+TcpCheckModels.cs	tm-addresses-limit-excluded	killed			MaxAddresses is < 1 or > MaxAddressesLimit => MaxAddresses is < 1 or >= MaxAddressesLimit
+TcpCheckModels.cs	tm-addresses-over-limit	killed			MaxAddresses is < 1 or > MaxAddressesLimit => MaxAddresses is < 1 or > MaxAddressesLimit + 1
+TcpCheckModels.cs	tm-addresses-zero-allowed	killed			MaxAddresses is < 1 or > MaxAddressesLimit => MaxAddresses is < 0 or > MaxAddressesLimit
+TcpCheckModels.cs	tm-banner-bytes-limit-excluded	killed			MaxBannerBytes is < 1 or > MaxBannerBytesLimit => MaxBannerBytes is < 1 or >= MaxBannerBytesLimit
+TcpCheckModels.cs	tm-banner-bytes-over-limit	killed			MaxBannerBytes is < 1 or > MaxBannerBytesLimit => MaxBannerBytes is < 1 or > MaxBannerBytesLimit + 1
+TcpCheckModels.cs	tm-banner-bytes-zero-allowed	killed			MaxBannerBytes is < 1 or > MaxBannerBytesLimit => MaxBannerBytes is < 0 or > MaxBannerBytesLimit
+TcpCheckModels.cs	tm-banner-timeout-unchecked	killed			CheckTimeout(BannerTimeout, nameof(BannerTimeout)); => (removed)
+TcpCheckModels.cs	tm-connect-timeout-unchecked	killed			CheckTimeout(ConnectTimeout, nameof(ConnectTimeout)); => (removed)
+TcpCheckModels.cs	tm-max-timeout-ten-minutes	killed			TimeSpan.FromMinutes(5); => TimeSpan.FromMinutes(10);
+TcpCheckModels.cs	tm-reachable-inverted	killed			Attempts.Any(static attempt => attempt.Outcome is TcpAttemptOutcome.Connected) => Attempts.Any(static attempt => attempt.Outcome is not TcpAttemptOutcome.Refused)
+TcpCheckModels.cs	tm-resolve-timeout-unchecked	killed			CheckTimeout(ResolveTimeout, nameof(ResolveTimeout)); => (removed)
+TcpCheckModels.cs	tm-timeout-max-excluded	killed			if (value <= TimeSpan.Zero || value > MaxTimeout) => if (value <= TimeSpan.Zero || value >= MaxTimeout)
+TcpCheckModels.cs	tm-timeout-over-max	killed			if (value <= TimeSpan.Zero || value > MaxTimeout) => if (value <= TimeSpan.Zero || value > MaxTimeout + TimeSpan.FromSeconds(1))
+TcpCheckModels.cs	tm-timeout-zero-allowed	killed			if (value <= TimeSpan.Zero || value > MaxTimeout) => if (value < TimeSpan.Zero || value > MaxTimeout)
+TcpCheckModels.cs	tm-total-timeout-unchecked	killed			CheckTimeout(TotalTimeout, nameof(TotalTimeout)); => (removed)
+TcpChecker.cs	tc-banner-buffer-plus-one	killed			byte[] buffer = new byte[settings.MaxBannerBytes]; => byte[] buffer = new byte[settings.MaxBannerBytes + 1];
+TcpChecker.cs	tc-banner-caller-check-removed	killed			caller.ThrowIfCancellationRequested(); if (length is 0) => if (length is 0)
+TcpChecker.cs	tc-banner-closed-notsent-swapped	killed			closed ? TcpBannerOutcome.ClosedByServer : TcpBannerOutcome.NotSent => closed ? TcpBannerOutcome.NotSent : TcpBannerOutcome.ClosedByServer
+TcpChecker.cs	tc-banner-io-not-closed	killed			catch (Exception ex) when (ex is IOException or SocketException) { closed = true; => catch (Exception ex) when (ex is IOException or SocketException) { closed = false;
+TcpChecker.cs	tc-banner-io-uncaught	killed			catch (Exception ex) when (ex is IOException or SocketException) { closed = true; => catch (Exception ex) when (ex is SocketException) { closed = true;
+TcpChecker.cs	tc-banner-line-length	killed			public const int MaxBannerLineLength = 200; => public const int MaxBannerLineLength = 201;
+TcpChecker.cs	tc-banner-lines-limit	killed			public const int MaxBannerLines = 8; => public const int MaxBannerLines = 9;
+TcpChecker.cs	tc-banner-loop-bound	killed			while (length < buffer.Length) => while (length <= buffer.Length)
+TcpChecker.cs	tc-banner-no-closed-on-eof	killed			if (read is 0) { closed = true; break; => if (read is 0) { break;
+TcpChecker.cs	tc-banner-offset	killed			buffer.AsMemory(length), limit.Token) => buffer.AsMemory(0), limit.Token)
+TcpChecker.cs	tc-banner-quiet-time-long	killed			TimeSpan.FromMilliseconds(150) => TimeSpan.FromMilliseconds(1500)
+TcpChecker.cs	tc-banner-socket-uncaught	killed			catch (Exception ex) when (ex is IOException or SocketException) { closed = true; => catch (Exception ex) when (ex is IOException) { closed = true;
+TcpChecker.cs	tc-banner-timeouts-swapped	killed			limit.CancelAfter(length is 0 ? settings.BannerTimeout : QuietTime); => limit.CancelAfter(length is 0 ? QuietTime : settings.BannerTimeout);
+TcpChecker.cs	tc-banner-truncated-never	killed			length == buffer.Length, address); => length > buffer.Length, address);
+TcpChecker.cs	tc-banner-uses-total	killed			TcpBanner(TcpBannerOutcome.Received, ToolText.SanitizeLines(buffer.AsSpan(0, length), MaxBannerLines, MaxBann… => TcpBanner(TcpBannerOutcome.Received, ToolText.SanitizeLines(buffer.AsSpan(0, Math.Max(length - 1, 0)), MaxBan…
+TcpChecker.cs	tc-caller-cancel-swallowed	killed			catch (OperationCanceledException) when (caller.IsCancellationRequested) { throw; } catch (OperationCanceledE… => catch (OperationCanceledException) when (caller.IsCancellationRequested && address.AddressFamily < 0) { throw…
+TcpChecker.cs	tc-connect-timeout-infinite	killed			limit.CancelAfter(settings.ConnectTimeout); => limit.CancelAfter(Timeout.InfiniteTimeSpan);
+TcpChecker.cs	tc-elapsed-zero	killed			return (new TcpAttempt(address, TcpAttemptOutcome.Connected, elapsed, null), heard); => return (new TcpAttempt(address, TcpAttemptOutcome.Connected, TimeSpan.Zero, null), heard);
+TcpChecker.cs	tc-listen-every-address	killed			bool listen = settings.ReadBanner && banner.Outcome is TcpBannerOutcome.NotRequested; => bool listen = settings.ReadBanner;
+TcpChecker.cs	tc-listen-unasked	killed			bool listen = settings.ReadBanner && banner.Outcome is TcpBannerOutcome.NotRequested; => bool listen = banner.Outcome is TcpBannerOutcome.NotRequested;
+TcpChecker.cs	tc-loop-no-cancel-check	killed			cancellationToken.ThrowIfCancellationRequested(); if (total.IsCancellationRequested) => if (total.IsCancellationRequested)
+TcpChecker.cs	tc-no-validate	killed			settings.Validate(); => (removed)
+TcpChecker.cs	tc-options-ignored	killed			TcpCheckOptions settings = options ?? new TcpCheckOptions(); => TcpCheckOptions settings = new TcpCheckOptions();
+TcpChecker.cs	tc-socket-error-uncaught	killed			catch (SocketException ex) { return (TcpOutcomes => catch (SocketException ex) when (ex.SocketErrorCode is SocketError.Interrupted) { return (TcpOutcomes
+TcpChecker.cs	tc-take-all	killed			resolution.Addresses.Take(settings.MaxAddresses) => resolution.Addresses
+TcpChecker.cs	tc-take-plus-one	killed			resolution.Addresses.Take(settings.MaxAddresses) => resolution.Addresses.Take(settings.MaxAddresses + 1)
+TcpChecker.cs	tc-timeout-as-failed	killed			return (new TcpAttempt(address, TcpAttemptOutcome.TimedOut, _time.GetElapsedTime(started), null), null); => return (new TcpAttempt(address, TcpAttemptOutcome.Failed, _time.GetElapsedTime(started), null), null);
+TcpChecker.cs	tc-total-check-removed	killed			if (total.IsCancellationRequested) { attempts.Add => if (total.IsCancellationRequested && address.AddressFamily < 0) { attempts.Add
+TcpChecker.cs	tc-total-infinite	killed			total.CancelAfter(settings.TotalTimeout); => total.CancelAfter(Timeout.InfiniteTimeSpan);
+TcpConnector.cs	co-detail-always	killed			outcome is TcpAttemptOutcome.Failed ? error.SocketErrorCode.ToString() : null => error.SocketErrorCode.ToString()
+TcpConnector.cs	co-detail-never	killed			outcome is TcpAttemptOutcome.Failed ? error.SocketErrorCode.ToString() : null => null
+TcpConnector.cs	co-host-down-failed	killed			SocketError.HostUnreachable or SocketError.NetworkUnreachable or SocketError.NetworkDown or SocketError.HostD… => SocketError.HostUnreachable or SocketError.NetworkUnreachable or SocketError.NetworkDown =>
+TcpConnector.cs	co-host-unreachable-failed	killed			SocketError.HostUnreachable or SocketError.NetworkUnreachable or SocketError.NetworkDown or SocketError.HostD… => SocketError.NetworkUnreachable or SocketError.NetworkDown or SocketError.HostDown =>
+TcpConnector.cs	co-network-down-failed	killed			SocketError.HostUnreachable or SocketError.NetworkUnreachable or SocketError.NetworkDown or SocketError.HostD… => SocketError.HostUnreachable or SocketError.NetworkUnreachable or SocketError.HostDown =>
+TcpConnector.cs	co-network-unreachable-failed	killed			SocketError.HostUnreachable or SocketError.NetworkUnreachable or SocketError.NetworkDown or SocketError.HostD… => SocketError.HostUnreachable or SocketError.NetworkDown or SocketError.HostDown =>
+TcpConnector.cs	co-no-dispose-on-failure	survived	not-observable	A socket that did not connect holds a descriptor and nothing else, which its finalizer releases later; the socket is local to the method and no test counts the descriptors of the process.	catch { socket.Dispose(); throw; => catch { throw;
+TcpConnector.cs	co-nodelay-removed	survived	not-observable	The option only decides whether a small write waits for the acknowledgment of an earlier one: the TCP check sends nothing, and the inspector sends a few small records, each after a reply, so a difference would be a delay that no test measures; the option cannot be read from outside the stream (NetworkStream.Socket is protected).	{ NoDelay = true } => { NoDelay = false }
+TcpConnector.cs	co-owns-socket-false	killed			new NetworkStream(socket, ownsSocket: true) => new NetworkStream(socket, ownsSocket: false)
+TcpConnector.cs	co-refused-failed	killed			SocketError.ConnectionRefused => TcpAttemptOutcome.Refused, => SocketError.ConnectionRefused => TcpAttemptOutcome.Failed,
+TcpConnector.cs	co-timedout-failed	killed			SocketError.TimedOut => TcpAttemptOutcome.TimedOut, => SocketError.TimedOut => TcpAttemptOutcome.Failed,
+TlsCertificateInfo.cs	ci-authority-catch	survived	unreachable	The reader of basic constraints on this platform gives a malformed extension as a CryptographicException, with the AsnContentException only inside it (scratch experiment 1; the garbage extension of the tests behaves so), so a filter without the second type catches the same; the type stays for a reader that lets it through, and none was seen.	catch (Exception ex) when (ex is CryptographicException or AsnContentException) { // An extension that cannot… => catch (Exception ex) when (ex is CryptographicException) { // An extension that cannot be read does not make …
+TlsCertificateInfo.cs	ci-authority-flag	killed			).CertificateAuthority; => ).HasPathLengthConstraint;
+TlsCertificateInfo.cs	ci-authority-oid	killed			if (extension.Oid?.Value is "2.5.29.19") => if (extension.Oid?.Value is "2.5.29.18")
+TlsCertificateInfo.cs	ci-curve-p256	killed			["1.2.840.10045.3.1.7"] = "P-256", => ["1.2.840.10045.3.1.7"] = "prime256v1",
+TlsCertificateInfo.cs	ci-curve-p384	killed			["1.3.132.0.34"] = "P-384", => ["1.3.132.0.34"] = "secp384r1",
+TlsCertificateInfo.cs	ci-curve-p521	killed			["1.3.132.0.35"] = "P-521", => ["1.3.132.0.35"] = "secp521r1",
+TlsCertificateInfo.cs	ci-eku-any	killed			["2.5.29.37.0"] = "anyExtendedKeyUsage", => ["2.5.29.37.0"] = "Any Extended Key Usage",
+TlsCertificateInfo.cs	ci-eku-client	killed			["1.3.6.1.5.5.7.3.2"] = "clientAuth", => ["1.3.6.1.5.5.7.3.2"] = "TLS Web Client Authentication",
+TlsCertificateInfo.cs	ci-eku-code	killed			["1.3.6.1.5.5.7.3.3"] = "codeSigning", => ["1.3.6.1.5.5.7.3.3"] = "Code Signing",
+TlsCertificateInfo.cs	ci-eku-email	killed			["1.3.6.1.5.5.7.3.4"] = "emailProtection", => ["1.3.6.1.5.5.7.3.4"] = "E-mail Protection",
+TlsCertificateInfo.cs	ci-eku-ocsp	killed			["1.3.6.1.5.5.7.3.9"] = "OCSPSigning", => ["1.3.6.1.5.5.7.3.9"] = "OCSP Signing",
+TlsCertificateInfo.cs	ci-eku-oid	killed			if (extension.Oid?.Value is not "2.5.29.37") => if (extension.Oid?.Value is not "2.5.29.36")
+TlsCertificateInfo.cs	ci-eku-server	killed			["1.3.6.1.5.5.7.3.1"] = "serverAuth", => ["1.3.6.1.5.5.7.3.1"] = "TLS Web Server Authentication",
+TlsCertificateInfo.cs	ci-eku-time	killed			["1.3.6.1.5.5.7.3.8"] = "timeStamping", => ["1.3.6.1.5.5.7.3.8"] = "Time Stamping",
+TlsCertificateInfo.cs	ci-fingerprints-swapped	killed			TlsCertificateFingerprint.Compute(certificate.RawDataMemory.Span), TlsCertificateFingerprint.ToHexForDisplay(… => TlsCertificateFingerprint.ToHexForDisplay(certificate.RawDataMemory.Span), TlsCertificateFingerprint.Compute(…
+TlsCertificateInfo.cs	ci-fp-empty-compute	killed			if (certificate.IsEmpty) throw new ArgumentException("The certificate has no data.", nameof(certificate)); Sp… => if (certificate.Length > 100000) throw new ArgumentException("The certificate has no data.", nameof(certifica…
+TlsCertificateInfo.cs	ci-fp-prefix	killed			public const string Prefix = "SHA256:"; => public const string Prefix = "sha256:";
+TlsCertificateInfo.cs	ci-fp-trim	killed			return Prefix + Convert.ToBase64String(digest).TrimEnd('='); => return Prefix + Convert.ToBase64String(digest);
+TlsCertificateInfo.cs	ci-fp-valid-chars	killed			if (!char.IsAsciiLetterOrDigit(c) && c is not ('+' or '/')) => if (!char.IsAsciiLetterOrDigit(c) && c is not '+')
+TlsCertificateInfo.cs	ci-fp-valid-letters	killed			if (!char.IsAsciiLetterOrDigit(c) && c is not ('+' or '/')) => if (!char.IsAsciiDigit(c) && c is not ('+' or '/'))
+TlsCertificateInfo.cs	ci-fp-valid-longer	killed			if (value is null || value.Length != Prefix.Length + DigestLength || !value.StartsWith(Prefix, StringComparis… => if (value is null || value.Length > Prefix.Length + DigestLength || !value.StartsWith(Prefix, StringCompariso…
+TlsCertificateInfo.cs	ci-fp-valid-null	killed			if (value is null || value.Length != Prefix.Length + DigestLength || !value.StartsWith(Prefix, StringComparis… => if (value is null || value.Length < Prefix.Length + DigestLength || !value.StartsWith(Prefix, StringCompariso…
+TlsCertificateInfo.cs	ci-fp-valid-padding	killed			if (!char.IsAsciiLetterOrDigit(c) && c is not ('+' or '/')) => if (!char.IsAsciiLetterOrDigit(c) && c is not ('+' or '/' or '='))
+TlsCertificateInfo.cs	ci-fp-valid-plus	killed			if (!char.IsAsciiLetterOrDigit(c) && c is not ('+' or '/')) => if (!char.IsAsciiLetterOrDigit(c) && c is not '/')
+TlsCertificateInfo.cs	ci-fp-valid-prefix	killed			|| !value.StartsWith(Prefix, StringComparison.Ordinal)) => )
+TlsCertificateInfo.cs	ci-fp-valid-prefix-case	killed			|| !value.StartsWith(Prefix, StringComparison.Ordinal)) => || !value.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+TlsCertificateInfo.cs	ci-from-null	survived	redundant	TlsServerName.ListNames(certificate), the first call that From makes, throws the same ArgumentNullException for the same argument with the same parameter name, so the check in From only moves the throw by one call.	ArgumentNullException.ThrowIfNull(certificate); IReadOnlyList<string> names => IReadOnlyList<string> names
+TlsCertificateInfo.cs	ci-hex-case	killed			digest[i].ToString("X2", CultureInfo.InvariantCulture) => digest[i].ToString("x2", CultureInfo.InvariantCulture)
+TlsCertificateInfo.cs	ci-hex-empty	killed			if (certificate.IsEmpty) throw new ArgumentException("The certificate has no data.", nameof(certificate)); Sp… => if (certificate.Length > 100000) throw new ArgumentException("The certificate has no data.", nameof(certifica…
+TlsCertificateInfo.cs	ci-hex-separator	killed			if (i > 0) builder.Append(':'); => if (i > 1) builder.Append(':');
+TlsCertificateInfo.cs	ci-hex-separator-always	killed			if (i > 0) builder.Append(':'); => if (i >= 0) builder.Append(':');
+TlsCertificateInfo.cs	ci-issuer-sanitized	killed			ToolText.Sanitize(certificate.Issuer, MaxTextLength), => certificate.Issuer,
+TlsCertificateInfo.cs	ci-key-catch	survived	platform	No key that this Mac reads or refuses makes the reader of keys throw a NotSupportedException (a key of explicit curve parameters, which it refuses, is a CryptographicException: AppleCommonCryptoCryptographicException); whether the reader of another platform does was not examined, and the type stays in the filter so that a key that a platform cannot handle never ends an inspection.	catch (Exception ex) when (ex is CryptographicException or AsnContentException or NotSupportedException) => catch (Exception ex) when (ex is CryptographicException or AsnContentException)
+TlsCertificateInfo.cs	ci-key-ec-bits	killed			return ("ECDSA", ecdsa.KeySize, curve.IsNamed => return ("ECDSA", ecdsa.KeySize / 8, curve.IsNamed
+TlsCertificateInfo.cs	ci-key-ec-explicit	survived	platform	The platform of macOS cannot read an EC key whose curve is written out in full (AppleCommonCryptoCryptographicException, caught, and the key is named by the object identifier of its algorithm), so the branch that names such a curve 'explicit parameters' is never reached here; the test of such a key accepts both shapes of the description. It needs a platform that reads such a key.	curve.IsNamed ? NameOf(curve.Oid, Curves) : "explicit parameters" => NameOf(curve.Oid, Curves)
+TlsCertificateInfo.cs	ci-key-ec-oid	killed			case "1.2.840.10045.2.1": => case "1.2.840.10045.2.2":
+TlsCertificateInfo.cs	ci-key-ed25519-bits	killed			return ("Ed25519", 256, null); => return ("Ed25519", 255, null);
+TlsCertificateInfo.cs	ci-key-ed448-bits	killed			return ("Ed448", 456, null); => return ("Ed448", 448, null);
+TlsCertificateInfo.cs	ci-key-rsa-bits	killed			return ("RSA", rsa?.KeySize, null); => return ("RSA", rsa?.KeySize / 8, null);
+TlsCertificateInfo.cs	ci-key-rsa-oid	killed			case "1.2.840.113549.1.1.1": => case "1.2.840.113549.1.1.2":
+TlsCertificateInfo.cs	ci-key-unknown	killed			return (ToolText.Sanitize(oid, 128), null, null); => return (oid, null, null);
+TlsCertificateInfo.cs	ci-keyusage-all	killed			flag is not X509KeyUsageFlags.None && usages.HasFlag(flag) => flag is not X509KeyUsageFlags.None
+TlsCertificateInfo.cs	ci-keyusage-name	killed			.Select(static flag => flag.ToString())]; => .Select(static flag => flag.ToString().ToLowerInvariant())];
+TlsCertificateInfo.cs	ci-keyusage-none	killed			flag is not X509KeyUsageFlags.None && usages.HasFlag(flag) => usages.HasFlag(flag)
+TlsCertificateInfo.cs	ci-keyusage-oid	killed			if (extension.Oid?.Value is not "2.5.29.15") => if (extension.Oid?.Value is not "2.5.29.14")
+TlsCertificateInfo.cs	ci-max-names	killed			public const int MaxListedNames = 64; => public const int MaxListedNames = 65;
+TlsCertificateInfo.cs	ci-max-text	killed			private const int MaxTextLength = 512; => private const int MaxTextLength = 513;
+TlsCertificateInfo.cs	ci-name-count	killed			names.Count, IsAuthority(certificate), => Math.Min(names.Count, MaxListedNames), IsAuthority(certificate),
+TlsCertificateInfo.cs	ci-nameof-empty	survived	equivalent	An object identifier with an empty value goes on to ToolText.Sanitize, which returns the empty text for the empty text, so the answer is the same.	if (string.IsNullOrEmpty(value)) return string.Empty; => if (value is null) return string.Empty;
+TlsCertificateInfo.cs	ci-nameof-fallback	killed			return known.TryGetValue(value, out string? name) ? name : ToolText.Sanitize(value, 128); => return known.TryGetValue(value, out string? name) ? name : value;
+TlsCertificateInfo.cs	ci-names-all	killed			[.. names.Take(MaxListedNames).Select( => [.. names.Select(
+TlsCertificateInfo.cs	ci-names-sanitized	killed			Select(static name => ToolText.Sanitize(name, MaxTextLength)) => Select(static name => name)
+TlsCertificateInfo.cs	ci-names-take	killed			[.. names.Take(MaxListedNames).Select( => [.. names.Take(MaxListedNames + 1).Select(
+TlsCertificateInfo.cs	ci-self-issued-inverted	killed			certificate.SubjectName.RawData.AsSpan().SequenceEqual(certificate.IssuerName.RawData), => !certificate.SubjectName.RawData.AsSpan().SequenceEqual(certificate.IssuerName.RawData),
+TlsCertificateInfo.cs	ci-self-issued-text	killed			certificate.SubjectName.RawData.AsSpan().SequenceEqual(certificate.IssuerName.RawData), => certificate.Subject == certificate.Issuer,
+TlsCertificateInfo.cs	ci-sig-ecdsa-sha1	killed			["1.2.840.10045.4.1"] = "ecdsa-with-SHA1", => ["1.2.840.10045.4.1"] = "ecdsa-SHA1",
+TlsCertificateInfo.cs	ci-sig-ecdsa-sha256	killed			["1.2.840.10045.4.3.2"] = "ecdsa-with-SHA256", => ["1.2.840.10045.4.3.2"] = "ecdsa-SHA256",
+TlsCertificateInfo.cs	ci-sig-ecdsa-sha384	killed			["1.2.840.10045.4.3.3"] = "ecdsa-with-SHA384", => ["1.2.840.10045.4.3.3"] = "ecdsa-SHA384",
+TlsCertificateInfo.cs	ci-sig-ecdsa-sha512	killed			["1.2.840.10045.4.3.4"] = "ecdsa-with-SHA512", => ["1.2.840.10045.4.3.4"] = "ecdsa-SHA512",
+TlsCertificateInfo.cs	ci-sig-ed25519	killed			["1.3.101.112"] = "ED25519", => ["1.3.101.112"] = "Ed25519",
+TlsCertificateInfo.cs	ci-sig-ed448	killed			["1.3.101.113"] = "ED448", => ["1.3.101.113"] = "Ed448",
+TlsCertificateInfo.cs	ci-sig-pss	killed			["1.2.840.113549.1.1.10"] = "rsassaPss", => ["1.2.840.113549.1.1.10"] = "PSS",
+TlsCertificateInfo.cs	ci-sig-sha1-rsa	killed			["1.2.840.113549.1.1.5"] = "sha1WithRSAEncryption", => ["1.2.840.113549.1.1.5"] = "sha1WithRSA",
+TlsCertificateInfo.cs	ci-sig-sha256-rsa	killed			["1.2.840.113549.1.1.11"] = "sha256WithRSAEncryption", => ["1.2.840.113549.1.1.11"] = "sha256WithRSA",
+TlsCertificateInfo.cs	ci-sig-sha384-rsa	killed			["1.2.840.113549.1.1.12"] = "sha384WithRSAEncryption", => ["1.2.840.113549.1.1.12"] = "sha384WithRSA",
+TlsCertificateInfo.cs	ci-sig-sha512-rsa	killed			["1.2.840.113549.1.1.13"] = "sha512WithRSAEncryption", => ["1.2.840.113549.1.1.13"] = "sha512WithRSA",
+TlsCertificateInfo.cs	ci-subject-issuer-swapped	killed			ToolText.Sanitize(certificate.Subject, MaxTextLength), ToolText.Sanitize(certificate.Issuer, MaxTextLength), => ToolText.Sanitize(certificate.Issuer, MaxTextLength), ToolText.Sanitize(certificate.Subject, MaxTextLength),
+TlsCertificateInfo.cs	ci-subject-sanitized	killed			ToolText.Sanitize(certificate.Subject, MaxTextLength), => certificate.Subject,
+TlsCertificateInfo.cs	ci-validity-local	killed			new DateTimeOffset(certificate.NotBefore.ToUniversalTime(), TimeSpan.Zero), => new DateTimeOffset(certificate.NotBefore),
+TlsCertificateInfo.cs	ci-validity-swapped	killed			new DateTimeOffset(certificate.NotBefore.ToUniversalTime(), TimeSpan.Zero), new DateTimeOffset(certificate.No… => new DateTimeOffset(certificate.NotAfter.ToUniversalTime(), TimeSpan.Zero), new DateTimeOffset(certificate.Not…
+TlsCertificateValidator.cs	cv-accepted-always	killed			new TlsCertificateVerdict(problems is TlsCertificateProblems.None, problems, fingerprint) => new TlsCertificateVerdict(true, problems, fingerprint)
+TlsCertificateValidator.cs	cv-build-catch	killed			catch (CryptographicException) { // A certificate that the platform cannot even build a chain for is not trus… => catch (CryptographicException) { // A certificate that the platform cannot even build a chain for is not trus…
+TlsCertificateValidator.cs	cv-build-result	killed			return chain.Build(leaf) ? TlsCertificateProblems.None : ProblemsOf( => return !chain.Build(leaf) ? TlsCertificateProblems.None : ProblemsOf(
+TlsCertificateValidator.cs	cv-chain-extra-store-skipped	killed			if (presentedChain is not null) { foreach (X509ChainElement element => if (presentedChain is not null && policy.ExtraStore.Count < 0) { foreach (X509ChainElement element
+TlsCertificateValidator.cs	cv-chain-null-guard	rejected	rejected	The compiler or an analyzer refuses it (CS8602: Dereference of a possibly null reference).	if (presentedChain is not null) { foreach (X509ChainElement element => if (presentedChain is null) { foreach (X509ChainElement element
+TlsCertificateValidator.cs	cv-custom-store	killed			policy.CustomTrustStore.Add(root); => policy.ExtraStore.Add(root);
+TlsCertificateValidator.cs	cv-custom-trust-mode	killed			policy.TrustMode = X509ChainTrustMode.CustomRootTrust; => policy.TrustMode = X509ChainTrustMode.System;
+TlsCertificateValidator.cs	cv-dispose-caller-certificate	killed			if (!ReferenceEquals(leaf, certificate)) leaf.Dispose(); => leaf.Dispose();
+TlsCertificateValidator.cs	cv-downloads-allowed	killed			policy.DisableCertificateDownloads = true; => policy.DisableCertificateDownloads = false;
+TlsCertificateValidator.cs	cv-downloads-line-removed	killed			policy.DisableCertificateDownloads = true; => (removed)
+TlsCertificateValidator.cs	cv-eku-client	killed			new Oid("1.3.6.1.5.5.7.3.1", "Server Authentication") => new Oid("1.3.6.1.5.5.7.3.2", "Client Authentication")
+TlsCertificateValidator.cs	cv-eku-not-required	killed			policy.ApplicationPolicy.Add(new Oid("1.3.6.1.5.5.7.3.1", "Server Authentication")); => (removed)
+TlsCertificateValidator.cs	cv-extra-store	killed			policy.ExtraStore.Add(element.Certificate); => _ = element;
+TlsCertificateValidator.cs	cv-flags-all	killed			policy.VerificationFlags = X509VerificationFlags.NoFlag; => policy.VerificationFlags = X509VerificationFlags.AllFlags;
+TlsCertificateValidator.cs	cv-flags-ignore-eku	killed			policy.VerificationFlags = X509VerificationFlags.NoFlag; => policy.VerificationFlags = X509VerificationFlags.IgnoreWrongUsage;
+TlsCertificateValidator.cs	cv-flags-ignore-time	killed			policy.VerificationFlags = X509VerificationFlags.NoFlag; => policy.VerificationFlags = X509VerificationFlags.IgnoreNotTimeValid;
+TlsCertificateValidator.cs	cv-flags-unknown-ca	killed			policy.VerificationFlags = X509VerificationFlags.NoFlag; => policy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority;
+TlsCertificateValidator.cs	cv-name-checked-against-subject	killed			if (!TlsServerName.Matches(leaf, _serverName)) => if (!TlsServerName.Matches(leaf, leaf.GetNameInfo(X509NameType.SimpleName, false)))
+TlsCertificateValidator.cs	cv-name-problem-flag	killed			problems |= TlsCertificateProblems.NameMismatch; => problems |= TlsCertificateProblems.Untrustworthy;
+TlsCertificateValidator.cs	cv-name-replaces-problems	killed			problems |= TlsCertificateProblems.NameMismatch; => problems = TlsCertificateProblems.NameMismatch;
+TlsCertificateValidator.cs	cv-no-dispose-copy	killed			if (!ReferenceEquals(leaf, certificate)) leaf.Dispose(); => if (ReferenceEquals(leaf, certificate)) leaf.Dispose();
+TlsCertificateValidator.cs	cv-null-not-presented	killed			return new TlsCertificateVerdict(false, TlsCertificateProblems.NotPresented, null); => return new TlsCertificateVerdict(false, TlsCertificateProblems.Untrustworthy, null);
+TlsCertificateValidator.cs	cv-pin-comparison-case	killed			_pinned = new HashSet<string>(pinnedFingerprints ?? [], StringComparer.Ordinal); => _pinned = new HashSet<string>(pinnedFingerprints ?? [], StringComparer.OrdinalIgnoreCase);
+TlsCertificateValidator.cs	cv-pin-ignored	killed			if (_pinned.Contains(fingerprint)) => if (_pinned.Contains(fingerprint) && _pinned.Count > 1000)
+TlsCertificateValidator.cs	cv-pin-problems	killed			return new TlsCertificateVerdict(true, TlsCertificateProblems.None, fingerprint); => return new TlsCertificateVerdict(true, TlsCertificateProblems.NameMismatch, fingerprint);
+TlsCertificateValidator.cs	cv-pin-validation	killed			if (!TlsCertificateFingerprint.IsValid(pin)) throw new ArgumentException("A pinned fingerprint must be 'SHA25… => (removed)
+TlsCertificateValidator.cs	cv-problemsof-default	killed			_ => TlsCertificateProblems.Untrustworthy, }; => _ => TlsCertificateProblems.None, };
+TlsCertificateValidator.cs	cv-problemsof-nested	killed			X509ChainStatusFlags.NotTimeValid or X509ChainStatusFlags.NotTimeNested => => X509ChainStatusFlags.NotTimeValid =>
+TlsCertificateValidator.cs	cv-problemsof-never-none	killed			return problems is TlsCertificateProblems.None ? TlsCertificateProblems.Untrustworthy : problems; => return problems;
+TlsCertificateValidator.cs	cv-problemsof-noerror	killed			X509ChainStatusFlags.NoError => TlsCertificateProblems.None, => X509ChainStatusFlags.NoError => TlsCertificateProblems.Untrustworthy,
+TlsCertificateValidator.cs	cv-problemsof-partial-chain	killed			X509ChainStatusFlags.UntrustedRoot or X509ChainStatusFlags.PartialChain => => X509ChainStatusFlags.UntrustedRoot =>
+TlsCertificateValidator.cs	cv-problemsof-time	killed			X509ChainStatusFlags.NotTimeValid or X509ChainStatusFlags.NotTimeNested => => X509ChainStatusFlags.NotTimeNested =>
+TlsCertificateValidator.cs	cv-problemsof-untrusted-root	killed			X509ChainStatusFlags.UntrustedRoot or X509ChainStatusFlags.PartialChain => => X509ChainStatusFlags.PartialChain =>
+TlsCertificateValidator.cs	cv-require-pinned-ignored	killed			if (_requirePinned) return => if (_requirePinned && _pinned.Count > 1000) return
+TlsCertificateValidator.cs	cv-require-pinned-problem	killed			TlsCertificateProblems.NotPinned, fingerprint); => TlsCertificateProblems.Untrustworthy, fingerprint);
+TlsCertificateValidator.cs	cv-revocation-online	killed			policy.RevocationMode = X509RevocationMode.NoCheck; => policy.RevocationMode = X509RevocationMode.Online;
+TlsCertificateValidator.cs	cv-roots-empty-means-custom	killed			_roots = rootCertificates is { Count: > 0 } ? [.. rootCertificates] : null; => _roots = rootCertificates is not null ? [.. rootCertificates] : null;
+TlsCertificateValidator.cs	cv-server-name-normalized	withdrawn	withdrawn	The line was removed after the first round showed that it did nothing (the mutant survived with 56 tests passing): TlsServerName.Matches normalizes the name it is given, so normalizing it first in the constructor changed no answer. The definition no longer applies to any code.	_serverName = TlsServerName.Normalize(serverName); => _serverName = serverName;
+TlsCertificateValidator.cs	cv-server-name-validated	killed			ArgumentException.ThrowIfNullOrWhiteSpace(serverName); => ArgumentNullException.ThrowIfNull(serverName);
+TlsCertificateValidator.cs	cv-time-system	killed			policy.VerificationTime = _time.GetUtcNow().UtcDateTime; => policy.VerificationTime = DateTime.UtcNow;
+TlsInspection.cs	io-addresses-limit-excluded	killed			if (MaxAddresses is < 1 or > TcpCheckOptions.MaxAddressesLimit) => if (MaxAddresses is < 1 or >= TcpCheckOptions.MaxAddressesLimit)
+TlsInspection.cs	io-addresses-over-limit	killed			if (MaxAddresses is < 1 or > TcpCheckOptions.MaxAddressesLimit) => if (MaxAddresses is < 1 or > TcpCheckOptions.MaxAddressesLimit + 1)
+TlsInspection.cs	io-addresses-zero-allowed	killed			if (MaxAddresses is < 1 or > TcpCheckOptions.MaxAddressesLimit) => if (MaxAddresses is < 0 or > TcpCheckOptions.MaxAddressesLimit)
+TlsInspection.cs	io-alpn-control	killed			protocol.Any(static c => c is < ' ' or > '~') => protocol.Any(static c => c is > '~')
+TlsInspection.cs	io-alpn-count	killed			if (ApplicationProtocols.Count > MaxApplicationProtocols) => if (ApplicationProtocols.Count >= MaxApplicationProtocols)
+TlsInspection.cs	io-alpn-count-over	killed			if (ApplicationProtocols.Count > MaxApplicationProtocols) => if (ApplicationProtocols.Count > MaxApplicationProtocols + 1)
+TlsInspection.cs	io-alpn-empty	killed			if (string.IsNullOrEmpty(protocol) || protocol.Length > 255 => if (protocol is null || protocol.Length > 255
+TlsInspection.cs	io-alpn-high	killed			protocol.Any(static c => c is < ' ' or > '~') => protocol.Any(static c => c is < ' ')
+TlsInspection.cs	io-alpn-length	killed			protocol.Length > 255 => protocol.Length > 256
+TlsInspection.cs	io-alpn-length-short	killed			protocol.Length > 255 => protocol.Length >= 255
+TlsInspection.cs	io-alpn-null	killed			ArgumentNullException.ThrowIfNull(ApplicationProtocols); => (removed)
+TlsInspection.cs	io-alpn-space	killed			protocol.Any(static c => c is < ' ' or > '~') => protocol.Any(static c => c is <= ' ' or > '~')
+TlsInspection.cs	io-connect-timeout-unchecked	killed			CheckTimeout(ConnectTimeout, nameof(ConnectTimeout)); => (removed)
+TlsInspection.cs	io-handshake-timeout-unchecked	killed			CheckTimeout(HandshakeTimeout, nameof(HandshakeTimeout)); => (removed)
+TlsInspection.cs	io-pins-unchecked	killed			if (!TlsCertificateFingerprint.IsValid(pin)) throw new ArgumentException("A pinned fingerprint must be 'SHA25… => (removed)
+TlsInspection.cs	io-protocols-undefined	killed			if (!Enum.IsDefined(Protocols)) => if (Protocols < 0)
+TlsInspection.cs	io-remaining-validity	killed			public TimeSpan? RemainingValidity => Chain.Count > 0 ? Chain[0].NotAfter - InspectedAt : null; => public TimeSpan? RemainingValidity => Chain.Count > 0 ? InspectedAt - Chain[0].NotAfter : null;
+TlsInspection.cs	io-remaining-validity-empty	killed			public TimeSpan? RemainingValidity => Chain.Count > 0 ? Chain[0].NotAfter - InspectedAt : null; => public TimeSpan? RemainingValidity => Chain.Count > 0 ? Chain[0].NotAfter - InspectedAt : TimeSpan.Zero;
+TlsInspection.cs	io-resolve-timeout-unchecked	killed			CheckTimeout(ResolveTimeout, nameof(ResolveTimeout)); => (removed)
+TlsInspection.cs	io-server-name-default	rejected	rejected	The compiler or an analyzer refuses it (CA1822: Member 'EffectiveServerName' does not access instance data and can be marked as static).	return ServerName is null ? target.Host : ParseServerName(ServerName)!.Host; => return target.Host;
+TlsInspection.cs	io-server-name-effective	killed			return ServerName is null ? target.Host : ParseServerName(ServerName)!.Host; => return ServerName is null ? target.Host : ServerName;
+TlsInspection.cs	io-server-name-ignored	killed			return ServerName is null ? target.Host : ParseServerName(ServerName)!.Host; => return ServerName is null ? target.Host : (ServerName.Length > 0 ? target.Host : ServerName);
+TlsInspection.cs	io-server-name-port	killed			return new NetworkTarget(name, 443); => return NetworkTarget.TryParse(name, 443, out NetworkTarget? parsed) ? parsed : null;
+TlsInspection.cs	io-server-name-unchecked	killed			if (ServerName is not null && ParseServerName(ServerName) is null) => if (ServerName is not null && ParseServerName(ServerName) is null && false)
+TlsInspection.cs	io-timeout-max-excluded	killed			if (value <= TimeSpan.Zero || value > TcpCheckOptions.MaxTimeout) => if (value <= TimeSpan.Zero || value >= TcpCheckOptions.MaxTimeout)
+TlsInspection.cs	io-timeout-over-max	killed			if (value <= TimeSpan.Zero || value > TcpCheckOptions.MaxTimeout) => if (value <= TimeSpan.Zero || value > TcpCheckOptions.MaxTimeout + TimeSpan.FromSeconds(1))
+TlsInspection.cs	io-timeout-zero-allowed	killed			if (value <= TimeSpan.Zero || value > TcpCheckOptions.MaxTimeout) => if (value < TimeSpan.Zero || value > TcpCheckOptions.MaxTimeout)
+TlsInspection.cs	io-total-timeout-unchecked	killed			CheckTimeout(TotalTimeout, nameof(TotalTimeout)); => (removed)
+TlsInspector.cs	in-address-dropped	killed			result = result with { Attempts = attempts, Address = address, ConnectElapsed = connectElapsed }; => result = result with { Attempts = attempts, ConnectElapsed = connectElapsed };
+TlsInspector.cs	in-alpn-ascii	killed			System.Text.Encoding.UTF8.GetString(protocol) => System.Text.Encoding.ASCII.GetString(protocol)
+TlsInspector.cs	in-alpn-dropped	killed			ApplicationProtocols = settings.ApplicationProtocols.Count > 0 ? [.. settings.ApplicationProtocols.Select(sta… => ApplicationProtocols = null,
+TlsInspector.cs	in-alpn-empty-check	killed			protocol.IsEmpty ? null : => protocol.Length < 2 ? null :
+TlsInspector.cs	in-alpn-length-limit	rejected	rejected	The compiler or an analyzer refuses it (MSTEST0025: Use 'Assert.Fail' instead of an always-failing 'Assert.AreEqual' assert).	internal const int MaxApplicationProtocolLength = 64; => internal const int MaxApplicationProtocolLength = 65;
+TlsInspector.cs	in-alpn-result-empty	killed			ApplicationProtocol = tls.NegotiatedApplicationProtocol.Protocol.IsEmpty ? null : => ApplicationProtocol = false ? null :
+TlsInspector.cs	in-alpn-result-unsafe	killed			ToolText.Sanitize(System.Text.Encoding.UTF8.GetString(protocol), MaxApplicationProtocolLength) => System.Text.Encoding.UTF8.GetString(protocol)
+TlsInspector.cs	in-attempts-dropped	killed			result = result with { Attempts = attempts, Address = address, ConnectElapsed = connectElapsed }; => result = result with { Address = address, ConnectElapsed = connectElapsed };
+TlsInspector.cs	in-auth-alpn-count	killed			settings.ApplicationProtocols.Count > 0 ? => settings.ApplicationProtocols.Count > 1 ?
+TlsInspector.cs	in-auth-alpn-empty-list	killed			settings.ApplicationProtocols.Count > 0 ? => settings.ApplicationProtocols.Count >= 0 ?
+TlsInspector.cs	in-auth-callback-dropped	killed			RemoteCertificateValidationCallback = validation, => (removed)
+TlsInspector.cs	in-auth-host	killed			TargetHost = serverName, => TargetHost = string.Empty,
+TlsInspector.cs	in-auth-revocation-offline	killed			CertificateRevocationCheckMode = X509RevocationMode.NoCheck, => CertificateRevocationCheckMode = X509RevocationMode.Offline,
+TlsInspector.cs	in-callback-false	killed			RemoteCertificateValidationCallback = (_, certificate, chain, _) => Capture(record, validator, certificate, c… => RemoteCertificateValidationCallback = (_, certificate, chain, _) => !Capture(record, validator, certificate, …
+TlsInspector.cs	in-caller-cancel-swallowed	killed			catch (OperationCanceledException) when (caller.IsCancellationRequested) { throw; } catch (OperationCanceledE… => catch (OperationCanceledException) when (caller.IsCancellationRequested && address.AddressFamily < 0) { throw…
+TlsInspector.cs	in-capture-catch	killed			catch (Exception ex) when (ex is CryptographicException or AsnContentException) { // A certificate that canno… => catch (Exception ex) when (ex is CryptographicException or AsnContentException) { // A certificate that canno…
+TlsInspector.cs	in-capture-catch-narrow	killed			catch (Exception ex) when (ex is CryptographicException or AsnContentException) { // A certificate that canno… => catch (Exception ex) when (ex is CryptographicException) { // A certificate that cannot be read is a certific…
+TlsInspector.cs	in-capture-chain	killed			record.Chain = Describe(certificate, chain); => (removed)
+TlsInspector.cs	in-capture-verdict	killed			record.Verdict = validator.Evaluate(certificate, chain); => (removed)
+TlsInspector.cs	in-cipher	killed			CipherSuite = tls.NegotiatedCipherSuite.ToString(), => CipherSuite = null,
+TlsInspector.cs	in-close-catch-caller	killed			catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or InvalidOperatio… => catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or InvalidOperatio…
+TlsInspector.cs	in-close-catch-disposed	survived	equivalent	ObjectDisposedException derives from InvalidOperationException, which stays in the filter, so the filter catches the same exceptions.	ex is IOException or SocketException or ObjectDisposedException or InvalidOperationException or TimeoutExcept… => ex is IOException or SocketException or InvalidOperationException or TimeoutException) { caller
+TlsInspector.cs	in-close-catch-invalid	killed			ex is IOException or SocketException or ObjectDisposedException or InvalidOperationException or TimeoutExcept… => ex is IOException or SocketException or ObjectDisposedException or TimeoutException) { caller
+TlsInspector.cs	in-close-catch-io	killed			ex is IOException or SocketException or ObjectDisposedException or InvalidOperationException or TimeoutExcept… => ex is SocketException or ObjectDisposedException or InvalidOperationException or TimeoutException) { caller
+TlsInspector.cs	in-close-catch-narrow	killed			catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or InvalidOperatio… => catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or InvalidOperatio…
+TlsInspector.cs	in-close-catch-socket	killed			ex is IOException or SocketException or ObjectDisposedException or InvalidOperationException or TimeoutExcept… => ex is IOException or ObjectDisposedException or InvalidOperationException or TimeoutException) { caller
+TlsInspector.cs	in-close-timeout	killed			internal static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(2); => internal static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(20);
+TlsInspector.cs	in-close-uses-timeout-constant	survived	gap	The value of the constant is pinned (LimitsTests; the mutant of the value, in-close-timeout, is caught) and the wait with a limit is tested through the internal overload; what no test shows is that the one call site passes the constant. It would need a stream whose writes block after the handshake, through the connector's seam, and the moment from which they must block is hard to find in a real handshake; the one record of the closing message is taken by the operating system at once on an open connection, even by a server that never reads, so no test with a real server can make it wait (reasoned, not tried).	=> CloseAsync(tls.ShutdownAsync, ShutdownTimeout, caller); => => CloseAsync(tls.ShutdownAsync, TimeSpan.FromMinutes(5), caller);
+TlsInspector.cs	in-close-wait-no-timeout	killed	time-limit	The tests do not end with the defect in place, and the time limit stopped the run; a defect that makes the code run on without end is found by the time limit and counted as caught.	await shutdown().WaitAsync(timeout, caller) => await shutdown().WaitAsync(caller)
+TlsInspector.cs	in-close-wait-no-token	rejected	rejected	The compiler or an analyzer refuses it (CA2016: Forward the 'caller' parameter to the 'WaitAsync' method or pass in 'CancellationToken.None' explicitly to indicate intentionally not propagating the token).	await shutdown().WaitAsync(timeout, caller) => await shutdown().WaitAsync(timeout)
+TlsInspector.cs	in-completed-elapsed	killed			Outcome = TlsInspectionOutcome.Completed, HandshakeElapsed = _time.GetElapsedTime(started), => Outcome = TlsInspectionOutcome.Completed, HandshakeElapsed = TimeSpan.Zero,
+TlsInspector.cs	in-connect-elapsed-dropped	killed			result = result with { Attempts = attempts, Address = address, ConnectElapsed = connectElapsed }; => result = result with { Attempts = attempts, Address = address };
+TlsInspector.cs	in-connect-outcome	killed			return result with { Outcome = TlsInspectionOutcome.ConnectFailed }; => return result with { Outcome = TlsInspectionOutcome.ResolveFailed };
+TlsInspector.cs	in-connect-timeout-infinite	killed			limit.CancelAfter(settings.ConnectTimeout); => limit.CancelAfter(Timeout.InfiniteTimeSpan);
+TlsInspector.cs	in-connected-attempt	killed			attempts.Add(new TcpAttempt(address, TcpAttemptOutcome.Connected, elapsed, null)); => attempts.Add(new TcpAttempt(address, TcpAttemptOutcome.Connected, TimeSpan.Zero, null));
+TlsInspector.cs	in-describe-chain-limit	killed			chain.ChainElements.Skip(1).Take(MaxChainLength - 1) => chain.ChainElements.Skip(1).Take(MaxChainLength)
+TlsInspector.cs	in-describe-chain-skip	killed			chain.ChainElements.Skip(1).Take(MaxChainLength - 1) => chain.ChainElements.Skip(0).Take(MaxChainLength - 1)
+TlsInspector.cs	in-describe-chain-unlimited	killed			chain.ChainElements.Skip(1).Take(MaxChainLength - 1) => chain.ChainElements.Skip(1)
+TlsInspector.cs	in-describe-dispose-copy	killed			if (!ReferenceEquals(leaf, certificate)) leaf.Dispose(); } return infos; => leaf.Dispose(); } return infos;
+TlsInspector.cs	in-endpoint-port	killed			new IPEndPoint(address, target.Port) => new IPEndPoint(address, 443)
+TlsInspector.cs	in-failure-detail	killed			FailureDetail = ToolText.Sanitize(ex.Message, 300), => FailureDetail = null,
+TlsInspector.cs	in-failure-detail-unsafe	killed			FailureDetail = ToolText.Sanitize(ex.Message, 300), => FailureDetail = ex.Message,
+TlsInspector.cs	in-failure-keeps-record	killed			return WithRecord(result, record) with { Outcome = TlsInspectionOutcome.HandshakeFailed, => return result with { Outcome = TlsInspectionOutcome.HandshakeFailed,
+TlsInspector.cs	in-handshake-caller-cancel	killed			catch (OperationCanceledException) when (caller.IsCancellationRequested) { throw; } catch (OperationCanceledE… => catch (OperationCanceledException) when (caller.IsCancellationRequested && serverName.Length < 0) { throw; } …
+TlsInspector.cs	in-handshake-failed-auth	killed			catch (Exception ex) when (ex is AuthenticationException or IOException) => catch (Exception ex) when (ex is IOException)
+TlsInspector.cs	in-handshake-failed-io	killed			catch (Exception ex) when (ex is AuthenticationException or IOException) => catch (Exception ex) when (ex is AuthenticationException)
+TlsInspector.cs	in-handshake-timed-out-outcome	killed			Outcome = TlsInspectionOutcome.TimedOut, HandshakeElapsed => Outcome = TlsInspectionOutcome.HandshakeFailed, HandshakeElapsed
+TlsInspector.cs	in-handshake-timeout-infinite	killed			limit.CancelAfter(settings.HandshakeTimeout); => limit.CancelAfter(Timeout.InfiniteTimeSpan);
+TlsInspector.cs	in-inspected-at	killed			InspectedAt = _time.GetUtcNow(), Protocol => Protocol
+TlsInspector.cs	in-loop-no-cancel-check	killed			caller.ThrowIfCancellationRequested(); if (total.IsCancellationRequested) => if (total.IsCancellationRequested)
+TlsInspector.cs	in-max-chain-length	killed			public const int MaxChainLength = 16; => public const int MaxChainLength = 17;
+TlsInspector.cs	in-no-close	killed			await shutdown().WaitAsync(timeout, caller).ConfigureAwait(false); => await Task.CompletedTask.ConfigureAwait(false);
+TlsInspector.cs	in-no-validate	killed			settings.Validate(); => (removed)
+TlsInspector.cs	in-offered-tls13-both	killed			TlsProtocolSelection.Tls13 => SslProtocols.Tls13, => TlsProtocolSelection.Tls13 => SslProtocols.Tls12 | SslProtocols.Tls13,
+TlsInspector.cs	in-options-ignored	killed			TlsInspectionOptions settings = options ?? new TlsInspectionOptions(); => TlsInspectionOptions settings = new TlsInspectionOptions();
+TlsInspector.cs	in-policy-downloads-allowed	killed			DisableCertificateDownloads = true } => DisableCertificateDownloads = false }
+TlsInspector.cs	in-policy-removed	killed			CertificateChainPolicy = new X509ChainPolicy { RevocationMode = X509RevocationMode.NoCheck, DisableCertificat… => (removed)
+TlsInspector.cs	in-policy-revocation-online	killed			new X509ChainPolicy { RevocationMode = X509RevocationMode.NoCheck, => new X509ChainPolicy { RevocationMode = X509RevocationMode.Online,
+TlsInspector.cs	in-protocol-modern	killed			_ => SslProtocols.Tls12 | SslProtocols.Tls13, => _ => SslProtocols.Tls12,
+TlsInspector.cs	in-protocol-modern-13	killed			_ => SslProtocols.Tls12 | SslProtocols.Tls13, => _ => SslProtocols.Tls13,
+TlsInspector.cs	in-protocol-none-map	killed			SslProtocols.None => TlsProtocolVersion.Unknown, => SslProtocols.None => TlsProtocolVersion.Other,
+TlsInspector.cs	in-protocol-other-map	killed			_ => TlsProtocolVersion.Other, => _ => TlsProtocolVersion.Unknown,
+TlsInspector.cs	in-protocol-tls12	killed			TlsProtocolSelection.Tls12 => SslProtocols.Tls12, => TlsProtocolSelection.Tls12 => SslProtocols.Tls12 | SslProtocols.Tls13,
+TlsInspector.cs	in-protocol-tls12-map	killed			SslProtocols.Tls12 => TlsProtocolVersion.Tls12, => SslProtocols.Tls12 => TlsProtocolVersion.Tls13,
+TlsInspector.cs	in-protocol-tls13	killed			TlsProtocolSelection.Tls13 => SslProtocols.Tls13, => TlsProtocolSelection.Tls13 => SslProtocols.Tls12 | SslProtocols.Tls13,
+TlsInspector.cs	in-protocol-tls13-map	killed			SslProtocols.Tls13 => TlsProtocolVersion.Tls13, => SslProtocols.Tls13 => TlsProtocolVersion.Tls12,
+TlsInspector.cs	in-record-default	killed			public TlsCertificateVerdict Verdict { get; set; } = new(false, TlsCertificateProblems.NotPresented, null); => public TlsCertificateVerdict Verdict { get; set; } = new(false, TlsCertificateProblems.Untrustworthy, null);
+TlsInspector.cs	in-resolve-gate-literal	killed			resolution.Outcome is not (NameResolution.Resolved or NameResolution.NotNeeded) => resolution.Outcome is not NameResolution.Resolved
+TlsInspector.cs	in-resolve-gate-name	killed			resolution.Outcome is not (NameResolution.Resolved or NameResolution.NotNeeded) => resolution.Outcome is not NameResolution.NotNeeded
+TlsInspector.cs	in-resolve-outcome	killed			{ Resolution = resolution.Outcome, InspectedAt = _time.GetUtcNow() }; => { InspectedAt = _time.GetUtcNow() };
+TlsInspector.cs	in-revocation-online	killed			CertificateRevocationCheckMode = X509RevocationMode.NoCheck, => CertificateRevocationCheckMode = X509RevocationMode.Online,
+TlsInspector.cs	in-socket-error-uncaught	killed			catch (SocketException ex) { attempts.Add(TcpOutcomes => catch (SocketException ex) when (ex.SocketErrorCode is SocketError.Interrupted) { attempts.Add(TcpOutcomes
+TlsInspector.cs	in-take-all	killed			addresses.Take(settings.MaxAddresses) => addresses
+TlsInspector.cs	in-take-plus-one	killed			addresses.Take(settings.MaxAddresses) => addresses.Take(settings.MaxAddresses + 1)
+TlsInspector.cs	in-target-host	killed			TargetHost = serverName, => TargetHost = result.Target.Host,
+TlsInspector.cs	in-timeout-as-failed	killed			attempts.Add(new TcpAttempt(address, TcpAttemptOutcome.TimedOut, _time.GetElapsedTime(started), null)); => attempts.Add(new TcpAttempt(address, TcpAttemptOutcome.Failed, _time.GetElapsedTime(started), null));
+TlsInspector.cs	in-total-check-removed	killed			if (total.IsCancellationRequested) { attempts.Add => if (total.IsCancellationRequested && address.AddressFamily < 0) { attempts.Add
+TlsInspector.cs	in-total-infinite	killed			total.CancelAfter(settings.TotalTimeout); => total.CancelAfter(Timeout.InfiniteTimeSpan);
+TlsInspector.cs	in-validator-pins	killed			new(serverName, settings.RootCertificates, settings.PinnedFingerprints, _time, settings.RequirePinned); => new(serverName, settings.RootCertificates, null, _time, settings.RequirePinned);
+TlsInspector.cs	in-validator-require-pinned	killed			new(serverName, settings.RootCertificates, settings.PinnedFingerprints, _time, settings.RequirePinned); => new(serverName, settings.RootCertificates, settings.PinnedFingerprints, _time, false);
+TlsInspector.cs	in-validator-roots	killed			new(serverName, settings.RootCertificates, settings.PinnedFingerprints, _time, settings.RequirePinned); => new(serverName, null, settings.PinnedFingerprints, _time, settings.RequirePinned);
+TlsInspector.cs	in-validator-time	killed			new(serverName, settings.RootCertificates, settings.PinnedFingerprints, _time, settings.RequirePinned); => new(serverName, settings.RootCertificates, settings.PinnedFingerprints, TimeProvider.System, settings.Require…
+TlsInspector.cs	in-version-tls12-swapped	killed			SslProtocols.Tls12 => TlsProtocolVersion.Tls12, => SslProtocols.Tls12 => TlsProtocolVersion.Tls13,
+TlsInspector.cs	in-withrecord-accepted	killed			result with { Chain = record.Chain, Problems = record.Verdict.Problems, Accepted = record.Verdict.Accepted }; => result with { Chain = record.Chain, Problems = record.Verdict.Problems };
+TlsInspector.cs	in-withrecord-chain	killed			result with { Chain = record.Chain, Problems = record.Verdict.Problems, Accepted = record.Verdict.Accepted }; => result with { Problems = record.Verdict.Problems, Accepted = record.Verdict.Accepted };
+TlsInspector.cs	in-withrecord-problems	killed			result with { Chain = record.Chain, Problems = record.Verdict.Problems, Accepted = record.Verdict.Accepted }; => result with { Chain = record.Chain, Accepted = record.Verdict.Accepted };
+TlsServerName.cs	sn-find-oid	killed			if (extension.Oid?.Value is "2.5.29.17") => if (extension.Oid?.Value is "2.5.29.18")
+TlsServerName.cs	sn-find-typed	survived	equivalent	The names are read from the bytes of the extension (EnumerateDnsNames, EnumerateIPAddresses) and never from its critical flag, so a copy made from the raw bytes, with the flag as it is or inverted, gives the same names as the typed object that the platform returns.	return extension as X509SubjectAlternativeNameExtension ?? new X509SubjectAlternativeNameExtension(extension.… => return new X509SubjectAlternativeNameExtension(extension.RawData, !extension.Critical);
+TlsServerName.cs	sn-list-catch-narrow	survived	unreachable	The garbage that the tests put in the place of the alternative names (`30 05 FF FF FF FF FF`) reaches the catch as a CryptographicException, so the filter without the AsnContentException catches it too; the second type stays for a reader that lets it through, and none was seen.	catch (Exception ex) when (ex is CryptographicException or AsnContentException) { return []; => catch (Exception ex) when (ex is CryptographicException) { return [];
+TlsServerName.cs	sn-list-catch-narrow-asn	killed			catch (Exception ex) when (ex is CryptographicException or AsnContentException) { return []; => catch (Exception ex) when (ex is AsnContentException) { return [];
+TlsServerName.cs	sn-list-ip-first	killed			List<string> names = [.. extension.EnumerateDnsNames()]; foreach (IPAddress address in extension.EnumerateIPA… => List<string> names = []; foreach (IPAddress address in extension.EnumerateIPAddresses()) names.Add(address.To…
+TlsServerName.cs	sn-list-no-ip	killed			foreach (IPAddress address in extension.EnumerateIPAddresses()) names.Add(address.ToString()); => foreach (IPAddress address in Array.Empty<IPAddress>()) names.Add(address.ToString());
+TlsServerName.cs	sn-matches-catch-narrow	survived	unreachable	The garbage that the tests put in the place of the alternative names (`30 05 FF FF FF FF FF`) reaches the catch as a CryptographicException, so the filter without the AsnContentException catches it too; the second type stays for a reader that lets it through, and none was seen.	catch (Exception ex) when (ex is CryptographicException or AsnContentException) { // An extension that cannot… => catch (Exception ex) when (ex is CryptographicException) { // An extension that cannot be read names nobody.
+TlsServerName.cs	sn-matches-catch-narrow-asn	killed			catch (Exception ex) when (ex is CryptographicException or AsnContentException) { // An extension that cannot… => catch (Exception ex) when (ex is AsnContentException) { // An extension that cannot be read names nobody.
+TlsServerName.cs	sn-matches-ip-equality	killed			if (listed.Equals(address)) => if (listed.AddressFamily == address.AddressFamily)
+TlsServerName.cs	sn-matches-ip-falls-to-dns	killed			// An address is never matched against a DNS name: a certificate for "10.0.0.1" written as a name would be th… => // An address is never matched against a DNS name: a certificate for "10.0.0.1" written as a name would be th…
+TlsServerName.cs	sn-matches-ip-parse	killed			if (IPAddress.TryParse(host, out IPAddress? address)) => if (IPAddress.TryParse(host, out IPAddress? address) && host.Contains(':', StringComparison.Ordinal))
+TlsServerName.cs	sn-matches-no-extension-true	killed			if (extension is null) return false; if (IPAddress.TryParse => if (extension is null) return true; if (IPAddress.TryParse
+TlsServerName.cs	sn-normalize-brackets-close	killed			if (value.Length > 2 && value[0] is '[' && value[^1] is ']') => if (value.Length > 2 && value[0] is '[')
+TlsServerName.cs	sn-normalize-brackets-length	survived	unreachable	The two versions differ only for the text `[]` on both sides of a comparison, that is for a certificate that lists `[]` as a DNS name and a validator that was given `[]` as the name; an inspection never gives one (NetworkTarget refuses `[]`), and only a validator that someone makes by hand with that name reaches it.	if (value.Length > 2 && value[0] is '[' && value[^1] is ']') => if (value.Length > 1 && value[0] is '[' && value[^1] is ']')
+TlsServerName.cs	sn-normalize-dot	killed			return value.TrimEnd('.'); => return value;
+TlsServerName.cs	sn-normalize-no-trim	killed			string value = name.Trim(); => string value = name;
+TlsServerName.cs	sn-pattern-case	killed			if (!string.Equals(label, hostLabels[i], StringComparison.OrdinalIgnoreCase)) => if (!string.Equals(label, hostLabels[i], StringComparison.Ordinal))
+TlsServerName.cs	sn-pattern-empty	survived	redundant	An empty pattern has one empty label, which the loop that follows refuses, or a different number of labels than the host; the answer is false either way.	if (normalizedPattern.Length is 0 || normalizedHost.Length is 0) => if (normalizedHost.Length is 0)
+TlsServerName.cs	sn-pattern-empty-label	killed			if (label.Length is 0 || hostLabels[i].Length is 0) => if (label.Length is 0)
+TlsServerName.cs	sn-pattern-host-no-normalize	killed			string normalizedHost = Normalize(host); => string normalizedHost = host;
+TlsServerName.cs	sn-pattern-length-compare	killed			if (patternLabels.Length != hostLabels.Length) => if (patternLabels.Length > hostLabels.Length)
+TlsServerName.cs	sn-pattern-no-normalize	killed			string normalizedPattern = Normalize(pattern); => string normalizedPattern = pattern;
+TlsServerName.cs	sn-pattern-wild-needs-four	killed			if (i != 0 || label != "*" || patternLabels.Length < 3) => if (i != 0 || label != "*" || patternLabels.Length < 4)
+TlsServerName.cs	sn-pattern-wild-not-first	killed			if (i != 0 || label != "*" || patternLabels.Length < 3) => if (label != "*" || patternLabels.Length < 3)
+TlsServerName.cs	sn-pattern-wild-partial	killed			if (i != 0 || label != "*" || patternLabels.Length < 3) => if (i != 0 || patternLabels.Length < 3)
+TlsServerName.cs	sn-pattern-wild-tld	killed			if (i != 0 || label != "*" || patternLabels.Length < 3) => if (i != 0 || label != "*" || patternLabels.Length < 2)
+ToolText.cs	tt-cut-length	killed			int length = maxLength - 1; => int length = maxLength;
+ToolText.cs	tt-cut-no-ellipsis	killed			return builder.Append(Ellipsis).ToString(); => return builder.ToString();
+ToolText.cs	tt-cut-surrogate	killed			if (char.IsHighSurrogate(builder[length - 1])) length--; => (removed)
+ToolText.cs	tt-decode-status	killed			Rune.DecodeFromUtf16(rest, out Rune rune, out int consumed) is OperationStatus.Done && !IsUnsafe(rune); => Rune.DecodeFromUtf16(rest, out Rune rune, out int consumed) is OperationStatus.Done;
+ToolText.cs	tt-decode-unsafe-only	killed			Rune.DecodeFromUtf16(rest, out Rune rune, out int consumed) is OperationStatus.Done && !IsUnsafe(rune); => !IsUnsafe(Rune.DecodeFromUtf16(rest, out Rune rune, out int consumed) is OperationStatus.Done ? rune : Rune.R…
+ToolText.cs	tt-fits	killed			if (builder.Length <= maxLength) => if (builder.Length < maxLength)
+ToolText.cs	tt-lines-cr-only	killed			text[i] is not ('\n' or '\r') => text[i] is not '\n'
+ToolText.cs	tt-lines-empty-kept	killed			if (i > start) lines.Add => if (i >= start) lines.Add
+ToolText.cs	tt-lines-guard	killed			ArgumentOutOfRangeException.ThrowIfLessThan(maxLines, 1); => ArgumentOutOfRangeException.ThrowIfLessThan(maxLines, 0);
+ToolText.cs	tt-lines-last-line	killed			for (int i = 0; i <= text.Length && lines.Count < maxLines; i++) => for (int i = 0; i < text.Length && lines.Count < maxLines; i++)
+ToolText.cs	tt-lines-latin1	killed			string text = Encoding.UTF8.GetString(bytes); => string text = Encoding.Latin1.GetString(bytes);
+ToolText.cs	tt-lines-lf-only	killed			text[i] is not ('\n' or '\r') => text[i] is not '\r'
+ToolText.cs	tt-lines-line-length	killed			lines.Add(Sanitize(text[start..i], maxLineLength)); => lines.Add(text[start..i]);
+ToolText.cs	tt-lines-max-plus-one	killed			lines.Count < maxLines => lines.Count <= maxLines
+ToolText.cs	tt-min-length	killed			ArgumentOutOfRangeException.ThrowIfLessThan(maxLength, 2); => ArgumentOutOfRangeException.ThrowIfLessThan(maxLength, 1);
+ToolText.cs	tt-null-text	survived	equivalent	The empty text goes through the loop without a character and comes out as the empty text, which is what the check returns.	if (string.IsNullOrEmpty(text)) return string.Empty; => if (text is null) return string.Empty;
+ToolText.cs	tt-unsafe-control	killed			UnicodeCategory.Control or UnicodeCategory.Format => UnicodeCategory.Format
+ToolText.cs	tt-unsafe-format	killed			UnicodeCategory.Format or UnicodeCategory.LineSeparator => UnicodeCategory.LineSeparator
+ToolText.cs	tt-unsafe-line-separator	killed			UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator => UnicodeCategory.ParagraphSeparator
+ToolText.cs	tt-unsafe-paragraph-separator	killed			UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.PrivateUse => UnicodeCategory.LineSeparator or UnicodeCategory.PrivateUse
+ToolText.cs	tt-unsafe-private-use	killed			or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned => or UnicodeCategory.OtherNotAssigned
+ToolText.cs	tt-unsafe-unassigned	killed			or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned => or UnicodeCategory.PrivateUse
 TransferEstimate.cs	mq-div-mul	killed			double seconds = left / bytesPerSecond.Value; => double seconds = left * bytesPerSecond.Value;
 TransferEstimate.cs	mq-left-le1	killed			if (left <= 0) => if (left <= 1)
 TransferEstimate.cs	mq-left-lt	killed			if (left <= 0) => if (left < 0)
