@@ -326,6 +326,12 @@ public sealed class HttpProbeLogTests
 		Assert.AreEqual(HttpProbeOutcome.ConnectFailed, entry.Outcome);
 		Assert.AreEqual(HttpProbeOutcome.Completed, entry.Hops[0].Outcome);
 		Assert.AreEqual(HttpProbeOutcome.ConnectFailed, entry.Hops[1].Outcome);
+
+		// A request that got no answer has no status and no body, and says so.
+		Assert.IsNull(entry.Status);
+		Assert.IsNull(entry.Hops[1].Status);
+		Assert.AreEqual(0, entry.Hops[1].ResponseBodyBytes);
+		Assert.IsEmpty(entry.Hops[1].ResponseHeaderNames);
 	}
 
 	[TestMethod]

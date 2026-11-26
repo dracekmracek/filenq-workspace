@@ -717,6 +717,18 @@ public sealed class HttpProbeTests
 	}
 
 	[TestMethod]
+	public async Task A_failure_text_that_a_resolver_gives_is_made_safe_and_cut_to_the_length_of_a_shown_text()
+	{
+		ScriptedResolver resolver = new((_, _) => ValueTask.FromResult(new Resolution(NameResolution.Failed, [], "\u001b" + new string('x', HttpProbe.MaxDetailLength + 100))));
+
+		HttpProbeResult result = await new HttpProbe(resolver, ScriptedConnector.Failing(SocketError.ConnectionRefused), TimeProvider.System).ProbeAsync(Request("http://detail.example/"), cancellationToken: TestContext.CancellationToken);
+
+		Assert.AreEqual(HttpProbeOutcome.ResolveFailed, result.Outcome);
+		Assert.AreEqual(HttpProbe.MaxDetailLength, result.Final.FailureDetail!.Length);
+		Assert.StartsWith("?xxx", result.Final.FailureDetail);
+	}
+
+	[TestMethod]
 	public async Task A_clock_that_goes_back_does_not_make_the_wait_for_the_first_byte_negative()
 	{
 		ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(ScriptedStream.Saying("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")));

@@ -495,6 +495,21 @@ public sealed class HttpTlsTests
 	}
 
 	[TestMethod]
+	public async Task The_name_that_was_given_is_not_used_for_the_same_host_on_another_port()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(root, "app.test.local", dnsNames: ["app.test.local", "a.example"]);
+
+		await using HttpTestServer server = new((_, index) => index is 0 ? HttpTestReply.Status(302, "Found", string.Empty, "text/plain", "Location: https://a.example:8443/next") : HttpTestReply.Ok("there"), leaf);
+
+		HttpProbeResult result = await RunAsync(server, "https://a.example/", Trusting(root) with { ServerName = "app.test.local" });
+
+		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome);
+		Assert.HasCount(2, result.Hops);
+		CollectionAssert.AreEqual(new[] { "app.test.local", "a.example" }, server.ServerNames.ToArray());
+	}
+
+	[TestMethod]
 	public async Task The_name_that_was_given_is_used_again_for_a_redirect_to_the_same_host_and_port()
 	{
 		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
