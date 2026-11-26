@@ -704,6 +704,40 @@ public sealed class HttpProbeTests
 	}
 
 	[TestMethod]
+	public async Task A_clock_that_goes_back_does_not_make_the_wait_for_the_first_byte_negative()
+	{
+		ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(ScriptedStream.Saying("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")));
+
+		HttpProbeResult result = await new HttpProbe(ScriptedResolver.Answering(IPAddress.Parse("8.8.8.8")), connector, new SteppedClock(DateTimeOffset.UtcNow, TimeSpan.FromMilliseconds(-5))).ProbeAsync(Request("http://backwards.example/"), cancellationToken: TestContext.CancellationToken);
+
+		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome);
+		Assert.AreEqual(TimeSpan.Zero, result.Final.Timings.FirstByte);
+	}
+
+	[TestMethod]
+	public async Task A_body_that_ends_in_the_middle_of_a_character_is_text_only_when_the_probe_cut_it()
+	{
+		// 'a', 'b' and the first byte of a character that has two.
+		byte[] head = "HTTP/1.1 200 OK\r\nContent-Length: "u8.ToArray();
+		byte[] whole = [.. head, .. "3\r\n\r\n"u8.ToArray(), (byte)'a', (byte)'b', 0xC3];
+		byte[] longer = [.. head, .. "4\r\n\r\n"u8.ToArray(), (byte)'a', (byte)'b', 0xC3, 0xA9];
+
+		await using HttpTestServer completeServer = new(HttpTestReply.Binary(whole));
+		HttpBody complete = (await RunAsync(completeServer)).Final.Response!.Body;
+
+		Assert.AreEqual(HttpBodyEnd.Complete, complete.End);
+		Assert.IsFalse(complete.IsText);
+		Assert.IsNotNull(complete.FirstBytes);
+
+		await using HttpTestServer cutServer = new(HttpTestReply.Binary(longer));
+		HttpBody cut = (await RunAsync(cutServer, options: new HttpProbeOptions { MaxResponseBodyBytes = 3 })).Final.Response!.Body;
+
+		Assert.AreEqual(HttpBodyEnd.LimitReached, cut.End);
+		Assert.IsTrue(cut.IsText);
+		Assert.AreEqual("ab", cut.Text);
+	}
+
+	[TestMethod]
 	public async Task A_request_that_takes_longer_to_write_than_the_time_that_is_left_is_a_timeout_in_the_request_phase()
 	{
 		ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(new BrokenWriteStream(ScriptedStream.Silent(), null)));
@@ -981,6 +1015,11 @@ public sealed class HttpProbeTests
 		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(300), hop.Timings.Download);
 		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(600), hop.Timings.Total);
 		Assert.IsLessThan(TimeSpan.FromMilliseconds(400), hop.Timings.Send + hop.Timings.Connect);
+
+		// The total is measured on its own: the work between the parts takes some time that no part has.
+		HttpTimings t = hop.Timings;
+
+		Assert.IsGreaterThan(t.Resolve + t.Connect + t.Handshake + t.Send + t.FirstByte + t.Download, t.Total);
 	}
 
 	// ---- the limits that the options have -----------------------------------------------------------------------------------------------------------------------

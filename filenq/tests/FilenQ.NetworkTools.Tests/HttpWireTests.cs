@@ -280,6 +280,7 @@ public sealed class HttpWireTests
 	[DataRow("HTTP/1.1 200 OK", 200, "OK", "HTTP/1.1")]
 	[DataRow("HTTP/1.1 200", 200, "", "HTTP/1.1")]
 	[DataRow("HTTP/1.1 200 ", 200, "", "HTTP/1.1")]
+	[DataRow("HTTP/1.1 200 X", 200, "X", "HTTP/1.1")]
 	[DataRow("HTTP/1.0 404 Not Found", 404, "Not Found", "HTTP/1.0")]
 	[DataRow("HTTP/1.1 301 Moved Permanently", 301, "Moved Permanently", "HTTP/1.1")]
 	[DataRow("HTTP/1.1 599 Edge", 599, "Edge", "HTTP/1.1")]
@@ -461,6 +462,18 @@ public sealed class HttpWireTests
 		Assert.HasCount(1, (await Head($"HTTP/1.1 200 OK\r\n{atLimit}\r\n\r\n")).Headers);
 
 		WireException ex = await Refused($"HTTP/1.1 200 OK\r\n{over}\r\n\r\n");
+
+		Assert.AreEqual("A line is longer than 8192 bytes.", ex.Message);
+	}
+
+	[TestMethod]
+	public async Task A_status_line_is_at_most_8192_bytes_like_any_other_line_of_the_head()
+	{
+		string atLimit = "HTTP/1.1 200 " + new string('r', 8192 - 13);
+
+		Assert.AreEqual(200, (await Head($"{atLimit}\r\n\r\n")).Status);
+
+		WireException ex = await Refused($"{atLimit}r\r\n\r\n");
 
 		Assert.AreEqual("A line is longer than 8192 bytes.", ex.Message);
 	}
@@ -751,6 +764,15 @@ public sealed class HttpWireTests
 
 		Assert.AreEqual("hello0123456789!", Text(body));
 		Assert.AreEqual(16L, body.Length);
+		Assert.AreEqual(HttpBodyEnd.Complete, body.End);
+	}
+
+	[TestMethod]
+	public async Task A_chunk_size_of_fifteen_digits_is_read_though_one_of_sixteen_is_refused()
+	{
+		WireBody body = await Chunked("000000000000003\r\nabc\r\n0\r\n\r\n");
+
+		Assert.AreEqual("abc", Text(body));
 		Assert.AreEqual(HttpBodyEnd.Complete, body.End);
 	}
 

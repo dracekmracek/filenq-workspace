@@ -201,6 +201,8 @@ public sealed class HttpUrlTests
 
 		// Each of these characters is two bytes, so six characters once encoded: 1365 of them and the slash are 8191 characters, 1366 are 8197.
 		Assert.AreEqual(8191, Parse("http://example.com/" + new string('\u00fc', 1365)).PathAndQuery.Length);
+		Assert.AreEqual(8192, Parse("http://example.com/" + new string('\u00fc', 1365) + "a").PathAndQuery.Length);
+		Assert.AreEqual("The path and the query are longer than 8192 characters once their special characters are encoded.", Problem("http://example.com/" + new string('\u00fc', 1365) + "aa"));
 		Assert.AreEqual("The path and the query are longer than 8192 characters once their special characters are encoded.", Problem("http://example.com/" + new string('\u00fc', 1366)));
 	}
 

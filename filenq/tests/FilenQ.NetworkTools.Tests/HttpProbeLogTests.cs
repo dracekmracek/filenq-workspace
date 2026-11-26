@@ -289,6 +289,67 @@ public sealed class HttpProbeLogTests
 		Assert.AreEqual(TlsCertificateFingerprint.Compute(leaf.RawData), hop.CertificateFingerprint);
 	}
 
+	[TestMethod]
+	public async Task The_certificate_that_is_kept_is_the_first_the_server_presented_when_it_presented_more_than_one()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 intermediate = TlsTestCertificates.CreateIntermediate(root, "FilenQ Log Intermediate");
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(intermediate, "app.test.local", dnsNames: ["app.test.local"]);
+
+		await using HttpTestServer server = new(HttpTestReply.Ok("fine"), leaf, [intermediate]);
+
+		HttpProbeRequest request = Request("https://app.test.local/");
+		HttpProbeResult result = await ProbeAsync(server, request, new HttpProbeOptions { RootCertificates = [TlsTestCertificates.PublicPart(root)] });
+
+		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome);
+		Assert.IsGreaterThanOrEqualTo(2, result.Final.Tls!.Chain.Count);
+
+		HttpProbeLogHop hop = HttpProbeLogEntry.From(request, result, Moment).Hops.Single();
+
+		Assert.AreEqual(TlsCertificateFingerprint.Compute(leaf.RawData), hop.CertificateFingerprint);
+		Assert.AreNotEqual(TlsCertificateFingerprint.Compute(intermediate.RawData), hop.CertificateFingerprint);
+	}
+
+	[TestMethod]
+	public void The_entry_tells_how_the_probe_ended_and_each_hop_tells_how_it_ended()
+	{
+		HttpProbeResult result = new(
+			HttpProbeOutcome.ConnectFailed,
+			[
+				new HttpHop("http://a.example/start", "GET", HttpProbeOutcome.Completed),
+				new HttpHop("http://b.example/next", "GET", HttpProbeOutcome.ConnectFailed),
+			],
+			TimeSpan.FromSeconds(1));
+
+		HttpProbeLogEntry entry = HttpProbeLogEntry.From(Request("http://a.example/start"), result, Moment);
+
+		Assert.AreEqual(HttpProbeOutcome.ConnectFailed, entry.Outcome);
+		Assert.AreEqual(HttpProbeOutcome.Completed, entry.Hops[0].Outcome);
+		Assert.AreEqual(HttpProbeOutcome.ConnectFailed, entry.Hops[1].Outcome);
+	}
+
+	[TestMethod]
+	public void Every_part_of_the_time_of_a_request_is_kept_under_its_own_name_in_milliseconds()
+	{
+		HttpTimings timings = new(
+			TimeSpan.FromMilliseconds(1),
+			TimeSpan.FromMilliseconds(2),
+			TimeSpan.FromMilliseconds(3),
+			TimeSpan.FromMilliseconds(4),
+			TimeSpan.FromMilliseconds(5),
+			TimeSpan.FromMilliseconds(6),
+			TimeSpan.FromMilliseconds(7));
+		HttpProbeResult result = new(HttpProbeOutcome.Completed, [new HttpHop("http://a.example/", "GET", HttpProbeOutcome.Completed) { Timings = timings }], TimeSpan.FromMilliseconds(9));
+
+		HttpProbeLogEntry entry = HttpProbeLogEntry.From(Request("http://a.example/"), result, Moment);
+		HttpProbeLogTimings kept = entry.Hops[0].Timings;
+
+		Assert.AreEqual(9.0, entry.TotalMilliseconds);
+		CollectionAssert.AreEqual(
+			new[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0 },
+			new[] { kept.Resolve, kept.Connect, kept.Handshake, kept.Send, kept.FirstByte, kept.Download, kept.Total });
+	}
+
 	// ---- the entry ---------------------------------------------------------------------------------------------------------------------------------------------
 
 	private static string TypeName(Type type)
