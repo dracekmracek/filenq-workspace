@@ -22,4 +22,21 @@ internal static class Integration
 			throw;
 		}
 	}
+
+	/// <summary>Starts an integration fixture, with the same rule for a missing prerequisite as <see cref="Require{T}"/>.</summary>
+	public static async Task<T> RequireAsync<T>(Func<Task<T>> start)
+	{
+		try
+		{
+			return await start().ConfigureAwait(false);
+		}
+		catch (IntegrationPrerequisiteMissingException ex)
+		{
+			if (ToolLocator.RequireIntegration)
+				Assert.Fail($"A required integration prerequisite is missing: {ex.Message}");
+
+			Assert.Inconclusive(ex.Message);
+			throw;
+		}
+	}
 }

@@ -11,6 +11,7 @@ using FilenQ.Connections.HostKeys;
 using FilenQ.Connections.Keys;
 using FilenQ.Connections.Ssh;
 using FilenQ.NetworkTools;
+using FilenQ.NetworkTools.Http;
 using FilenQ.NetworkTools.Tls;
 using FilenQ.Sql.PostgreSql;
 
@@ -275,6 +276,35 @@ internal static class Program
 		Expect(await WaitAsync(() => server.ClosedByClient >= 3, TimeSpan.FromSeconds(15)).ConfigureAwait(false), "the inspections did not close their connections");
 		Expect(server.Handshakes is 3 && server.ApplicationBytes is 0, $"the server saw {server.Handshakes} handshakes and {server.ApplicationBytes} bytes of application data");
 		Console.WriteLine("tls-sent-nothing=ok");
+
+		// 4. The HTTP probe: a redirect that is followed, the line that is kept about it (written by source-generated JSON, which is what an AOT build needs) and an https server that nobody vouches for.
+		await using (WebServer web = new())
+		{
+			HttpProbeRequest webRequest = HttpProbeRequest.Create($"http://127.0.0.1:{web.Port}/start?api_key=probe-secret", headers: [new HttpHeader("Authorization", "Bearer probe-secret")]);
+			HttpProbeResult probed = await new HttpProbe().ProbeAsync(webRequest, cancellationToken: overall.Token).ConfigureAwait(false);
+
+			Expect(
+				probed.Outcome is HttpProbeOutcome.Completed && probed.Hops is [{ Redirect.Decision: HttpRedirectDecision.Followed }, { Response: { StatusCode: 200, Body.Text: "probe answer" } }],
+				$"the redirect was not followed to the answer: {probed.Outcome} after {probed.Hops.Count} requests");
+			Expect(web.Requests is 2 && web.Authorized is 2, $"the server saw {web.Requests} requests, {web.Authorized} of them with the header that was set");
+			Console.WriteLine("http-redirect=ok");
+
+			string line = HttpProbeLogEntry.From(webRequest, probed, DateTimeOffset.UtcNow).ToJsonLine();
+
+			Expect(!line.Contains("probe-secret", StringComparison.Ordinal) && line.Contains("api_key=***", StringComparison.Ordinal) && line.Contains("\"status\":200", StringComparison.Ordinal), $"the line that is kept is not what it should be: {line}");
+			Console.WriteLine("http-log-redacted=ok");
+		}
+
+		await using (TlsServer secure = new(certificate))
+		{
+			HttpProbeResult unvouched = await new HttpProbe().ProbeAsync(HttpProbeRequest.Create($"https://127.0.0.1:{secure.Port}/"), new HttpProbeOptions { ServerName = "probe.test.local" }, overall.Token).ConfigureAwait(false);
+
+			Expect(
+				unvouched.Outcome is HttpProbeOutcome.TlsFailed && unvouched.Final.Tls is { Accepted: false, Problems: TlsCertificateProblems.UnknownAuthority, Chain: [{ } first, ..] } && first.FingerprintSha256 == fingerprint,
+				$"an https server that nobody vouches for was not refused with its certificate shown: {unvouched.Outcome}");
+			Console.WriteLine("http-tls-refused=ok");
+		}
+
 		Console.WriteLine("network=ok");
 	}
 
@@ -436,6 +466,94 @@ internal static class Program
 					}
 				}
 				catch (Exception ex) when (ex is OperationCanceledException or SocketException or ObjectDisposedException)
+				{
+				}
+			}
+		}
+	}
+
+	/// <summary>An HTTP server that redirects <c>/start</c> to <c>/next</c> and answers every other address with a short text; it reads the head of a request and closes the connection after its answer.</summary>
+	private sealed class WebServer : IAsyncDisposable
+	{
+		private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+		private readonly CancellationTokenSource _stop = new();
+		private readonly Task _accepting;
+		private int _requests;
+		private int _authorized;
+
+		public WebServer()
+		{
+			_listener.Start();
+			Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+			_accepting = AcceptAsync();
+		}
+
+		public int Port { get; }
+
+		public int Requests => Volatile.Read(ref _requests);
+
+		/// <summary>How many requests carried the header that the probe was asked to send.</summary>
+		public int Authorized => Volatile.Read(ref _authorized);
+
+		public async ValueTask DisposeAsync()
+		{
+			await _stop.CancelAsync().ConfigureAwait(false);
+			_listener.Stop();
+			await _accepting.ConfigureAwait(false);
+			_stop.Dispose();
+		}
+
+		private async Task AcceptAsync()
+		{
+			List<Task> handlers = [];
+
+			try
+			{
+				while (!_stop.IsCancellationRequested)
+					handlers.Add(HandleAsync(await _listener.AcceptSocketAsync(_stop.Token).ConfigureAwait(false)));
+			}
+			catch (Exception ex) when (ex is OperationCanceledException or SocketException or ObjectDisposedException)
+			{
+			}
+
+			await Task.WhenAll(handlers).ConfigureAwait(false);
+		}
+
+		private async Task HandleAsync(Socket socket)
+		{
+			using (socket)
+			{
+				try
+				{
+					await using NetworkStream network = new(socket, ownsSocket: false);
+
+					byte[] buffer = new byte[8192];
+					int length = 0;
+
+					while (length < buffer.Length && !System.Text.Encoding.ASCII.GetString(buffer, 0, length).Contains("\r\n\r\n", StringComparison.Ordinal))
+					{
+						int read = await network.ReadAsync(buffer.AsMemory(length), _stop.Token).ConfigureAwait(false);
+
+						if (read is 0)
+							return;
+
+						length += read;
+					}
+
+					string head = System.Text.Encoding.ASCII.GetString(buffer, 0, length);
+
+					_ = Interlocked.Increment(ref _requests);
+
+					if (head.Contains("Authorization: Bearer probe-secret", StringComparison.OrdinalIgnoreCase))
+						_ = Interlocked.Increment(ref _authorized);
+
+					string answer = head.StartsWith("GET /start", StringComparison.Ordinal)
+						? "HTTP/1.1 302 Found\r\nLocation: /next?code=probe-secret\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+						: "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 12\r\nConnection: close\r\n\r\nprobe answer";
+
+					await network.WriteAsync(System.Text.Encoding.ASCII.GetBytes(answer), _stop.Token).ConfigureAwait(false);
+				}
+				catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException or ObjectDisposedException)
 				{
 				}
 			}

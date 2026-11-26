@@ -74,7 +74,7 @@ internal static class ToolText
 		return lines;
 	}
 
-	private static bool IsUnsafe(Rune rune)
+	internal static bool IsUnsafe(Rune rune)
 		=> Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
 			or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned;
 }

@@ -32,4 +32,9 @@
 		<EmbeddedResource Include="Oracles\ftp_oracle.py" LogicalName="ftp_oracle.py" />
 	</ItemGroup>
 
+	<!--  The independent HTTP server (http.server of the standard library) that the HTTP probe tests start; written to a temporary directory by the fixture.  -->
+	<ItemGroup>
+		<EmbeddedResource Include="Oracles\http_oracle.py" LogicalName="http_oracle.py" />
+	</ItemGroup>
+
 </Project>

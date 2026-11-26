@@ -59,6 +59,26 @@ public static class ToolLocator
 		}
 	}
 
+	/// <summary>The <c>curl</c> program, a mature HTTP client that is the oracle for what an HTTP request shows and for how redirects are followed.</summary>
+	public static string Curl
+	{
+		get
+		{
+			EnsureFixturesSupportedOnThisOs();
+			return FindExecutable("curl", "FILENQ_TEST_CURL", ["/usr/bin/curl", "/usr/local/bin/curl", "/opt/homebrew/bin/curl"]);
+		}
+	}
+
+	/// <summary>A Python 3 that runs the standard-library oracle servers (an HTTP server, for instance). It needs no packages.</summary>
+	public static string Python3
+	{
+		get
+		{
+			EnsureFixturesSupportedOnThisOs();
+			return FindExecutable("python3", "FILENQ_TEST_PYTHON", ["/usr/bin/python3", "/usr/local/bin/python3", "/opt/homebrew/bin/python3"]);
+		}
+	}
+
 	public static string SshAdd
 	{
 		get

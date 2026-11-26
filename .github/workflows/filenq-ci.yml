@@ -174,7 +174,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_FTP_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Ftp.Tests.trx --results-directory "$RESULTS_DIR/ftp"
 
-      - name: Test - FilenQ.NetworkTools (TCP check and TLS inspector against scripted networks and TLS servers on loopback; certificates are judged by the rules of FilenQ and described the way the real openssl describes them)
+      - name: Test - FilenQ.NetworkTools (TCP check, TLS inspector and HTTP probe against scripted networks and servers on loopback; certificates are judged by the rules of FilenQ and described the way the real openssl describes them; the HTTP probe is compared with the http.server of Python and with curl)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_NETWORK_TOOLS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.NetworkTools.Tests.trx --results-directory "$RESULTS_DIR/network-tools"
 
@@ -326,7 +326,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_FTP_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Ftp.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'ftp')
 
-      - name: Test - FilenQ.NetworkTools (TCP check and TLS inspector against scripted networks and TLS servers on loopback; the tests that compare a certificate with the real openssl are not executed on Windows)
+      - name: Test - FilenQ.NetworkTools (TCP check, TLS inspector and HTTP probe against scripted networks and servers on loopback; the tests that compare with the real openssl, with the http.server of Python and with curl are not executed on Windows)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_NETWORK_TOOLS_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.NetworkTools.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'network-tools')
 
@@ -420,7 +420,7 @@ jobs:
       - name: Gate - the network tools tests that ran must pass, and what was not executed is stated
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          $explanation = 'The tests that compare the description of a certificate with the real openssl are not executed here: the test support looks for openssl in the usual places of macOS and Linux only. Everything else runs, TLS handshakes included, and this is the first run of these tests where SChannel is the TLS stack.'
+          $explanation = 'The tests that compare the description of a certificate with the real openssl, and the tests that compare the HTTP probe with the http.server of Python and with curl, are not executed here: the test support looks for these programs in the usual places of macOS and Linux only. Everything else runs, TLS handshakes included, and this is the first run of these tests where SChannel is the TLS stack.'
           ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'network-tools') -Title 'FilenQ.NetworkTools on Windows' -NotExecutedExplanation $explanation
 
       - name: Gate - the remote file tests that ran must pass, and what was not executed is stated

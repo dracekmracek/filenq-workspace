@@ -95,11 +95,11 @@ public sealed class NativeAotProbeTests
 		Assert.AreEqual(kinds.Length, new HashSet<string>(listed, StringComparer.Ordinal).Count, "every key is a different one");
 	}
 
-	// The network tools need no server of anyone else: the published probe runs the TCP check and the TLS inspector against servers that it makes itself, and the real openssl is asked about the
+	// The network tools need no server of anyone else: the published probe runs the TCP check, the TLS inspector and the HTTP probe against servers that it makes itself, and the real openssl is asked about the
 	// certificate that it left behind, which is the check that the digest that the AOT-compiled tool computed is the one that the standard tool computes.
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
-	public async Task The_network_scenario_checks_a_port_and_inspects_a_certificate_whose_fingerprint_the_real_openssl_confirms()
+	public async Task The_network_scenario_checks_a_port_inspects_a_certificate_and_probes_http_and_the_real_openssl_confirms_the_fingerprint()
 	{
 		string probe = RequireProbe();
 		string openssl = Integration.Require(() => ToolLocator.OpenSsl);
@@ -110,7 +110,7 @@ public sealed class NativeAotProbeTests
 
 		string output = await ManagedProcess.RunAsync(probe, ["--scenario", "network", "--network-directory", directory], TimeSpan.FromSeconds(100));
 
-		foreach (string expected in new[] { "tcp-banner=ok banner=SSH-2.0-ProbeServer_1.0", "tcp-refused=ok", "tls-inspect=ok", "tls-unvouched=rejected", "tls-pinned=accepted", "tls-name=mismatch", "tls-sent-nothing=ok", "network=ok", "PROBE-OK" })
+		foreach (string expected in new[] { "tcp-banner=ok banner=SSH-2.0-ProbeServer_1.0", "tcp-refused=ok", "tls-inspect=ok", "tls-unvouched=rejected", "tls-pinned=accepted", "tls-name=mismatch", "tls-sent-nothing=ok", "http-redirect=ok", "http-log-redacted=ok", "http-tls-refused=ok", "network=ok", "PROBE-OK" })
 			Assert.Contains(expected, output, StringComparison.Ordinal, "the probe did not report its result. Output:" + Environment.NewLine + output);
 
 		string[] lines = output.Split('\n', StringSplitOptions.TrimEntries);

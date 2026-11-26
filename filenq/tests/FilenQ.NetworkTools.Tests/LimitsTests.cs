@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using FilenQ.NetworkTools.Http;
 using FilenQ.NetworkTools.Tls;
 
 namespace FilenQ.NetworkTools.Tests;
@@ -25,6 +26,31 @@ public sealed class LimitsTests
 				TlsCertificateInfo.MaxListedNames,
 				TlsInspectionOptions.MaxApplicationProtocols,
 			});
+		CollectionAssert.AreEqual(
+			new[] { 20, 1 << 20, 64, 100, 1024, 128, 300, 512, 8192, 64, 32 * 1024, 128, 8192, 1 << 20, 8192, 64 * 1024, 8, 64 * 1024 },
+			new[]
+			{
+				HttpProbeOptions.MaxRedirectsLimit,
+				HttpProbeOptions.MaxResponseBodyLimit,
+				HttpProbe.MaxHexBytes,
+				HttpProbe.MaxResponseHeaders,
+				HttpProbe.MaxHeaderValueLength,
+				HttpProbe.MaxReasonLength,
+				HttpProbe.MaxDetailLength,
+				HttpProbe.MaxTargetLength,
+				HttpUrl.MaxLength,
+				HttpFields.MaxRequestHeaders,
+				HttpFields.MaxRequestHeaderBytes,
+				HttpFields.MaxNameLength,
+				HttpFields.MaxValueLength,
+				HttpProbeRequest.MaxBodyBytes,
+				HttpWire.MaxLineBytes,
+				HttpWire.MaxHeadBytes,
+				HttpWire.MaxInterimAnswers,
+				HttpWire.MaxTrailerBytes,
+			});
+		Assert.AreEqual("http/1.1", HttpProbe.ApplicationProtocol);
+		Assert.AreEqual("FilenQ-Probe/1", HttpWire.DefaultUserAgent);
 		Assert.AreEqual(TimeSpan.FromMinutes(5), TcpCheckOptions.MaxTimeout);
 		Assert.AreEqual(TimeSpan.FromSeconds(2), TlsInspector.ShutdownTimeout);
 		Assert.AreEqual(64, TlsInspector.MaxApplicationProtocolLength);
