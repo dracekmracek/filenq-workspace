@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
@@ -251,6 +252,104 @@ public sealed partial class TlsCertificateInfoTests
 		Assert.IsEmpty(info.KeyUsages);
 		Assert.IsEmpty(info.ExtendedKeyUsages);
 		Assert.AreEqual(TlsCertificateFingerprint.Compute(malformed.RawData), info.FingerprintSha256);
+	}
+
+	[TestMethod]
+	public void The_keys_of_the_edwards_curves_are_named_and_sized_by_their_algorithm()
+	{
+		foreach ((string oid, int length, string name, int bits) in new[] { ("1.3.101.112", 32, "Ed25519", 256), ("1.3.101.113", 57, "Ed448", 456) })
+		{
+			using X509Certificate2 certificate = TlsTestCertificates.CreateWithAlgorithms(oid, new byte[length], oid);
+
+			TlsCertificateInfo info = TlsCertificateInfo.From(certificate);
+
+			Assert.AreEqual(name, info.PublicKeyAlgorithm);
+			Assert.AreEqual(bits, info.PublicKeyBits, name);
+			Assert.IsNull(info.Curve, name);
+			Assert.AreEqual(name.ToUpperInvariant(), info.SignatureAlgorithm, name);
+		}
+	}
+
+	[TestMethod]
+	public void An_algorithm_that_is_not_known_is_named_by_its_object_identifier_and_a_long_one_is_cut_short()
+	{
+		const string Known = "1.2.3.4.5";
+
+		// The class library reads an identifier of at most 64 arcs; one with long arcs is still longer than the text that is shown.
+		string longIdentifier = "1.3.6.1.4.1.99999." + string.Join('.', Enumerable.Repeat("1234567890", 20));
+
+		using X509Certificate2 shortOnes = TlsTestCertificates.CreateWithAlgorithms(Known, [1, 2, 3], "1.2.3.4.6", "1.2.3.4.7");
+		TlsCertificateInfo info = TlsCertificateInfo.From(shortOnes);
+
+		Assert.AreEqual(Known, info.PublicKeyAlgorithm);
+		Assert.IsNull(info.PublicKeyBits);
+		Assert.IsNull(info.Curve);
+		Assert.AreEqual("1.2.3.4.6", info.SignatureAlgorithm);
+		CollectionAssert.AreEqual(new[] { "1.2.3.4.7" }, info.ExtendedKeyUsages.ToArray());
+
+		using X509Certificate2 longOnes = TlsTestCertificates.CreateWithAlgorithms(longIdentifier, [1, 2, 3], longIdentifier, longIdentifier);
+		TlsCertificateInfo cut = TlsCertificateInfo.From(longOnes);
+
+		foreach ((string what, string text) in new[] { ("key", cut.PublicKeyAlgorithm), ("signature", cut.SignatureAlgorithm), ("purpose", cut.ExtendedKeyUsages.Single()) })
+		{
+			Assert.AreEqual(128, text.Length, what);
+			Assert.IsTrue(text.StartsWith("1.3.6.1.4.1.99999.1234567890.1234567890", StringComparison.Ordinal), what);
+			Assert.IsTrue(text.EndsWith('\u2026'), what);
+		}
+	}
+
+	[TestMethod]
+	public void A_name_that_is_written_in_another_way_is_not_taken_for_the_same_name()
+	{
+		X500DistinguishedNameBuilder utf8 = new();
+		utf8.Add("2.5.4.3", "same", UniversalTagNumber.UTF8String);
+
+		X500DistinguishedNameBuilder printable = new();
+		printable.Add("2.5.4.3", "same", UniversalTagNumber.PrintableString);
+
+		using X509Certificate2 alike = TlsTestCertificates.CreateWithNames(utf8.Build(), printable.Build());
+		using X509Certificate2 identical = TlsTestCertificates.CreateWithNames(utf8.Build(), utf8.Build());
+
+		Assert.AreEqual(alike.Subject, alike.Issuer, "The test needs two names that read the same.");
+		Assert.IsFalse(TlsCertificateInfo.From(alike).IsSelfIssued);
+		Assert.IsTrue(TlsCertificateInfo.From(identical).IsSelfIssued);
+	}
+
+	[TestMethod]
+	public async Task A_key_on_a_curve_that_is_written_out_in_full_does_not_stop_the_description()
+	{
+		string openssl = Integration.Require(static () => ToolLocator.OpenSsl);
+		DirectoryInfo directory = Directory.CreateTempSubdirectory("filenq-explicit-");
+
+		try
+		{
+			string key = Path.Combine(directory.FullName, "key.pem");
+			string certificate = Path.Combine(directory.FullName, "certificate.pem");
+
+			_ = await ManagedProcess.RunAsync(openssl, ["ecparam", "-name", "prime256v1", "-genkey", "-noout", "-param_enc", "explicit", "-out", key], TimeSpan.FromSeconds(30));
+			_ = await ManagedProcess.RunAsync(openssl, ["req", "-new", "-x509", "-key", key, "-subj", "/CN=explicit", "-days", "2", "-out", certificate], TimeSpan.FromSeconds(30));
+
+			using X509Certificate2 parsed = X509Certificate2.CreateFromPem(await File.ReadAllTextAsync(certificate, TestContext.CancellationToken));
+
+			TlsCertificateInfo info = TlsCertificateInfo.From(parsed);
+
+			// A platform that can read such a key says so; macOS cannot (it throws a CryptographicException), and the key is then named by its algorithm.
+			if (info.PublicKeyAlgorithm is "ECDSA")
+			{
+				Assert.AreEqual(256, info.PublicKeyBits);
+				Assert.AreEqual("explicit parameters", info.Curve);
+			}
+			else
+			{
+				Assert.AreEqual("1.2.840.10045.2.1", info.PublicKeyAlgorithm);
+				Assert.IsNull(info.PublicKeyBits);
+				Assert.IsNull(info.Curve);
+			}
+		}
+		finally
+		{
+			directory.Delete(recursive: true);
+		}
 	}
 
 	[TestMethod]

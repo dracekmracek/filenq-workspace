@@ -124,6 +124,33 @@ internal static class TlsTestCertificates
 		return request.Create(request.SubjectName, new Sha1SignatureGenerator(key), DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1), NewSerial());
 	}
 
+	/// <summary>
+	/// A certificate that only says what its key and its signature are made with, and holds bytes that nothing checks. The class library makes no key of an algorithm that it does not
+	/// implement (Ed25519, Ed448) and no signature of one, and a server may present them; the tools read the algorithm and the size of a key and never use it.
+	/// </summary>
+	public static X509Certificate2 CreateWithAlgorithms(string keyAlgorithm, byte[] keyBytes, string signatureAlgorithm, string? purpose = null)
+	{
+		using ECDsa signer = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+		// RFC 8410 asks for no parameters with these keys, and the class library cannot write that: the parameters are an encoded NULL, and the tools read the identifier only.
+		PublicKey publicKey = new(new Oid(keyAlgorithm), new AsnEncodedData([0x05, 0x00]), new AsnEncodedData(keyBytes));
+		CertificateRequest request = new(CommonName("algorithms"), publicKey, HashAlgorithmName.SHA256);
+
+		if (purpose is not null)
+			request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid(purpose)], critical: false));
+
+		return request.Create(request.SubjectName, new NamedSignatureGenerator(signer, signatureAlgorithm), DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30), NewSerial());
+	}
+
+	/// <summary>A certificate whose subject and issuer are the names that are given, which may read the same and be written in different ways.</summary>
+	public static X509Certificate2 CreateWithNames(X500DistinguishedName subject, X500DistinguishedName issuer)
+	{
+		using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+		CertificateRequest request = new(subject, key, HashAlgorithmName.SHA256);
+
+		return request.Create(issuer, X509SignatureGenerator.CreateForECDsa(key), DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30), NewSerial());
+	}
+
 	/// <summary>A self-signed certificate that has no extensions at all.</summary>
 	public static X509Certificate2 CreateBare()
 	{
@@ -247,4 +274,24 @@ internal sealed class Sha1SignatureGenerator(AsymmetricAlgorithm key) : X509Sign
 		=> key is RSA rsa
 			? CreateForRSA(rsa, RSASignaturePadding.Pkcs1).PublicKey
 			: CreateForECDsa((ECDsa)key).PublicKey;
+}
+
+/// <summary>Writes the signature algorithm that it is told to and signs with a key that has nothing to do with it: for a certificate that only has to be read.</summary>
+internal sealed class NamedSignatureGenerator(ECDsa signer, string signatureAlgorithm) : X509SignatureGenerator
+{
+	public override byte[] GetSignatureAlgorithmIdentifier(HashAlgorithmName hashAlgorithm)
+	{
+		AsnWriter writer = new(AsnEncodingRules.DER);
+
+		using (writer.PushSequence())
+			writer.WriteObjectIdentifier(signatureAlgorithm);
+
+		return writer.Encode();
+	}
+
+	public override byte[] SignData(byte[] data, HashAlgorithmName hashAlgorithm)
+		=> signer.SignData(data, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+
+	protected override PublicKey BuildPublicKey()
+		=> CreateForECDsa(signer).PublicKey;
 }

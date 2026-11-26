@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.Formats.Asn1;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography;
@@ -645,6 +646,112 @@ public sealed class TlsInspectorTests
 		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => inspection);
 
 		Assert.AreEqual(1, connector.Endpoints.Count, "The second address was tried after the cancellation.");
+	}
+
+	[TestMethod]
+	public async Task Canceling_while_the_only_connection_is_made_ends_the_inspection_with_an_exception()
+	{
+		ScriptedConnector connector = ScriptedConnector.Hanging();
+		using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+
+		Task<TlsInspection> inspection = new TlsInspector(ScriptedResolver.Answering(First), connector, TimeProvider.System).InspectAsync(new NetworkTarget("cancel.example", 443), cancellationToken: cancel.Token);
+
+		Assert.IsTrue(await TestWait.UntilAsync(() => connector.Endpoints.Count > 0, TimeSpan.FromSeconds(10), TestContext.CancellationToken));
+
+		await cancel.CancelAsync();
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => inspection);
+	}
+
+	// ---- scripted: what is offered, what is asked and how the connection ends --------------------------------------------------------------------------------------
+
+	[TestMethod]
+	public void The_handshake_offers_and_asks_for_nothing_but_the_certificate()
+	{
+		RemoteCertificateValidationCallback callback = static (_, certificate, _, _) => certificate is not null;
+
+		SslClientAuthenticationOptions options = TlsInspector.CreateAuthentication(
+			"name.test",
+			new TlsInspectionOptions { Protocols = TlsProtocolSelection.Tls12, ApplicationProtocols = ["h2", "http/1.1"] },
+			callback);
+
+		Assert.AreEqual("name.test", options.TargetHost);
+		Assert.AreEqual(SslProtocols.Tls12, options.EnabledSslProtocols);
+		Assert.AreEqual(X509RevocationMode.NoCheck, options.CertificateRevocationCheckMode, "A list of revoked certificates would be fetched from an address that the server chose.");
+		CollectionAssert.AreEqual(new[] { "h2", "http/1.1" }, options.ApplicationProtocols!.Select(static protocol => System.Text.Encoding.ASCII.GetString(protocol.Protocol.Span)).ToArray());
+		Assert.IsNull(options.ClientCertificates, "No certificate of this computer is offered to a server that was not trusted.");
+		Assert.IsNull(options.LocalCertificateSelectionCallback);
+		Assert.AreSame(callback, options.RemoteCertificateValidationCallback);
+		Assert.IsNull(TlsInspector.CreateAuthentication("name.test", new TlsInspectionOptions(), callback).ApplicationProtocols, "No protocol was asked for.");
+	}
+
+	[TestMethod]
+	[DataRow(TlsProtocolSelection.Modern, SslProtocols.Tls12 | SslProtocols.Tls13)]
+	[DataRow(TlsProtocolSelection.Tls12, SslProtocols.Tls12)]
+	[DataRow(TlsProtocolSelection.Tls13, SslProtocols.Tls13)]
+	public void The_versions_that_are_offered_are_the_ones_that_were_chosen_and_none_older_than_1_2(TlsProtocolSelection selection, SslProtocols expected)
+	{
+		Assert.AreEqual(expected, TlsInspector.OfferedProtocols(selection));
+	}
+
+	[TestMethod]
+	[DataRow(SslProtocols.Tls12, TlsProtocolVersion.Tls12)]
+	[DataRow(SslProtocols.Tls13, TlsProtocolVersion.Tls13)]
+	[DataRow(SslProtocols.None, TlsProtocolVersion.Unknown)]
+	[DataRow((SslProtocols)768, TlsProtocolVersion.Other)] // TLS 1.1, a version that FilenQ does not offer: the member of the enumeration is marked as obsolete.
+	[DataRow(SslProtocols.Tls12 | SslProtocols.Tls13, TlsProtocolVersion.Other)]
+	public void The_version_that_was_negotiated_is_reported_as_it_is_and_one_that_was_not_offered_is_not_hidden(SslProtocols negotiated, TlsProtocolVersion expected)
+	{
+		Assert.AreEqual(expected, TlsInspector.VersionOf(negotiated));
+	}
+
+	[TestMethod]
+	public void The_protocol_that_a_server_names_through_alpn_is_made_safe_to_show()
+	{
+		Assert.IsNull(TlsInspector.DescribeApplicationProtocol([]));
+		Assert.AreEqual("h2", TlsInspector.DescribeApplicationProtocol("h2"u8));
+		Assert.AreEqual("a?b?c", TlsInspector.DescribeApplicationProtocol("a\u001Bb\nc"u8));
+
+		string cut = TlsInspector.DescribeApplicationProtocol(Enumerable.Repeat((byte)'x', 200).ToArray())!;
+
+		Assert.AreEqual(TlsInspector.MaxApplicationProtocolLength, cut.Length);
+		Assert.IsTrue(cut.EndsWith('\u2026'));
+	}
+
+	[TestMethod]
+	public async Task A_server_that_does_not_take_the_closing_message_is_no_failure_and_is_not_waited_for_long()
+	{
+		foreach (Exception failure in new Exception[] { new IOException("The connection was lost."), new SocketException((int)SocketError.ConnectionReset), new ObjectDisposedException("stream"), new InvalidOperationException("Not open.") })
+			await TlsInspector.CloseAsync(() => Task.FromException(failure), TimeSpan.FromSeconds(30), CancellationToken.None);
+
+		long started = Stopwatch.GetTimestamp();
+
+		await TlsInspector.CloseAsync(() => new TaskCompletionSource().Task, TimeSpan.FromMilliseconds(100), CancellationToken.None);
+
+		Assert.IsLessThan(TimeSpan.FromSeconds(20), Stopwatch.GetElapsedTime(started), "The wait for the closing message did not end at its own time.");
+	}
+
+	[TestMethod]
+	public async Task A_cancellation_is_not_lost_when_the_closing_message_fails_with_it_or_while_it_is_waited_for()
+	{
+		using CancellationTokenSource failing = new();
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => TlsInspector.CloseAsync(
+			async () =>
+			{
+				await failing.CancelAsync();
+
+				throw new IOException("The connection was lost.");
+			},
+			TimeSpan.FromSeconds(30),
+			failing.Token));
+
+		using CancellationTokenSource waiting = new();
+		Task closing = TlsInspector.CloseAsync(() => new TaskCompletionSource().Task, TimeSpan.FromSeconds(30), waiting.Token);
+
+		await waiting.CancelAsync();
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => closing);
 	}
 
 	[TestMethod]

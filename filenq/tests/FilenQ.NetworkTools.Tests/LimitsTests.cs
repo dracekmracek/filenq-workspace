@@ -26,5 +26,7 @@ public sealed class LimitsTests
 				TlsInspectionOptions.MaxApplicationProtocols,
 			});
 		Assert.AreEqual(TimeSpan.FromMinutes(5), TcpCheckOptions.MaxTimeout);
+		Assert.AreEqual(TimeSpan.FromSeconds(2), TlsInspector.ShutdownTimeout);
+		Assert.AreEqual(64, TlsInspector.MaxApplicationProtocolLength);
 	}
 }

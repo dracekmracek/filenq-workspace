@@ -24,7 +24,11 @@ namespace FilenQ.NetworkTools.Tls;
 /// </remarks>
 public sealed class TlsInspector
 {
-	private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(2);
+	/// <summary>How long a server that does not take the message that closes the connection is waited for.</summary>
+	internal static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(2);
+
+	/// <summary>The longest protocol that the server may name through ALPN that is shown.</summary>
+	internal const int MaxApplicationProtocolLength = 64;
 
 	private readonly IHostResolver _resolver;
 	private readonly ITcpConnector _connector;
@@ -136,22 +140,9 @@ public sealed class TlsInspector
 
 		await using SslStream tls = new(stream, leaveInnerStreamOpen: true);
 
-		SslClientAuthenticationOptions authentication = new()
-		{
-			TargetHost = serverName,
-			EnabledSslProtocols = settings.Protocols switch
-			{
-				TlsProtocolSelection.Tls12 => SslProtocols.Tls12,
-				TlsProtocolSelection.Tls13 => SslProtocols.Tls13,
-				_ => SslProtocols.Tls12 | SslProtocols.Tls13,
-			},
-			ApplicationProtocols = settings.ApplicationProtocols.Count > 0 ? [.. settings.ApplicationProtocols.Select(static protocol => new SslApplicationProtocol(protocol))] : null,
-			CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
-
-			// An inspection looks at whatever the server presents and so completes the handshake whatever the certificate is; the verdict of the rules of FilenQ is recorded
-			// next to it, and no data is ever sent on this connection, so nothing is entrusted to a server that has not been trusted.
-			RemoteCertificateValidationCallback = (_, certificate, chain, _) => Capture(record, validator.Evaluate, certificate, chain),
-		};
+		// An inspection looks at whatever the server presents and so completes the handshake whatever the certificate is; the verdict of the rules of FilenQ is recorded
+		// next to it, and no data is ever sent on this connection, so nothing is entrusted to a server that has not been trusted.
+		SslClientAuthenticationOptions authentication = CreateAuthentication(serverName, settings, (_, certificate, chain, _) => Capture(record, validator.Evaluate, certificate, chain));
 
 		using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(total);
 		limit.CancelAfter(settings.HandshakeTimeout);
@@ -185,15 +176,9 @@ public sealed class TlsInspector
 			Outcome = TlsInspectionOutcome.Completed,
 			HandshakeElapsed = _time.GetElapsedTime(started),
 			InspectedAt = _time.GetUtcNow(),
-			Protocol = tls.SslProtocol switch
-			{
-				SslProtocols.Tls12 => TlsProtocolVersion.Tls12,
-				SslProtocols.Tls13 => TlsProtocolVersion.Tls13,
-				SslProtocols.None => TlsProtocolVersion.Unknown,
-				_ => TlsProtocolVersion.Other,
-			},
+			Protocol = VersionOf(tls.SslProtocol),
 			CipherSuite = tls.NegotiatedCipherSuite.ToString(),
-			ApplicationProtocol = tls.NegotiatedApplicationProtocol.Protocol.IsEmpty ? null : ToolText.Sanitize(System.Text.Encoding.UTF8.GetString(tls.NegotiatedApplicationProtocol.Protocol.Span), 64),
+			ApplicationProtocol = DescribeApplicationProtocol(tls.NegotiatedApplicationProtocol.Protocol.Span),
 		};
 
 		await CloseAsync(tls, caller).ConfigureAwait(false);
@@ -201,16 +186,60 @@ public sealed class TlsInspector
 		return completed;
 	}
 
+	/// <summary>
+	/// The options of the handshake: the name that is sent and checked, the versions and protocols that are offered, and nothing else. No client certificate is offered, and
+	/// no list of revoked certificates is fetched (its address is chosen by the server). The callback gets whatever the server presents.
+	/// </summary>
+	internal static SslClientAuthenticationOptions CreateAuthentication(string serverName, TlsInspectionOptions settings, RemoteCertificateValidationCallback validation)
+		=> new()
+		{
+			TargetHost = serverName,
+			EnabledSslProtocols = OfferedProtocols(settings.Protocols),
+			ApplicationProtocols = settings.ApplicationProtocols.Count > 0 ? [.. settings.ApplicationProtocols.Select(static protocol => new SslApplicationProtocol(protocol))] : null,
+			CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
+			RemoteCertificateValidationCallback = validation,
+		};
+
+	/// <summary>The versions of TLS that an inspection offers: never one older than 1.2.</summary>
+	internal static SslProtocols OfferedProtocols(TlsProtocolSelection selection)
+		=> selection switch
+		{
+			TlsProtocolSelection.Tls12 => SslProtocols.Tls12,
+			TlsProtocolSelection.Tls13 => SslProtocols.Tls13,
+			_ => SslProtocols.Tls12 | SslProtocols.Tls13,
+		};
+
+	/// <summary>The version that the platform says it negotiated; a version that FilenQ did not offer is reported as <see cref="TlsProtocolVersion.Other"/> and not hidden.</summary>
+	internal static TlsProtocolVersion VersionOf(SslProtocols negotiated)
+		=> negotiated switch
+		{
+			SslProtocols.Tls12 => TlsProtocolVersion.Tls12,
+			SslProtocols.Tls13 => TlsProtocolVersion.Tls13,
+			SslProtocols.None => TlsProtocolVersion.Unknown,
+			_ => TlsProtocolVersion.Other,
+		};
+
+	/// <summary>The protocol that the server chose through ALPN, as text that is safe to show, or <see langword="null"/> when none was chosen. A server may name one that was not offered.</summary>
+	internal static string? DescribeApplicationProtocol(ReadOnlySpan<byte> protocol)
+		=> protocol.IsEmpty ? null : ToolText.Sanitize(System.Text.Encoding.UTF8.GetString(protocol), MaxApplicationProtocolLength);
+
 	/// <summary>Sends the message that closes a TLS connection (and nothing else). A server that does not take it is not waited for: the inspection is done either way.</summary>
-	private static async Task CloseAsync(SslStream tls, CancellationToken caller)
+	private static Task CloseAsync(SslStream tls, CancellationToken caller)
+		=> CloseAsync(tls.ShutdownAsync, ShutdownTimeout, caller);
+
+	/// <summary>
+	/// Waits for <paramref name="shutdown"/> at most <paramref name="timeout"/>. How the closing ends does not matter to a finished inspection, but a cancellation that comes with
+	/// its failure is not lost: the caller asked for the end of everything.
+	/// </summary>
+	internal static async Task CloseAsync(Func<Task> shutdown, TimeSpan timeout, CancellationToken caller)
 	{
 		try
 		{
-			await tls.ShutdownAsync().WaitAsync(ShutdownTimeout, caller).ConfigureAwait(false);
+			await shutdown().WaitAsync(timeout, caller).ConfigureAwait(false);
 		}
-		catch (Exception ex) when ((ex is IOException or SocketException or ObjectDisposedException or InvalidOperationException or TimeoutException) && !caller.IsCancellationRequested)
+		catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or InvalidOperationException or TimeoutException)
 		{
-			// The inspection is complete; how the connection ends does not matter.
+			caller.ThrowIfCancellationRequested();
 		}
 	}
 

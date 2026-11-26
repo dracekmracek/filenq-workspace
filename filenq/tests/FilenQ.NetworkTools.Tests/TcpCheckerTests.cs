@@ -424,12 +424,13 @@ public sealed class TcpCheckerTests
 	[TestMethod]
 	public async Task A_banner_ends_exactly_at_the_limit_that_was_asked_for()
 	{
-		TcpCheckResult result = await ListenAsync(
-			ScriptedStream.Saying(string.Concat(Enumerable.Repeat("0123456789\n", 3)), endsAtEnd: false),
-			new TcpCheckOptions { ReadBanner = true, MaxBannerBytes = 25 });
+		ScriptedStream stream = ScriptedStream.Saying(string.Concat(Enumerable.Repeat("0123456789\n", 3)), endsAtEnd: false);
+
+		TcpCheckResult result = await ListenAsync(stream, new TcpCheckOptions { ReadBanner = true, MaxBannerBytes = 25 });
 
 		CollectionAssert.AreEqual(new[] { "0123456789", "0123456789", "012" }, result.Banner.Lines.ToArray());
 		Assert.IsTrue(result.Banner.Truncated);
+		Assert.AreEqual(1, stream.Reads, "A read was made into a buffer that was already full.");
 	}
 
 	[TestMethod]
@@ -454,6 +455,31 @@ public sealed class TcpCheckerTests
 
 		Assert.AreEqual(TcpBannerOutcome.Received, result.Banner.Outcome);
 		Assert.IsLessThan(TimeSpan.FromSeconds(10), Stopwatch.GetElapsedTime(started), "The wait for more of the greeting lasted as long as the wait for its start.");
+	}
+
+	[TestMethod]
+	public async Task The_wait_for_more_of_a_greeting_lasts_a_moment_and_not_seconds()
+	{
+		// The moment is 150 ms; a second is far from it and far enough from a stall of a busy machine, which a second try covers.
+		TimeSpan shortest = TimeSpan.MaxValue;
+
+		for (int attempt = 0; attempt < 3 && shortest >= TimeSpan.FromSeconds(1); attempt++)
+		{
+			long started = Stopwatch.GetTimestamp();
+
+			TcpCheckResult result = await ListenAsync(
+				ScriptedStream.Saying("hello\n", endsAtEnd: false),
+				new TcpCheckOptions { ReadBanner = true, BannerTimeout = TimeSpan.FromSeconds(20), TotalTimeout = TimeSpan.FromMinutes(2) });
+
+			Assert.AreEqual(TcpBannerOutcome.Received, result.Banner.Outcome);
+
+			TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
+
+			if (elapsed < shortest)
+				shortest = elapsed;
+		}
+
+		Assert.IsLessThan(TimeSpan.FromSeconds(1), shortest, "The wait for more of the greeting was not a moment.");
 	}
 
 	[TestMethod]

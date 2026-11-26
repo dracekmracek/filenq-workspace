@@ -85,7 +85,7 @@ public static class TlsCertificateFingerprint
 /// <param name="Names">The DNS names and IP addresses that the certificate lists for its owner, at most <see cref="MaxListedNames"/> of them.</param>
 /// <param name="NameCount">How many names the certificate lists in all.</param>
 /// <param name="IsCertificateAuthority">True when the certificate says that it may sign other certificates.</param>
-/// <param name="IsSelfIssued">True when subject and issuer are the same name: the mark of a root, and of a certificate that somebody made for themselves. It does not say that the signature is valid.</param>
+/// <param name="IsSelfIssued">True when subject and issuer are the same name, written in the same way byte for byte (a name that reads the same but is written in another encoding is not taken for it): the mark of a root, and of a certificate that somebody made for themselves. It does not say that the signature is valid.</param>
 /// <param name="KeyUsages">What the key may be used for, from the key usage extension (empty when the certificate has none).</param>
 /// <param name="ExtendedKeyUsages">What the certificate may be used for, from the extended key usage extension (<c>serverAuth</c>, <c>clientAuth</c>, ...; empty when it has none).</param>
 public sealed record TlsCertificateInfo(
