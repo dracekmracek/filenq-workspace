@@ -266,6 +266,9 @@ public sealed class HttpUrlTests
 	[DataRow("https://example.com/a/b", "http://other.example/p", "http://other.example/p")]
 	[DataRow("http://example.com/a/b", "HTTPS://Other.Example:444/p", "https://other.example:444/p")]
 	[DataRow("https://example.com/a/b", "  /c  ", "https://example.com/c")]
+	[DataRow("https://example.com/a/b", "  //other.example/p  ", "https://other.example/p")]
+	[DataRow("https://example.com/a/b", " http://other.example/p ", "http://other.example/p")]
+	[DataRow("https://example.com/a/b", "ab_:c", "https://example.com/a/ab_:c")]
 	[DataRow("https://example.com/a/b", "1a:b", "https://example.com/a/1a:b")]
 	[DataRow("https://[::1]:8443/a/b", "/c", "https://[::1]:8443/c")]
 	public void A_location_is_resolved_against_the_address_that_was_requested_as_a_browser_does(string baseUrl, string location, string? expected)
@@ -297,6 +300,9 @@ public sealed class HttpUrlTests
 	[DataRow("ws://example.com/")]
 	[DataRow("x-y.z+1:rest")]
 	[DataRow("FTP://EXAMPLE.COM/")]
+	[DataRow("a:b")]
+	[DataRow("x:80")]
+	[DataRow("ab:c")]
 	public void A_location_with_another_scheme_is_a_problem_of_its_own(string location)
 	{
 		Assert.AreEqual(HttpLocationProblem.Scheme, ResolveProblem("https://example.com/a", location));

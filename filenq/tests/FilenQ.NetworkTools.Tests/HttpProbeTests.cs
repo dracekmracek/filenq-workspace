@@ -423,6 +423,18 @@ public sealed class HttpProbeTests
 	}
 
 	[TestMethod]
+	public async Task One_header_more_than_100_is_enough_to_say_that_the_answer_was_cut()
+	{
+		string headers = string.Concat(Enumerable.Range(0, 100).Select(static i => $"X-{i}: {i}\r\n"));
+		await using HttpTestServer server = new(HttpTestReply.Raw($"HTTP/1.1 200 OK\r\n{headers}Content-Length: 0\r\n\r\n"));
+
+		HttpResponse response = (await RunAsync(server)).Final.Response!;
+
+		Assert.HasCount(100, response.Headers);
+		Assert.IsTrue(response.HeadersCut);
+	}
+
+	[TestMethod]
 	public async Task The_headers_that_come_after_the_hundredth_still_frame_the_body()
 	{
 		string headers = string.Concat(Enumerable.Range(0, 120).Select(static i => $"X-{i}: {i}\r\n"));
@@ -827,6 +839,45 @@ public sealed class HttpProbeTests
 	}
 
 	[TestMethod]
+	public async Task The_time_of_every_attempt_to_connect_is_told_whatever_became_of_it()
+	{
+		IPAddress refused = IPAddress.Parse("8.8.8.1");
+		IPAddress hangs = IPAddress.Parse("8.8.8.2");
+		IPAddress answers = IPAddress.Parse("8.8.8.3");
+
+		await using HttpTestServer server = new(HttpTestReply.Ok());
+		ScriptedConnector connector = new(async (endpoint, token) =>
+		{
+			if (endpoint.Address.Equals(hangs))
+				await Task.Delay(Timeout.Infinite, token).ConfigureAwait(false);
+
+			await Task.Delay(TimeSpan.FromMilliseconds(100), token).ConfigureAwait(false);
+
+			if (endpoint.Address.Equals(refused))
+				throw new SocketException((int)SocketError.ConnectionRefused);
+
+			return await HttpTestNetwork.ConnectAsync(server.Port, token).ConfigureAwait(false);
+		});
+
+		HttpProbeResult result = await new HttpProbe(ScriptedResolver.Answering(refused, hangs, answers), connector, TimeProvider.System).ProbeAsync(
+			Request("http://three.example/"),
+			new HttpProbeOptions { ConnectTimeout = TimeSpan.FromSeconds(1) },
+			TestContext.CancellationToken);
+
+		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome);
+
+		IReadOnlyList<TcpAttempt> attempts = result.Final.Attempts;
+
+		Assert.HasCount(3, attempts);
+		Assert.AreEqual(TcpAttemptOutcome.Refused, attempts[0].Outcome);
+		Assert.AreEqual(TcpAttemptOutcome.TimedOut, attempts[1].Outcome);
+		Assert.AreEqual(TcpAttemptOutcome.Connected, attempts[2].Outcome);
+		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(75), attempts[0].Elapsed);
+		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(900), attempts[1].Elapsed);
+		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(75), attempts[2].Elapsed);
+	}
+
+	[TestMethod]
 	public async Task A_caller_that_cancels_between_two_addresses_gets_the_cancellation_and_not_a_result()
 	{
 		using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
@@ -893,13 +944,13 @@ public sealed class HttpProbeTests
 		await using HttpTestServer server = new(HttpTestReply.Ok());
 		ScriptedResolver resolver = new(async (_, token) =>
 		{
-			await Task.Delay(TimeSpan.FromMilliseconds(300), token).ConfigureAwait(false);
+			await Task.Delay(TimeSpan.FromMilliseconds(400), token).ConfigureAwait(false);
 
 			return new Resolution(NameResolution.Resolved, [IPAddress.Loopback], null);
 		});
 		ScriptedConnector connector = new(async (_, token) =>
 		{
-			await Task.Delay(TimeSpan.FromMilliseconds(300), token).ConfigureAwait(false);
+			await Task.Delay(TimeSpan.FromMilliseconds(400), token).ConfigureAwait(false);
 
 			return await HttpTestNetwork.ConnectAsync(server.Port, token).ConfigureAwait(false);
 		});
@@ -907,12 +958,12 @@ public sealed class HttpProbeTests
 		HttpHop hop = (await new HttpProbe(resolver, connector, TimeProvider.System).ProbeAsync(Request("http://slow.example/"), cancellationToken: TestContext.CancellationToken)).Final;
 
 		Assert.AreEqual(HttpProbeOutcome.Completed, hop.Outcome);
-		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(250), hop.Timings.Resolve);
-		Assert.IsLessThan(TimeSpan.FromMilliseconds(550), hop.Timings.Resolve);
-		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(250), hop.Timings.Connect);
-		Assert.IsLessThan(TimeSpan.FromMilliseconds(550), hop.Timings.Connect);
+		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(350), hop.Timings.Resolve);
+		Assert.IsLessThan(TimeSpan.FromMilliseconds(750), hop.Timings.Resolve, "The time of the connection is not the time of the lookup.");
+		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(350), hop.Timings.Connect);
+		Assert.IsLessThan(TimeSpan.FromMilliseconds(750), hop.Timings.Connect, "The time of the lookup is not the time of the connection.");
 		Assert.AreEqual(TimeSpan.Zero, hop.Timings.Handshake);
-		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(550), hop.Timings.Total);
+		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(750), hop.Timings.Total);
 	}
 
 	[TestMethod]

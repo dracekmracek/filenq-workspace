@@ -755,6 +755,15 @@ public sealed class HttpWireTests
 	}
 
 	[TestMethod]
+	public async Task A_chunk_size_may_have_tabs_around_it_as_well_as_spaces()
+	{
+		WireBody body = await Chunked("\t3\t\r\nabc\r\n 2 \t;x\r\nde\r\n0\r\n\r\n");
+
+		Assert.AreEqual("abcde", Text(body));
+		Assert.AreEqual(HttpBodyEnd.Complete, body.End);
+	}
+
+	[TestMethod]
 	public async Task The_trailer_after_the_last_chunk_is_read_and_dropped()
 	{
 		WireBody body = await Chunked("3\r\nabc\r\n0\r\nX-Trailer: 1\r\nX-Other: 2\r\n\r\nNEXT");
