@@ -49,6 +49,16 @@ public static class ToolLocator
 		}
 	}
 
+	/// <summary>The <c>openssl</c> program (LibreSSL on a Mac), which reads certificates independently of .NET and is the oracle for what the TLS tools report about one.</summary>
+	public static string OpenSsl
+	{
+		get
+		{
+			EnsureFixturesSupportedOnThisOs();
+			return FindExecutable("openssl", "FILENQ_TEST_OPENSSL", ["/usr/bin/openssl", "/usr/local/bin/openssl", "/opt/homebrew/bin/openssl"]);
+		}
+	}
+
 	public static string SshAdd
 	{
 		get

@@ -7,6 +7,9 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\FilenQ.Ftp\FilenQ.Ftp.csproj" />
+
+		<!-- The certificate rules of FTP and of the network tools are written twice (each library stands alone); a test here compares them on the same inputs. -->
+		<ProjectReference Include="..\..\src\FilenQ.NetworkTools\FilenQ.NetworkTools.csproj" />
 		<ProjectReference Include="..\FilenQ.TestSupport\FilenQ.TestSupport.csproj" />
 	</ItemGroup>
 

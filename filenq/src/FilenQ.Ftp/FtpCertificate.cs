@@ -112,6 +112,7 @@ public static partial class FtpCertificateFingerprint
 		return builder.ToString();
 	}
 
-	[GeneratedRegex("^SHA256:[A-Za-z0-9+/]{43}$", RegexOptions.CultureInvariant)]
+	// \z and not $: $ also matches before a final line feed, and a pin with a line feed at its end would be "valid" yet never equal to a computed fingerprint.
+	[GeneratedRegex("^SHA256:[A-Za-z0-9+/]{43}\\z", RegexOptions.CultureInvariant)]
 	private static partial Regex ValidShape();
 }

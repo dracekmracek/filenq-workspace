@@ -3,6 +3,7 @@
     <Project Path="src/FilenQ.Connections/FilenQ.Connections.csproj" />
     <Project Path="src/FilenQ.Databases/FilenQ.Databases.csproj" />
     <Project Path="src/FilenQ.Ftp/FilenQ.Ftp.csproj" />
+    <Project Path="src/FilenQ.NetworkTools/FilenQ.NetworkTools.csproj" />
     <Project Path="src/FilenQ.Profiles/FilenQ.Profiles.csproj" />
     <Project Path="src/FilenQ.Remote/FilenQ.Remote.csproj" />
     <Project Path="src/FilenQ.RemoteFiles/FilenQ.RemoteFiles.csproj" />
@@ -21,6 +22,7 @@
     <Project Path="tests/FilenQ.Connections.Tests/FilenQ.Connections.Tests.csproj" />
     <Project Path="tests/FilenQ.Databases.Tests/FilenQ.Databases.Tests.csproj" />
     <Project Path="tests/FilenQ.Ftp.Tests/FilenQ.Ftp.Tests.csproj" />
+    <Project Path="tests/FilenQ.NetworkTools.Tests/FilenQ.NetworkTools.Tests.csproj" />
     <Project Path="tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj" />
     <Project Path="tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj" />
     <Project Path="tests/FilenQ.RemoteFiles.Tests/FilenQ.RemoteFiles.Tests.csproj" />

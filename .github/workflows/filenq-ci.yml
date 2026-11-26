@@ -69,6 +69,7 @@ env:
   FILENQ_SFTP_TESTS: filenq/tests/FilenQ.Sftp.Tests/FilenQ.Sftp.Tests.csproj
   FILENQ_FTP_TESTS: filenq/tests/FilenQ.Ftp.Tests/FilenQ.Ftp.Tests.csproj
   FILENQ_FTP_ORACLE_REQUIREMENTS: filenq/tests/FilenQ.TestSupport/Oracles/ftp-oracle-requirements.txt
+  FILENQ_NETWORK_TOOLS_TESTS: filenq/tests/FilenQ.NetworkTools.Tests/FilenQ.NetworkTools.Tests.csproj
   FILENQ_REMOTE_FILES_TESTS: filenq/tests/FilenQ.RemoteFiles.Tests/FilenQ.RemoteFiles.Tests.csproj
   FILENQ_REMOTE_TESTS: filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj
   FILENQ_TERMINAL_TESTS: filenq/tests/FilenQ.Terminal.Tests/FilenQ.Terminal.Tests.csproj
@@ -173,6 +174,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_FTP_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Ftp.Tests.trx --results-directory "$RESULTS_DIR/ftp"
 
+      - name: Test - FilenQ.NetworkTools (TCP check and TLS inspector against scripted networks and TLS servers on loopback; certificates are judged by the rules of FilenQ and described the way the real openssl describes them)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project "$FILENQ_NETWORK_TOOLS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.NetworkTools.Tests.trx --results-directory "$RESULTS_DIR/network-tools"
+
       - name: Test - FilenQ.RemoteFiles (the contract of a remote file session, run against a real sshd and the real FTPS server; the mapping of both libraries to it)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_REMOTE_FILES_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.RemoteFiles.Tests.trx --results-directory "$RESULTS_DIR/remote-files"
@@ -212,6 +217,11 @@ jobs:
       - name: Gate - every FTP test must have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/ftp" -Title 'FilenQ.Ftp on Linux' -FailOnNotExecuted
+
+      # Own directory and own strict gate: a skipped test would hide that the openssl oracle or a loopback TLS server did not run.
+      - name: Gate - every network tools test must have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/network-tools" -Title 'FilenQ.NetworkTools on Linux' -FailOnNotExecuted
 
       # Own directory and own strict gate: a skipped contract test would hide that one of the two real servers did not run.
       - name: Gate - every remote file contract test must have run
@@ -316,6 +326,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_FTP_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Ftp.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'ftp')
 
+      - name: Test - FilenQ.NetworkTools (TCP check and TLS inspector against scripted networks and TLS servers on loopback; the tests that compare a certificate with the real openssl are not executed on Windows)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project $env:FILENQ_NETWORK_TOOLS_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.NetworkTools.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'network-tools')
+
       - name: Test - FilenQ.RemoteFiles (the mapping of both libraries to the contract; the contract tests need the real servers and are not executed on Windows yet)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_REMOTE_FILES_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.RemoteFiles.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'remote-files')
@@ -402,6 +416,12 @@ jobs:
         run: |
           $explanation = 'Every FTP test that needs the real FTP server (TLS and certificates, browsing, operations, transfers, resume, connection loss) is not executed here: the Python test server has not been set up on Windows. What runs is the logic that needs no real server (paths, part files, versions, progress throttling, streams, the error mapping, and the transfers against a server that misbehaves on purpose). It does not show FTP behavior against a real server on Windows.'
           ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'ftp') -Title 'FilenQ.Ftp on Windows' -NotExecutedExplanation $explanation
+
+      - name: Gate - the network tools tests that ran must pass, and what was not executed is stated
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          $explanation = 'The tests that compare the description of a certificate with the real openssl are not executed here: the test support looks for openssl in the usual places of macOS and Linux only. Everything else runs, TLS handshakes included, and this is the first run of these tests where SChannel is the TLS stack.'
+          ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'network-tools') -Title 'FilenQ.NetworkTools on Windows' -NotExecutedExplanation $explanation
 
       - name: Gate - the remote file tests that ran must pass, and what was not executed is stated
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

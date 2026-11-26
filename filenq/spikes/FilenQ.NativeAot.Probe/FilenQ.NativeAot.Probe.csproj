@@ -36,6 +36,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\src\FilenQ.Connections\FilenQ.Connections.csproj" />
+		<ProjectReference Include="..\..\src\FilenQ.NetworkTools\FilenQ.NetworkTools.csproj" />
 		<ProjectReference Include="..\..\src\FilenQ.Sql.PostgreSql\FilenQ.Sql.PostgreSql.csproj" />
 	</ItemGroup>
 

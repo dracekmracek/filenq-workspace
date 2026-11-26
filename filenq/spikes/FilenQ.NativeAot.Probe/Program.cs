@@ -2,10 +2,16 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Connections.Keys;
 using FilenQ.Connections.Ssh;
+using FilenQ.NetworkTools;
+using FilenQ.NetworkTools.Tls;
 using FilenQ.Sql.PostgreSql;
 
 namespace FilenQ.NativeAot.Probe;
@@ -15,7 +21,8 @@ namespace FilenQ.NativeAot.Probe;
 /// Exits with 0 only when every expectation held. Arguments are <c>--name value</c> pairs; secrets (the database password in
 /// <c>FILENQ_PROBE_PG_PASSWORD</c>, an optional private key passphrase in <c>FILENQ_PROBE_SSH_PASSPHRASE</c>) come from the
 /// environment so that they never appear in a process listing. <c>--scenario quick</c> stops after the first query; it is
-/// meant for running the same probe with many key types. <c>--scenario keys --keys-directory &lt;folder&gt;</c> needs no server at all (see <see cref="RunKeysAsync"/>).
+/// meant for running the same probe with many key types. <c>--scenario keys --keys-directory &lt;folder&gt;</c> and <c>--scenario network --network-directory &lt;folder&gt;</c> need no
+/// server at all (see <see cref="RunKeysAsync"/> and <see cref="RunNetworkAsync"/>).
 /// </summary>
 internal static class Program
 {
@@ -25,10 +32,20 @@ internal static class Program
 		{
 			Dictionary<string, string> options = Parse(args);
 
-			if (options.GetValueOrDefault("scenario") is "keys")
-				await RunKeysAsync(options).ConfigureAwait(false);
-			else
-				await RunAsync(options).ConfigureAwait(false);
+			switch (options.GetValueOrDefault("scenario"))
+			{
+				case "keys":
+					await RunKeysAsync(options).ConfigureAwait(false);
+					break;
+
+				case "network":
+					await RunNetworkAsync(options).ConfigureAwait(false);
+					break;
+
+				default:
+					await RunAsync(options).ConfigureAwait(false);
+					break;
+			}
 
 			Console.WriteLine("PROBE-OK");
 			return 0;
@@ -188,6 +205,110 @@ internal static class Program
 		Console.WriteLine("keys=ok");
 	}
 
+	/// <summary>
+	/// The scenario that needs no server of anyone else: the probe makes a TCP server that greets like SSH and a TLS server with a certificate made here, and runs the TCP check and the TLS inspector
+	/// of <c>FilenQ.NetworkTools</c> against them (and against a port that nothing listens on), which reaches the code of both tools AOT-compiled. The certificate stays in <c>--network-directory</c> so that
+	/// the caller can ask the real <c>openssl</c> about it and compare the fingerprint that the tools computed.
+	/// </summary>
+	private static async Task RunNetworkAsync(Dictionary<string, string> options)
+	{
+		string directory = Required(options, "network-directory");
+		using CancellationTokenSource overall = new(TimeSpan.FromSeconds(60));
+
+		// 1. The TCP check: a port that answers (and what it says first), and a port that refuses.
+		await using (BannerServer banner = new("SSH-2.0-ProbeServer_1.0\r\n"))
+		{
+			TcpCheckResult reached = await new TcpChecker().CheckAsync(new NetworkTarget("127.0.0.1", banner.Port), new TcpCheckOptions { ReadBanner = true }, overall.Token).ConfigureAwait(false);
+
+			Expect(reached.Reachable, "the TCP check did not reach the listener");
+			Expect(reached.Banner.Outcome is TcpBannerOutcome.Received && reached.Banner.Lines.Count is 1 && reached.Banner.Lines[0] is "SSH-2.0-ProbeServer_1.0", "the banner was not read as it was sent");
+			Console.WriteLine($"tcp-banner=ok banner={reached.Banner.Lines[0]}");
+		}
+
+		TcpCheckResult refused = await new TcpChecker().CheckAsync(new NetworkTarget("127.0.0.1", FreePort()), cancellationToken: overall.Token).ConfigureAwait(false);
+
+		Expect(!refused.Reachable && refused.Attempts is [{ Outcome: TcpAttemptOutcome.Refused }], "a port that nothing listens on was not reported as refused");
+		Console.WriteLine("tcp-refused=ok");
+
+		// 2. The TLS inspector against a server with a certificate that nobody vouches for.
+		DateTimeOffset now = DateTimeOffset.UtcNow;
+
+		using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+		CertificateRequest request = new("CN=probe.test.local", key, HashAlgorithmName.SHA256);
+		SubjectAlternativeNameBuilder names = new();
+		names.AddDnsName("probe.test.local");
+		request.CertificateExtensions.Add(names.Build());
+		request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], critical: false));
+
+		using X509Certificate2 made = request.CreateSelfSigned(now.AddDays(-1), now.AddDays(30));
+		using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12(made.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+
+		await File.WriteAllTextAsync(Path.Combine(directory, "server.pem"), made.ExportCertificatePem(), overall.Token).ConfigureAwait(false);
+
+		string fingerprint = TlsCertificateFingerprint.Compute(made.RawData);
+
+		await using TlsServer server = new(certificate);
+
+		TlsInspection plain = await new TlsInspector().InspectAsync(new NetworkTarget("127.0.0.1", server.Port), new TlsInspectionOptions { ServerName = "probe.test.local" }, overall.Token).ConfigureAwait(false);
+
+		Expect(plain.Outcome is TlsInspectionOutcome.Completed, $"the inspection did not complete: {plain.Outcome} {plain.FailureDetail}");
+		Expect(plain.Chain.Count > 0 && plain.Chain[0].FingerprintSha256 == fingerprint, "the inspector described another certificate than the one that the server presents");
+		Expect(plain.Chain[0].FingerprintSha256Hex.Length is 95 && plain.Chain[0].Names is ["probe.test.local"], "the certificate was not described");
+		Expect(plain.Protocol is TlsProtocolVersion.Tls12 or TlsProtocolVersion.Tls13 && !string.IsNullOrEmpty(plain.CipherSuite), "no protocol or cipher was reported");
+		Expect(!plain.Accepted && plain.Problems is TlsCertificateProblems.UnknownAuthority, $"a certificate that nobody vouches for was judged as {plain.Problems}");
+		Console.WriteLine($"tls-inspect=ok protocol={plain.Protocol} cipher={plain.CipherSuite}");
+		Console.WriteLine($"fingerprint={fingerprint}");
+		Console.WriteLine($"fingerprint-hex={plain.Chain[0].FingerprintSha256Hex}");
+		Console.WriteLine("tls-unvouched=rejected");
+
+		TlsInspection pinned = await new TlsInspector().InspectAsync(new NetworkTarget("127.0.0.1", server.Port), new TlsInspectionOptions { ServerName = "probe.test.local", PinnedFingerprints = [fingerprint] }, overall.Token).ConfigureAwait(false);
+
+		Expect(pinned.Accepted && pinned.Problems is TlsCertificateProblems.None, $"a pinned certificate was judged as {pinned.Problems}");
+		Console.WriteLine("tls-pinned=accepted");
+
+		TlsInspection wrongName = await new TlsInspector().InspectAsync(new NetworkTarget("127.0.0.1", server.Port), new TlsInspectionOptions { ServerName = "other.test.local" }, overall.Token).ConfigureAwait(false);
+
+		Expect(!wrongName.Accepted && wrongName.Problems.HasFlag(TlsCertificateProblems.NameMismatch), $"a name that the certificate does not list was judged as {wrongName.Problems}");
+		Console.WriteLine("tls-name=mismatch");
+
+		// 3. What the server saw: three handshakes, no application data, and the connections closed by the client.
+		Expect(await WaitAsync(() => server.ClosedByClient >= 3, TimeSpan.FromSeconds(15)).ConfigureAwait(false), "the inspections did not close their connections");
+		Expect(server.Handshakes is 3 && server.ApplicationBytes is 0, $"the server saw {server.Handshakes} handshakes and {server.ApplicationBytes} bytes of application data");
+		Console.WriteLine("tls-sent-nothing=ok");
+		Console.WriteLine("network=ok");
+	}
+
+	private static int FreePort()
+	{
+		TcpListener listener = new(IPAddress.Loopback, 0);
+
+		try
+		{
+			listener.Start();
+
+			return ((IPEndPoint)listener.LocalEndpoint).Port;
+		}
+		finally
+		{
+			listener.Stop();
+		}
+	}
+
+	private static async Task<bool> WaitAsync(Func<bool> condition, TimeSpan timeout)
+	{
+		Stopwatch watch = Stopwatch.StartNew();
+
+		while (!condition())
+		{
+			if (watch.Elapsed > timeout)
+				return false;
+
+			await Task.Delay(10).ConfigureAwait(false);
+		}
+
+		return true;
+	}
+
 	/// <summary>Behaviors that matter for the product beyond "it connects": server-rendered text, bounded results, cancellation.</summary>
 	private static async Task RunExtendedChecksAsync(PostgreSqlSession session, CancellationToken cancellationToken)
 	{
@@ -256,5 +377,146 @@ internal static class Program
 		}
 
 		throw new InvalidOperationException($"Expected {typeof(T).Name}, but nothing was thrown.");
+	}
+
+	/// <summary>A TCP server that says one line to whoever connects and then waits until the client goes away.</summary>
+	private sealed class BannerServer : IAsyncDisposable
+	{
+		private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+		private readonly CancellationTokenSource _stop = new();
+		private readonly byte[] _greeting;
+		private readonly Task _accepting;
+
+		public BannerServer(string greeting)
+		{
+			_greeting = System.Text.Encoding.ASCII.GetBytes(greeting);
+			_listener.Start();
+			Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+			_accepting = AcceptAsync();
+		}
+
+		public int Port { get; }
+
+		public async ValueTask DisposeAsync()
+		{
+			await _stop.CancelAsync().ConfigureAwait(false);
+			_listener.Stop();
+			await _accepting.ConfigureAwait(false);
+			_stop.Dispose();
+		}
+
+		private async Task AcceptAsync()
+		{
+			List<Task> handlers = [];
+
+			try
+			{
+				while (!_stop.IsCancellationRequested)
+					handlers.Add(HandleAsync(await _listener.AcceptSocketAsync(_stop.Token).ConfigureAwait(false)));
+			}
+			catch (Exception ex) when (ex is OperationCanceledException or SocketException or ObjectDisposedException)
+			{
+			}
+
+			await Task.WhenAll(handlers).ConfigureAwait(false);
+		}
+
+		private async Task HandleAsync(Socket socket)
+		{
+			using (socket)
+			{
+				try
+				{
+					await socket.SendAsync(_greeting, _stop.Token).ConfigureAwait(false);
+
+					byte[] buffer = new byte[16];
+
+					while (await socket.ReceiveAsync(buffer, _stop.Token).ConfigureAwait(false) > 0)
+					{
+					}
+				}
+				catch (Exception ex) when (ex is OperationCanceledException or SocketException or ObjectDisposedException)
+				{
+				}
+			}
+		}
+	}
+
+	/// <summary>A TLS server that completes the handshake with the certificate it is given and counts what the clients send after it.</summary>
+	private sealed class TlsServer : IAsyncDisposable
+	{
+		private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+		private readonly CancellationTokenSource _stop = new();
+		private readonly SslServerAuthenticationOptions _options;
+		private readonly Task _accepting;
+		private int _handshakes;
+		private int _closedByClient;
+		private long _applicationBytes;
+
+		public TlsServer(X509Certificate2 certificate)
+		{
+			_options = new SslServerAuthenticationOptions { ServerCertificateContext = SslStreamCertificateContext.Create(certificate, null, offline: true), ClientCertificateRequired = false };
+			_listener.Start();
+			Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+			_accepting = AcceptAsync();
+		}
+
+		public int Port { get; }
+
+		public int Handshakes => Volatile.Read(ref _handshakes);
+
+		public int ClosedByClient => Volatile.Read(ref _closedByClient);
+
+		public long ApplicationBytes => Interlocked.Read(ref _applicationBytes);
+
+		public async ValueTask DisposeAsync()
+		{
+			await _stop.CancelAsync().ConfigureAwait(false);
+			_listener.Stop();
+			await _accepting.ConfigureAwait(false);
+			_stop.Dispose();
+		}
+
+		private async Task AcceptAsync()
+		{
+			List<Task> handlers = [];
+
+			try
+			{
+				while (!_stop.IsCancellationRequested)
+					handlers.Add(HandleAsync(await _listener.AcceptSocketAsync(_stop.Token).ConfigureAwait(false)));
+			}
+			catch (Exception ex) when (ex is OperationCanceledException or SocketException or ObjectDisposedException)
+			{
+			}
+
+			await Task.WhenAll(handlers).ConfigureAwait(false);
+		}
+
+		private async Task HandleAsync(Socket socket)
+		{
+			using (socket)
+			{
+				try
+				{
+					await using NetworkStream network = new(socket, ownsSocket: false);
+					await using SslStream tls = new(network, leaveInnerStreamOpen: true);
+
+					await tls.AuthenticateAsServerAsync(_options, _stop.Token).ConfigureAwait(false);
+					_ = Interlocked.Increment(ref _handshakes);
+
+					byte[] buffer = new byte[1024];
+					int read;
+
+					while ((read = await tls.ReadAsync(buffer, _stop.Token).ConfigureAwait(false)) > 0)
+						_ = Interlocked.Add(ref _applicationBytes, read);
+
+					_ = Interlocked.Increment(ref _closedByClient);
+				}
+				catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException or ObjectDisposedException or System.Security.Authentication.AuthenticationException)
+				{
+				}
+			}
+		}
 	}
 }

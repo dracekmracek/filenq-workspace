@@ -1,0 +1,20 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.NetworkTools</RootNamespace>
+		<IsAotCompatible>true</IsAotCompatible>
+	</PropertyGroup>
+
+	<!--
+		The network tools (TCP check, TLS inspector, and the tools that follow them) use nothing but the .NET class library: no package, no native code.
+		Every tool is a function of a request and a cancellation token that returns a result describing what happened, including the failures that a
+		person uses the tool to find; none of them keeps state, opens a second connection that was not asked for or sends application data that was not asked for.
+	-->
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="FilenQ.NetworkTools.Tests" />
+		<InternalsVisibleTo Include="FilenQ.Ftp.Tests" />
+	</ItemGroup>
+
+</Project>
