@@ -13,6 +13,7 @@ public sealed class HttpProbeRedactorTests
 	[DataRow("http://api.example/?a=", "http://api.example/?a=***")]
 	[DataRow("http://api.example/?a=1&a=2", "http://api.example/?a=***&a=***")]
 	[DataRow("http://api.example/?a==b", "http://api.example/?a=***")]
+	[DataRow("http://api.example/?=secretvalue", "http://api.example/?=***")]
 	[DataRow("http://api.example/?debug&verbose", "http://api.example/?debug&verbose")]
 	[DataRow("http://api.example/?", "http://api.example/?")]
 	[DataRow("http://api.example/?&", "http://api.example/?&")]
@@ -57,6 +58,11 @@ public sealed class HttpProbeRedactorTests
 	[DataRow("0123456789ABCDEF", true)]
 	[DataRow("0123456789abcdeg", false)]
 	[DataRow("1234567890123456", true)]
+	[DataRow("aB3dE6gH9jK2mN5pQ8s%", true)]
+	[DataRow("aB3dE6gH9jK2mN5pQ8s=", true)]
+	[DataRow("aB3dE6gH9jK2mN5p~Q8+", true)]
+	[DataRow("aB3dE6gH9jK2mN5pQ8s$", false)]
+	[DataRow("aB3dE6gH9jK2mN5pQ8s/", false)]
 	[DataRow("1234567890123456789012345", true)]
 	[DataRow("with_underscore_and_digit_1", true)]
 	[DataRow("has space inside and digits 1234", false)]
@@ -123,6 +129,21 @@ public sealed class HttpProbeRedactorTests
 	[DataRow("//a.example/path")]
 	public void Text_that_is_not_an_address_of_the_probe_is_not_shown_at_all(string? text)
 		=> Assert.AreEqual(HttpProbeRedactor.NotShown, HttpProbeRedactor.RedactUrl(text));
+
+	[TestMethod]
+	public void What_stands_for_a_value_and_for_an_address_that_is_not_shown_is_the_same_wherever_it_is_read()
+	{
+		Assert.AreEqual("***", HttpProbeRedactor.Mask);
+		Assert.AreEqual("(address not shown)", HttpProbeRedactor.NotShown);
+		Assert.AreEqual("(address not shown)", HttpProbeRedactor.RedactUrl("not an address"));
+	}
+
+	[TestMethod]
+	[DataRow("https://a.example/Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MA==", "https://a.example/***")]
+	[DataRow("https://a.example/Abc9%2Fdef0Ghi1%2Fjkl2Mno3", "https://a.example/***")]
+	[DataRow("https://a.example/Abc123Def456Ghi789Jkl$mno", "https://a.example/Abc123Def456Ghi789Jkl$mno")]
+	public void The_characters_that_a_token_is_made_of_are_the_ones_that_decide_whether_a_segment_is_one(string url, string expected)
+		=> Assert.AreEqual(expected, HttpProbeRedactor.RedactUrl(url));
 
 	[TestMethod]
 	public void An_address_that_is_redacted_again_stays_as_it_is()

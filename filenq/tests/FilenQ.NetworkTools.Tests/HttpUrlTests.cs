@@ -76,6 +76,9 @@ public sealed class HttpUrlTests
 	[DataRow("http://example.com/a[b]c", "/a%5Bb%5Dc")]
 	[DataRow("http://example.com/a?x[0]=1&y]=[", "/a?x%5B0%5D=1&y%5D=%5B")]
 	[DataRow("http://example.com/-._~!$&'()*+,;=:@/?%", "/-._~!$&'()*+,;=:@/?%")]
+	[DataRow("http://example.com/a\U0001002Fb", "/a%F0%90%80%AFb")]
+	[DataRow("http://example.com/a\U0001003Fb", "/a%F0%90%80%BFb")]
+	[DataRow("http://example.com/a\U00010041b", "/a%F0%90%81%81b")]
 	[DataRow("http://example.com/../a/./b", "/../a/./b")]
 	public void A_character_that_the_grammar_does_not_allow_is_percent_encoded_and_nothing_else_is_changed(string text, string pathAndQuery)
 	{
@@ -327,6 +330,8 @@ public sealed class HttpUrlTests
 	[DataRow("/a\r\nSet-Cookie: x=y")]
 	[DataRow("/a\0b")]
 	[DataRow("//evil.example\\@good.example/")]
+	[DataRow("a|b")]
+	[DataRow("C|windows")]
 	[DataRow("http://127.1/")]
 	[DataRow("http://example.com:99999/")]
 	public void A_location_that_would_mean_another_host_than_it_says_or_is_not_an_address_is_invalid(string location)

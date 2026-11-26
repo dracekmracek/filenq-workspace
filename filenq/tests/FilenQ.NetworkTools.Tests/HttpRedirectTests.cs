@@ -371,6 +371,8 @@ public sealed class HttpRedirectTests
 	[DataRow("data:text/html,x", "data:text/html,x")]
 	[DataRow("ws://b.example/", "ws://b.example/")]
 	[DataRow("  gopher://b.example/  ", "gopher://b.example/")]
+	[DataRow("\u00a0gopher://b.example/\u00a0", "gopher://b.example/")]
+	[DataRow("\u3000ftp://b.example/\u2003", "ftp://b.example/")]
 	public async Task A_scheme_other_than_http_and_https_is_refused_and_named(string location, string shown)
 	{
 		await using HttpTestServer server = new(Redirecting(location));
@@ -434,6 +436,24 @@ public sealed class HttpRedirectTests
 		Assert.AreEqual(HttpProbeOutcome.RedirectRefused, result.Outcome);
 		Assert.HasCount(3, result.Hops);
 		Assert.AreEqual(new HttpRedirect(HttpRedirectDecision.RefusedLoop, "http://a.example/a"), result.Final.Redirect);
+		Assert.AreEqual(3, server.Accepted);
+	}
+
+	[TestMethod]
+	public async Task A_loop_that_never_comes_back_to_the_first_address_is_found_as_well()
+	{
+		await using HttpTestServer server = new((request, _) => request.Target switch
+		{
+			"/a" => Redirecting("/b"),
+			"/b" => Redirecting("/c"),
+			_ => Redirecting("/b"),
+		});
+
+		HttpProbeResult result = await RunAsync(server, "http://a.example/a");
+
+		Assert.AreEqual(HttpProbeOutcome.RedirectRefused, result.Outcome);
+		Assert.HasCount(3, result.Hops);
+		Assert.AreEqual(new HttpRedirect(HttpRedirectDecision.RefusedLoop, "http://a.example/b"), result.Final.Redirect);
 		Assert.AreEqual(3, server.Accepted);
 	}
 
