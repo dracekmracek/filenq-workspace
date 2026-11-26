@@ -114,6 +114,21 @@ public sealed class HttpRedirectTests
 	// ---- the method and the body of the next request ------------------------------------------------------------------------------------------------------------
 
 	[TestMethod]
+	[DataRow("content-type")]
+	[DataRow("CONTENT-TYPE")]
+	[DataRow("Content-type")]
+	public async Task A_content_type_is_dropped_with_the_body_whatever_the_case_of_its_name(string name)
+	{
+		await using HttpTestServer server = new((_, index) => index is 0 ? Redirecting("/next", 303) : HttpTestReply.Ok());
+
+		_ = await RunAsync(server, "http://a.example/", "POST", [new HttpHeader(name, "text/plain")], "payload");
+
+		Assert.HasCount(2, server.Requests);
+		Assert.AreEqual("GET", server.Requests[1].Method);
+		Assert.IsNull(server.Requests[1].Header("Content-Type"));
+	}
+
+	[TestMethod]
 	[DataRow("POST", 301, "GET", false)]
 	[DataRow("POST", 302, "GET", false)]
 	[DataRow("POST", 303, "GET", false)]

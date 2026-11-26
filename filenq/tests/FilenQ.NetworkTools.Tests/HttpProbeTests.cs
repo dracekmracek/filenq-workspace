@@ -2,6 +2,7 @@
 
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using FilenQ.NetworkTools.Http;
 using FilenQ.NetworkTools.Tls;
@@ -610,24 +611,84 @@ public sealed class HttpProbeTests
 	[TestMethod]
 	public async Task A_server_that_answers_and_closes_before_the_request_was_written_is_still_heard()
 	{
-		ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(new BrokenWriteStream(ScriptedStream.Saying("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n"), new IOException("Broken pipe"))));
+		// The kinds of failure that a stream reports for a connection that is gone: a socket gives its own exception, the others wrap it, a stream that was disposed says so.
+		Exception[] failures = [new IOException("Broken pipe"), new SocketException((int)SocketError.ConnectionReset), new ObjectDisposedException("connection")];
 
-		HttpProbeResult result = await new HttpProbe(ScriptedResolver.Answering(IPAddress.Parse("8.8.8.8")), connector, TimeProvider.System).ProbeAsync(Request("http://early.example/", "POST", body: "payload"), cancellationToken: TestContext.CancellationToken);
+		foreach (Exception failure in failures)
+		{
+			ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(new BrokenWriteStream(ScriptedStream.Saying("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n"), failure)));
 
-		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome);
-		Assert.AreEqual(401, result.Final.Response!.StatusCode);
+			HttpProbeResult result = await new HttpProbe(ScriptedResolver.Answering(IPAddress.Parse("8.8.8.8")), connector, TimeProvider.System).ProbeAsync(Request("http://early.example/", "POST", body: "payload"), cancellationToken: TestContext.CancellationToken);
+
+			Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome, failure.GetType().Name);
+			Assert.AreEqual(401, result.Final.Response!.StatusCode, failure.GetType().Name);
+		}
 	}
 
 	[TestMethod]
 	public async Task A_request_that_could_not_be_written_and_got_no_answer_is_a_lost_connection_in_the_request_phase_with_the_reason_that_it_could_not_be_written()
 	{
-		ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(new BrokenWriteStream(ScriptedStream.Saying(string.Empty), new IOException("Broken pipe"))));
+		Exception[] failures = [new IOException("Broken pipe"), new SocketException((int)SocketError.ConnectionReset), new ObjectDisposedException("connection")];
 
-		HttpProbeResult result = await new HttpProbe(ScriptedResolver.Answering(IPAddress.Parse("8.8.8.8")), connector, TimeProvider.System).ProbeAsync(Request("http://early.example/"), cancellationToken: TestContext.CancellationToken);
+		foreach (Exception failure in failures)
+		{
+			ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(new BrokenWriteStream(ScriptedStream.Saying(string.Empty), failure)));
 
-		Assert.AreEqual(HttpProbeOutcome.ConnectionLost, result.Outcome);
-		Assert.AreEqual(HttpPhase.Request, result.Final.Phase);
-		Assert.AreEqual("Broken pipe", result.Final.FailureDetail);
+			HttpProbeResult result = await new HttpProbe(ScriptedResolver.Answering(IPAddress.Parse("8.8.8.8")), connector, TimeProvider.System).ProbeAsync(Request("http://early.example/"), cancellationToken: TestContext.CancellationToken);
+
+			Assert.AreEqual(HttpProbeOutcome.ConnectionLost, result.Outcome, failure.GetType().Name);
+			Assert.AreEqual(HttpPhase.Request, result.Final.Phase, failure.GetType().Name);
+			Assert.IsNotNull(result.Final.FailureDetail, failure.GetType().Name);
+		}
+
+		// The text of the reason is the one the stream gave.
+		ScriptedConnector broken = new((_, _) => ValueTask.FromResult<Stream>(new BrokenWriteStream(ScriptedStream.Saying(string.Empty), new IOException("Broken pipe"))));
+
+		HttpProbeResult last = await new HttpProbe(ScriptedResolver.Answering(IPAddress.Parse("8.8.8.8")), broken, TimeProvider.System).ProbeAsync(Request("http://early.example/"), cancellationToken: TestContext.CancellationToken);
+
+		Assert.AreEqual("Broken pipe", last.Final.FailureDetail);
+	}
+
+	[TestMethod]
+	public async Task A_connection_that_fails_while_the_answer_is_read_is_lost_in_the_response_phase_whatever_kind_of_failure_the_stream_reports()
+	{
+		Exception[] failures = [new IOException("Connection reset"), new SocketException((int)SocketError.ConnectionReset), new ObjectDisposedException("connection")];
+
+		foreach (Exception failure in failures)
+		{
+			ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(ScriptedStream.Failing(failure)));
+
+			HttpProbeResult result = await new HttpProbe(ScriptedResolver.Answering(IPAddress.Parse("8.8.8.8")), connector, TimeProvider.System).ProbeAsync(Request("http://reset.example/"), cancellationToken: TestContext.CancellationToken);
+
+			Assert.AreEqual(HttpProbeOutcome.ConnectionLost, result.Outcome, failure.GetType().Name);
+			Assert.AreEqual(HttpPhase.ResponseHeaders, result.Final.Phase, failure.GetType().Name);
+			Assert.IsNotNull(result.Final.FailureDetail, failure.GetType().Name);
+		}
+	}
+
+	[TestMethod]
+	public async Task A_request_is_flushed_after_it_is_written_so_that_a_connection_that_buffers_sends_it()
+	{
+		byte[]? delivered = null;
+		ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(new FlushOnlyWriteStream(ScriptedStream.Saying("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"), data => delivered = data)));
+
+		HttpProbeResult result = await new HttpProbe(ScriptedResolver.Answering(IPAddress.Parse("8.8.8.8")), connector, TimeProvider.System).ProbeAsync(Request("http://flush.example/"), cancellationToken: TestContext.CancellationToken);
+
+		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome);
+		Assert.IsNotNull(delivered, "Nothing was flushed: a connection that buffers would not have sent the request.");
+		Assert.StartsWith("GET / HTTP/1.1\r\nHost: flush.example\r\n", Encoding.ASCII.GetString(delivered));
+	}
+
+	[TestMethod]
+	public async Task The_time_it_takes_to_send_the_request_is_measured_between_two_readings_of_the_clock()
+	{
+		TimeSpan step = TimeSpan.FromMilliseconds(7);
+		ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(ScriptedStream.Saying("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")));
+
+		HttpProbeResult result = await new HttpProbe(ScriptedResolver.Answering(IPAddress.Parse("8.8.8.8")), connector, new SteppedClock(DateTimeOffset.UtcNow, step)).ProbeAsync(Request("http://stepped.example/"), cancellationToken: TestContext.CancellationToken);
+
+		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome);
+		Assert.AreEqual(step, result.Final.Timings.Send);
 	}
 
 	[TestMethod]
@@ -642,6 +703,7 @@ public sealed class HttpProbeTests
 
 		Assert.AreEqual(HttpProbeOutcome.TimedOut, result.Outcome);
 		Assert.AreEqual(HttpPhase.Request, result.Final.Phase);
+		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(100), result.Final.Timings.Send, "The time spent on a send that the limit cut off is still told.");
 	}
 
 	// ---- before there is an answer ------------------------------------------------------------------------------------------------------------------------------
@@ -761,6 +823,25 @@ public sealed class HttpProbeTests
 		Assert.AreEqual(HttpProbeOutcome.TimedOut, result.Outcome);
 		Assert.AreEqual(HttpPhase.Connect, result.Final.Phase);
 		CollectionAssert.AreEqual(new[] { TcpAttemptOutcome.TimedOut, TcpAttemptOutcome.NotTried }, result.Final.Attempts.Select(static a => a.Outcome).ToArray());
+		Assert.IsLessThan(TimeSpan.FromSeconds(3), result.Final.Attempts[0].Elapsed, "The attempt was ended by the time limit of the whole probe, not by the (five times longer) limit of its own.");
+	}
+
+	[TestMethod]
+	public async Task A_caller_that_cancels_between_two_addresses_gets_the_cancellation_and_not_a_result()
+	{
+		using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+		ScriptedConnector connector = new((_, _) =>
+		{
+			caller.Cancel();
+
+			throw new SocketException((int)SocketError.ConnectionRefused);
+		});
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await new HttpProbe(ScriptedResolver.Answering(IPAddress.Parse("8.8.8.8"), IPAddress.Parse("8.8.4.4")), connector, TimeProvider.System).ProbeAsync(
+			Request("http://two.example/"),
+			cancellationToken: caller.Token));
+
+		Assert.HasCount(1, connector.Endpoints, "The second address was tried although the caller had gone.");
 	}
 
 	[TestMethod]
@@ -807,6 +888,34 @@ public sealed class HttpProbeTests
 	// ---- the time that a request takes --------------------------------------------------------------------------------------------------------------------------
 
 	[TestMethod]
+	public async Task The_time_of_the_lookup_and_the_time_of_the_connection_are_told_apart()
+	{
+		await using HttpTestServer server = new(HttpTestReply.Ok());
+		ScriptedResolver resolver = new(async (_, token) =>
+		{
+			await Task.Delay(TimeSpan.FromMilliseconds(300), token).ConfigureAwait(false);
+
+			return new Resolution(NameResolution.Resolved, [IPAddress.Loopback], null);
+		});
+		ScriptedConnector connector = new(async (_, token) =>
+		{
+			await Task.Delay(TimeSpan.FromMilliseconds(300), token).ConfigureAwait(false);
+
+			return await HttpTestNetwork.ConnectAsync(server.Port, token).ConfigureAwait(false);
+		});
+
+		HttpHop hop = (await new HttpProbe(resolver, connector, TimeProvider.System).ProbeAsync(Request("http://slow.example/"), cancellationToken: TestContext.CancellationToken)).Final;
+
+		Assert.AreEqual(HttpProbeOutcome.Completed, hop.Outcome);
+		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(250), hop.Timings.Resolve);
+		Assert.IsLessThan(TimeSpan.FromMilliseconds(550), hop.Timings.Resolve);
+		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(250), hop.Timings.Connect);
+		Assert.IsLessThan(TimeSpan.FromMilliseconds(550), hop.Timings.Connect);
+		Assert.AreEqual(TimeSpan.Zero, hop.Timings.Handshake);
+		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(550), hop.Timings.Total);
+	}
+
+	[TestMethod]
 	public async Task The_time_the_server_takes_and_the_time_the_body_takes_are_told_apart()
 	{
 		await using HttpTestServer server = new(HttpTestReply.Paced(
@@ -824,6 +933,61 @@ public sealed class HttpProbeTests
 	}
 
 	// ---- the limits that the options have -----------------------------------------------------------------------------------------------------------------------
+
+	[TestMethod]
+	public void The_options_that_are_not_given_are_the_documented_ones()
+	{
+		HttpProbeOptions options = new();
+
+		Assert.AreEqual(TimeSpan.FromSeconds(5), options.ResolveTimeout);
+		Assert.AreEqual(TimeSpan.FromSeconds(5), options.ConnectTimeout);
+		Assert.AreEqual(TimeSpan.FromSeconds(10), options.HandshakeTimeout);
+		Assert.AreEqual(TimeSpan.FromSeconds(30), options.TotalTimeout);
+		Assert.AreEqual(8, options.MaxAddresses);
+		Assert.AreEqual(5, options.MaxRedirects);
+		Assert.AreEqual(64 * 1024, options.MaxResponseBodyBytes);
+		Assert.IsFalse(options.AllowRedirectsToLocalNetwork);
+		Assert.IsNull(options.ServerName);
+		Assert.AreEqual(TlsProtocolSelection.Modern, options.Protocols);
+		Assert.IsNull(options.RootCertificates);
+		Assert.IsNull(options.PinnedFingerprints);
+		Assert.IsFalse(options.RequirePinned);
+	}
+
+	[TestMethod]
+	public void The_handshake_is_given_the_options_of_the_probe_and_offers_http_1_1_only()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		string pin = TlsCertificateFingerprint.Compute(root.RawData);
+		HttpProbeOptions options = new()
+		{
+			ResolveTimeout = TimeSpan.FromSeconds(11),
+			ConnectTimeout = TimeSpan.FromSeconds(12),
+			HandshakeTimeout = TimeSpan.FromSeconds(13),
+			TotalTimeout = TimeSpan.FromSeconds(14),
+			MaxAddresses = 3,
+			Protocols = TlsProtocolSelection.Tls12,
+			RootCertificates = [root],
+			PinnedFingerprints = [pin],
+			RequirePinned = true,
+		};
+
+		TlsInspectionOptions tls = options.TlsOptions("name.example");
+
+		Assert.AreEqual("name.example", tls.ServerName);
+		Assert.AreEqual(TimeSpan.FromSeconds(11), tls.ResolveTimeout);
+		Assert.AreEqual(TimeSpan.FromSeconds(12), tls.ConnectTimeout);
+		Assert.AreEqual(TimeSpan.FromSeconds(13), tls.HandshakeTimeout);
+		Assert.AreEqual(TimeSpan.FromSeconds(14), tls.TotalTimeout);
+		Assert.AreEqual(3, tls.MaxAddresses);
+		Assert.AreEqual(TlsProtocolSelection.Tls12, tls.Protocols);
+		Assert.IsNotNull(tls.RootCertificates);
+		Assert.AreSame(root, tls.RootCertificates.Single());
+		Assert.IsNotNull(tls.PinnedFingerprints);
+		Assert.AreEqual(pin, tls.PinnedFingerprints.Single());
+		Assert.IsTrue(tls.RequirePinned);
+		CollectionAssert.AreEqual(new[] { "http/1.1" }, tls.ApplicationProtocols.ToArray());
+	}
 
 	[TestMethod]
 	public async Task The_options_that_are_out_of_range_are_refused_before_anything_is_done()
@@ -880,6 +1044,71 @@ public sealed class HttpProbeTests
 	public async Task A_probe_without_a_request_is_an_error()
 	{
 		_ = await Assert.ThrowsAsync<ArgumentNullException>(async () => await new HttpProbe().ProbeAsync(null!, cancellationToken: TestContext.CancellationToken));
+	}
+}
+
+/// <summary>A stream that keeps what is written until it is flushed, as a buffered connection does, and then hands it to a test; its reads give what it was given.</summary>
+internal sealed class FlushOnlyWriteStream(Stream reads, Action<byte[]> delivered) : Stream
+{
+	private readonly MemoryStream _held = new();
+
+	public override bool CanRead => true;
+
+	public override bool CanSeek => false;
+
+	public override bool CanWrite => true;
+
+	public override long Length => throw new NotSupportedException();
+
+	public override long Position
+	{
+		get => throw new NotSupportedException();
+		set => throw new NotSupportedException();
+	}
+
+	public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+		=> reads.ReadAsync(buffer, cancellationToken);
+
+	public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+	{
+		_held.Write(buffer.Span);
+
+		return ValueTask.CompletedTask;
+	}
+
+	public override Task FlushAsync(CancellationToken cancellationToken)
+	{
+		delivered(_held.ToArray());
+		_held.SetLength(0);
+
+		return Task.CompletedTask;
+	}
+
+	public override int Read(byte[] buffer, int offset, int count)
+		=> throw new NotSupportedException();
+
+	public override void Write(byte[] buffer, int offset, int count)
+		=> throw new NotSupportedException();
+
+	public override void Flush()
+	{
+	}
+
+	public override long Seek(long offset, SeekOrigin origin)
+		=> throw new NotSupportedException();
+
+	public override void SetLength(long value)
+		=> throw new NotSupportedException();
+
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing)
+		{
+			_held.Dispose();
+			reads.Dispose();
+		}
+
+		base.Dispose(disposing);
 	}
 }
 

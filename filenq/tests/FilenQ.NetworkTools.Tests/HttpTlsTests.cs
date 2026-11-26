@@ -53,6 +53,52 @@ public sealed class HttpTlsTests
 	// ---- a certificate that passes ------------------------------------------------------------------------------------------------------------------------------
 
 	[TestMethod]
+	public async Task A_connection_over_tls_is_ended_with_the_closing_message_and_not_dropped()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(root, "app.test.local", dnsNames: ["app.test.local"]);
+
+		// The server keeps the connection after its answer, so it is the client that ends it. TLS 1.2 only: there the type of every record is in the open, and an alert can be told from data.
+		await using HttpTestServer server = new(HttpTestReply.Raw("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", HttpTestEnd.Hang), leaf, protocols: SslProtocols.Tls12);
+
+		HttpProbeResult result = await RunAsync(server, "https://app.test.local/", Trusting(root));
+
+		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome);
+		Assert.IsTrue(await server.WaitForEndedAsync(1, TimeSpan.FromSeconds(10), TestContext.CancellationToken), "The client never ended the connection.");
+		Assert.Contains((byte)0x15, server.RecordTypes);
+	}
+
+	[TestMethod]
+	public async Task A_server_that_does_not_take_the_closing_message_is_not_waited_for_beyond_a_moment()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(root, "app.test.local", dnsNames: ["app.test.local"]);
+		bool stalled = false;
+
+		// Everything that the client writes after the request is held back, as a connection whose send buffer is full would hold it: the flag is set when the server has read the request.
+		await using HttpTestServer server = new(
+			(_, _) =>
+			{
+				Volatile.Write(ref stalled, true);
+
+				return HttpTestReply.Raw("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", HttpTestEnd.Hang);
+			},
+			leaf);
+
+		ScriptedConnector connector = new(async (_, token) => new StallingStream(await HttpTestNetwork.ConnectAsync(server.Port, token).ConfigureAwait(false), () => Volatile.Read(ref stalled)));
+		Task<HttpProbeResult> probe = new HttpProbe(HttpTestNetwork.Resolver(Hosts), connector, TimeProvider.System).ProbeAsync(Request("https://app.test.local/"), Trusting(root), TestContext.CancellationToken);
+
+		Task finished = await Task.WhenAny(probe, Task.Delay(TimeSpan.FromSeconds(15), TestContext.CancellationToken));
+
+		Assert.AreSame(probe, finished, "The probe waited for a closing message that could not be sent.");
+
+		HttpProbeResult result = await probe;
+
+		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome);
+		Assert.AreEqual("ok", result.Final.Response!.Body.Text);
+	}
+
+	[TestMethod]
 	public async Task A_request_to_a_server_with_a_trusted_certificate_is_sent_over_tls_and_the_handshake_is_described()
 	{
 		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
@@ -460,5 +506,67 @@ public sealed class HttpTlsTests
 
 		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome);
 		CollectionAssert.AreEqual(new[] { "app.test.local", "app.test.local" }, server.ServerNames.ToArray());
+	}
+}
+
+/// <summary>A stream that passes reads through and holds back writes for as long as the condition says, until the caller gives up.</summary>
+internal sealed class StallingStream(Stream inner, Func<bool> stalled) : Stream
+{
+	public override bool CanRead => true;
+
+	public override bool CanSeek => false;
+
+	public override bool CanWrite => true;
+
+	public override long Length => throw new NotSupportedException();
+
+	public override long Position
+	{
+		get => throw new NotSupportedException();
+		set => throw new NotSupportedException();
+	}
+
+	public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+		=> inner.ReadAsync(buffer, cancellationToken);
+
+	public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+	{
+		if (stalled())
+			await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+
+		await inner.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+	}
+
+	public override Task FlushAsync(CancellationToken cancellationToken)
+		=> inner.FlushAsync(cancellationToken);
+
+	public override int Read(byte[] buffer, int offset, int count)
+		=> inner.Read(buffer, offset, count);
+
+	public override void Write(byte[] buffer, int offset, int count)
+		=> throw new NotSupportedException();
+
+	public override void Flush()
+	{
+	}
+
+	public override long Seek(long offset, SeekOrigin origin)
+		=> throw new NotSupportedException();
+
+	public override void SetLength(long value)
+		=> throw new NotSupportedException();
+
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing)
+			inner.Dispose();
+
+		base.Dispose(disposing);
+	}
+
+	public override async ValueTask DisposeAsync()
+	{
+		await inner.DisposeAsync().ConfigureAwait(false);
+		await base.DisposeAsync().ConfigureAwait(false);
 	}
 }

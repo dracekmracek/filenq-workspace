@@ -181,6 +181,20 @@ public sealed class IpClassificationTests
 	[DataRow("2002:a9fe:a9fe::", false)]
 	[DataRow("2002:808:808::", true)]
 	[DataRow("2002:808:808:1:2:3:4:5", true)]
+	// A byte that is not what the form has (and a private address after it): not that form, so not judged by the address after it.
+	[DataRow("::1:ffff:7f00:1", true)]
+	[DataRow("::1:0:7f00:1", true)]
+	[DataRow("::ff00:7f00:1", true)]
+	[DataRow("::ff:7f00:1", true)]
+	[DataRow("164:ff9b::7f00:1", true)]
+	[DataRow("65:ff9b::7f00:1", true)]
+	[DataRow("64:fe9b::7f00:1", true)]
+	[DataRow("64:ff9b::1:7f00:1", true)]
+	[DataRow("::1ff:0:7f00:1", true)]
+	[DataRow("::ff00:0:7f00:1", true)]
+	[DataRow("::ffff:100:7f00:1", true)]
+	[DataRow("::ffff:1:7f00:1", true)]
+	[DataRow("0:0:0:1:ffff:0:7f00:1", true)]
 	public void An_ipv6_form_that_carries_an_ipv4_address_is_as_public_as_that_address(string text, bool expected)
 	{
 		Assert.AreEqual(expected, IpClassification.IsPublic(IPAddress.Parse(text)), text);

@@ -146,6 +146,8 @@ public sealed class HttpWireTests
 
 		_ = await Assert.ThrowsAsync<EndOfStreamException>(async () => await Reader("abc").ReadLineAsync(10, TestContext.CancellationToken));
 		_ = await Assert.ThrowsAsync<EndOfStreamException>(async () => await Reader("abc\r").ReadLineAsync(10, TestContext.CancellationToken));
+		_ = await Assert.ThrowsAsync<EndOfStreamException>(async () => await Reader("a").ReadLineAsync(10, TestContext.CancellationToken));
+		_ = await Assert.ThrowsAsync<EndOfStreamException>(async () => await Reader("\r").ReadLineAsync(10, TestContext.CancellationToken));
 	}
 
 	[TestMethod]
@@ -306,6 +308,12 @@ public sealed class HttpWireTests
 	[DataRow("HTTP/2 200\r\n\r\n")]
 	[DataRow("HTTP/1.2 200 OK\r\n\r\n")]
 	[DataRow("HTTP/0.9 200 OK\r\n\r\n")]
+	[DataRow("HTTP/2.0 200 OK\r\n\r\n")]
+	[DataRow("HTTP/0.1 200 OK\r\n\r\n")]
+	[DataRow("HTTP/1x1 200 OK\r\n\r\n")]
+	[DataRow("HTTP/1.1 20\r\n\r\n")]
+	[DataRow("HTTP/1.1\t200 OK\r\n\r\n")]
+	[DataRow("HTTP/1.1x200 OK\r\n\r\n")]
 	[DataRow("HTTP/1.1  200 OK\r\n\r\n")]
 	[DataRow("HTTP/1.1 20 OK\r\n\r\n")]
 	[DataRow("HTTP/1.1 2000 OK\r\n\r\n")]
@@ -636,6 +644,16 @@ public sealed class HttpWireTests
 	}
 
 	[TestMethod]
+	public async Task An_answer_of_status_205_is_read_by_its_length_like_any_other()
+	{
+		// A server must not send content with 205, but the length it states is what frames the answer: a body that is left unread would be taken for the start of the next one.
+		WireBody body = await Body("abcEXTRA", status: 205, headers: [("Content-Length", "3")]);
+
+		Assert.AreEqual(HttpBodyFraming.ContentLength, body.Framing);
+		Assert.AreEqual("abc", Text(body));
+	}
+
+	[TestMethod]
 	public async Task A_body_with_a_length_is_read_to_that_length_and_not_beyond()
 	{
 		WireBody body = await Body("helloEXTRA", headers: [("Content-Length", "5")]);
@@ -766,6 +784,19 @@ public sealed class HttpWireTests
 		WireBody body = await Chunked("3\r\nabc\r\n0\r\n" + string.Concat(Enumerable.Repeat(line, 8)) + "\r\n");
 
 		Assert.AreEqual(HttpBodyEnd.Complete, body.End);
+	}
+
+	[TestMethod]
+	public async Task A_trailer_that_is_one_byte_longer_than_64_KiB_is_refused()
+	{
+		// Seven lines of 8190 + 2 bytes and one of 8191 + 2: 65537 in all.
+		string line = "X: " + new string('t', 8190 - 3) + "\r\n";
+		string last = "X: " + new string('t', 8191 - 3) + "\r\n";
+		WireBody body = await Chunked("3\r\nabc\r\n0\r\n" + string.Concat(Enumerable.Repeat(line, 7)) + last + "\r\n");
+
+		Assert.AreEqual(HttpBodyEnd.Malformed, body.End);
+		Assert.AreEqual("The trailer fields after the body are longer than 64 KiB.", body.Detail);
+		Assert.AreEqual("abc", Text(body));
 	}
 
 	[TestMethod]
@@ -1065,6 +1096,26 @@ public sealed class HttpWireTests
 
 		Assert.AreEqual(
 			"GET / HTTP/1.1\r\nHost: example.com\r\nuser-agent: mine\r\nACCEPT: text/html\r\naccept-encoding: gzip\r\nConnection: close\r\n\r\n",
+			request);
+	}
+
+	[TestMethod]
+	public void A_default_that_was_replaced_stays_replaced_whatever_header_comes_after_it()
+	{
+		string request = Request("http://example.com/", headers: [new HttpHeader("User-Agent", "mine"), new HttpHeader("Accept", "text/html"), new HttpHeader("Accept-Encoding", "gzip"), new HttpHeader("X-Last", "1")]);
+
+		Assert.AreEqual(
+			"GET / HTTP/1.1\r\nHost: example.com\r\nUser-Agent: mine\r\nAccept: text/html\r\nAccept-Encoding: gzip\r\nX-Last: 1\r\nConnection: close\r\n\r\n",
+			request);
+	}
+
+	[TestMethod]
+	public void A_header_that_only_begins_like_a_default_does_not_replace_it()
+	{
+		string request = Request("http://example.com/", headers: [new HttpHeader("Accept-Language", "de"), new HttpHeader("User-Agent-Extra", "x"), new HttpHeader("Accept-Charset", "utf-8"), new HttpHeader("Accept-Encoding-Extra", "y")]);
+
+		Assert.AreEqual(
+			"GET / HTTP/1.1\r\nHost: example.com\r\nAccept-Language: de\r\nUser-Agent-Extra: x\r\nAccept-Charset: utf-8\r\nAccept-Encoding-Extra: y\r\nUser-Agent: FilenQ-Probe/1\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n",
 			request);
 	}
 

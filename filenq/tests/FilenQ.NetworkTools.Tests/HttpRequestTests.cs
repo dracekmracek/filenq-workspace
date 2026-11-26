@@ -85,6 +85,14 @@ public sealed class HttpRequestTests
 	}
 
 	[TestMethod]
+	public void Every_printable_ASCII_character_may_be_in_a_value()
+	{
+		string all = string.Concat(Enumerable.Range(0x20, 0x7f - 0x20).Select(static c => (char)c));
+
+		Assert.AreEqual(all.TrimStart(' '), Normalize(("X", all))[0].Value);
+	}
+
+	[TestMethod]
 	[DataRow("a\nb")]
 	[DataRow("a\rb")]
 	[DataRow("a\r\nInjected: yes")]
@@ -95,6 +103,15 @@ public sealed class HttpRequestTests
 	[DataRow("\u4e2d")]
 	[DataRow("a\u2028b")]
 	[DataRow("a\u0085b")]
+	[DataRow("a\n")]
+	[DataRow("\na")]
+	[DataRow("a\r")]
+	[DataRow("\ra")]
+	[DataRow("a\u000b")]
+	[DataRow("\u000ca")]
+	[DataRow("a\u00a0")]
+	[DataRow("\u00a0a")]
+	[DataRow("a\u2003")]
 	public void A_value_with_a_line_break_a_control_character_or_a_character_that_is_not_ascii_is_refused(string value)
 	{
 		Assert.AreEqual("The value of the header X is at most 8192 characters of plain text: printable ASCII, spaces and tabs, no line break.", Refused(("X", value)));
@@ -400,5 +417,6 @@ public sealed class HttpRequestTests
 		ArgumentException ex = Assert.Throws<ArgumentException>(() => HttpProbeRequest.Create("http://u:p@example.com/"));
 
 		StringAssert.StartsWith(ex.Message, "An address with a user name or a password is not accepted");
+		Assert.AreEqual("url", ex.ParamName);
 	}
 }

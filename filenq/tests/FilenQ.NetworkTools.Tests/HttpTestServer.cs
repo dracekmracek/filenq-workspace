@@ -107,6 +107,7 @@ internal sealed class HttpTestServer : IAsyncDisposable
 	private readonly Lock _gate = new();
 	private readonly List<HttpTestRequest> _requests = [];
 	private readonly List<string> _serverNames = [];
+	private readonly List<byte> _recordTypes = [];
 	private int _accepted;
 	private int _handshakes;
 	private int _handshakeFailures;
@@ -160,6 +161,16 @@ internal sealed class HttpTestServer : IAsyncDisposable
 		{
 			lock (_gate)
 				return [.. _requests];
+		}
+	}
+
+	/// <summary>The type of every TLS record that the clients sent, in the order they came (0x16 handshake, 0x14 change of cipher, 0x15 alert, 0x17 application data; with TLS 1.3 all that follows the handshake looks like 0x17).</summary>
+	public IReadOnlyList<byte> RecordTypes
+	{
+		get
+		{
+			lock (_gate)
+				return [.. _recordTypes];
 		}
 	}
 
@@ -232,7 +243,11 @@ internal sealed class HttpTestServer : IAsyncDisposable
 
 				if (_tls is not null)
 				{
-					tls = new SslStream(network, leaveInnerStreamOpen: true);
+					tls = new SslStream(new RecordSpyStream(network, type =>
+					{
+						lock (_gate)
+							_recordTypes.Add(type);
+					}), leaveInnerStreamOpen: true);
 
 					try
 					{

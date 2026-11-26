@@ -73,6 +73,8 @@ public sealed class HttpUrlTests
 	[DataRow("http://example.com/%41%zz", "/%41%zz")]
 	[DataRow("http://example.com/a\"b<c>d", "/a%22b%3Cc%3Ed")]
 	[DataRow("http://example.com/a|b^c`d{e}", "/a%7Cb%5Ec%60d%7Be%7D")]
+	[DataRow("http://example.com/a[b]c", "/a%5Bb%5Dc")]
+	[DataRow("http://example.com/a?x[0]=1&y]=[", "/a?x%5B0%5D=1&y%5D=%5B")]
 	[DataRow("http://example.com/-._~!$&'()*+,;=:@/?%", "/-._~!$&'()*+,;=:@/?%")]
 	[DataRow("http://example.com/../a/./b", "/../a/./b")]
 	public void A_character_that_the_grammar_does_not_allow_is_percent_encoded_and_nothing_else_is_changed(string text, string pathAndQuery)
@@ -210,6 +212,8 @@ public sealed class HttpUrlTests
 	[DataRow("http://example.com/a", "http://EXAMPLE.com./b", true)]
 	[DataRow("https://example.com/a", "https://example.com:443/b?x", true)]
 	[DataRow("http://example.com/a", "https://example.com/a", false)]
+	[DataRow("http://example.com:443/a", "https://example.com/a", false)]
+	[DataRow("https://example.com:80/a", "http://example.com/a", false)]
 	[DataRow("http://example.com/a", "http://example.com:8080/a", false)]
 	[DataRow("http://example.com/a", "http://www.example.com/a", false)]
 	[DataRow("http://example.com/a", "http://example.org/a", false)]
