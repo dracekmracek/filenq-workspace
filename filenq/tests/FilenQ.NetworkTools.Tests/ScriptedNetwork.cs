@@ -114,6 +114,15 @@ internal sealed class ScriptedStream : Stream
 	public static ScriptedStream Silent()
 		=> new([], endsAtEnd: false);
 
+	/// <summary>A stream whose every read fails as a connection that the peer reset or the network lost does.</summary>
+	public static ScriptedStream Failing(Exception failure)
+		=> new([], endsAtEnd: false) { ReadFailure = failure };
+
+	/// <summary>What happens at the start of every read, before it answers (a test cancels a token at the moment the read ends, for instance).</summary>
+	public Action? OnRead { get; init; }
+
+	public Exception? ReadFailure { get; init; }
+
 	public int Reads
 		=> Volatile.Read(ref _reads);
 
@@ -140,6 +149,10 @@ internal sealed class ScriptedStream : Stream
 	public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
 	{
 		_ = Interlocked.Increment(ref _reads);
+		OnRead?.Invoke();
+
+		if (ReadFailure is not null)
+			throw ReadFailure;
 
 		if (_remainder.Length is 0)
 		{

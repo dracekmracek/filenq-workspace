@@ -53,6 +53,8 @@ public sealed class TlsRulesParityTests
 			("not yet valid", TestCertificates.CreateLeaf(authority, "early", ["app.test.local"], notBefore: now.AddDays(1), notAfter: now.AddDays(5))),
 			("client only", TestCertificates.CreateLeaf(authority, "client", ["app.test.local"], serverAuthentication: false)),
 			("no names", TestCertificates.CreateLeaf(authority, "app.test.local")),
+			("name with a final dot", TestCertificates.CreateLeaf(authority, "dotted", ["app.test.local."])),
+			("wildcard name with a final dot", TestCertificates.CreateLeaf(authority, "dotted wildcard", ["*.svc.test.local."])),
 			("another authority", TestCertificates.CreateLeaf(other, "foreign", ["app.test.local"])),
 			("intermediate not sent", TestCertificates.CreateLeaf(intermediate, "via", ["app.test.local"])),
 			("the authority itself", TestCertificates.PublicPart(authority)),

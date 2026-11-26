@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Formats.Asn1;
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -34,7 +35,7 @@ internal static class TlsTestCertificates
 	public static X509Certificate2 CreateAuthority(string name, TestKeyKind kind = TestKeyKind.EcdsaP256, DateTimeOffset? notBefore = null, DateTimeOffset? notAfter = null)
 	{
 		using AsymmetricAlgorithm key = NewKey(kind);
-		CertificateRequest request = NewRequest($"CN={name}", key, kind);
+		CertificateRequest request = NewRequest(CommonName(name), key, kind);
 
 		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(certificateAuthority: true, hasPathLengthConstraint: false, pathLengthConstraint: 0, critical: true));
 		request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, critical: true));
@@ -46,12 +47,15 @@ internal static class TlsTestCertificates
 	public static X509Certificate2 CreateIntermediate(X509Certificate2 issuer, string name, TestKeyKind kind = TestKeyKind.EcdsaP256)
 	{
 		using AsymmetricAlgorithm key = NewKey(kind);
-		CertificateRequest request = NewRequest($"CN={name}", key, kind);
+		CertificateRequest request = NewRequest(CommonName(name), key, kind);
 
 		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(certificateAuthority: true, hasPathLengthConstraint: false, pathLengthConstraint: 0, critical: true));
 		request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, critical: true));
 
-		using X509Certificate2 signed = request.Create(issuer, DateTimeOffset.UtcNow.AddDays(-10), DateTimeOffset.UtcNow.AddDays(200), NewSerial());
+		DateTimeOffset notBefore = DateTimeOffset.Compare(DateTimeOffset.UtcNow.AddDays(-10), issuer.NotBefore) > 0 ? DateTimeOffset.UtcNow.AddDays(-10) : issuer.NotBefore;
+		DateTimeOffset notAfter = DateTimeOffset.Compare(DateTimeOffset.UtcNow.AddDays(200), issuer.NotAfter) < 0 ? DateTimeOffset.UtcNow.AddDays(200) : issuer.NotAfter;
+
+		using X509Certificate2 signed = request.Create(issuer, notBefore, notAfter, NewSerial());
 
 		return CopyWithKey(signed, key, kind);
 	}
@@ -65,10 +69,14 @@ internal static class TlsTestCertificates
 		DateTimeOffset? notBefore = null,
 		DateTimeOffset? notAfter = null,
 		TestKeyKind kind = TestKeyKind.EcdsaP256,
-		bool serverAuthentication = true)
+		bool serverAuthentication = true,
+		IReadOnlyCollection<string>? revocationListUrls = null)
 	{
 		using AsymmetricAlgorithm key = NewKey(kind);
 		CertificateRequest request = NewServerRequest(commonName, key, kind, dnsNames, addresses, serverAuthentication);
+
+		if (revocationListUrls is { Count: > 0 })
+			request.CertificateExtensions.Add(CertificateRevocationListBuilder.BuildCrlDistributionPointExtension(revocationListUrls));
 
 		using X509Certificate2 signed = request.Create(issuer, notBefore ?? DateTimeOffset.UtcNow.AddDays(-1), notAfter ?? DateTimeOffset.UtcNow.AddDays(90), NewSerial());
 		using X509Certificate2 withKey = CopyWithKey(signed, key, kind);
@@ -105,6 +113,17 @@ internal static class TlsTestCertificates
 		return request.Create(request.SubjectName, X509SignatureGenerator.CreateForECDsa(key), DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30), NewSerial());
 	}
 
+	/// <summary>A self-signed certificate signed with SHA-1, which the class library refuses to do: a server that presents one is what an administrator needs a tool to name.</summary>
+	public static X509Certificate2 CreateSha1Signed(bool rsa)
+	{
+		using AsymmetricAlgorithm key = rsa ? RSA.Create(2048) : ECDsa.Create(ECCurve.NamedCurves.nistP256);
+		CertificateRequest request = key is RSA rsaKey
+			? new CertificateRequest(CommonName("sha1"), rsaKey, HashAlgorithmName.SHA1, RSASignaturePadding.Pkcs1)
+			: new CertificateRequest(CommonName("sha1"), (ECDsa)key, HashAlgorithmName.SHA1);
+
+		return request.Create(request.SubjectName, new Sha1SignatureGenerator(key), DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1), NewSerial());
+	}
+
 	/// <summary>A self-signed certificate that has no extensions at all.</summary>
 	public static X509Certificate2 CreateBare()
 	{
@@ -132,22 +151,41 @@ internal static class TlsTestCertificates
 		request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([serverAuthentication ? ServerAuthentication : ClientAuthentication], critical: false));
 
 		if (dnsNames is { Count: > 0 } || addresses is { Count: > 0 })
-		{
-			SubjectAlternativeNameBuilder names = new();
-
-			foreach (string name in dnsNames ?? [])
-				names.AddDnsName(name);
-
-			foreach (IPAddress address in addresses ?? [])
-				names.AddIpAddress(address);
-
-			request.CertificateExtensions.Add(names.Build());
-		}
+			request.CertificateExtensions.Add(SubjectAlternativeNames(dnsNames ?? [], addresses ?? []));
 
 		return request;
 	}
 
-	private static CertificateRequest NewRequest(string subject, AsymmetricAlgorithm key, TestKeyKind kind)
+	/// <summary>
+	/// The extension of the alternative names, written by hand: the builder of the class library refuses a control character in a name, and a server that wants to deceive a tool puts one there.
+	/// DNS names come first, then the addresses, as the builder writes them.
+	/// </summary>
+	private static X509Extension SubjectAlternativeNames(IReadOnlyCollection<string> dnsNames, IReadOnlyCollection<IPAddress> addresses)
+	{
+		AsnWriter writer = new(AsnEncodingRules.DER);
+
+		using (writer.PushSequence())
+		{
+			foreach (string name in dnsNames)
+				writer.WriteCharacterString(UniversalTagNumber.IA5String, name, new Asn1Tag(TagClass.ContextSpecific, 2));
+
+			foreach (IPAddress address in addresses)
+				writer.WriteOctetString(address.GetAddressBytes(), new Asn1Tag(TagClass.ContextSpecific, 7));
+		}
+
+		return new X509Extension(new Oid("2.5.29.17"), writer.Encode(), critical: false);
+	}
+
+	/// <summary>A name with only a common name, built so that the text is taken as it is (a name that is parsed from a string cannot hold control characters).</summary>
+	private static X500DistinguishedName CommonName(string name)
+	{
+		X500DistinguishedNameBuilder builder = new();
+		builder.AddCommonName(name);
+
+		return builder.Build();
+	}
+
+	private static CertificateRequest NewRequest(X500DistinguishedName subject, AsymmetricAlgorithm key, TestKeyKind kind)
 		=> kind is TestKeyKind.Rsa2048
 			? new CertificateRequest(subject, (RSA)key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
 			: new CertificateRequest(subject, (ECDsa)key, kind is TestKeyKind.EcdsaP384 ? HashAlgorithmName.SHA384 : HashAlgorithmName.SHA256);
@@ -175,4 +213,38 @@ internal static class TlsTestCertificates
 
 		return serial;
 	}
+}
+
+/// <summary>Signs with SHA-1 (<c>sha1WithRSAEncryption</c> or <c>ecdsa-with-SHA1</c>), which the signature generators of the class library do not accept.</summary>
+internal sealed class Sha1SignatureGenerator(AsymmetricAlgorithm key) : X509SignatureGenerator
+{
+	public override byte[] GetSignatureAlgorithmIdentifier(HashAlgorithmName hashAlgorithm)
+	{
+		AsnWriter writer = new(AsnEncodingRules.DER);
+
+		using (writer.PushSequence())
+		{
+			if (key is RSA)
+			{
+				writer.WriteObjectIdentifier("1.2.840.113549.1.1.5");
+				writer.WriteNull();
+			}
+			else
+			{
+				writer.WriteObjectIdentifier("1.2.840.10045.4.1");
+			}
+		}
+
+		return writer.Encode();
+	}
+
+	public override byte[] SignData(byte[] data, HashAlgorithmName hashAlgorithm)
+		=> key is RSA rsa
+			? rsa.SignData(data, HashAlgorithmName.SHA1, RSASignaturePadding.Pkcs1)
+			: ((ECDsa)key).SignData(data, HashAlgorithmName.SHA1, DSASignatureFormat.Rfc3279DerSequence);
+
+	protected override PublicKey BuildPublicKey()
+		=> key is RSA rsa
+			? CreateForRSA(rsa, RSASignaturePadding.Pkcs1).PublicKey
+			: CreateForECDsa((ECDsa)key).PublicKey;
 }

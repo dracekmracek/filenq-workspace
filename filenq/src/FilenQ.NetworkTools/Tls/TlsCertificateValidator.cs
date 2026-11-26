@@ -55,6 +55,7 @@ public sealed class TlsCertificateValidator
 	private readonly HashSet<string> _pinned;
 	private readonly bool _requirePinned;
 	private readonly TimeProvider _time;
+	private readonly Func<X509Chain, X509Certificate2, bool> _build;
 
 	/// <param name="serverName">The name the certificate must list: the host that was connected to, or the name the caller asked for.</param>
 	/// <param name="rootCertificates">The authorities to trust instead of those of the operating system, or <see langword="null"/> or empty for the system's.</param>
@@ -63,6 +64,12 @@ public sealed class TlsCertificateValidator
 	/// <param name="requirePinned">True to accept nothing but a pinned certificate: the chain and the names of any other are not consulted.</param>
 	/// <exception cref="ArgumentException">A pin is not a fingerprint, or the name is empty.</exception>
 	public TlsCertificateValidator(string serverName, IReadOnlyCollection<X509Certificate2>? rootCertificates = null, IReadOnlyCollection<string>? pinnedFingerprints = null, TimeProvider? time = null, bool requirePinned = false)
+		: this(serverName, rootCertificates, pinnedFingerprints, time, requirePinned, static (chain, leaf) => chain.Build(leaf))
+	{
+	}
+
+	/// <summary>Only for a test, which gives the building of the chain a failure that the platform makes only for certificates that cannot be made on purpose.</summary>
+	internal TlsCertificateValidator(string serverName, IReadOnlyCollection<X509Certificate2>? rootCertificates, IReadOnlyCollection<string>? pinnedFingerprints, TimeProvider? time, bool requirePinned, Func<X509Chain, X509Certificate2, bool> build)
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(serverName);
 
@@ -72,11 +79,12 @@ public sealed class TlsCertificateValidator
 				throw new ArgumentException("A pinned fingerprint must be 'SHA256:' and 43 characters of unpadded base64.", nameof(pinnedFingerprints));
 		}
 
-		_serverName = TlsServerName.Normalize(serverName);
+		_serverName = serverName;
 		_roots = rootCertificates is { Count: > 0 } ? [.. rootCertificates] : null;
 		_pinned = new HashSet<string>(pinnedFingerprints ?? [], StringComparer.Ordinal);
 		_requirePinned = requirePinned;
 		_time = time ?? TimeProvider.System;
+		_build = build;
 	}
 
 	/// <param name="certificate">What the server presented.</param>
@@ -157,7 +165,7 @@ public sealed class TlsCertificateValidator
 
 		try
 		{
-			return chain.Build(leaf) ? TlsCertificateProblems.None : ProblemsOf(chain.ChainStatus.Select(static status => status.Status));
+			return _build(chain, leaf) ? TlsCertificateProblems.None : ProblemsOf(chain.ChainStatus.Select(static status => status.Status));
 		}
 		catch (CryptographicException)
 		{

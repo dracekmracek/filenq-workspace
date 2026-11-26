@@ -23,6 +23,15 @@ public sealed class TlsServerNameTests
 		=> Assert.AreEqual(expected, TlsServerName.MatchesPattern(pattern, host));
 
 	[TestMethod]
+	[DataRow("host.test.local.", "host.test.local", true)]
+	[DataRow("host.test.local", "host.test.local.", true)]
+	[DataRow("*.test.local.", "host.test.local", true)]
+	[DataRow("*.test.local", "host.test.local.", true)]
+	[DataRow("host.test.local.", "other.test.local", false)]
+	public void The_dot_that_ends_a_fully_qualified_name_does_not_change_what_it_names(string pattern, string host, bool expected)
+		=> Assert.AreEqual(expected, TlsServerName.MatchesPattern(pattern, host));
+
+	[TestMethod]
 	[DataRow("*.test.local", "host.test.local", true)]
 	[DataRow("*.test.local", "HOST.TEST.LOCAL", true)]
 	[DataRow("*.test.local", "a.b.test.local", false)]

@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -20,6 +21,12 @@ public sealed class TcpCheckerTests
 
 	private static TcpCheckOptions Quick()
 		=> new() { ConnectTimeout = TimeSpan.FromSeconds(10), TotalTimeout = TimeSpan.FromSeconds(30), BannerTimeout = TimeSpan.FromSeconds(5) };
+
+	private async Task<TcpCheckResult> ListenAsync(ScriptedStream stream, TcpCheckOptions? options = null)
+		=> await Checker(ScriptedResolver.Answering(First), new ScriptedConnector((_, _) => ValueTask.FromResult<Stream>(stream))).CheckAsync(
+			new NetworkTarget("x.example", 25),
+			options ?? new TcpCheckOptions { ReadBanner = true },
+			TestContext.CancellationToken);
 
 	// ---- real sockets -------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -300,11 +307,12 @@ public sealed class TcpCheckerTests
 
 		TcpCheckResult result = await Checker(resolver, connector).CheckAsync(
 			new NetworkTarget("nowhere.example", 80),
-			new TcpCheckOptions { ResolveTimeout = TimeSpan.FromMilliseconds(100) },
+			new TcpCheckOptions { ResolveTimeout = TimeSpan.FromMilliseconds(100), TotalTimeout = TimeSpan.FromSeconds(10) },
 			TestContext.CancellationToken);
 
 		Assert.AreEqual(NameResolution.TimedOut, result.Resolution);
 		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(50), result.ResolveElapsed);
+		Assert.IsLessThan(TimeSpan.FromSeconds(5), result.ResolveElapsed, "The wait for the resolver ended with the time of the whole check, not with its own.");
 		Assert.IsEmpty(result.Attempts);
 		Assert.IsEmpty(connector.Endpoints);
 	}
@@ -405,6 +413,124 @@ public sealed class TcpCheckerTests
 	}
 
 	[TestMethod]
+	public async Task A_greeting_without_a_final_line_break_is_read_to_its_last_character()
+	{
+		TcpCheckResult result = await ListenAsync(ScriptedStream.Saying("220 ready"));
+
+		CollectionAssert.AreEqual(new[] { "220 ready" }, result.Banner.Lines.ToArray());
+		Assert.IsFalse(result.Banner.Truncated);
+	}
+
+	[TestMethod]
+	public async Task A_banner_ends_exactly_at_the_limit_that_was_asked_for()
+	{
+		TcpCheckResult result = await ListenAsync(
+			ScriptedStream.Saying(string.Concat(Enumerable.Repeat("0123456789\n", 3)), endsAtEnd: false),
+			new TcpCheckOptions { ReadBanner = true, MaxBannerBytes = 25 });
+
+		CollectionAssert.AreEqual(new[] { "0123456789", "0123456789", "012" }, result.Banner.Lines.ToArray());
+		Assert.IsTrue(result.Banner.Truncated);
+	}
+
+	[TestMethod]
+	public async Task A_greeting_that_starts_late_is_still_a_greeting_as_long_as_the_banner_time_lasts()
+	{
+		ScriptedStream stream = new([(TimeSpan.FromMilliseconds(700), "hello\n"u8.ToArray())], endsAtEnd: false);
+
+		TcpCheckResult result = await ListenAsync(stream, new TcpCheckOptions { ReadBanner = true, BannerTimeout = TimeSpan.FromSeconds(10) });
+
+		CollectionAssert.AreEqual(new[] { "hello" }, result.Banner.Lines.ToArray());
+		Assert.AreEqual(TcpBannerOutcome.Received, result.Banner.Outcome);
+	}
+
+	[TestMethod]
+	public async Task A_greeting_is_not_waited_for_longer_than_a_moment_after_it_was_said()
+	{
+		long started = Stopwatch.GetTimestamp();
+
+		TcpCheckResult result = await ListenAsync(
+			ScriptedStream.Saying("hello\n", endsAtEnd: false),
+			new TcpCheckOptions { ReadBanner = true, BannerTimeout = TimeSpan.FromSeconds(20), TotalTimeout = TimeSpan.FromMinutes(2) });
+
+		Assert.AreEqual(TcpBannerOutcome.Received, result.Banner.Outcome);
+		Assert.IsLessThan(TimeSpan.FromSeconds(10), Stopwatch.GetElapsedTime(started), "The wait for more of the greeting lasted as long as the wait for its start.");
+	}
+
+	[TestMethod]
+	public async Task A_connection_that_fails_while_the_banner_is_read_is_one_that_the_server_closed()
+	{
+		foreach (Exception failure in new Exception[] { new SocketException((int)SocketError.ConnectionReset), new IOException("The connection was lost.") })
+		{
+			TcpCheckResult result = await ListenAsync(ScriptedStream.Failing(failure));
+
+			Assert.AreEqual(TcpBannerOutcome.ClosedByServer, result.Banner.Outcome, failure.GetType().Name);
+			Assert.IsEmpty(result.Banner.Lines);
+			Assert.AreEqual(TcpAttemptOutcome.Connected, result.Attempts[0].Outcome);
+		}
+	}
+
+	[TestMethod]
+	public async Task A_cancellation_that_comes_with_the_end_of_the_stream_is_not_lost()
+	{
+		using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+		ScriptedStream stream = new([], endsAtEnd: true) { OnRead = () => cancel.Cancel() };
+
+		await Assert.ThrowsAsync<OperationCanceledException>(() => Checker(ScriptedResolver.Answering(First), new ScriptedConnector((_, _) => ValueTask.FromResult<Stream>(stream))).CheckAsync(
+			new NetworkTarget("x.example", 25),
+			new TcpCheckOptions { ReadBanner = true },
+			cancel.Token));
+
+		Assert.IsTrue(stream.Disposed);
+	}
+
+	// ---- scripted: what is measured -----------------------------------------------------------------------------------------------------------------------------
+
+	[TestMethod]
+	public async Task The_time_of_a_connection_is_the_time_until_it_was_made_and_not_the_time_of_the_banner()
+	{
+		SteppedClock clock = new();
+		ScriptedStream stream = new([(TimeSpan.Zero, "hello\n"u8.ToArray())], endsAtEnd: true) { OnRead = () => clock.Advance(TimeSpan.FromSeconds(3)) };
+		ScriptedConnector connector = new((_, _) =>
+		{
+			clock.Advance(TimeSpan.FromMilliseconds(250));
+
+			return ValueTask.FromResult<Stream>(stream);
+		});
+
+		TcpCheckResult result = await new TcpChecker(ScriptedResolver.Answering(First), connector, clock).CheckAsync(
+			new NetworkTarget("x.example", 25),
+			new TcpCheckOptions { ReadBanner = true },
+			TestContext.CancellationToken);
+
+		Assert.AreEqual(TimeSpan.FromMilliseconds(250), result.Attempts[0].Elapsed);
+		Assert.AreEqual(TcpBannerOutcome.Received, result.Banner.Outcome);
+	}
+
+	[TestMethod]
+	public async Task The_time_of_a_refused_connection_and_of_the_lookup_are_what_they_took()
+	{
+		SteppedClock clock = new();
+		ScriptedResolver resolver = new((_, _) =>
+		{
+			clock.Advance(TimeSpan.FromMilliseconds(30));
+
+			return ValueTask.FromResult(new Resolution(NameResolution.Resolved, [First], null));
+		});
+		ScriptedConnector connector = new((_, _) =>
+		{
+			clock.Advance(TimeSpan.FromMilliseconds(40));
+
+			throw new SocketException((int)SocketError.ConnectionRefused);
+		});
+
+		TcpCheckResult result = await new TcpChecker(resolver, connector, clock).CheckAsync(new NetworkTarget("x.example", 25), cancellationToken: TestContext.CancellationToken);
+
+		Assert.AreEqual(TimeSpan.FromMilliseconds(30), result.ResolveElapsed);
+		Assert.AreEqual(TcpAttemptOutcome.Refused, result.Attempts[0].Outcome);
+		Assert.AreEqual(TimeSpan.FromMilliseconds(40), result.Attempts[0].Elapsed);
+	}
+
+	[TestMethod]
 	public async Task A_banner_is_read_up_to_the_limit_and_says_when_it_was_reached()
 	{
 		ScriptedStream stream = ScriptedStream.Saying(string.Concat(Enumerable.Repeat("0123456789\n", 400)), endsAtEnd: false);
@@ -415,7 +541,7 @@ public sealed class TcpCheckerTests
 			TestContext.CancellationToken);
 
 		Assert.IsTrue(result.Banner.Truncated);
-		Assert.AreEqual(TcpChecker.MaxBannerLines, result.Banner.Lines.Count, "100 bytes of eleven-byte lines are ten lines, of which eight are kept.");
+		Assert.AreEqual(8, result.Banner.Lines.Count, "100 bytes of eleven-byte lines are ten lines, of which eight are kept.");
 		Assert.IsTrue(result.Banner.Lines.All(static line => line == "0123456789"));
 	}
 
@@ -430,8 +556,8 @@ public sealed class TcpCheckerTests
 			new TcpCheckOptions { ReadBanner = true, MaxBannerBytes = TcpCheckOptions.MaxBannerBytesLimit },
 			TestContext.CancellationToken);
 
-		Assert.AreEqual(TcpChecker.MaxBannerLines, result.Banner.Lines.Count);
-		Assert.AreEqual(TcpChecker.MaxBannerLineLength, result.Banner.Lines[0].Length);
+		Assert.AreEqual(8, result.Banner.Lines.Count);
+		Assert.AreEqual(200, result.Banner.Lines[0].Length);
 		Assert.IsTrue(result.Banner.Lines[0].EndsWith('\u2026'));
 		Assert.AreEqual("line 6", result.Banner.Lines[^1]);
 	}

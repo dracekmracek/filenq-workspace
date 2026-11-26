@@ -46,13 +46,26 @@ internal interface IHostResolver
 /// <summary>The resolver of the operating system: its search list, its hosts file and its cache, which is what every other program on this computer gets.</summary>
 internal sealed class SystemHostResolver : IHostResolver
 {
+	private readonly Func<string, CancellationToken, ValueTask<IPAddress[]>> _lookup;
+
+	private SystemHostResolver()
+		: this(static async (host, token) => await Dns.GetHostAddressesAsync(host, token).ConfigureAwait(false))
+	{
+	}
+
+	/// <summary>Only for a test, which gives the answers of the operating system (and its failures) without a network.</summary>
+	internal SystemHostResolver(Func<string, CancellationToken, ValueTask<IPAddress[]>> lookup)
+	{
+		_lookup = lookup;
+	}
+
 	public static SystemHostResolver Instance { get; } = new();
 
 	public async ValueTask<Resolution> ResolveAsync(string host, CancellationToken cancellationToken)
 	{
 		try
 		{
-			IPAddress[] found = await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
+			IPAddress[] found = await _lookup(host, cancellationToken).ConfigureAwait(false);
 			IPAddress[] addresses = [.. found.Distinct()];
 
 			return addresses.Length is 0 ? Resolution.Of(NameResolution.NoAddresses) : new Resolution(NameResolution.Resolved, addresses, null);

@@ -150,7 +150,7 @@ public sealed class TlsInspector
 
 			// An inspection looks at whatever the server presents and so completes the handshake whatever the certificate is; the verdict of the rules of FilenQ is recorded
 			// next to it, and no data is ever sent on this connection, so nothing is entrusted to a server that has not been trusted.
-			RemoteCertificateValidationCallback = (_, certificate, chain, _) => Capture(record, validator, certificate, chain),
+			RemoteCertificateValidationCallback = (_, certificate, chain, _) => Capture(record, validator.Evaluate, certificate, chain),
 		};
 
 		using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(total);
@@ -217,11 +217,12 @@ public sealed class TlsInspector
 	private static TlsInspection WithRecord(TlsInspection result, HandshakeRecord record)
 		=> result with { Chain = record.Chain, Problems = record.Verdict.Problems, Accepted = record.Verdict.Accepted };
 
-	private static bool Capture(HandshakeRecord record, TlsCertificateValidator validator, X509Certificate? certificate, X509Chain? chain)
+	/// <summary>The callback of the handshake: it records the verdict and the description and lets the handshake complete. What cannot be read counts against the certificate.</summary>
+	internal static bool Capture(HandshakeRecord record, Func<X509Certificate?, X509Chain?, TlsCertificateVerdict> evaluate, X509Certificate? certificate, X509Chain? chain)
 	{
 		try
 		{
-			record.Verdict = validator.Evaluate(certificate, chain);
+			record.Verdict = evaluate(certificate, chain);
 			record.Chain = Describe(certificate, chain);
 		}
 		catch (Exception ex) when (ex is CryptographicException or AsnContentException)
@@ -233,7 +234,7 @@ public sealed class TlsInspector
 		return true;
 	}
 
-	private static List<TlsCertificateInfo> Describe(X509Certificate? certificate, X509Chain? chain)
+	internal static List<TlsCertificateInfo> Describe(X509Certificate? certificate, X509Chain? chain)
 	{
 		List<TlsCertificateInfo> infos = [];
 
@@ -262,7 +263,7 @@ public sealed class TlsInspector
 	}
 
 	/// <summary>What the callback of the handshake saw; it runs on the thread of the handshake, so it only writes here and the result is built after the handshake.</summary>
-	private sealed class HandshakeRecord
+	internal sealed class HandshakeRecord
 	{
 		public IReadOnlyList<TlsCertificateInfo> Chain { get; set; } = [];
 

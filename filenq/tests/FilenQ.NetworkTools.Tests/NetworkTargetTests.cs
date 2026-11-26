@@ -74,6 +74,9 @@ public sealed class NetworkTargetTests
 	[DataRow("example.123")]
 	[DataRow("[example.com]")]
 	[DataRow("[1.2.3.4]")]
+	[DataRow("[::1")]
+	[DataRow("::1]")]
+	[DataRow("b\u00FCcher_x.example")]
 	public void A_host_that_is_not_a_name_or_an_address_is_refused(string text)
 		=> Assert.Throws<ArgumentException>(() => new NetworkTarget(text, 443));
 
@@ -158,6 +161,7 @@ public sealed class NetworkTargetTests
 	[DataRow("2001:db8::1", 22, "2001:db8::1", 22)]
 	[DataRow("example.com:1", 443, "example.com", 1)]
 	[DataRow("example.com:65535", 443, "example.com", 65535)]
+	[DataRow("example.com:00080", 443, "example.com", 80)]
 	public void What_a_person_typed_is_read_as_a_host_and_a_port(string text, int defaultPort, string host, int port)
 	{
 		Assert.IsTrue(NetworkTarget.TryParse(text, defaultPort, out NetworkTarget? target));
@@ -177,10 +181,14 @@ public sealed class NetworkTargetTests
 	[DataRow("example.com:0x50")]
 	[DataRow("example.com:80a")]
 	[DataRow("example.com:123456")]
+	[DataRow("example.com:000080")]
+	[DataRow("example.com:\u0668\u0660")]
 	[DataRow(":80")]
 	[DataRow("[::1")]
 	[DataRow("[::1]:")]
 	[DataRow("[::1]x")]
+	[DataRow("[::1]x80")]
+	[DataRow("[::1]80")]
 	[DataRow("[::1]:0")]
 	[DataRow("[::1]:80:90")]
 	[DataRow("[]")]

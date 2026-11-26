@@ -118,7 +118,7 @@ public sealed record TlsCertificateInfo(
 		["1.2.840.113549.1.1.11"] = "sha256WithRSAEncryption",
 		["1.2.840.113549.1.1.12"] = "sha384WithRSAEncryption",
 		["1.2.840.113549.1.1.13"] = "sha512WithRSAEncryption",
-		["1.2.840.113549.1.1.10"] = "RSASSA-PSS",
+		["1.2.840.113549.1.1.10"] = "rsassaPss",
 		["1.2.840.10045.4.1"] = "ecdsa-with-SHA1",
 		["1.2.840.10045.4.3.2"] = "ecdsa-with-SHA256",
 		["1.2.840.10045.4.3.3"] = "ecdsa-with-SHA384",

@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using FilenQ.NetworkTools.Tls;
 
@@ -238,6 +239,53 @@ public sealed class TlsCertificateValidatorTests
 		Assert.AreEqual(TlsCertificateProblems.OutsideValidity, TlsCertificateValidator.ProblemsOf([X509ChainStatusFlags.NotTimeValid]));
 		Assert.AreEqual(TlsCertificateProblems.OutsideValidity, TlsCertificateValidator.ProblemsOf([X509ChainStatusFlags.NotTimeNested]));
 		Assert.AreEqual(TlsCertificateProblems.UnknownAuthority | TlsCertificateProblems.OutsideValidity, TlsCertificateValidator.ProblemsOf([X509ChainStatusFlags.UntrustedRoot, X509ChainStatusFlags.NotTimeValid]));
+	}
+
+	[TestMethod]
+	public void A_pin_that_differs_only_in_the_case_of_its_letters_is_another_pin()
+	{
+		using X509Certificate2 leaf = Leaf(TlsTestCertificates.SharedAuthority());
+		string own = Fingerprint(leaf);
+		string swapped = TlsCertificateFingerprint.Prefix + new string([.. own[TlsCertificateFingerprint.Prefix.Length..].Select(static c => char.IsAsciiLetterLower(c) ? char.ToUpperInvariant(c) : char.IsAsciiLetterUpper(c) ? char.ToLowerInvariant(c) : c)]);
+
+		Assert.AreNotEqual(own, swapped);
+
+		TlsCertificateVerdict verdict = Evaluate(leaf, roots: TrustedRoots(), pins: [swapped], requirePinned: true);
+
+		Assert.IsFalse(verdict.Accepted);
+		Assert.AreEqual(TlsCertificateProblems.NotPinned, verdict.Problems);
+	}
+
+	[TestMethod]
+	public void A_chain_that_the_platform_cannot_build_is_not_trusted_even_when_the_name_matches()
+	{
+		using X509Certificate2 leaf = Leaf(TlsTestCertificates.SharedAuthority());
+		TlsCertificateValidator validator = new(Name, TrustedRoots(), null, null, requirePinned: false, static (_, _) => throw new CryptographicException("The platform could not build a chain."));
+
+		TlsCertificateVerdict verdict = validator.Evaluate(leaf, null);
+
+		Assert.IsFalse(verdict.Accepted);
+		Assert.AreEqual(TlsCertificateProblems.Untrustworthy, verdict.Problems);
+		Assert.AreEqual(Fingerprint(leaf), verdict.FingerprintSha256);
+	}
+
+	[TestMethod]
+	public void A_failure_of_the_chain_that_is_not_one_of_the_platform_is_not_hidden_as_a_verdict()
+	{
+		using X509Certificate2 leaf = Leaf(TlsTestCertificates.SharedAuthority());
+		TlsCertificateValidator validator = new(Name, TrustedRoots(), null, null, requirePinned: false, static (_, _) => throw new InvalidOperationException("A defect of the program."));
+
+		_ = Assert.Throws<InvalidOperationException>(() => validator.Evaluate(leaf, null));
+	}
+
+	[TestMethod]
+	public void Several_statuses_are_all_reported_and_a_status_that_is_no_problem_adds_nothing()
+	{
+		Assert.AreEqual(TlsCertificateProblems.UnknownAuthority, TlsCertificateValidator.ProblemsOf([X509ChainStatusFlags.NoError, X509ChainStatusFlags.UntrustedRoot]));
+		Assert.AreEqual(TlsCertificateProblems.UnknownAuthority | TlsCertificateProblems.Untrustworthy, TlsCertificateValidator.ProblemsOf([X509ChainStatusFlags.UntrustedRoot, X509ChainStatusFlags.InvalidBasicConstraints]));
+		Assert.AreEqual(
+			TlsCertificateProblems.UnknownAuthority | TlsCertificateProblems.OutsideValidity | TlsCertificateProblems.Untrustworthy,
+			TlsCertificateValidator.ProblemsOf([X509ChainStatusFlags.NotTimeValid, X509ChainStatusFlags.Revoked, X509ChainStatusFlags.PartialChain]));
 	}
 
 	[TestMethod]

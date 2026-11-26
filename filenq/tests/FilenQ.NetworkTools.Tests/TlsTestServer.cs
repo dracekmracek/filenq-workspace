@@ -33,6 +33,9 @@ internal sealed class TlsTestServer : IAsyncDisposable
 	private readonly SslServerAuthenticationOptions _options;
 	private readonly TlsServerBehavior _behavior;
 	private readonly Task _accepting;
+	private readonly Lock _gate = new();
+	private readonly List<string> _serverNames = [];
+	private readonly List<byte> _recordTypes = [];
 	private int _accepted;
 	private int _handshakes;
 	private int _handshakeFailures;
@@ -76,6 +79,26 @@ internal sealed class TlsTestServer : IAsyncDisposable
 	/// <summary>How many connections the client dropped, after a handshake, without that message.</summary>
 	public int EndedAbruptly
 		=> Volatile.Read(ref _endedAbruptly);
+
+	/// <summary>The server name that each client asked for in the handshake (SNI); empty when it asked for none, as a client that connects to an address does.</summary>
+	public IReadOnlyList<string> ServerNames
+	{
+		get
+		{
+			lock (_gate)
+				return [.. _serverNames];
+		}
+	}
+
+	/// <summary>The type of every TLS record that the clients sent, in the order they came (0x16 handshake, 0x14 change of cipher, 0x15 alert, 0x17 application data; with TLS 1.3 all that follows the hello is 0x17).</summary>
+	public IReadOnlyList<byte> RecordTypes
+	{
+		get
+		{
+			lock (_gate)
+				return [.. _recordTypes];
+		}
+	}
 
 	/// <summary>How many bytes of application data the clients sent after the handshake.</summary>
 	public long ApplicationBytes
@@ -149,7 +172,12 @@ internal sealed class TlsTestServer : IAsyncDisposable
 						return;
 				}
 
-				await using SslStream tls = new(network, leaveInnerStreamOpen: true);
+				await using RecordSpyStream spied = new(network, type =>
+				{
+					lock (_gate)
+						_recordTypes.Add(type);
+				});
+				await using SslStream tls = new(spied, leaveInnerStreamOpen: true);
 
 				try
 				{
@@ -161,6 +189,9 @@ internal sealed class TlsTestServer : IAsyncDisposable
 
 					return;
 				}
+
+				lock (_gate)
+					_serverNames.Add(tls.TargetHostName ?? string.Empty);
 
 				_ = Interlocked.Increment(ref _handshakes);
 
@@ -184,6 +215,108 @@ internal sealed class TlsTestServer : IAsyncDisposable
 			{
 				if (_behavior is TlsServerBehavior.Handshake && ex is IOException or SocketException)
 					_ = Interlocked.Increment(ref _endedAbruptly);
+			}
+		}
+	}
+}
+
+/// <summary>
+/// A stream that passes everything through and reads the headers of the TLS records in what was read from it, so that a test can see what kind of record a client sent (the type of a record is
+/// not encrypted in TLS 1.2, so that an alert can be told from application data without keys).
+/// </summary>
+internal sealed class RecordSpyStream(Stream inner, Action<byte> onRecord) : Stream
+{
+	private int _headerLength;
+	private byte _type;
+	private int _lengthHigh;
+	private int _bodyLeft;
+
+	public override bool CanRead => true;
+
+	public override bool CanSeek => false;
+
+	public override bool CanWrite => true;
+
+	public override long Length => throw new NotSupportedException();
+
+	public override long Position
+	{
+		get => throw new NotSupportedException();
+		set => throw new NotSupportedException();
+	}
+
+	public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+	{
+		int read = await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+
+		Observe(buffer.Span[..read]);
+
+		return read;
+	}
+
+	public override int Read(byte[] buffer, int offset, int count)
+	{
+		int read = inner.Read(buffer, offset, count);
+
+		Observe(buffer.AsSpan(offset, read));
+
+		return read;
+	}
+
+	public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+		=> inner.WriteAsync(buffer, cancellationToken);
+
+	public override void Write(byte[] buffer, int offset, int count)
+		=> inner.Write(buffer, offset, count);
+
+	public override void Flush()
+		=> inner.Flush();
+
+	public override Task FlushAsync(CancellationToken cancellationToken)
+		=> inner.FlushAsync(cancellationToken);
+
+	public override long Seek(long offset, SeekOrigin origin)
+		=> throw new NotSupportedException();
+
+	public override void SetLength(long value)
+		=> throw new NotSupportedException();
+
+	private void Observe(ReadOnlySpan<byte> data)
+	{
+		foreach (byte value in data)
+		{
+			if (_bodyLeft > 0)
+			{
+				_bodyLeft--;
+
+				continue;
+			}
+
+			switch (_headerLength)
+			{
+				case 0:
+					_type = value;
+					_headerLength = 1;
+
+					break;
+
+				case 3:
+					_lengthHigh = value;
+					_headerLength = 4;
+
+					break;
+
+				case 4:
+					_bodyLeft = (_lengthHigh << 8) | value;
+					_headerLength = 0;
+					onRecord(_type);
+
+					break;
+
+				default:
+					_headerLength++;
+
+					break;
 			}
 		}
 	}

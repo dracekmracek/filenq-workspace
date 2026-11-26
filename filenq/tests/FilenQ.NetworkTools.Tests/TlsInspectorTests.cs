@@ -1,8 +1,11 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Diagnostics;
+using System.Formats.Asn1;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Authentication;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using FilenQ.NetworkTools.Tls;
 using FilenQ.TestSupport;
@@ -14,6 +17,7 @@ public sealed class TlsInspectorTests
 {
 	private static readonly IPAddress First = IPAddress.Parse("192.0.2.1");
 	private static readonly IPAddress Second = IPAddress.Parse("192.0.2.2");
+	private static readonly IPAddress Third = IPAddress.Parse("192.0.2.3");
 
 	public TestContext TestContext { get; set; } = null!;
 
@@ -89,6 +93,36 @@ public sealed class TlsInspectorTests
 		Assert.AreEqual(TlsInspectionOutcome.Completed, result.Outcome);
 		Assert.AreEqual(expected, result.Problems);
 		Assert.AreEqual(expected is TlsCertificateProblems.None, result.Accepted);
+	}
+
+	[TestMethod]
+	public async Task The_name_that_was_given_is_checked_and_sent_in_its_one_plain_form()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(root, "app.test.local", dnsNames: ["app.test.local"]);
+
+		await using TlsTestServer server = new(leaf);
+
+		TlsInspection result = await InspectAsync(server, Trusting(root, "App.TEST.local."));
+
+		Assert.AreEqual("app.test.local", result.ServerName);
+		Assert.IsTrue(result.Accepted);
+		CollectionAssert.AreEqual(new[] { "app.test.local" }, server.ServerNames.ToArray());
+	}
+
+	[TestMethod]
+	public async Task The_host_of_the_target_is_the_name_when_none_is_given_and_an_address_is_sent_as_no_name()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(root, "by address", addresses: [IPAddress.Loopback]);
+
+		await using TlsTestServer server = new(leaf);
+
+		TlsInspection result = await new TlsInspector().InspectAsync(Local(server.Port), new TlsInspectionOptions { RootCertificates = [TlsTestCertificates.PublicPart(root)] }, TestContext.CancellationToken);
+
+		Assert.AreEqual("127.0.0.1", result.ServerName);
+		Assert.IsTrue(result.Accepted);
+		CollectionAssert.AreEqual(new[] { string.Empty }, server.ServerNames.ToArray());
 	}
 
 	[TestMethod]
@@ -296,7 +330,7 @@ public sealed class TlsInspectorTests
 		TlsInspection result = await InspectAsync(server, Trusting(root, "n199.test.local"));
 
 		Assert.AreEqual(TlsInspectionOutcome.Completed, result.Outcome, result.FailureDetail);
-		Assert.AreEqual(TlsCertificateInfo.MaxListedNames, result.Chain[0].Names.Count);
+		Assert.AreEqual(64, result.Chain[0].Names.Count);
 		Assert.AreEqual(200, result.Chain[0].NameCount);
 		Assert.AreEqual("n0.test.local", result.Chain[0].Names[0]);
 		Assert.IsTrue(result.Accepted, "A name beyond the listed ones is still a name of the certificate.");
@@ -479,7 +513,239 @@ public sealed class TlsInspectorTests
 
 		Assert.AreEqual(TlsInspectionOutcome.TimedOut, result.Outcome);
 		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(300), result.HandshakeElapsed);
+		Assert.IsLessThan(TimeSpan.FromSeconds(10), result.HandshakeElapsed, "The handshake was waited for as long as the time of the whole inspection and not as long as its own.");
 		Assert.IsTrue(await server.WaitForClosedAsync(1, TimeSpan.FromSeconds(10), TestContext.CancellationToken), "The connection was not closed.");
+	}
+
+	[TestMethod]
+	public async Task The_time_for_the_whole_inspection_ends_a_handshake_that_has_more_time_of_its_own()
+	{
+		await using LoopbackServer server = new();
+		long started = Stopwatch.GetTimestamp();
+
+		TlsInspection result = await new TlsInspector().InspectAsync(
+			Local(server.Port),
+			new TlsInspectionOptions { HandshakeTimeout = TimeSpan.FromSeconds(20), TotalTimeout = TimeSpan.FromMilliseconds(500) },
+			TestContext.CancellationToken);
+
+		Assert.AreEqual(TlsInspectionOutcome.TimedOut, result.Outcome);
+		Assert.IsLessThan(TimeSpan.FromSeconds(10), Stopwatch.GetElapsedTime(started), "The handshake was waited for as long as its own time and not as long as the time of the whole inspection.");
+	}
+
+	[TestMethod]
+	public async Task The_times_that_are_measured_are_the_connection_the_handshake_and_the_moment_it_was_done()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(root, "app.test.local", dnsNames: ["app.test.local"]);
+
+		await using TlsTestServer server = new(leaf);
+
+		TimeSpan step = TimeSpan.FromMilliseconds(7);
+		SteppedClock clock = new(DateTimeOffset.UtcNow, step);
+
+		TlsInspection result = await new TlsInspector(ScriptedResolver.Answering(First), SocketTcpConnector.Instance, clock).InspectAsync(Local(server.Port), Trusting(root), TestContext.CancellationToken);
+
+		Assert.AreEqual(TlsInspectionOutcome.Completed, result.Outcome);
+		Assert.AreEqual(step, result.ConnectElapsed);
+		Assert.AreEqual(step, result.Attempts[0].Elapsed);
+		Assert.AreEqual(step, result.HandshakeElapsed);
+		Assert.AreEqual(clock.GetUtcNow(), result.InspectedAt, "The moment of the inspection is the moment it was done, not the moment it began.");
+	}
+
+	[TestMethod]
+	public async Task The_text_of_a_failure_is_made_safe_to_show()
+	{
+		ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(ScriptedStream.Failing(new IOException("evil \u001B[2J text\u202E ends"))));
+
+		TlsInspection result = await new TlsInspector(ScriptedResolver.Answering(First), connector, TimeProvider.System).InspectAsync(new NetworkTarget("x.example", 443), cancellationToken: TestContext.CancellationToken);
+
+		Assert.AreEqual(TlsInspectionOutcome.HandshakeFailed, result.Outcome);
+		Assert.IsNotNull(result.FailureDetail);
+		Assert.Contains("evil", result.FailureDetail);
+		Assert.IsFalse(result.FailureDetail.Any(static c => char.IsControl(c) || c is '\u202E'), result.FailureDetail);
+	}
+
+	[TestMethod]
+	public async Task A_certificate_is_never_looked_up_in_a_revocation_list_and_nothing_is_asked_of_a_third_party()
+	{
+		await using LoopbackServer revocation = new(behavior: LoopbackBehavior.CloseAtOnce);
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(root, "app.test.local", dnsNames: ["app.test.local"], revocationListUrls: [$"http://127.0.0.1:{revocation.Port}/revoked.crl"]);
+
+		await using TlsTestServer server = new(leaf);
+
+		TlsInspection result = await InspectAsync(server, Trusting(root));
+
+		Assert.AreEqual(TlsInspectionOutcome.Completed, result.Outcome);
+		Assert.IsTrue(result.Accepted);
+		Assert.AreEqual(0, revocation.Accepted, "The inspection asked the address of the revocation list about the certificate.");
+	}
+
+	[TestMethod]
+	public async Task Only_as_many_addresses_as_were_asked_for_are_tried()
+	{
+		ScriptedConnector connector = ScriptedConnector.Failing(SocketError.ConnectionRefused);
+
+		TlsInspection result = await new TlsInspector(ScriptedResolver.Answering(First, Second, Third), connector, TimeProvider.System).InspectAsync(
+			new NetworkTarget("many.example", 443),
+			new TlsInspectionOptions { MaxAddresses = 2 },
+			TestContext.CancellationToken);
+
+		Assert.AreEqual(TlsInspectionOutcome.ConnectFailed, result.Outcome);
+		CollectionAssert.AreEqual(new[] { First, Second }, result.Attempts.Select(static attempt => attempt.Address).ToArray());
+		Assert.AreEqual(2, connector.Endpoints.Count);
+	}
+
+	[TestMethod]
+	public async Task When_the_time_for_the_whole_inspection_is_used_up_the_addresses_that_are_left_are_not_tried()
+	{
+		ScriptedConnector connector = ScriptedConnector.Hanging();
+
+		TlsInspection result = await new TlsInspector(ScriptedResolver.Answering(First, Second, Third), connector, TimeProvider.System).InspectAsync(
+			new NetworkTarget("many.example", 443),
+			new TlsInspectionOptions { ConnectTimeout = TimeSpan.FromSeconds(20), TotalTimeout = TimeSpan.FromMilliseconds(300) },
+			TestContext.CancellationToken);
+
+		Assert.AreEqual(TlsInspectionOutcome.ConnectFailed, result.Outcome);
+		CollectionAssert.AreEqual(
+			new[] { TcpAttemptOutcome.TimedOut, TcpAttemptOutcome.NotTried, TcpAttemptOutcome.NotTried },
+			result.Attempts.Select(static attempt => attempt.Outcome).ToArray());
+		Assert.AreEqual(1, connector.Endpoints.Count, "An address was tried after the time was up.");
+		Assert.IsNotNull(result.Attempts[1].Detail);
+	}
+
+	[TestMethod]
+	public async Task A_connection_that_takes_longer_than_its_own_time_is_a_timeout_and_the_next_address_is_tried()
+	{
+		ScriptedConnector connector = ScriptedConnector.Hanging();
+		long started = Stopwatch.GetTimestamp();
+
+		TlsInspection result = await new TlsInspector(ScriptedResolver.Answering(First, Second), connector, TimeProvider.System).InspectAsync(
+			new NetworkTarget("slow.example", 443),
+			new TlsInspectionOptions { ConnectTimeout = TimeSpan.FromMilliseconds(200), TotalTimeout = TimeSpan.FromSeconds(20) },
+			TestContext.CancellationToken);
+
+		CollectionAssert.AreEqual(new[] { TcpAttemptOutcome.TimedOut, TcpAttemptOutcome.TimedOut }, result.Attempts.Select(static attempt => attempt.Outcome).ToArray());
+		Assert.AreEqual(2, connector.Endpoints.Count);
+		Assert.IsLessThan(TimeSpan.FromSeconds(10), Stopwatch.GetElapsedTime(started), "The connection was waited for as long as the time of the whole inspection and not as long as its own.");
+	}
+
+	[TestMethod]
+	public async Task Canceling_while_a_connection_is_made_ends_the_inspection_with_an_exception_and_tries_no_other_address()
+	{
+		ScriptedConnector connector = ScriptedConnector.Hanging();
+		using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+
+		Task<TlsInspection> inspection = new TlsInspector(ScriptedResolver.Answering(First, Second), connector, TimeProvider.System).InspectAsync(new NetworkTarget("cancel.example", 443), cancellationToken: cancel.Token);
+
+		Assert.IsTrue(await TestWait.UntilAsync(() => connector.Endpoints.Count > 0, TimeSpan.FromSeconds(10), TestContext.CancellationToken));
+
+		await cancel.CancelAsync();
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => inspection);
+
+		Assert.AreEqual(1, connector.Endpoints.Count, "The second address was tried after the cancellation.");
+	}
+
+	[TestMethod]
+	public async Task The_connection_is_ended_with_the_message_that_closes_tls_and_no_record_of_application_data_is_sent()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(root, "app.test.local", dnsNames: ["app.test.local"]);
+
+		await using TlsTestServer server = new(leaf);
+
+		TlsInspection result = await InspectAsync(server, Trusting(root) with { Protocols = TlsProtocolSelection.Tls12 });
+
+		Assert.AreEqual(TlsInspectionOutcome.Completed, result.Outcome);
+		Assert.IsTrue(await server.WaitForEndedAsync(1, TimeSpan.FromSeconds(10), TestContext.CancellationToken), "The connection was not ended.");
+
+		IReadOnlyList<byte> records = server.RecordTypes;
+
+		Assert.AreEqual((byte)0x16, records[0], "The first record is not the hello.");
+		Assert.AreEqual((byte)0x15, records[^1], "The last thing that was sent is not the message that closes TLS (an alert).");
+		Assert.DoesNotContain((byte)0x17, records, "A record of application data was sent.");
+	}
+
+	[TestMethod]
+	public async Task The_validity_of_a_certificate_is_judged_at_the_time_of_the_clock_that_the_inspector_has()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(root, "app.test.local", dnsNames: ["app.test.local"]);
+
+		await using TlsTestServer server = new(leaf);
+
+		TlsInspection result = await new TlsInspector(ScriptedResolver.Answering(First), SocketTcpConnector.Instance, new SteppedClock(DateTimeOffset.UtcNow.AddDays(200))).InspectAsync(
+			Local(server.Port),
+			Trusting(root),
+			TestContext.CancellationToken);
+
+		Assert.AreEqual(TlsInspectionOutcome.Completed, result.Outcome);
+		Assert.IsFalse(result.Accepted);
+		Assert.AreEqual(TlsCertificateProblems.OutsideValidity, result.Problems);
+	}
+
+	[TestMethod]
+	public async Task A_chain_that_is_longer_than_the_limit_is_described_up_to_the_limit()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		List<X509Certificate2> authorities = [];
+		X509Certificate2 issuer = root;
+
+		try
+		{
+			for (int i = 0; i < 20; i++)
+			{
+				issuer = TlsTestCertificates.CreateIntermediate(issuer, $"FilenQ Test Intermediate {i}");
+				authorities.Add(issuer);
+			}
+
+			using X509Certificate2 leaf = TlsTestCertificates.CreateServer(issuer, "app.test.local", dnsNames: ["app.test.local"]);
+
+			await using TlsTestServer server = new(leaf, chain: [.. authorities.AsEnumerable().Reverse()]);
+
+			TlsInspection result = await InspectAsync(server, Trusting(root));
+
+			Assert.AreEqual(TlsInspectionOutcome.Completed, result.Outcome);
+			Assert.AreEqual(TlsInspector.MaxChainLength, result.Chain.Count);
+			Assert.AreEqual(Fingerprint(leaf), result.Chain[0].FingerprintSha256);
+			Assert.AreEqual(Fingerprint(authorities[^1]), result.Chain[1].FingerprintSha256);
+		}
+		finally
+		{
+			foreach (X509Certificate2 authority in authorities)
+				authority.Dispose();
+		}
+	}
+
+	[TestMethod]
+	public void A_certificate_that_cannot_be_read_is_not_accepted_and_the_handshake_is_still_completed()
+	{
+		foreach (Exception failure in new Exception[] { new CryptographicException("garbage"), new AsnContentException("garbage") })
+		{
+			TlsInspector.HandshakeRecord record = new();
+
+			bool completes = TlsInspector.Capture(record, (_, _) => throw failure, certificate: null, chain: null);
+
+			Assert.IsTrue(completes, failure.GetType().Name);
+			Assert.IsFalse(record.Verdict.Accepted, failure.GetType().Name);
+			Assert.AreEqual(TlsCertificateProblems.Untrustworthy, record.Verdict.Problems, failure.GetType().Name);
+		}
+	}
+
+	[TestMethod]
+	public void A_defect_of_the_program_is_not_hidden_as_the_verdict_on_a_certificate()
+		=> _ = Assert.Throws<InvalidOperationException>(() => TlsInspector.Capture(new TlsInspector.HandshakeRecord(), static (_, _) => throw new InvalidOperationException("A defect."), certificate: null, chain: null));
+
+	[TestMethod]
+	public void Describing_a_certificate_does_not_dispose_what_the_tls_stack_owns()
+	{
+		using X509Certificate2 certificate = TlsTestCertificates.CreateSelfSignedServer("owned", ["app.test.local"]);
+
+		List<TlsCertificateInfo> described = TlsInspector.Describe(certificate, chain: null);
+
+		Assert.HasCount(1, described);
+		Assert.IsNotEmpty(certificate.RawData, "The certificate was disposed although the caller owns it.");
 	}
 
 	[TestMethod]
@@ -593,10 +859,17 @@ public sealed class TlsInspectorTests
 			("zero handshake timeout", new TlsInspectionOptions { HandshakeTimeout = TimeSpan.Zero }),
 			("infinite total timeout", new TlsInspectionOptions { TotalTimeout = Timeout.InfiniteTimeSpan }),
 			("six minute timeout", new TlsInspectionOptions { TotalTimeout = TimeSpan.FromMinutes(6) }),
+			("resolve timeout a tick over the largest", new TlsInspectionOptions { ResolveTimeout = TcpCheckOptions.MaxTimeout + TimeSpan.FromTicks(1) }),
+			("connect timeout a tick over the largest", new TlsInspectionOptions { ConnectTimeout = TcpCheckOptions.MaxTimeout + TimeSpan.FromTicks(1) }),
+			("handshake timeout a tick over the largest", new TlsInspectionOptions { HandshakeTimeout = TcpCheckOptions.MaxTimeout + TimeSpan.FromTicks(1) }),
+			("total timeout a tick over the largest", new TlsInspectionOptions { TotalTimeout = TcpCheckOptions.MaxTimeout + TimeSpan.FromTicks(1) }),
 			("no addresses", new TlsInspectionOptions { MaxAddresses = 0 }),
 			("too many addresses", new TlsInspectionOptions { MaxAddresses = TcpCheckOptions.MaxAddressesLimit + 1 }),
 			("undefined protocols", new TlsInspectionOptions { Protocols = (TlsProtocolSelection)99 }),
+			("no list of protocols", new TlsInspectionOptions { ApplicationProtocols = null! }),
 			("empty protocol", new TlsInspectionOptions { ApplicationProtocols = [""] }),
+			("protocol with a control character", new TlsInspectionOptions { ApplicationProtocols = ["h\u001F"] }),
+			("protocol with the delete character", new TlsInspectionOptions { ApplicationProtocols = ["h\u007F"] }),
 			("protocol with a space inside control characters", new TlsInspectionOptions { ApplicationProtocols = ["h2\r\n"] }),
 			("non-ASCII protocol", new TlsInspectionOptions { ApplicationProtocols = ["h\u00e9"] }),
 			("protocol too long", new TlsInspectionOptions { ApplicationProtocols = [new string('a', 256)] }),
@@ -616,6 +889,27 @@ public sealed class TlsInspectorTests
 
 			Assert.AreEqual(0, resolver.Calls, $"{description}: the name was resolved although the options were refused.");
 		}
+	}
+
+	[TestMethod]
+	public async Task The_largest_options_that_are_allowed_are_accepted()
+	{
+		TlsInspectionOptions options = new()
+		{
+			ResolveTimeout = TcpCheckOptions.MaxTimeout,
+			ConnectTimeout = TcpCheckOptions.MaxTimeout,
+			HandshakeTimeout = TcpCheckOptions.MaxTimeout,
+			TotalTimeout = TcpCheckOptions.MaxTimeout,
+			MaxAddresses = TcpCheckOptions.MaxAddressesLimit,
+			ApplicationProtocols = [.. Enumerable.Range(0, TlsInspectionOptions.MaxApplicationProtocols - 2).Select(static i => $"p{i}"), new string('a', 255), " ~"],
+		};
+
+		TlsInspection result = await new TlsInspector(ScriptedResolver.Answering(First), ScriptedConnector.Failing(SocketError.HostUnreachable), TimeProvider.System).InspectAsync(
+			new NetworkTarget("self.test.local", 443),
+			options,
+			TestContext.CancellationToken);
+
+		Assert.AreEqual(TlsInspectionOutcome.ConnectFailed, result.Outcome);
 	}
 
 	[TestMethod]
