@@ -704,6 +704,19 @@ public sealed class HttpProbeTests
 	}
 
 	[TestMethod]
+	public async Task A_caller_that_cancels_as_a_request_ends_gets_the_cancellation_before_the_name_of_the_redirect_is_looked_up()
+	{
+		using CancellationTokenSource cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+		ScriptedResolver resolver = ScriptedResolver.Answering(IPAddress.Parse("93.184.216.34"));
+		ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(new CancelOnDisposeStream(ScriptedStream.Saying("HTTP/1.1 302 Found\r\nLocation: http://b.example/\r\nContent-Length: 0\r\n\r\n"), cancel)));
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await new HttpProbe(resolver, connector, TimeProvider.System).ProbeAsync(Request("http://a.example/"), cancellationToken: cancel.Token));
+
+		Assert.AreEqual(1, resolver.Calls, "The name of the address that the redirect names was looked up after the caller had canceled.");
+		Assert.HasCount(1, connector.Endpoints);
+	}
+
+	[TestMethod]
 	public async Task A_clock_that_goes_back_does_not_make_the_wait_for_the_first_byte_negative()
 	{
 		ScriptedConnector connector = new((_, _) => ValueTask.FromResult<Stream>(ScriptedStream.Saying("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")));
@@ -1134,6 +1147,60 @@ public sealed class HttpProbeTests
 	public async Task A_probe_without_a_request_is_an_error()
 	{
 		_ = await Assert.ThrowsAsync<ArgumentNullException>(async () => await new HttpProbe().ProbeAsync(null!, cancellationToken: TestContext.CancellationToken));
+	}
+}
+
+/// <summary>A stream that cancels a source when it is disposed, which is when the request that used it has ended; it passes on what it is given.</summary>
+internal sealed class CancelOnDisposeStream(Stream inner, CancellationTokenSource cancel) : Stream
+{
+	public override bool CanRead => inner.CanRead;
+
+	public override bool CanSeek => false;
+
+	public override bool CanWrite => inner.CanWrite;
+
+	public override long Length => throw new NotSupportedException();
+
+	public override long Position
+	{
+		get => throw new NotSupportedException();
+		set => throw new NotSupportedException();
+	}
+
+	public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+		=> inner.ReadAsync(buffer, cancellationToken);
+
+	public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+		=> inner.WriteAsync(buffer, cancellationToken);
+
+	public override Task FlushAsync(CancellationToken cancellationToken)
+		=> inner.FlushAsync(cancellationToken);
+
+	public override int Read(byte[] buffer, int offset, int count)
+		=> throw new NotSupportedException();
+
+	public override void Write(byte[] buffer, int offset, int count)
+		=> throw new NotSupportedException();
+
+	public override void Flush()
+	{
+	}
+
+	public override long Seek(long offset, SeekOrigin origin)
+		=> throw new NotSupportedException();
+
+	public override void SetLength(long value)
+		=> throw new NotSupportedException();
+
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing)
+		{
+			cancel.Cancel();
+			inner.Dispose();
+		}
+
+		base.Dispose(disposing);
 	}
 }
 

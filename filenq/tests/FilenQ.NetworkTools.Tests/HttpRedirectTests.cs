@@ -573,6 +573,19 @@ public sealed class HttpRedirectTests
 	}
 
 	[TestMethod]
+	public async Task The_address_of_a_redirect_to_the_local_network_is_cut_to_the_length_of_a_shown_address()
+	{
+		string location = "http://inside.example/" + new string('a', HttpProbe.MaxTargetLength + 100);
+		await using HttpTestServer server = new(Redirecting(location));
+
+		HttpProbeResult result = await RunAsync(server, "http://a.example/");
+
+		Assert.AreEqual(HttpRedirectDecision.RefusedLocalNetwork, result.Final.Redirect!.Decision);
+		Assert.AreEqual(HttpProbe.MaxTargetLength, result.Final.Redirect.Target!.Length);
+		Assert.StartsWith("http://inside.example/aaaa", result.Final.Redirect.Target);
+	}
+
+	[TestMethod]
 	[DataRow("http://93.184.216.40/ok")]
 	[DataRow("http://[2606:2800:220:1:248:1893:25c8:1946]/ok")]
 	[DataRow("http://b.example/ok")]
