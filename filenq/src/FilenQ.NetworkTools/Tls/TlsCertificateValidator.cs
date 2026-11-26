@@ -45,6 +45,8 @@ public readonly record struct TlsCertificateVerdict(bool Accepted, TlsCertificat
 /// <para>
 /// Trusted authorities are those of the operating system, unless root certificates were given: then only those are trusted (a private authority is the way to reach a server whose certificate
 /// the system does not know without pinning every renewal of it). Revocation is not checked: a private authority has no revocation service and an online check would tell a third party which servers are used.
+/// For the same reason no certificate is downloaded: a missing intermediate is not fetched from the address that a certificate names (the server chose it), so a server that does not send its
+/// intermediates has a chain that is incomplete, which is what an inspection should say and not hide.
 /// </para>
 /// <para>The rules are those of <c>FtpCertificateValidator</c> in <c>FilenQ.Ftp</c> (without its rule for data connections), written again here so that this library needs nothing but the class library.</para>
 /// </remarks>
@@ -145,6 +147,7 @@ public sealed class TlsCertificateValidator
 		X509ChainPolicy policy = chain.ChainPolicy;
 
 		policy.RevocationMode = X509RevocationMode.NoCheck;
+		policy.DisableCertificateDownloads = true;
 		policy.VerificationFlags = X509VerificationFlags.NoFlag;
 		policy.VerificationTime = _time.GetUtcNow().UtcDateTime;
 		policy.ApplicationPolicy.Add(new Oid("1.3.6.1.5.5.7.3.1", "Server Authentication"));

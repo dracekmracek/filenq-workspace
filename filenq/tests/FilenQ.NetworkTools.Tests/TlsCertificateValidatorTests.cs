@@ -257,6 +257,27 @@ public sealed class TlsCertificateValidatorTests
 	}
 
 	[TestMethod]
+	public void A_chain_is_built_without_asking_anything_of_the_network()
+	{
+		using X509Certificate2 leaf = Leaf(TlsTestCertificates.SharedAuthority());
+		X509RevocationMode? revocation = null;
+		bool? downloadsDisabled = null;
+		TlsCertificateValidator validator = new(Name, TrustedRoots(), null, null, requirePinned: false, (chain, certificate) =>
+		{
+			revocation = chain.ChainPolicy.RevocationMode;
+			downloadsDisabled = chain.ChainPolicy.DisableCertificateDownloads;
+
+			return chain.Build(certificate);
+		});
+
+		TlsCertificateVerdict verdict = validator.Evaluate(leaf, null);
+
+		Assert.IsTrue(verdict.Accepted);
+		Assert.AreEqual(X509RevocationMode.NoCheck, revocation, "A list of revoked certificates would be fetched from an address that the server chose.");
+		Assert.AreEqual(true, downloadsDisabled, "A missing intermediate would be fetched from an address that the server chose.");
+	}
+
+	[TestMethod]
 	public void A_chain_that_the_platform_cannot_build_is_not_trusted_even_when_the_name_matches()
 	{
 		using X509Certificate2 leaf = Leaf(TlsTestCertificates.SharedAuthority());

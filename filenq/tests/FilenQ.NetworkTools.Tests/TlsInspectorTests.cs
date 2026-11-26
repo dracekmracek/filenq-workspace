@@ -583,6 +583,28 @@ public sealed class TlsInspectorTests
 	}
 
 	[TestMethod]
+	public async Task A_missing_intermediate_is_not_fetched_from_the_address_the_certificate_names_and_the_chain_is_reported_as_incomplete()
+	{
+		await using LoopbackServer issuerAddress = new(behavior: LoopbackBehavior.CloseAtOnce);
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 intermediate = TlsTestCertificates.CreateIntermediate(root, "FilenQ Test Intermediate");
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(
+			intermediate,
+			"app.test.local",
+			dnsNames: ["app.test.local"],
+			issuerUrls: [$"http://127.0.0.1:{issuerAddress.Port}/intermediate.cer"]);
+
+		await using TlsTestServer server = new(leaf);
+
+		TlsInspection result = await InspectAsync(server, Trusting(root));
+
+		Assert.AreEqual(TlsInspectionOutcome.Completed, result.Outcome);
+		Assert.IsFalse(result.Accepted);
+		Assert.AreEqual(TlsCertificateProblems.UnknownAuthority, result.Problems);
+		Assert.AreEqual(0, issuerAddress.Accepted, "The inspection fetched the issuer from the address that the certificate of the server named.");
+	}
+
+	[TestMethod]
 	public async Task Only_as_many_addresses_as_were_asked_for_are_tried()
 	{
 		ScriptedConnector connector = ScriptedConnector.Failing(SocketError.ConnectionRefused);
@@ -678,6 +700,9 @@ public sealed class TlsInspectorTests
 		Assert.AreEqual("name.test", options.TargetHost);
 		Assert.AreEqual(SslProtocols.Tls12, options.EnabledSslProtocols);
 		Assert.AreEqual(X509RevocationMode.NoCheck, options.CertificateRevocationCheckMode, "A list of revoked certificates would be fetched from an address that the server chose.");
+		Assert.IsNotNull(options.CertificateChainPolicy);
+		Assert.AreEqual(X509RevocationMode.NoCheck, options.CertificateChainPolicy.RevocationMode);
+		Assert.IsTrue(options.CertificateChainPolicy.DisableCertificateDownloads, "A missing intermediate would be fetched from an address that the server chose, before the callback is called.");
 		CollectionAssert.AreEqual(new[] { "h2", "http/1.1" }, options.ApplicationProtocols!.Select(static protocol => System.Text.Encoding.ASCII.GetString(protocol.Protocol.Span)).ToArray());
 		Assert.IsNull(options.ClientCertificates, "No certificate of this computer is offered to a server that was not trusted.");
 		Assert.IsNull(options.LocalCertificateSelectionCallback);

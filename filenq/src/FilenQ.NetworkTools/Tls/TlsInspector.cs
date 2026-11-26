@@ -188,7 +188,7 @@ public sealed class TlsInspector
 
 	/// <summary>
 	/// The options of the handshake: the name that is sent and checked, the versions and protocols that are offered, and nothing else. No client certificate is offered, and
-	/// no list of revoked certificates is fetched (its address is chosen by the server). The callback gets whatever the server presents.
+	/// nothing is fetched from an address that the server chose (a list of revoked certificates, a missing intermediate). The callback gets whatever the server presents.
 	/// </summary>
 	internal static SslClientAuthenticationOptions CreateAuthentication(string serverName, TlsInspectionOptions settings, RemoteCertificateValidationCallback validation)
 		=> new()
@@ -197,6 +197,7 @@ public sealed class TlsInspector
 			EnabledSslProtocols = OfferedProtocols(settings.Protocols),
 			ApplicationProtocols = settings.ApplicationProtocols.Count > 0 ? [.. settings.ApplicationProtocols.Select(static protocol => new SslApplicationProtocol(protocol))] : null,
 			CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
+			CertificateChainPolicy = new X509ChainPolicy { RevocationMode = X509RevocationMode.NoCheck, DisableCertificateDownloads = true },
 			RemoteCertificateValidationCallback = validation,
 		};
 

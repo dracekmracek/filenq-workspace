@@ -70,13 +70,17 @@ internal static class TlsTestCertificates
 		DateTimeOffset? notAfter = null,
 		TestKeyKind kind = TestKeyKind.EcdsaP256,
 		bool serverAuthentication = true,
-		IReadOnlyCollection<string>? revocationListUrls = null)
+		IReadOnlyCollection<string>? revocationListUrls = null,
+		IReadOnlyCollection<string>? issuerUrls = null)
 	{
 		using AsymmetricAlgorithm key = NewKey(kind);
 		CertificateRequest request = NewServerRequest(commonName, key, kind, dnsNames, addresses, serverAuthentication);
 
 		if (revocationListUrls is { Count: > 0 })
 			request.CertificateExtensions.Add(CertificateRevocationListBuilder.BuildCrlDistributionPointExtension(revocationListUrls));
+
+		if (issuerUrls is { Count: > 0 })
+			request.CertificateExtensions.Add(new X509AuthorityInformationAccessExtension(ocspUris: null, caIssuersUris: issuerUrls, critical: false));
 
 		using X509Certificate2 signed = request.Create(issuer, notBefore ?? DateTimeOffset.UtcNow.AddDays(-1), notAfter ?? DateTimeOffset.UtcNow.AddDays(90), NewSerial());
 		using X509Certificate2 withKey = CopyWithKey(signed, key, kind);
