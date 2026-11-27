@@ -218,12 +218,17 @@ public sealed class TransferManagerSchedulingTests
 	public async Task A_lane_goes_on_with_the_next_transfer_of_its_login_on_the_session_it_has()
 	{
 		await using ScriptedWorld world = new() { CompleteWith = 7 };
+
+		// The transfers end at once. A lane that got its session before the fourth was in the line would find the line empty, give the session back and leave the rest to another lane.
+		TaskCompletionSource allInLine = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		world.BeforeLease = (_, token) => allInLine.Task.WaitAsync(token);
 		TransferManager manager = world.CreateManager(Options(perLogin: 1));
 		RemoteTarget login = ScriptedWorld.Login("a");
 
 		foreach (int number in Enumerable.Range(1, 4))
 			_ = manager.Enqueue(world.Download(login, $"f{number}.bin"));
 
+		allInLine.SetResult();
 		await manager.WaitForIdleAsync(Token);
 		await WaitUntilAsync(() => world.Released == 1, "the session was given back");
 
