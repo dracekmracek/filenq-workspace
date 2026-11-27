@@ -11,6 +11,7 @@ using FilenQ.Connections.HostKeys;
 using FilenQ.Connections.Keys;
 using FilenQ.Connections.Ssh;
 using FilenQ.NetworkTools;
+using FilenQ.NetworkTools.Dns;
 using FilenQ.NetworkTools.Http;
 using FilenQ.NetworkTools.Tls;
 using FilenQ.Sql.PostgreSql;
@@ -208,7 +209,7 @@ internal static class Program
 
 	/// <summary>
 	/// The scenario that needs no server of anyone else: the probe makes a TCP server that greets like SSH and a TLS server with a certificate made here, and runs the TCP check and the TLS inspector
-	/// of <c>FilenQ.NetworkTools</c> against them (and against a port that nothing listens on), which reaches the code of both tools AOT-compiled. The certificate stays in <c>--network-directory</c> so that
+	/// of <c>FilenQ.NetworkTools</c> against them (and against a port that nothing listens on), which reaches the code of both tools AOT-compiled; the HTTP probe and the DNS client are run in the same way. The certificate stays in <c>--network-directory</c> so that
 	/// the caller can ask the real <c>openssl</c> about it and compare the fingerprint that the tools computed.
 	/// </summary>
 	private static async Task RunNetworkAsync(Dictionary<string, string> options)
@@ -303,6 +304,36 @@ internal static class Program
 				unvouched.Outcome is HttpProbeOutcome.TlsFailed && unvouched.Final.Tls is { Accepted: false, Problems: TlsCertificateProblems.UnknownAuthority, Chain: [{ } first, ..] } && first.FingerprintSha256 == fingerprint,
 				$"an https server that nobody vouches for was not refused with its certificate shown: {unvouched.Outcome}");
 			Console.WriteLine("http-tls-refused=ok");
+		}
+
+		// 5. The DNS client: a question that is answered over UDP, an answer that is cut short and is asked for again over TCP, and the line that is kept about a query (source-generated JSON again, with the
+		// name of the question that looks like a secret hidden).
+		await using (DnsServer dns = DnsServer.Start())
+		{
+			DnsClient client = new();
+			DnsQueryOptions dnsOptions = new() { Server = dns.Endpoint, AttemptTimeout = TimeSpan.FromSeconds(10), TcpTimeout = TimeSpan.FromSeconds(10) };
+
+			DnsQueryResult answered = await client.QueryAsync(new DnsQuestion(DnsName.Parse("probe.example.test"), DnsRecordType.A), dnsOptions, overall.Token).ConfigureAwait(false);
+
+			Expect(
+				answered is { Outcome: DnsOutcome.Answered, Transport: DnsTransportKind.Udp, Response.Answers: [{ Data: DnsAddressData { Address: { } address } }] } && address.Equals(IPAddress.Parse("192.0.2.1")),
+				$"the question was not answered over UDP with the address that was sent: {answered.Outcome}");
+			Console.WriteLine("dns-udp=ok");
+
+			DnsQueryResult cut = await client.QueryAsync(new DnsQuestion(DnsName.Parse("big.example.test"), DnsRecordType.A), dnsOptions, overall.Token).ConfigureAwait(false);
+
+			Expect(
+				cut is { Outcome: DnsOutcome.Answered, Transport: DnsTransportKind.Tcp, Response.Answers.Count: 2 } && dns.UdpQuestions is 2 && dns.TcpQuestions is 1,
+				$"the answer that was cut short was not asked for again over TCP: {cut.Outcome}, {dns.UdpQuestions} questions over UDP and {dns.TcpQuestions} over TCP");
+			Console.WriteLine("dns-tcp=ok");
+
+			DnsQueryResult secret = await client.QueryAsync(new DnsQuestion(DnsName.Parse("0123456789abcdef0123.example.test"), DnsRecordType.A), dnsOptions, overall.Token).ConfigureAwait(false);
+			string dnsLine = DnsQueryLogEntry.From(secret, DateTimeOffset.UtcNow).ToJsonLine();
+
+			Expect(
+				!dnsLine.Contains("0123456789abcdef0123", StringComparison.Ordinal) && dnsLine.Contains("\"name\":\"***.example.test.\"", StringComparison.Ordinal) && !dnsLine.Contains("192.0.2.1", StringComparison.Ordinal),
+				$"the line that is kept is not what it should be: {dnsLine}");
+			Console.WriteLine("dns-log-redacted=ok");
 		}
 
 		Console.WriteLine("network=ok");
@@ -552,6 +583,179 @@ internal static class Program
 						: "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 12\r\nConnection: close\r\n\r\nprobe answer";
 
 					await network.WriteAsync(System.Text.Encoding.ASCII.GetBytes(answer), _stop.Token).ConfigureAwait(false);
+				}
+				catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException or ObjectDisposedException)
+				{
+				}
+			}
+		}
+	}
+
+	/// <summary>
+	/// A name server on the loopback address for UDP and TCP at once: it answers every question with <c>192.0.2.1</c>, except those of names that start with <c>big</c>, whose answer over UDP is cut short (the
+	/// bit of truncation) and whose answer over TCP has two addresses.
+	/// </summary>
+	private sealed class DnsServer : IAsyncDisposable
+	{
+		private readonly Socket _udp;
+		private readonly TcpListener _tcp;
+		private readonly CancellationTokenSource _stop = new();
+		private readonly List<Task> _tasks = [];
+		private readonly Lock _gate = new();
+		private int _udpQuestions;
+		private int _tcpQuestions;
+
+		private DnsServer(Socket udp, TcpListener tcp)
+		{
+			_udp = udp;
+			_tcp = tcp;
+			Endpoint = (IPEndPoint)udp.LocalEndPoint!;
+			Track(ServeUdpAsync());
+			Track(ServeTcpAsync());
+		}
+
+		public IPEndPoint Endpoint { get; }
+
+		public int UdpQuestions => Volatile.Read(ref _udpQuestions);
+
+		public int TcpQuestions => Volatile.Read(ref _tcpQuestions);
+
+		/// <summary>The same port is wanted for UDP and TCP, and a port that is free for one is not always free for the other.</summary>
+		public static DnsServer Start()
+		{
+			for (int attempt = 0; attempt < 50; attempt++)
+			{
+				Socket udp = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+
+				udp.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+
+				TcpListener tcp = new(IPAddress.Loopback, ((IPEndPoint)udp.LocalEndPoint!).Port);
+
+				try
+				{
+					tcp.Start();
+				}
+				catch (SocketException)
+				{
+					udp.Dispose();
+
+					continue;
+				}
+
+				return new DnsServer(udp, tcp);
+			}
+
+			throw new InvalidOperationException("No port was free for both UDP and TCP.");
+		}
+
+		public async ValueTask DisposeAsync()
+		{
+			await _stop.CancelAsync().ConfigureAwait(false);
+			_udp.Dispose();
+			_tcp.Stop();
+
+			Task[] tasks;
+
+			lock (_gate)
+				tasks = [.. _tasks];
+
+			foreach (Task task in tasks)
+			{
+				try
+				{
+					await task.ConfigureAwait(false);
+				}
+				catch (Exception ex) when (ex is OperationCanceledException or SocketException or ObjectDisposedException or IOException)
+				{
+				}
+			}
+
+			_stop.Dispose();
+		}
+
+		private static byte[] Reply(byte[] query, bool cut, int answers)
+		{
+			// The question is copied as it came: the name, its zero byte, the type and the class.
+			int end = 12;
+
+			while (query[end] is not 0)
+				end += query[end] + 1;
+
+			end += 5;
+
+			List<byte> message = [query[0], query[1], (byte)(cut ? 0x83 : 0x81), 0x80, 0, 1, 0, (byte)(cut ? 0 : answers), 0, 0, 0, 0];
+
+			message.AddRange(query.AsSpan(12, end - 12).ToArray());
+
+			for (int i = 0; !cut && i < answers; i++)
+				message.AddRange([0xC0, 0x0C, 0, 1, 0, 1, 0, 0, 1, 0x2C, 0, 4, 192, 0, 2, (byte)(1 + i)]);
+
+			return [.. message];
+		}
+
+		private static bool IsBig(byte[] query)
+			=> query[12] is 3 && query[13] is (byte)'b' && query[14] is (byte)'i' && query[15] is (byte)'g';
+
+		private void Track(Task task)
+		{
+			lock (_gate)
+				_tasks.Add(task);
+		}
+
+		private async Task ServeUdpAsync()
+		{
+			byte[] buffer = new byte[512];
+			EndPoint any = new IPEndPoint(IPAddress.Any, 0);
+
+			try
+			{
+				while (!_stop.IsCancellationRequested)
+				{
+					SocketReceiveFromResult received = await _udp.ReceiveFromAsync(buffer, SocketFlags.None, any, _stop.Token).ConfigureAwait(false);
+					byte[] query = buffer.AsSpan(0, received.ReceivedBytes).ToArray();
+
+					_ = Interlocked.Increment(ref _udpQuestions);
+					_ = await _udp.SendToAsync(Reply(query, IsBig(query), 1), SocketFlags.None, received.RemoteEndPoint, _stop.Token).ConfigureAwait(false);
+				}
+			}
+			catch (Exception ex) when (ex is OperationCanceledException or SocketException or ObjectDisposedException)
+			{
+			}
+		}
+
+		private async Task ServeTcpAsync()
+		{
+			try
+			{
+				while (!_stop.IsCancellationRequested)
+					Track(ServeConnectionAsync(await _tcp.AcceptTcpClientAsync(_stop.Token).ConfigureAwait(false)));
+			}
+			catch (Exception ex) when (ex is OperationCanceledException or SocketException or ObjectDisposedException)
+			{
+			}
+		}
+
+		private async Task ServeConnectionAsync(TcpClient client)
+		{
+			using (client)
+			{
+				try
+				{
+					NetworkStream stream = client.GetStream();
+					byte[] prefix = new byte[2];
+
+					while (await stream.ReadAtLeastAsync(prefix, 2, throwOnEndOfStream: false, _stop.Token).ConfigureAwait(false) is 2)
+					{
+						byte[] query = new byte[(prefix[0] << 8) | prefix[1]];
+
+						await stream.ReadExactlyAsync(query, _stop.Token).ConfigureAwait(false);
+						_ = Interlocked.Increment(ref _tcpQuestions);
+
+						byte[] reply = Reply(query, cut: false, IsBig(query) ? 2 : 1);
+						byte[] framed = [(byte)(reply.Length >> 8), (byte)reply.Length, .. reply];
+
+						await stream.WriteAsync(framed, _stop.Token).ConfigureAwait(false);
+					}
 				}
 				catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException or ObjectDisposedException)
 				{

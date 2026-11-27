@@ -69,6 +69,16 @@ public static class ToolLocator
 		}
 	}
 
+	/// <summary>The <c>dig</c> program of BIND, a mature DNS client that is the oracle for how a message is read (Debian and Ubuntu package it as <c>dnsutils</c> or <c>bind9-dnsutils</c>).</summary>
+	public static string Dig
+	{
+		get
+		{
+			EnsureFixturesSupportedOnThisOs();
+			return FindExecutable("dig", "FILENQ_TEST_DIG", ["/usr/bin/dig", "/usr/local/bin/dig", "/opt/homebrew/bin/dig"]);
+		}
+	}
+
 	/// <summary>A Python 3 that runs the standard-library oracle servers (an HTTP server, for instance). It needs no packages.</summary>
 	public static string Python3
 	{
