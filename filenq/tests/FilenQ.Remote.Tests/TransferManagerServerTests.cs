@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Diagnostics;
 using FilenQ.Remote.Transfers;
 using FilenQ.RemoteFiles;
 using FilenQ.TestSupport;
@@ -492,8 +493,10 @@ public abstract class TransferManagerServerTests
 
 		await File.WriteAllBytesAsync(server.Local("file.bin"), Bytes(2_500_000, 33), Token);
 
+		long started = Stopwatch.GetTimestamp();
 		Guid id = manager.Enqueue(TransferRequest.DownloadInto(server.Target, server.Remote("file.bin"), TransferItemKind.File, local.Path)).Id;
 		TransferSnapshot done = await FinishAsync(manager, id);
+		TimeSpan took = Stopwatch.GetElapsedTime(started);
 
 		Assert.AreEqual(TransferState.Completed, done.State, Describe(done));
 
@@ -511,8 +514,12 @@ public abstract class TransferManagerServerTests
 
 		double? speed = progress.Where(static transfer => transfer.BytesPerSecond is not null).Select(static transfer => transfer.BytesPerSecond).LastOrDefault();
 
+		// The link is paced at 1 MB/s. A machine that is busy with other work moves the data more slowly (110 kB/s was seen under load), so what the transfer says is held against what it
+		// really did on the test's own clock, and not against the pace of the link; on a machine that has time, the bound is the 200 kB/s that it always was.
+		double average = 2_500_000 / took.TotalSeconds;
+
 		Assert.IsNotNull(speed, "a speed is shown once a second of data has moved");
-		Assert.IsGreaterThan(200_000, speed.Value, "about the speed of the link, far from zero");
+		Assert.IsGreaterThan(Math.Min(200_000, average * 0.2), speed.Value, $"about the speed of the transfer (it moved {average:F0} bytes per second on average), far from zero");
 		Assert.IsLessThan(10_000_000.0, speed.Value, "and far from the speed of loopback");
 	}
 
