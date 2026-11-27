@@ -24,7 +24,8 @@ namespace FilenQ.NativeAot.Probe;
 /// <c>FILENQ_PROBE_PG_PASSWORD</c>, an optional private key passphrase in <c>FILENQ_PROBE_SSH_PASSPHRASE</c>) come from the
 /// environment so that they never appear in a process listing. <c>--scenario quick</c> stops after the first query; it is
 /// meant for running the same probe with many key types. <c>--scenario keys --keys-directory &lt;folder&gt;</c> and <c>--scenario network --network-directory &lt;folder&gt;</c> need no
-/// server at all (see <see cref="RunKeysAsync"/> and <see cref="RunNetworkAsync"/>).
+/// server at all (see <see cref="RunKeysAsync"/> and <see cref="RunNetworkAsync"/>). <c>--scenario logins</c> needs the three throwaway SSH servers of the tests that check passwords and ask
+/// questions (see <see cref="RunLoginsAsync"/>).
 /// </summary>
 internal static class Program
 {
@@ -42,6 +43,10 @@ internal static class Program
 
 				case "network":
 					await RunNetworkAsync(options).ConfigureAwait(false);
+					break;
+
+				case "logins":
+					await RunLoginsAsync(options).ConfigureAwait(false);
 					break;
 
 				default:
@@ -400,6 +405,85 @@ internal static class Program
 		await ExpectThrowsAsync<OperationCanceledException>(() => sleeping).ConfigureAwait(false);
 		Expect(canceling.ElapsedMilliseconds < 20_000, "canceling took too long");
 		Console.WriteLine($"cancel=ok ms={canceling.ElapsedMilliseconds}");
+	}
+
+	/// <summary>
+	/// The scenario for the logins that a person takes part in, against the three throwaway SSH servers of the tests (<c>--password-port</c> checks a password, <c>--questions-port</c> asks for a password
+	/// and then for a code, <c>--combined-port</c> wants the password and then the code; each with the pin of its host key, <c>--ssh-user</c> and the secrets in <c>FILENQ_PROBE_SSH_PASSWORD</c> and
+	/// <c>FILENQ_PROBE_SSH_CODE</c>). A login is shown by a tunnel that is up, and nothing is sent through it: the servers do not forward, and the caller asks them what they saw.
+	/// </summary>
+	private static async Task RunLoginsAsync(Dictionary<string, string> options)
+	{
+		string user = Required(options, "ssh-user");
+		string password = Environment.GetEnvironmentVariable("FILENQ_PROBE_SSH_PASSWORD")
+			?? throw new InvalidOperationException("FILENQ_PROBE_SSH_PASSWORD is not set.");
+		string code = Environment.GetEnvironmentVariable("FILENQ_PROBE_SSH_CODE")
+			?? throw new InvalidOperationException("FILENQ_PROBE_SSH_CODE is not set.");
+		using CancellationTokenSource overall = new(TimeSpan.FromSeconds(60));
+
+		SshTunnelOptions Tunnel(string server, SshAuthentication authentication) => new()
+		{
+			Host = "127.0.0.1",
+			Port = int.Parse(Required(options, server + "-port"), CultureInfo.InvariantCulture),
+			UserName = user,
+			Authentication = authentication,
+			HostKeys = new InMemoryHostKeyStore(),
+			PinnedHostKeyFingerprints = [Required(options, server + "-fingerprint")],
+			RemoteHost = "127.0.0.1",
+			RemotePort = 9,
+			ConnectTimeout = TimeSpan.FromSeconds(15),
+		};
+
+		static PasswordAuthentication Password(string value)
+			=> new(_ => ValueTask.FromResult<string?>(value));
+
+		static KeyboardInteractiveAuthentication Answers(string[] answers, Action<KeyboardInteractiveRequest> seen)
+			=> new((request, _) =>
+			{
+				seen(request);
+
+				return ValueTask.FromResult<IReadOnlyList<string>?>(request.Round <= answers.Length ? [answers[request.Round - 1]] : []);
+			});
+
+		// 1. A password that the server checks: a wrong one is refused, the right one logs in.
+		SshConnectionFailedException refused = await ExpectThrowsAsync<SshConnectionFailedException>(async () =>
+		{
+			await using SshTunnel unexpected = await SshTunnel.StartAsync(Tunnel("password", Password(password + "-wrong")), overall.Token).ConfigureAwait(false);
+		}).ConfigureAwait(false);
+		Expect(refused.Reason is SshConnectionFailureReason.AuthenticationFailed, $"a wrong password must be refused as AuthenticationFailed, got {refused.Reason}");
+		Console.WriteLine("password-wrong=refused");
+
+		await using (SshTunnel byPassword = await SshTunnel.StartAsync(Tunnel("password", Password(password)), overall.Token).ConfigureAwait(false))
+		{
+			Expect(byPassword.State is SshTunnelState.Running, "the tunnel of a login with a password is not running");
+			Console.WriteLine("password=ok");
+		}
+
+		// 2. A server that asks questions: a password and then a code, in two rounds.
+		List<string> shown = [];
+		await using (SshTunnel byQuestions = await SshTunnel.StartAsync(Tunnel("questions", Answers([password, code], request => shown.Add($"{request.Round}:{request.Prompts[0].Text}:{request.Prompts[0].Echo}"))), overall.Token).ConfigureAwait(false))
+		{
+			Expect(byQuestions.State is SshTunnelState.Running, "the tunnel of a login with questions is not running");
+			Expect(shown.Count is 2 && shown[0] is "1:Password: :False" && shown[1] is "2:Verification code: :True", $"the questions were not as the server asked them: {string.Join(" | ", shown)}");
+			Console.WriteLine("questions=ok rounds=2");
+		}
+
+		// 3. Nobody answers: the login ends and the server hears nothing of it.
+		SshConnectionFailedException declined = await ExpectThrowsAsync<SshConnectionFailedException>(async () =>
+		{
+			await using SshTunnel unexpected = await SshTunnel.StartAsync(Tunnel("questions", new KeyboardInteractiveAuthentication((_, _) => ValueTask.FromResult<IReadOnlyList<string>?>(null))), overall.Token).ConfigureAwait(false);
+		}).ConfigureAwait(false);
+		Expect(declined.Reason is SshConnectionFailureReason.AuthenticationFailed, $"a login that nobody answers must end as AuthenticationFailed, got {declined.Reason}");
+		Console.WriteLine("questions-declined=stopped");
+
+		// 4. A server that wants both, one after the other.
+		List<string> asked = [];
+		await using (SshTunnel byBoth = await SshTunnel.StartAsync(Tunnel("combined", new CombinedAuthentication(Password(password), Answers([code], request => asked.Add(request.Prompts[0].Text)))), overall.Token).ConfigureAwait(false))
+		{
+			Expect(byBoth.State is SshTunnelState.Running, "the tunnel of a combined login is not running");
+			Expect(asked.Count is 1, $"the code must be asked for once, was asked {asked.Count} times");
+			Console.WriteLine("combined=ok");
+		}
 	}
 
 	private static Dictionary<string, string> Parse(string[] args)

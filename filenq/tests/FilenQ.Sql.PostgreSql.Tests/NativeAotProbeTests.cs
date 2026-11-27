@@ -124,6 +124,66 @@ public sealed class NativeAotProbeTests
 		Assert.AreEqual(expectedHex.Replace(":", string.Empty, StringComparison.Ordinal), Convert.ToHexString(Convert.FromBase64String(pin["SHA256:".Length..] + "=")), "the pin is not the same digest in base64.");
 	}
 
+	// The logins that a person takes part in need servers that check a password and ask questions: the three throwaway SSH servers of the tests. The word of the probe is not taken alone: what each server
+	// saw is read from its log, and that no secret is in what the probe printed is checked too.
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task The_logins_scenario_logs_in_with_a_password_with_questions_and_with_both_and_the_servers_saw_the_same()
+	{
+		const string Password = "aot-probe-password-9c1";
+		const string Code = "246810";
+		string probe = RequireProbe();
+
+		static SshOracleRound Question(string text, bool echo, string answer)
+			=> new(string.Empty, string.Empty, [new SshOraclePrompt(text, echo, answer)]);
+
+		await using SshOracleFixture passwordServer = await Integration.RequireAsync(() => SshOracleFixture.StartAsync(new SshOracleOptions { Steps = [["password"]], Password = Password }));
+		await using SshOracleFixture questionsServer = await Integration.RequireAsync(() => SshOracleFixture.StartAsync(new SshOracleOptions
+		{
+			Steps = [["keyboard-interactive"]],
+			KeyboardInteractive = [Question("Password: ", false, Password), Question("Verification code: ", true, Code)],
+		}));
+		await using SshOracleFixture combinedServer = await Integration.RequireAsync(() => SshOracleFixture.StartAsync(new SshOracleOptions
+		{
+			Steps = [["password"], ["keyboard-interactive"]],
+			Password = Password,
+			KeyboardInteractive = [Question("Verification code: ", true, Code)],
+		}));
+
+		string output = await ManagedProcess.RunAsync(
+			probe,
+			[
+				"--scenario", "logins",
+				"--ssh-user", SshOracleFixture.UserName,
+				"--password-port", passwordServer.Port.ToString(CultureInfo.InvariantCulture),
+				"--password-fingerprint", passwordServer.HostKeyFingerprint,
+				"--questions-port", questionsServer.Port.ToString(CultureInfo.InvariantCulture),
+				"--questions-fingerprint", questionsServer.HostKeyFingerprint,
+				"--combined-port", combinedServer.Port.ToString(CultureInfo.InvariantCulture),
+				"--combined-fingerprint", combinedServer.HostKeyFingerprint,
+			],
+			TimeSpan.FromSeconds(100),
+			environment: new Dictionary<string, string> { ["FILENQ_PROBE_SSH_PASSWORD"] = Password, ["FILENQ_PROBE_SSH_CODE"] = Code });
+
+		foreach (string expected in new[] { "password-wrong=refused", "password=ok", "questions=ok rounds=2", "questions-declined=stopped", "combined=ok", "PROBE-OK" })
+			Assert.Contains(expected, output, StringComparison.Ordinal, "the probe did not report its result. Output:" + Environment.NewLine + output);
+
+		Assert.DoesNotContain(Password, output, StringComparison.Ordinal, "the probe printed a password");
+		Assert.DoesNotContain(Code, output, StringComparison.Ordinal, "the probe printed a code");
+
+		// The password server saw a wrong password (the right one and six characters more, so that its length shows that the bytes arrived) and then the right one.
+		(string? Method, bool? Accepted, int? Length)[] passwords = [.. passwordServer.ReadAttempts().Where(static a => a.Method is "password").Select(static a => (a.Method, a.Accepted, a.Length))];
+
+		CollectionAssert.AreEqual(new (string?, bool?, int?)[] { ("password", false, Password.Length + "-wrong".Length), ("password", true, Password.Length) }, passwords);
+
+		// The server that asks questions heard the answers of the first login (two rounds, both right) and nothing of the login that nobody answered (only its first question was asked). The rounds of its log count from 0.
+		CollectionAssert.AreEqual(new (int?, bool?)[] { (0, true), (1, true) }, questionsServer.ReadEvents().Where(static e => e.Event is "answer").Select(static e => (e.Round, e.Accepted)).ToArray());
+		CollectionAssert.AreEqual(new int?[] { 0, 1, 0 }, questionsServer.ReadEvents().Where(static e => e.Event is "query").Select(static e => e.Round).ToArray());
+
+		// The server that wants both saw the password accepted as the first step, and then the code.
+		CollectionAssert.AreEqual(new (string?, bool?)[] { ("password", true), ("keyboard-interactive", true) }, combinedServer.ReadAttempts().Where(static a => a.Method is not "none").Select(static a => (a.Method, a.Accepted)).ToArray());
+	}
+
 	private static string RequireProbe()
 	{
 		string? probe = Environment.GetEnvironmentVariable("FILENQ_AOT_PROBE_EXE");
