@@ -26,10 +26,10 @@ public sealed class SshTunnelOptions : SshConnectionOptions
 
 	/// <summary>
 	/// The tunnel to <paramref name="remoteHost"/> and <paramref name="remotePort"/> through the server that <paramref name="connection"/> describes. Every setting of
-	/// the connection is carried over (a test fails when a setting is added to <see cref="SshConnectionOptions"/> and not here); the listener is the default one: a free
-	/// port on the loopback address.
+	/// the connection is carried over (a test fails when a setting is added to <see cref="SshConnectionOptions"/> and not here); the listener is on the loopback address, on
+	/// <paramref name="localPort"/>, and 0 is a free port.
 	/// </summary>
-	public static SshTunnelOptions From(SshConnectionOptions connection, string remoteHost, int remotePort)
+	public static SshTunnelOptions From(SshConnectionOptions connection, string remoteHost, int remotePort, int localPort = 0)
 	{
 		ArgumentNullException.ThrowIfNull(connection);
 
@@ -48,6 +48,7 @@ public sealed class SshTunnelOptions : SshConnectionOptions
 			Logger = connection.Logger,
 			RemoteHost = remoteHost,
 			RemotePort = remotePort,
+			LocalPort = localPort,
 		};
 	}
 

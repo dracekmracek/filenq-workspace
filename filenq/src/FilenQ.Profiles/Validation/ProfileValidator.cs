@@ -183,6 +183,9 @@ public static partial class ProfileValidator
 				case SqlServerEndpoint sqlServer:
 					CheckSqlServer(problems, path, profile, sqlServer);
 					break;
+				case TunnelEndpoint tunnel:
+					CheckTunnel(problems, path, tunnel);
+					break;
 				default:
 					problems.Add(new(path, "The endpoint kind is not known."));
 					break;
@@ -330,6 +333,19 @@ public static partial class ProfileValidator
 			problems.Add(new($"{path}.Tunnel", "The tunnel reference is empty."));
 	}
 
+	private static void CheckTunnel(ImmutableArray<ProfileProblem>.Builder problems, string path, TunnelEndpoint tunnel)
+	{
+		if (tunnel.Via.IsEmpty)
+			problems.Add(new($"{path}.Via", "The tunnel needs an SSH login to go through."));
+
+		if (tunnel.LocalPort is < 0 or > 65535)
+			problems.Add(new($"{path}.LocalPort", "The local port must be 0 (a free one) or 1 to 65535."));
+
+		// The login that the tunnel goes through has the account; one that is kept here would never be used.
+		if (tunnel.UserName is not null)
+			problems.Add(new($"{path}.UserName", "A tunnel has no account of its own; the login that it goes through has it."));
+	}
+
 	private static void CheckSecret(ImmutableArray<ProfileProblem>.Builder problems, string path, HostProfile profile, ProfileEndpoint owner, SecretRef? reference, SecretPurpose purpose)
 	{
 		if (reference is not { } secret)
@@ -366,6 +382,9 @@ public static partial class ProfileValidator
 					break;
 				case SqlServerEndpoint { Tunnel: { IsEmpty: false } tunnel }:
 					CheckTarget(problems, $"{path}.Tunnel", tunnel, byId);
+					break;
+				case TunnelEndpoint { Via: { IsEmpty: false } via }:
+					CheckTarget(problems, $"{path}.Via", via, byId);
 					break;
 			}
 		}
@@ -519,6 +538,7 @@ public static partial class ProfileValidator
 				Instance = Trimmed(sqlServer.Instance),
 				Database = Trimmed(sqlServer.Database),
 			},
+			TunnelEndpoint tunnel => tunnel with { Name = name, Host = host, UserName = user },
 			_ => endpoint,
 		};
 	}

@@ -41,6 +41,7 @@ internal static class Samples
 		Guid postgresId = Id(number * 100 + 3);
 		Guid sqlServerId = Id(number * 100 + 4);
 		Guid ftpId = Id(number * 100 + 5);
+		Guid tunnelId = Id(number * 100 + 6);
 
 		return new HostProfile
 		{
@@ -108,6 +109,15 @@ internal static class Samples
 					RootCertificatePath = "/certs/ftp-root.pem",
 					CertificatePin = SyntheticPin,
 					DefaultRemoteFolder = "/incoming",
+				},
+				new TunnelEndpoint
+				{
+					Id = tunnelId,
+					Name = "desktop over ssh",
+					Host = "desktop.example.test",
+					Port = 3389,
+					Via = new EndpointRef(profileId, sshId),
+					LocalPort = 13389,
 				},
 			],
 		};

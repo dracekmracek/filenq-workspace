@@ -89,12 +89,19 @@ public sealed class ProfileStoreTests
 
 		Assert.AreEqual(ProfileStoreStatus.Ok, loaded.Status);
 		Samples.AssertSame(added, loaded.Profiles[0]);
-		Assert.HasCount(5, loaded.Profiles[0].Endpoints);
+		Assert.HasCount(6, loaded.Profiles[0].Endpoints);
 		Assert.IsInstanceOfType<SshEndpoint>(loaded.Profiles[0].Endpoints[0]);
 		Assert.IsInstanceOfType<RdpEndpoint>(loaded.Profiles[0].Endpoints[1]);
 		Assert.IsInstanceOfType<PostgreSqlEndpoint>(loaded.Profiles[0].Endpoints[2]);
 		Assert.IsInstanceOfType<SqlServerEndpoint>(loaded.Profiles[0].Endpoints[3]);
 		Assert.IsInstanceOfType<FtpEndpoint>(loaded.Profiles[0].Endpoints[4]);
+
+		TunnelEndpoint tunnel = Assert.IsInstanceOfType<TunnelEndpoint>(loaded.Profiles[0].Endpoints[5]);
+
+		Assert.AreEqual("desktop.example.test", tunnel.Host);
+		Assert.AreEqual(3389, tunnel.Port);
+		Assert.AreEqual(13389, tunnel.LocalPort);
+		Assert.AreEqual(new EndpointRef(full.Id, full.Endpoints[0].Id), tunnel.Via);
 	}
 
 	[TestMethod]
@@ -123,6 +130,12 @@ public sealed class ProfileStoreTests
 		Assert.AreEqual("postgresql", endpoints[2].GetProperty("kind").GetString());
 		Assert.AreEqual("sqlserver", endpoints[3].GetProperty("kind").GetString());
 		Assert.AreEqual("ftp", endpoints[4].GetProperty("kind").GetString());
+		Assert.AreEqual("tunnel", endpoints[5].GetProperty("kind").GetString());
+		Assert.AreEqual("desktop.example.test", endpoints[5].GetProperty("host").GetString());
+		Assert.AreEqual(3389, endpoints[5].GetProperty("port").GetInt32());
+		Assert.AreEqual(13389, endpoints[5].GetProperty("localPort").GetInt32());
+		Assert.AreEqual(JsonValueKind.Object, endpoints[5].GetProperty("via").ValueKind, "the login that the tunnel goes through is a reference");
+		Assert.IsFalse(endpoints[5].TryGetProperty("password", out _), "a tunnel keeps no secret");
 		Assert.AreEqual("ImplicitTls", endpoints[4].GetProperty("security").GetString(), "the way an FTP connection is protected is written as its name");
 		Assert.AreEqual(Samples.SyntheticPin, endpoints[4].GetProperty("certificatePin").GetString());
 		Assert.AreEqual(JsonValueKind.String, endpoints[4].GetProperty("password").ValueKind, "a reference, never the password");
@@ -363,11 +376,25 @@ public sealed class ProfileStoreTests
 		HostProfile gateway = await fx.Store.AddAsync(Samples.WithEndpoints(Samples.Profile(1, "gateway"), Samples.Ssh(1)), Token);
 		PostgreSqlEndpoint postgres = new() { Id = Samples.Id(700), Name = "db", Database = "app", Tunnel = new EndpointRef(gateway.Id, Samples.Ssh(1).Id) };
 		SqlServerEndpoint sql = new() { Id = Samples.Id(701), Name = "erp", Tunnel = new EndpointRef(gateway.Id, Samples.Ssh(1).Id) };
-		await fx.Store.AddAsync(Samples.WithEndpoints(Samples.Profile(2, "databases"), postgres, sql), Token);
+		TunnelEndpoint desktop = new() { Id = Samples.Id(702), Name = "desktop", Port = 3389, Via = new EndpointRef(gateway.Id, Samples.Ssh(1).Id) };
+		await fx.Store.AddAsync(Samples.WithEndpoints(Samples.Profile(2, "databases"), postgres, sql, desktop), Token);
 
 		ProfileInUseException blocked = await Assert.ThrowsAsync<ProfileInUseException>(async () => await fx.Store.RemoveAsync(gateway.Id, Token));
 
 		CollectionAssert.AreEqual(new[] { "databases" }, blocked.DependentProfileNames.ToArray(), "a profile that uses the gateway twice is listed once");
+	}
+
+	[TestMethod]
+	public async Task A_profile_whose_login_only_a_tunnel_goes_through_cannot_be_removed_either()
+	{
+		using StoreFixture fx = new();
+		HostProfile gateway = await fx.Store.AddAsync(Samples.WithEndpoints(Samples.Profile(1, "gateway"), Samples.Ssh(1)), Token);
+		TunnelEndpoint desktop = new() { Id = Samples.Id(710), Name = "desktop", Port = 3389, Via = new EndpointRef(gateway.Id, Samples.Ssh(1).Id) };
+		await fx.Store.AddAsync(Samples.WithEndpoints(Samples.Profile(2, "workstation"), desktop), Token);
+
+		ProfileInUseException blocked = await Assert.ThrowsAsync<ProfileInUseException>(async () => await fx.Store.RemoveAsync(gateway.Id, Token));
+
+		CollectionAssert.AreEqual(new[] { "workstation" }, blocked.DependentProfileNames.ToArray());
 	}
 
 	[TestMethod]

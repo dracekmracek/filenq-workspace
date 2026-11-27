@@ -52,7 +52,7 @@ public static class SshLogins
 	}
 
 	/// <summary>
-	/// The names of the saved hosts that have an endpoint which connects through the login, as its jump host or as the tunnel of a database, in the order they are
+	/// The names of the saved hosts that have an endpoint which connects through the login, as its jump host, as the tunnel of a database or as a tunnel of its own, in the order they are
 	/// saved. The store refuses to remove a login that something goes through; this tells the person what to change first.
 	/// </summary>
 	/// <param name="saved">The hosts as they are saved.</param>
@@ -82,6 +82,7 @@ public static class SshLogins
 			SshEndpoint { JumpHost: { } jump } => jump == reference,
 			PostgreSqlEndpoint { Tunnel: { } tunnel } => tunnel == reference,
 			SqlServerEndpoint { Tunnel: { } tunnel } => tunnel == reference,
+			TunnelEndpoint { Via: var via } => via == reference,
 			_ => false,
 		};
 

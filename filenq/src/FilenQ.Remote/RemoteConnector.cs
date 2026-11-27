@@ -156,13 +156,25 @@ public sealed partial class RemoteConnector
 	/// <param name="cancellationToken">Cancels the connection.</param>
 	/// <exception cref="RemoteConnectionException">The connection could not be made, or the local port could not be opened (<see cref="RemoteConnectionFailure.TunnelFailed"/>).</exception>
 	/// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled, or the person canceled a question.</exception>
-	public async Task<SshTunnel> ConnectTunnelAsync(HostProfile profile, SshEndpoint endpoint, string remoteHost, int remotePort, CancellationToken cancellationToken = default)
+	public Task<SshTunnel> ConnectTunnelAsync(HostProfile profile, SshEndpoint endpoint, string remoteHost, int remotePort, CancellationToken cancellationToken = default)
+		=> ConnectTunnelAsync(profile, endpoint, remoteHost, remotePort, 0, cancellationToken);
+
+	/// <summary>
+	/// Opens a local forward as <see cref="ConnectTunnelAsync(HostProfile, SshEndpoint, string, int, CancellationToken)"/> does, on a port of this computer that the caller chose (a person who
+	/// points a program at it needs it to stay the same). The port is on the loopback address, as ever; when another program holds it, the failure is
+	/// <see cref="RemoteConnectionFailure.TunnelFailed"/>.
+	/// </summary>
+	/// <param name="localPort">The port to listen on, 1 to 65535; 0 takes a free one.</param>
+	/// <exception cref="ArgumentOutOfRangeException"><paramref name="localPort"/> is not between 0 and 65535.</exception>
+	public async Task<SshTunnel> ConnectTunnelAsync(HostProfile profile, SshEndpoint endpoint, string remoteHost, int remotePort, int localPort, CancellationToken cancellationToken = default)
 	{
 		ArgumentNullException.ThrowIfNull(profile);
 		ArgumentNullException.ThrowIfNull(endpoint);
 		ArgumentException.ThrowIfNullOrWhiteSpace(remoteHost);
 		ArgumentOutOfRangeException.ThrowIfLessThan(remotePort, 1);
 		ArgumentOutOfRangeException.ThrowIfGreaterThan(remotePort, 65535);
+		ArgumentOutOfRangeException.ThrowIfLessThan(localPort, 0);
+		ArgumentOutOfRangeException.ThrowIfGreaterThan(localPort, 65535);
 		cancellationToken.ThrowIfCancellationRequested();
 
 		Plan plan = await CreatePlanAsync(profile, endpoint, withStartFolder: false, cancellationToken).ConfigureAwait(false);
@@ -171,7 +183,7 @@ public sealed partial class RemoteConnector
 			plan,
 			null,
 			(logger, address) => RemoteLog.ConnectingTunnel(logger, address, remoteHost, remotePort),
-			(connection, token) => StartTunnelAsync(SshTunnelOptions.From(connection, remoteHost, remotePort), token),
+			(connection, token) => StartTunnelAsync(SshTunnelOptions.From(connection, remoteHost, remotePort, localPort), token),
 			null,
 			static (tunnel, _) => Task.FromResult(tunnel),
 			cancellationToken).ConfigureAwait(false);
@@ -334,7 +346,7 @@ public sealed partial class RemoteConnector
 		return _certificates.RemoveHostAsync(endpoint, cancellationToken);
 	}
 
-	/// <summary>Test seam: starts the tunnel of <see cref="ConnectTunnelAsync"/>. A test makes it fail the way the layer below does, which a real server cannot be made to.</summary>
+	/// <summary>Test seam: starts the tunnel of <see cref="ConnectTunnelAsync(HostProfile, SshEndpoint, string, int, int, CancellationToken)"/>. A test makes it fail the way the layer below does, which a real server cannot be made to.</summary>
 	internal Func<SshTunnelOptions, CancellationToken, Task<SshTunnel>> StartTunnelAsync { get; set; } = static (options, token) => SshTunnel.StartAsync(options, token);
 
 	/// <summary>Test seam: runs when a connection was opened and before the folder to show is looked at, to make exactly that step fail or be canceled.</summary>

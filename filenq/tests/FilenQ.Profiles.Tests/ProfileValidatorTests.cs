@@ -531,6 +531,59 @@ public sealed class ProfileValidatorTests
 	}
 
 	[TestMethod]
+	public void A_tunnel_needs_a_service_a_login_to_go_through_and_a_local_port_that_can_exist()
+	{
+		TunnelEndpoint tunnel = new() { Id = Samples.Id(620), Name = "desktop", Port = 3389, Via = new EndpointRef(Samples.Id(2), Samples.Id(621)) };
+
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel)));
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel with { LocalPort = 1 })));
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel with { LocalPort = 65535, Port = 65535 })));
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel with { Via = default(EndpointRef) })), "Endpoints[0].Via");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel with { Via = new EndpointRef(Guid.Empty, Samples.Id(621)) })), "Endpoints[0].Via");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel with { Via = new EndpointRef(Samples.Id(2), Guid.Empty) })), "Endpoints[0].Via");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel with { Port = 0 })), "Endpoints[0].Port");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel with { Port = 65536 })), "Endpoints[0].Port");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel with { LocalPort = -1 })), "Endpoints[0].LocalPort");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel with { LocalPort = 65536 })), "Endpoints[0].LocalPort");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel with { UserName = "root" })), "Endpoints[0].UserName");
+		Samples.AssertHasProblem(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), tunnel with { Host = "not a host" })), "Endpoints[0].Host");
+		Assert.IsEmpty(tunnel.GetSecretReferences());
+	}
+
+	[TestMethod]
+	public void The_text_of_a_tunnel_is_trimmed_and_its_host_written_in_canonical_form()
+	{
+		TunnelEndpoint tunnel = new() { Id = Samples.Id(622), Name = "  desktop  ", Host = " DESKTOP.Example.Test. ", UserName = "   ", Port = 3389, Via = new EndpointRef(Samples.Id(2), Samples.Id(621)) };
+
+		TunnelEndpoint normalized = (TunnelEndpoint)ProfileValidator.Normalize(Samples.WithEndpoints(Samples.Profile(1), tunnel)).Endpoints[0];
+
+		Assert.AreEqual("desktop", normalized.Name);
+		Assert.AreEqual("desktop.example.test", normalized.Host);
+		Assert.IsNull(normalized.UserName);
+		Assert.AreEqual(tunnel.Via, normalized.Via);
+		Assert.AreEqual(0, normalized.LocalPort);
+	}
+
+	[TestMethod]
+	public void A_tunnel_must_go_through_an_ssh_endpoint_that_exists()
+	{
+		HostProfile jump = Samples.WithEndpoints(Samples.Profile(1, "jump"), Samples.Ssh(1));
+		RdpEndpoint rdp = new() { Id = Samples.Id(630), Name = "desktop" };
+		HostProfile tunnels = Samples.WithEndpoints(
+			Samples.Profile(2, "tunnels"),
+			new TunnelEndpoint { Id = Samples.Id(631), Name = "good", Port = 3389, Via = new EndpointRef(jump.Id, Samples.Ssh(1).Id) },
+			new TunnelEndpoint { Id = Samples.Id(632), Name = "to rdp", Port = 3389, Via = new EndpointRef(Samples.Id(2), rdp.Id) },
+			new TunnelEndpoint { Id = Samples.Id(633), Name = "missing", Port = 3389, Via = new EndpointRef(Samples.Id(77), Samples.Id(78)) },
+			rdp);
+
+		ImmutableArray<ProfileProblem> problems = ProfileValidator.ValidateSet([jump, tunnels]);
+
+		Samples.AssertNoProblemAt(problems, "Profiles[1].Endpoints[0].Via");
+		Samples.AssertHasProblem(problems, "Profiles[1].Endpoints[1].Via");
+		Samples.AssertHasProblem(problems, "Profiles[1].Endpoints[2].Via");
+	}
+
+	[TestMethod]
 	public void A_database_tunnel_must_point_to_an_ssh_endpoint_too()
 	{
 		HostProfile jump = Samples.WithEndpoints(Samples.Profile(1, "jump"), Samples.Ssh(1));

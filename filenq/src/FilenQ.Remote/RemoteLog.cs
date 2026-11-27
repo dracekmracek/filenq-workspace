@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Net;
 using FilenQ.Connections.HostKeys;
 using FilenQ.Ftp;
 using FilenQ.Remote.Transfers;
@@ -149,4 +150,19 @@ internal static partial class RemoteLog
 
 	[LoggerMessage(EventId = 342, Level = LogLevel.Error, Message = "A lane of the transfer queue stopped because of {ErrorType}; the transfer it had was ended as failed.")]
 	public static partial void TransferLaneFailed(ILogger logger, Type errorType);
+
+	[LoggerMessage(EventId = 343, Level = LogLevel.Information, Message = "The tunnel to {Target} through {Server} listens on {Local}.")]
+	public static partial void TunnelStarted(ILogger logger, string target, string server, IPEndPoint local);
+
+	[LoggerMessage(EventId = 344, Level = LogLevel.Information, Message = "The tunnel to {Target} through {Server} was stopped.")]
+	public static partial void TunnelStopped(ILogger logger, string target, string server);
+
+	[LoggerMessage(EventId = 345, Level = LogLevel.Warning, Message = "The tunnel to {Target} through {Server} was lost with its connection; nothing listens any more.")]
+	public static partial void TunnelLost(ILogger logger, string target, string server);
+
+	[LoggerMessage(EventId = 346, Level = LogLevel.Warning, Message = "The tunnel to {Target} through {Server} could not be started: {Reason}.")]
+	public static partial void TunnelNotStarted(ILogger logger, string target, string server, RemoteConnectionFailure reason);
+
+	[LoggerMessage(EventId = 347, Level = LogLevel.Error, Message = "A handler of a change of the tunnels threw {ErrorType}; it was ignored.")]
+	public static partial void TunnelHandlerFailed(ILogger logger, Type errorType);
 }

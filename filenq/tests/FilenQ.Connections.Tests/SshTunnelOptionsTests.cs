@@ -149,6 +149,30 @@ public sealed class SshTunnelOptionsTests
 		Assert.AreEqual(22, SshTunnelOptions.From(connection, "db.example.test", 5432).Port, "the default port of the connection stays the default");
 	}
 
+	[TestMethod]
+	public async Task A_tunnel_made_from_a_connection_listens_on_the_port_that_was_asked_for_and_only_on_the_loopback_address()
+	{
+		SshConnectionOptions connection = new()
+		{
+			Host = "jump.example.test",
+			UserName = "operator",
+			Authentication = new PrivateKeyAuthentication(Path.Combine(Path.GetTempPath(), "filenq-options-test-missing-key")),
+			HostKeys = new InMemoryHostKeyStore(),
+		};
+
+		SshTunnelOptions fixedPort = SshTunnelOptions.From(connection, "db.example.test", 5432, 15432);
+
+		Assert.AreEqual(15432, fixedPort.LocalPort);
+		Assert.AreEqual(IPAddress.Loopback, fixedPort.LocalAddress);
+		Assert.IsFalse(fixedPort.AllowNonLoopbackLocalAddress);
+		Assert.AreEqual(0, SshTunnelOptions.From(connection, "db.example.test", 5432).LocalPort, "without a port, a free one");
+		Assert.AreEqual(65535, SshTunnelOptions.From(connection, "db.example.test", 5432, 65535).LocalPort);
+
+		// The port is checked where every setting of a tunnel is, before anything is sent.
+		await AssertInvalidAsync(SshTunnelOptions.From(connection, "db.example.test", 5432, 65536));
+		await AssertInvalidAsync(SshTunnelOptions.From(connection, "db.example.test", 5432, -1));
+	}
+
 	private async Task AssertInvalidAsync(SshTunnelOptions options)
 		=> await Assert.ThrowsAsync<ArgumentException>(() => SshTunnel.StartAsync(options, TestContext.CancellationToken));
 

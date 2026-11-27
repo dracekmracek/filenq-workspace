@@ -145,6 +145,8 @@ public sealed class RemoteConnectorTunnelTests
 		await Assert.ThrowsAsync<ArgumentException>(() => harness.Connector.ConnectTunnelAsync(profile, endpoint, "  ", 5432, Token));
 		await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => harness.Connector.ConnectTunnelAsync(profile, endpoint, "db.example.test", 0, Token));
 		await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => harness.Connector.ConnectTunnelAsync(profile, endpoint, "db.example.test", 65536, Token));
+		await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => harness.Connector.ConnectTunnelAsync(profile, endpoint, "db.example.test", 5432, -1, Token));
+		await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => harness.Connector.ConnectTunnelAsync(profile, endpoint, "db.example.test", 5432, 65536, Token));
 
 		// An endpoint of another profile is not a way to reach this one.
 		(_, SshEndpoint stranger) = Offline();

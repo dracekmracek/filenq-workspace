@@ -586,6 +586,7 @@ public sealed class ProfileStore : IDisposable
 			SshEndpoint { JumpHost: { } jump } => jump.ProfileId == profileId,
 			PostgreSqlEndpoint { Tunnel: { } tunnel } => tunnel.ProfileId == profileId,
 			SqlServerEndpoint { Tunnel: { } tunnel } => tunnel.ProfileId == profileId,
+			TunnelEndpoint { Via: var via } => via.ProfileId == profileId,
 			_ => false,
 		};
 
