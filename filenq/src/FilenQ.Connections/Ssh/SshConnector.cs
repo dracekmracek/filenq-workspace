@@ -116,7 +116,7 @@ internal static class SshConnector
 				SshConnectionLog.ThroughJumpHost(logger, endpoint, route.Endpoint);
 			}
 
-			ConnectionInfo info = new(forward?.Host ?? endpoint.Host, forward?.Port ?? endpoint.Port, options.UserName, authentication.Method)
+			ConnectionInfo info = new(forward?.Host ?? endpoint.Host, forward?.Port ?? endpoint.Port, options.UserName, [.. authentication.Methods])
 			{
 				Timeout = options.ConnectTimeout,
 			};
@@ -260,6 +260,9 @@ internal static class SshConnector
 		{
 			// A declined host key surfaces as an SSH.NET key exchange failure; report the real cause.
 			_ when verdict is { IsTrusted: false } => new SshHostKeyVerificationException(endpoint, verdict, exception),
+
+			// The login stopped the connection and said why: a person who gave no answer to the questions of the server, or a server that asked more than a client accepts.
+			SshConnectionFailedException stopped => stopped,
 			SshAuthenticationException => new SshConnectionFailedException(SshConnectionFailureReason.AuthenticationFailed, $"The SSH server {endpoint} rejected the credentials for user '{userName}'.", exception, endpoint),
 
 			// The agent that signs for the login failed while the server was waiting; it says why in words of its own, which are safe to show (no address, no key material).

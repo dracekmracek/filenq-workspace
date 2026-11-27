@@ -69,6 +69,9 @@ public sealed class AgentAuthentication : SshAuthentication
 	public async Task CheckAsync(CancellationToken cancellationToken = default)
 		=> _ = await ResolveAsync(logOffer: false, cancellationToken).ConfigureAwait(false);
 
+	internal override string WireName
+		=> "publickey";
+
 	internal override async ValueTask<PreparedAuthentication> PrepareAsync(string userName, CancellationToken cancellationToken)
 	{
 		(SshAgentClient client, IReadOnlyList<SshPublicKey> offered) = await ResolveAsync(logOffer: true, cancellationToken).ConfigureAwait(false);

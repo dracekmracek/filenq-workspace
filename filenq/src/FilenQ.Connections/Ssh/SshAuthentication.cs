@@ -13,12 +13,26 @@ internal sealed class PreparedAuthentication : IDisposable
 	private readonly IDisposable[] _owned;
 
 	public PreparedAuthentication(AuthenticationMethod method, params IDisposable[] owned)
+		: this([method], owned)
 	{
-		Method = method;
+	}
+
+	/// <param name="methods">The methods in the order in which they are offered; more than one when the server wants several logins in a row.</param>
+	/// <param name="owned">What is released with this object.</param>
+	public PreparedAuthentication(IReadOnlyList<AuthenticationMethod> methods, params IDisposable[] owned)
+	{
+		ArgumentNullException.ThrowIfNull(methods);
+		ArgumentOutOfRangeException.ThrowIfZero(methods.Count);
+
+		Methods = methods;
 		_owned = owned;
 	}
 
-	public AuthenticationMethod Method { get; }
+	/// <summary>The method that is offered first.</summary>
+	public AuthenticationMethod Method
+		=> Methods[0];
+
+	public IReadOnlyList<AuthenticationMethod> Methods { get; }
 
 	public void Dispose()
 	{
@@ -33,6 +47,9 @@ public abstract class SshAuthentication
 	internal SshAuthentication()
 	{
 	}
+
+	/// <summary>The name of the method on the wire (<c>publickey</c>, <c>password</c>, <c>keyboard-interactive</c>): two logins that use the same method cannot be combined.</summary>
+	internal abstract string WireName { get; }
 
 	internal abstract ValueTask<PreparedAuthentication> PrepareAsync(string userName, CancellationToken cancellationToken);
 }
@@ -74,6 +91,9 @@ public sealed class PrivateKeyAuthentication : SshAuthentication
 		_passphraseProvider = passphraseProvider;
 		_passphraseRequester = passphraseRequester;
 	}
+
+	internal override string WireName
+		=> "publickey";
 
 	internal override async ValueTask<PreparedAuthentication> PrepareAsync(string userName, CancellationToken cancellationToken)
 	{
@@ -226,6 +246,9 @@ public sealed class PasswordAuthentication : SshAuthentication
 
 		_passwordProvider = passwordProvider;
 	}
+
+	internal override string WireName
+		=> "password";
 
 	internal override async ValueTask<PreparedAuthentication> PrepareAsync(string userName, CancellationToken cancellationToken)
 	{
