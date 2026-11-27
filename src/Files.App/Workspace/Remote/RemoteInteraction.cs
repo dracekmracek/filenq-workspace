@@ -41,8 +41,9 @@ namespace Files.App.Workspace.Remote
 	}
 
 	/// <summary>
-	/// What a connection needs from the person: the dialogs that ask whether to trust the key or the certificate of a server, which account to use, and for a
-	/// password or the passphrase of a key. Every dialog says which server it is about, because several connections can ask at the same time; they are shown one after the other.
+	/// What a connection needs from the person: the dialogs that ask whether to trust the key or the certificate of a server, which account to use, for a
+	/// password or the passphrase of a key, and the questions that an SSH server asks while it logs a person in. Every dialog says which server it is about, because several
+	/// connections can ask at the same time; they are shown one after the other.
 	/// Declining a dialog answers "no" to the connection, which then stops without an error message.
 	/// </summary>
 	internal sealed class RemoteInteraction : IRemoteInteraction
@@ -125,6 +126,20 @@ namespace Files.App.Workspace.Remote
 				prompt.PreviousWasRefused ? RemoteText.PassphraseRefused : null), cancellationToken);
 
 			return result == ContentDialogResult.Primary ? answer : null;
+		}
+
+		/// <summary>
+		/// Puts the questions of an SSH server (keyboard-interactive) to the person, one round at a time. What the server wrote is shown as plain text under the name of the server and
+		/// of the account; a question whose answer must not be seen has a box that hides it. Declining returns <see langword="null"/>, which ends the login with nothing sent. What was typed
+		/// is returned and kept nowhere. The token ends with the login (timed out, given up), and closes the dialog.
+		/// </summary>
+		public async ValueTask<IReadOnlyList<string>?> AnswerQuestionsAsync(QuestionsPrompt prompt, CancellationToken cancellationToken)
+		{
+			IReadOnlyList<string>? answers = null;
+
+			var (result, _) = await AskAsync(() => BuildQuestions(prompt, given => answers = given), cancellationToken);
+
+			return result == ContentDialogResult.Primary ? answers : null;
 		}
 
 		/// <summary>
@@ -653,6 +668,71 @@ namespace Files.App.Workspace.Remote
 			dialog.Opened += (_, _) => box.Focus(FocusState.Programmatic);
 
 			return new Question(dialog, () => box.Password);
+		}
+
+		/// <summary>
+		/// The questions of one round of a server that asks while it logs a person in. The server's words (its instruction and its questions) are plain text: this dialog looks like the application's
+		/// own, so it says whose questions these are and which account they are for, and the words of the server are set apart under a label. <paramref name="keep"/> receives the answers, in the order of
+		/// the questions, when the person agrees; it runs on the thread of the window, where the boxes can be read.
+		/// </summary>
+		private static Question BuildQuestions(QuestionsPrompt prompt, Action<IReadOnlyList<string>> keep)
+		{
+			var panel = new StackPanel { Spacing = 12 };
+			panel.Children.Add(Text(string.Format(CultureInfo.CurrentCulture, RemoteText.QuestionsIntro, prompt.UserName, ServerName(prompt.Endpoint, prompt.ProfileName))));
+
+			if (prompt.Request.Round > 1)
+				panel.Children.Add(new TextBlock { Text = string.Format(CultureInfo.CurrentCulture, RemoteText.QuestionsRound, prompt.Request.Round), FontSize = 12, Opacity = 0.7 });
+
+			if (prompt.Request.Instruction.Length > 0)
+				panel.Children.Add(Field(RemoteText.QuestionsServerSays, prompt.Request.Instruction));
+
+			var entries = new List<Func<string>>();
+			Control? first = null;
+
+			foreach (var question in prompt.Request.Prompts)
+			{
+				var header = new TextBlock { Text = question.Text, TextWrapping = TextWrapping.Wrap };
+				Control box;
+
+				if (question.Echo)
+				{
+					var text = new TextBox { Header = header, IsSpellCheckEnabled = false, IsTextPredictionEnabled = false };
+					entries.Add(() => text.Text);
+					box = text;
+				}
+				else
+				{
+					var secret = new PasswordBox { Header = header };
+					entries.Add(() => secret.Password);
+					box = secret;
+				}
+
+				panel.Children.Add(box);
+				first ??= box;
+			}
+
+			if (entries.Count == 0)
+				panel.Children.Add(Text(RemoteText.QuestionsOnlyInforms));
+
+			var dialog = new ContentDialog
+			{
+				Title = RemoteText.QuestionsTitle,
+				Content = panel,
+				PrimaryButtonText = RemoteText.Continue,
+				CloseButtonText = RemoteText.Cancel,
+				DefaultButton = ContentDialogButton.Primary,
+			};
+
+			if (first is not null)
+				dialog.Opened += (_, _) => first.Focus(FocusState.Programmatic);
+
+			return new Question(dialog, () =>
+			{
+				string[] given = [.. entries.Select(read => read())];
+				keep(given);
+
+				return null;
+			});
 		}
 
 		/// <summary>The question before a connection to a database may change data: a click for most hosts, the name of the host for a production host.</summary>

@@ -165,9 +165,6 @@ namespace Files.App.Workspace.Hosts
 
 		public static string LoginMethodKey => "Private key file";
 
-		/// <summary>A format: {0} is the method that this version cannot use but keeps.</summary>
-		public static string LoginMethodKept => "{0} (not available in this version, kept as it is)";
-
 		public static string MethodAgent => "SSH agent";
 
 		public static string AgentNote => "The private key stays in the SSH agent that runs on this computer, for example the OpenSSH agent of Windows or the agent of a password manager. This app saves no secret for this sign-in and never reads the key.";
@@ -178,7 +175,9 @@ namespace Files.App.Workspace.Hosts
 
 		public static string AgentKeyNote => "Name the key by its public key file (.pub), or by the private key file when its .pub file is next to it. A server hangs up after a few refused keys, so name the key when the agent holds many.";
 
-		public static string MethodKeyboardInteractive => "Keyboard-interactive";
+		public static string MethodKeyboardInteractive => "Questions from the server (keyboard-interactive)";
+
+		public static string QuestionsNote => "The server asks its questions when you connect: a password that the server checks itself, a code from an app or a token, or several of them one after the other. This app saves nothing for this sign-in; every connection asks again.";
 
 		public static string SecretAsk => "Ask every time";
 
@@ -249,20 +248,11 @@ namespace Files.App.Workspace.Hosts
 
 		public static string OpenFailedAddress => "The address, the port or the user name of this login cannot be written as an address (such as sftp:// or ftpes://). Edit the login.";
 
-		public static string NoUsableLoginTitle => "This host has no login that can be opened";
-
-		public static string NoUsableLoginMessage => "Its logins need a way to sign in that this version cannot use yet: keyboard-interactive sign-in. Edit one of them to use a password, a key file or an SSH agent.";
-
 		/// <summary>A format: {0} is the host that is being connected to.</summary>
 		public static string Opening => "Opening the files of {0}...";
 
-		/// <summary>A format: {0} is the reason, one of the <c>Limit...</c> texts.</summary>
-		public static string CannotOpen => "Cannot be opened: {0}";
-
 		/// <summary>A format: {0} is the problem that the Windows Credential Manager reported.</summary>
 		public static string SecretNotSaved => "The password or passphrase could not be saved in the Windows Credential Manager: {0}";
-
-		public static string LimitKeyboardInteractive => "needs keyboard-interactive sign-in, which this version cannot use";
 
 		// ---- FTP logins of a host ----
 

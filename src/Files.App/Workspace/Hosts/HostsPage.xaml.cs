@@ -209,20 +209,17 @@ namespace Files.App.Workspace.Hosts
 				return;
 			}
 
-			// An SSH login that needs a way to sign in that this version has no code for cannot show files; an FTP login always can.
 			var choices = new List<(string Label, Func<Task> Open)>();
 
-			foreach (var login in sshLogins.Where(login => SshLogins.LimitOf(login) == SshLoginLimit.None))
+			foreach (var login in sshLogins)
 				choices.Add((string.Format(CultureInfo.CurrentCulture, HostsText.LoginOfKind, SshLogins.Label(profile, login), HostsText.KindSftp), () => OpenAsync(profile, login)));
 
 			foreach (var login in ftpLogins)
 				choices.Add((string.Format(CultureInfo.CurrentCulture, HostsText.LoginOfKind, FtpLogins.Label(profile, login), Describe(login.Security)), () => OpenAsync(profile, login)));
 
+			// Both kinds of login were empty above, so there is at least one choice.
 			switch (choices.Count)
 			{
-				case 0:
-					await DialogDisplayHelper.ShowDialogAsync(HostsText.NoUsableLoginTitle, HostsText.NoUsableLoginMessage);
-					break;
 				case 1:
 					await choices[0].Open();
 					break;
@@ -254,19 +251,14 @@ namespace Files.App.Workspace.Hosts
 				return;
 			}
 
-			var openable = logins.Where(login => SshLogins.LimitOf(login) == SshLoginLimit.None).ToList();
-
-			switch (openable.Count)
+			switch (logins.Length)
 			{
-				case 0:
-					await DialogDisplayHelper.ShowDialogAsync(HostsText.NoUsableLoginTitle, HostsText.NoUsableLoginMessage);
-					break;
 				case 1:
-					await open(profile, openable[0]);
+					await open(profile, logins[0]);
 					break;
 				default:
 					var menu = new MenuFlyout();
-					foreach (var login in openable)
+					foreach (var login in logins)
 						menu.Items.Add(CreateItem(SshLogins.Label(profile, login), () => open(profile, login)));
 
 					menu.ShowAt(anchor);
@@ -401,15 +393,8 @@ namespace Files.App.Workspace.Hosts
 			foreach (var login in SshLogins.Of(profile))
 			{
 				var item = new MenuFlyoutSubItem { Text = SshLogins.Label(profile, login) };
-				var limit = SshLogins.LimitOf(login);
-
-				if (limit == SshLoginLimit.None)
-				{
-					item.Items.Add(CreateItem(HostsText.OpenFiles, () => OpenAsync(profile, login)));
-					item.Items.Add(CreateItem(HostsText.OpenTerminal, () => OpenTerminal(profile, login)));
-				}
-				else
-					item.Items.Add(new MenuFlyoutItem { Text = string.Format(CultureInfo.CurrentCulture, HostsText.CannotOpen, Describe(limit)), IsEnabled = false });
+				item.Items.Add(CreateItem(HostsText.OpenFiles, () => OpenAsync(profile, login)));
+				item.Items.Add(CreateItem(HostsText.OpenTerminal, () => OpenTerminal(profile, login)));
 
 				var edit = CreateItem(HostsText.EditLogin, () => EditLoginAsync(profile, login));
 				edit.IsEnabled = ViewModel.CanChange;
@@ -459,13 +444,6 @@ namespace Files.App.Workspace.Hosts
 				FtpSecurity.ExplicitTls => HostsText.KindFtpExplicit,
 				FtpSecurity.ImplicitTls => HostsText.KindFtpImplicit,
 				_ => HostsText.KindFtpPlain,
-			};
-
-		private static string Describe(SshLoginLimit limit)
-			=> limit switch
-			{
-				SshLoginLimit.KeyboardInteractive => HostsText.LimitKeyboardInteractive,
-				_ => throw new ArgumentOutOfRangeException(nameof(limit), limit, "Only a login that cannot be opened has a limit to describe."),
 			};
 
 		private static MenuFlyoutItem CreateItem(string text, Func<Task> action)

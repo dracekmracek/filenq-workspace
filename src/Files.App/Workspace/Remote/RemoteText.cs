@@ -65,6 +65,18 @@ namespace Files.App.Workspace.Remote
 
 		public static string PassphraseRefused => "That passphrase does not open the key. Try again.";
 
+		public static string QuestionsTitle => "Questions from the server";
+
+		/// <summary>A format: {0} is the user name and {1} the server.</summary>
+		public static string QuestionsIntro => "{1} asks for more than one thing to let {0} in. What you type goes to that server only and is not saved: the next connection asks again.";
+
+		public static string QuestionsServerSays => "The server says";
+
+		public static string QuestionsOnlyInforms => "The server has told you something and asks nothing. Continue to go on with the login.";
+
+		/// <summary>A format: {0} is the number of the round of questions, from 2 on.</summary>
+		public static string QuestionsRound => "Round {0}";
+
 		public static string DeclinedTitle => "The connection was not made";
 
 		public static string DeclinedMessage => "A question was cancelled, so nothing was sent to the server. Open the folder again to be asked once more.";

@@ -12,9 +12,9 @@ using System.Globalization;
 namespace Files.App.Workspace.Hosts
 {
 	/// <summary>
-	/// The dialog in which an SSH login of a host is added or changed: the account, the way to sign in (a password, a private key file or an SSH agent),
-	/// whether the password (or the passphrase of the key file) is kept in the Windows Credential Manager, the folder to open first, the login to connect
-	/// through first (a jump host) and the old algorithms that a server may need.
+	/// The dialog in which an SSH login of a host is added or changed: the account, the way to sign in (a password, a private key file, an SSH agent or the
+	/// questions of the server), whether the password (or the passphrase of the key file) is kept in the Windows Credential Manager, the folder to open first,
+	/// the login to connect through first (a jump host) and the old algorithms that a server may need.
 	/// </summary>
 	/// <remarks>
 	/// The dialog only collects entries; what they mean and what is checked is <see cref="SshLoginEditor"/>, which has tests. A secret that was typed is
@@ -26,7 +26,7 @@ namespace Files.App.Workspace.Hosts
 		private const int MethodPassword = 0;
 		private const int MethodKey = 1;
 		private const int MethodAgent = 2;
-		private const int MethodKept = 3;
+		private const int MethodQuestions = 3;
 
 		private static readonly (LegacySshAlgorithms Flag, Func<string> Text)[] LegacyFlags =
 		[
@@ -93,22 +93,15 @@ namespace Files.App.Workspace.Hosts
 			methodBox.Items.Add(HostsText.LoginMethodPassword);
 			methodBox.Items.Add(HostsText.LoginMethodKey);
 			methodBox.Items.Add(HostsText.MethodAgent);
+			methodBox.Items.Add(HostsText.MethodKeyboardInteractive);
 
-			// A method that this version has no code for stays what it is unless the person chooses another one.
-			if (existing is not null && existing.Authentication is not (SshAuthMethod.Password or SshAuthMethod.PrivateKey or SshAuthMethod.Agent))
+			methodBox.SelectedIndex = existing?.Authentication switch
 			{
-				methodBox.Items.Add(string.Format(CultureInfo.CurrentCulture, HostsText.LoginMethodKept, HostsText.MethodKeyboardInteractive));
-				methodBox.SelectedIndex = MethodKept;
-			}
-			else
-			{
-				methodBox.SelectedIndex = existing?.Authentication switch
-				{
-					SshAuthMethod.PrivateKey => MethodKey,
-					SshAuthMethod.Agent => MethodAgent,
-					_ => MethodPassword,
-				};
-			}
+				SshAuthMethod.PrivateKey => MethodKey,
+				SshAuthMethod.Agent => MethodAgent,
+				SshAuthMethod.KeyboardInteractive => MethodQuestions,
+				_ => MethodPassword,
+			};
 
 			var passwordMode = HostSecretControls.CreateMode(start.Password.Save);
 			var passwordBox = HostSecretControls.CreateBox(HostsText.PasswordHeader, start.Password.Save ? HostsText.PasswordSavedPlaceholder : HostsText.PasswordPlaceholder);
@@ -195,11 +188,21 @@ namespace Files.App.Workspace.Hosts
 				Opacity = 0.8,
 			});
 
+			// A login that answers the questions of the server has nothing to enter here: what it is asked is shown when it connects.
+			var questionsPanel = new StackPanel { Spacing = 4 };
+			questionsPanel.Children.Add(new TextBlock
+			{
+				Text = HostsText.QuestionsNote,
+				TextWrapping = TextWrapping.Wrap,
+				Opacity = 0.8,
+			});
+
 			void ShowMethodPanels()
 			{
 				passwordPanel.Visibility = methodBox.SelectedIndex == MethodPassword ? Visibility.Visible : Visibility.Collapsed;
 				keyPanel.Visibility = methodBox.SelectedIndex == MethodKey ? Visibility.Visible : Visibility.Collapsed;
 				agentPanel.Visibility = methodBox.SelectedIndex == MethodAgent ? Visibility.Visible : Visibility.Collapsed;
+				questionsPanel.Visibility = methodBox.SelectedIndex == MethodQuestions ? Visibility.Visible : Visibility.Collapsed;
 			}
 
 			methodBox.SelectionChanged += (_, _) => ShowMethodPanels();
@@ -279,6 +282,7 @@ namespace Files.App.Workspace.Hosts
 			form.Children.Add(passwordPanel);
 			form.Children.Add(keyPanel);
 			form.Children.Add(agentPanel);
+			form.Children.Add(questionsPanel);
 			form.Children.Add(folderBox);
 			form.Children.Add(jumpHostPanel);
 			form.Children.Add(nameBox);
@@ -370,6 +374,7 @@ namespace Files.App.Workspace.Hosts
 						MethodPassword => SshAuthMethod.Password,
 						MethodKey => SshAuthMethod.PrivateKey,
 						MethodAgent => SshAuthMethod.Agent,
+						MethodQuestions => SshAuthMethod.KeyboardInteractive,
 						_ => null,
 					},
 					Password = new SecretInput(passwordMode.SelectedIndex == HostSecretControls.Save, passwordBox.Password),

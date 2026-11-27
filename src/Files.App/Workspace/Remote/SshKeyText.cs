@@ -110,7 +110,7 @@ namespace Files.App.Workspace.Remote
 
 		public static string NoServerTitle => "No server to install the key on";
 
-		public static string NoServerMessage => "Add a host with an SSH login in the Hosts tab first. A login that signs in with an agent or with keyboard-interactive authentication cannot be used yet.";
+		public static string NoServerMessage => "Add a host with an SSH login in the Hosts tab first.";
 
 		public static string Connecting(string login)
 			=> string.Format(CultureInfo.CurrentCulture, "Connecting to {0}…", login);

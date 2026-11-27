@@ -565,10 +565,7 @@ namespace Files.App.Workspace.Remote
 				foreach (var profile in document.Profiles)
 				{
 					foreach (var login in SshLogins.Of(profile))
-					{
-						if (SshLogins.LimitOf(login) == SshLoginLimit.None)
-							logins.Add((profile, login));
-					}
+						logins.Add((profile, login));
 				}
 			}
 			catch (Exception ex)
