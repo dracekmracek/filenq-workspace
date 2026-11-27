@@ -403,7 +403,9 @@ public abstract class TransferManagerServerTests
 		Guid smallId = manager.Enqueue(TransferRequest.DownloadInto(server.Target, server.Remote("small.bin"), TransferItemKind.File, local.Path)).Id;
 
 		await WaitUntilAsync(() => manager.Get(bigId)!.Progress.BytesTransferred >= 800_000, "a good part of the big file has arrived");
-		Assert.IsTrue(manager.Cancel(bigId));
+		bool accepted = manager.Cancel(bigId);
+
+		Assert.IsTrue(accepted, "The big transfer was not running any more when it was canceled: " + Describe(manager.Get(bigId)!) + ", " + manager.Get(bigId)!.Progress.BytesTransferred + " bytes");
 		await WaitUntilAsync(
 			() => manager.Get(smallId)!.State is TransferState.Completed,
 			"the next transfer of the login ran after the cancel",
@@ -440,7 +442,9 @@ public abstract class TransferManagerServerTests
 		Guid id = manager.Enqueue(TransferRequest.UploadInto(server.Target, local.Combine("big.bin"), TransferItemKind.File, server.Remote(string.Empty))).Id;
 
 		await WaitUntilAsync(() => manager.Get(id)!.Progress.BytesTransferred >= 500_000, "a good part of the file was sent");
-		Assert.IsTrue(manager.Cancel(id));
+		bool accepted = manager.Cancel(id);
+
+		Assert.IsTrue(accepted, "The upload was not running any more when it was canceled: " + Describe(manager.Get(id)!) + ", " + manager.Get(id)!.Progress.BytesTransferred + " bytes");
 		await manager.WaitForIdleAsync(Token);
 
 		Assert.AreEqual(TransferState.Canceled, manager.Get(id)!.State);
