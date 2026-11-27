@@ -1,0 +1,19 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.Workspace</RootNamespace>
+		<IsAotCompatible>true</IsAotCompatible>
+	</PropertyGroup>
+
+	<!--
+		The logic of the workspace host without a user interface: how several tool views (files, a terminal, a connection to a host, a database, a
+		remote desktop) share one screen, what a person can do to that arrangement, and how it is written to a file. It uses nothing but the .NET class
+		library, so that every rule is tested on every platform; the window that draws it is in the application.
+	-->
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="FilenQ.Workspace.Tests" />
+	</ItemGroup>
+
+</Project>

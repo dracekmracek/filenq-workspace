@@ -12,6 +12,7 @@
     <Project Path="src/FilenQ.Sql.PostgreSql/FilenQ.Sql.PostgreSql.csproj" />
     <Project Path="src/FilenQ.Terminal/FilenQ.Terminal.csproj" />
     <Project Path="src/FilenQ.Terminal.Windows/FilenQ.Terminal.Windows.csproj" />
+    <Project Path="src/FilenQ.Workspace/FilenQ.Workspace.csproj" />
   </Folder>
   <Folder Name="/spikes/">
     <Project Path="spikes/FilenQ.Databases.Throughput/FilenQ.Databases.Throughput.csproj" />
@@ -32,5 +33,6 @@
     <Project Path="tests/FilenQ.Terminal.Tests/FilenQ.Terminal.Tests.csproj" />
     <Project Path="tests/FilenQ.TestSupport/FilenQ.TestSupport.csproj" />
     <Project Path="tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj" />
+    <Project Path="tests/FilenQ.Workspace.Tests/FilenQ.Workspace.Tests.csproj" />
   </Folder>
 </Solution>
