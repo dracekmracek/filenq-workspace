@@ -81,4 +81,4 @@ Each row is a starting point for a spike or an ADR. None has been tried here.
 | RDP | the Remote Desktop ActiveX control | the supported embeddable control | hosting inside WinUI 3 is the open question (`docs/rdp-embedding-feasibility.md`) |
 | Windows host monitoring | CIM or WinRM | agentless, built in | authorization model; which client library |
 | Linux host monitoring | commands over SSH | agentless | distribution differences; never build a command from untrusted text |
-| HTTP, TLS, DNS, TCP tools | `HttpClient`, `SslStream`, the framework's DNS and socket APIs | in the base library | certificate display without weakening validation |
+| HTTP, TLS, DNS, TCP tools | `SslStream` and sockets of the class library, and the framework's name lookup for the TCP check, the TLS inspector and the HTTP probe; **the HTTP probe (slice W2) and the DNS client (slice W3) write their protocols themselves** (no `HttpClient`, and no resolver of the system for a DNS query) | in the base library | certificate display without weakening validation; a reader of untrusted messages that is strict and bounded; `dig` of BIND is used by the tests only, never distributed |

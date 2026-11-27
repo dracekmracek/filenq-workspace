@@ -250,6 +250,16 @@ Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihoven (neb
 
 Nahlas u každého bodu „hotovo“ nebo „selhalo“ a co jsi viděl.
 
+## Síťové nástroje: DNS klient (W3; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; je to jen knihovna, žádné okno, příkaz ani záložka)
+
+Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihovny (nebo je spustí první běh CI) a nahlásit, co řeknou. Anglicky a podrobněji: `docs/WINDOWS_BUILD_AND_TEST.md`, oddíl 17.
+
+- [ ] `dotnet test --project filenq/tests/FilenQ.NetworkTools.Tests/FilenQ.NetworkTools.Tests.csproj --configuration Release` (.NET SDK 10; jen testy DNS klienta: za to přidej `-- --filter "FullyQualifiedName~Dns|FullyQualifiedName~SystemDnsServers"`): všechny testy projdou kromě těch, které volají `dig` a na Windows se hlásí jako nespuštěné (ať je `dig` nainstalovaný, nebo ne). U každého testu, který selže, zapiš jeho jméno a zprávu. Nejpravděpodobněji se na Windows liší: testy, které zavřou port UDP (`A_closed_udp_port_is_unreachable_at_once_and_not_a_timeout`: klient čeká reset, který Windows hlásí pro datagram, na který nikdo neposlouchá, a bere ho jako „nedostupný“; hlásí-li Windows něco jiného, test selže a zavřený port se ukáže jako chyba nebo vypršení času), `SocketDnsTransportMappingTests`, jediný test v `SystemDnsServersTests`, který čte rozhraní počítače (`What_the_system_lists_now_holds_only_servers_that_can_be_used_and_each_once`), a časování (testy používají skutečné sockety a limity až od 400 milisekund; pomalý nebo vytížený počítač může některý shodit, a to je nález k nahlášení, ne důvod ke dvojímu spuštění).
+- [ ] Napiš, jestli na Windows projdou testy mezinárodních jmen (`DnsNameTests`): na Macu běžely jen s nastavením `InvariantGlobalization`, jako všechny testovací projekty.
+- [ ] Testy posílají zprávy DNS jen na jmenné servery, které si samy spustí na smyčce (a `dig`, kde existuje, míří na ně): během běhu nesmí vzniknout žádný datagram ani spojení na adresu mimo tento počítač (ukáže to log firewallu nebo Resource Monitor). Test, který sahá do sítě, je chyba. **Žádný test se nesmí upravit tak, aby se ptal skutečného jmenného serveru**: skutečný server se zkouší jen na takovém, který určí vlastník.
+
+Nahlas u každého bodu „hotovo“ nebo „selhalo“ a co jsi viděl.
+
 ## Admin moduly
 - [ ] SFTP a FTP/FTPS lokal↔server, upload/download, progress, cancel/retry, disconnect, edited file conflict.
 - [ ] PowerShell/CMD/WSL pokud dostupný, SSH terminal, escape sequences, resize (první napsaný kus je v sekci „Terminál“ výše; escape sekvence s nepřátelským výstupem a vlastnosti WebView2 jsou ještě bez kroků).
