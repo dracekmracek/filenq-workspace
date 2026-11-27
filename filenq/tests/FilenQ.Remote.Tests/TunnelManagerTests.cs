@@ -793,6 +793,16 @@ public sealed class TunnelManagerTests
 	}
 
 	[TestMethod]
+	public async Task Disposing_the_manager_waits_by_default_for_fifteen_seconds_at_most_for_the_tunnels_that_are_being_closed()
+	{
+		Harness harness = new();
+
+		await using TunnelManager manager = new(harness.Connector, static _ => null);
+
+		Assert.AreEqual(TimeSpan.FromSeconds(15), manager.DisposeWait);
+	}
+
+	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
 	public async Task Disposing_the_manager_waits_for_a_tunnel_that_is_being_closed_but_not_for_ever()
 	{
