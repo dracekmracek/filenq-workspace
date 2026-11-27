@@ -40,6 +40,12 @@ public sealed record SshOracleOptions
 
 	/// <summary>How long the server waits after a client has connected before it says anything.</summary>
 	public TimeSpan StartupDelay { get; init; }
+
+	/// <summary>
+	/// The server opens connections to a loopback address on behalf of a client (<c>direct-tcpip</c>, what a tunnel and a jump host use) and relays the data. Any other destination is refused. Off by default:
+	/// a server that does not allow forwarding is the usual one.
+	/// </summary>
+	public bool Forwarding { get; init; }
 }
 
 /// <summary>One line of the log of the throwaway SSH server (<c>Oracles/ssh_oracle.py</c> describes the events). A password or an answer is never in it, only whether it was right.</summary>
@@ -66,6 +72,12 @@ public sealed record SshOracleEvent
 	public int? Count { get; init; }
 
 	public string? Command { get; init; }
+
+	/// <summary>The destination of a <c>forward</c> event.</summary>
+	public string? Host { get; init; }
+
+	/// <summary>The port of the destination of a <c>forward</c> event.</summary>
+	public int? Port { get; init; }
 }
 
 /// <summary>
@@ -227,6 +239,7 @@ public sealed class SshOracleFixture : IAsyncDisposable
 			["hostKey"] = options.RsaHostKey ? "rsa" : "ecdsa",
 			["delayMs"] = (int)options.AuthenticationDelay.TotalMilliseconds,
 			["startupDelayMs"] = (int)options.StartupDelay.TotalMilliseconds,
+			["forward"] = options.Forwarding,
 		};
 	}
 

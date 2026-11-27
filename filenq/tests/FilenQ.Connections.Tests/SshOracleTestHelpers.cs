@@ -16,8 +16,10 @@ internal static class SshOracleTestHelpers
 		SshAuthentication authentication,
 		ILogger? logger = null,
 		TimeSpan? connectTimeout = null,
+		TimeSpan? loginTimeout = null,
 		string? userName = null,
-		IReadOnlyCollection<string>? pins = null)
+		IReadOnlyCollection<string>? pins = null,
+		SshJumpRoute? via = null)
 	{
 		return new SshConnectionOptions
 		{
@@ -28,6 +30,8 @@ internal static class SshOracleTestHelpers
 			HostKeys = new InMemoryHostKeyStore(),
 			PinnedHostKeyFingerprints = pins ?? [oracle.HostKeyFingerprint],
 			ConnectTimeout = connectTimeout ?? TimeSpan.FromSeconds(10),
+			LoginTimeout = loginTimeout,
+			JumpRoute = via,
 			KeepAliveInterval = TimeSpan.Zero,
 			Logger = logger,
 		};
@@ -46,6 +50,18 @@ internal static class SshOracleTestHelpers
 		using SshCommand run = connection.Client.CreateCommand(command);
 
 		return run.Execute();
+	}
+
+	/// <summary>A login whose responder gives the answers of each round (the list of a round is the answer to the questions of that round) and records what it was asked.</summary>
+	public static KeyboardInteractiveAuthentication Responding(List<KeyboardInteractiveRequest> seen, params string[][] answersOfRounds)
+	{
+		return new KeyboardInteractiveAuthentication((request, _) =>
+		{
+			lock (seen)
+				seen.Add(request);
+
+			return ValueTask.FromResult<IReadOnlyList<string>?>(request.Round <= answersOfRounds.Length ? answersOfRounds[request.Round - 1] : null);
+		});
 	}
 
 	public static SshOracleOptions KeyboardInteractive(params SshOracleRound[] rounds)

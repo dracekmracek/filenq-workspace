@@ -393,17 +393,6 @@ public sealed class SshKeyboardInteractiveLoginTests
 		CollectionAssert.AreEqual(new[] { 1, 1 }, seen.Select(static request => request.Round).ToArray());
 	}
 
-	/// <summary>A login whose responder gives the answers of each round (the list of a round is the answer to the questions of that round) and records what it was asked.</summary>
-	private static KeyboardInteractiveAuthentication Responding(List<KeyboardInteractiveRequest> seen, params string[][] answersOfRounds)
-	{
-		return new KeyboardInteractiveAuthentication((request, _) =>
-		{
-			seen.Add(request);
-
-			return ValueTask.FromResult<IReadOnlyList<string>?>(request.Round <= answersOfRounds.Length ? answersOfRounds[request.Round - 1] : null);
-		});
-	}
-
 	/// <summary>A context that keeps everything that is posted to it and never runs it, like a window thread that is blocked.</summary>
 	private sealed class NeverRunsContext : SynchronizationContext
 	{

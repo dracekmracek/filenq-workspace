@@ -101,6 +101,7 @@ public sealed class SshTunnelOptionsTests
 			PinnedHostKeyFingerprints = pins,
 			LegacyAlgorithms = SshLegacyAlgorithms.CbcCiphers | SshLegacyAlgorithms.HmacSha1,
 			ConnectTimeout = TimeSpan.FromSeconds(7),
+			LoginTimeout = TimeSpan.FromSeconds(90),
 			KeepAliveInterval = TimeSpan.FromSeconds(11),
 			Logger = logger,
 		};
@@ -115,6 +116,7 @@ public sealed class SshTunnelOptionsTests
 		Assert.AreSame(pins, tunnel.PinnedHostKeyFingerprints);
 		Assert.AreEqual(SshLegacyAlgorithms.CbcCiphers | SshLegacyAlgorithms.HmacSha1, tunnel.LegacyAlgorithms);
 		Assert.AreEqual(TimeSpan.FromSeconds(7), tunnel.ConnectTimeout);
+		Assert.AreEqual(TimeSpan.FromSeconds(90), tunnel.LoginTimeout, "a login that a person answers must have the time that it was given when it is the login of a tunnel");
 		Assert.AreEqual(TimeSpan.FromSeconds(11), tunnel.KeepAliveInterval);
 		Assert.AreSame(logger, tunnel.Logger);
 		Assert.AreEqual("db.internal.example.test", tunnel.RemoteHost);
@@ -127,7 +129,7 @@ public sealed class SshTunnelOptionsTests
 		string[] settings = [.. typeof(SshConnectionOptions).GetProperties().Select(static property => property.Name).Order(StringComparer.Ordinal)];
 
 		CollectionAssert.AreEqual(
-			new[] { "Authentication", "ConnectTimeout", "Host", "HostKeys", "JumpRoute", "KeepAliveInterval", "LegacyAlgorithms", "Logger", "PinnedHostKeyFingerprints", "Port", "UserName" },
+			new[] { "Authentication", "ConnectTimeout", "Host", "HostKeys", "JumpRoute", "KeepAliveInterval", "LegacyAlgorithms", "Logger", "LoginTimeout", "PinnedHostKeyFingerprints", "Port", "UserName" },
 			settings,
 			"a setting of SshConnectionOptions was added or removed: SshTunnelOptions.From and this test must follow");
 	}
@@ -147,6 +149,7 @@ public sealed class SshTunnelOptionsTests
 
 		Assert.AreEqual(5432, SshTunnelOptions.From(connection, "db.example.test", 5432).RemotePort);
 		Assert.AreEqual(22, SshTunnelOptions.From(connection, "db.example.test", 5432).Port, "the default port of the connection stays the default");
+		Assert.IsNull(SshTunnelOptions.From(connection, "db.example.test", 5432).LoginTimeout, "a connection without a login timeout makes a tunnel without one");
 	}
 
 	[TestMethod]

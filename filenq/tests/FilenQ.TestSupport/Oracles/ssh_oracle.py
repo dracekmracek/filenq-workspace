@@ -18,6 +18,8 @@ What the server is asked to be comes from two places:
                                     (no round at all: the method succeeds without a question)
                authorizedKeys       public keys that "publickey" accepts, as lines of an authorized_keys file
                hostKey              "ecdsa" or "rsa"                                               (default "ecdsa")
+               forward              true: a "direct-tcpip" channel to a loopback address is opened and its data is relayed, so that the server can be a jump host
+                                    or the server of a tunnel; any other destination is refused                (default false)
                delayMs              how long the server waits before it answers an attempt to log in   (default 0)
                startupDelayMs       how long the server waits after a client connects before it speaks (default 0)
   the environment variable named by --secrets-env (default FILENQ_SSH_SECRETS), a JSON object that never reaches the command line or the log:
@@ -34,6 +36,7 @@ The log (--log) has one JSON object per line, written and flushed at once. It ne
   {"event": "query", "round": n, "prompts": k}                         a round of questions that was sent
   {"event": "answer", "round": n, "count": k, "accepted": ...}         the answers to it
   {"event": "exec", "command": ...}                                    a command that the client ran; the reply is "ran:<command>"
+  {"event": "forward", "host": ..., "port": ..., "accepted": ...}      a request to open a connection to a host and port on behalf of the client
   {"event": "disconnect"}                                              the connection ended
 
 Limits that are known and do not matter for the tests: paramiko checks the signature of a key after it has asked this script whether it accepts the key, so a forged signature
@@ -90,6 +93,7 @@ class Server(paramiko.ServerInterface):
         self.step = 0
         self.pending = False
         self.round = 0
+        self.forwards = {}
 
     # --- the state of a login in several steps ---
 
@@ -123,6 +127,18 @@ class Server(paramiko.ServerInterface):
 
     def check_channel_request(self, kind, chanid):
         return paramiko.OPEN_SUCCEEDED if kind == "session" else paramiko.OPEN_FAILED_ADMINISTRATIVELY_PROHIBITED
+
+    def check_channel_direct_tcpip_request(self, chanid, origin, destination):
+        host, port = destination
+        allowed = bool(self.config.get("forward", False)) and host in ("127.0.0.1", "::1", "localhost")
+        self.log.write("forward", host=host, port=port, accepted=allowed)
+
+        if not allowed:
+            return paramiko.OPEN_FAILED_ADMINISTRATIVELY_PROHIBITED
+
+        self.forwards[chanid] = (host, port)
+
+        return paramiko.OPEN_SUCCEEDED
 
     def check_channel_exec_request(self, channel, command):
         text = command.decode("utf-8", "replace") if isinstance(command, bytes) else str(command)
@@ -230,6 +246,58 @@ def authorized_blobs(lines):
     return blobs
 
 
+def relay(channel, host, port):
+    # The data of a forwarded channel goes to the destination and back until either side ends.
+    try:
+        upstream = socket.create_connection((host, port), timeout=10)
+    except OSError:
+        channel.close()
+
+        return
+
+    upstream.settimeout(None)
+
+    def copy(read, write, finish):
+        try:
+            while True:
+                data = read(32768)
+
+                if not data:
+                    break
+
+                write(data)
+        except (OSError, EOFError, paramiko.SSHException):
+            pass
+        finally:
+            finish()
+
+    def end_upstream():
+        try:
+            upstream.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+    def end_channel():
+        try:
+            channel.shutdown_write()
+        except (OSError, EOFError, paramiko.SSHException):
+            pass
+
+    workers = [
+        threading.Thread(target=copy, args=(channel.recv, upstream.sendall, end_upstream), daemon=True),
+        threading.Thread(target=copy, args=(upstream.recv, channel.sendall, end_channel), daemon=True),
+    ]
+
+    for worker in workers:
+        worker.start()
+
+    for worker in workers:
+        worker.join()
+
+    upstream.close()
+    channel.close()
+
+
 def serve_client(connection, key, config, secrets, authorized, log):
     log.write("connect")
     transport = None
@@ -242,10 +310,16 @@ def serve_client(connection, key, config, secrets, authorized, log):
 
         transport = paramiko.Transport(connection)
         transport.add_server_key(key)
-        transport.start_server(server=Server(config, secrets, authorized, log))
+        server = Server(config, secrets, authorized, log)
+        transport.start_server(server=server)
 
         while transport.is_active():
-            time.sleep(0.05)
+            # Only the channels that were opened to a destination need this thread; a session answers through the callbacks of the server.
+            channel = transport.accept(0.05)
+
+            if channel is not None and channel.chanid in server.forwards:
+                host, port = server.forwards.pop(channel.chanid)
+                threading.Thread(target=relay, args=(channel, host, port), daemon=True).start()
     except (paramiko.SSHException, EOFError, OSError):
         pass
     finally:

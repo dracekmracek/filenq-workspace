@@ -143,6 +143,10 @@ internal static class SshConnector
 					SshConnectionLog.HostKeyDecision(logger, endpoint, decision.Trust, presented.KeyType, presented.FingerprintSha256);
 
 					e.CanTrust = decision.IsTrusted;
+
+					// The socket and the key exchange were bound by the connect timeout; the login that follows may take longer, a person may be answering it.
+					if (decision.IsTrusted && options.LoginTimeout is { } loginTimeout)
+						info.Timeout = loginTimeout;
 				}
 				catch (ArgumentException)
 				{
@@ -168,6 +172,10 @@ internal static class SshConnector
 			{
 				throw ClassifyConnectFailure(ex, endpoint, options.UserName, verdict, logger, options.JumpRoute?.Endpoint);
 			}
+
+			// The login is over: what the connection asks of the server from now on (a channel, a subsystem) waits as long as every other connection does.
+			if (options.LoginTimeout is not null)
+				info.Timeout = options.ConnectTimeout;
 
 			if (verdict is not { IsTrusted: true })
 			{

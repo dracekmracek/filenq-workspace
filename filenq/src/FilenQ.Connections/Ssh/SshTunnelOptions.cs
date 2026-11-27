@@ -44,6 +44,7 @@ public sealed class SshTunnelOptions : SshConnectionOptions
 			JumpRoute = connection.JumpRoute,
 			LegacyAlgorithms = connection.LegacyAlgorithms,
 			ConnectTimeout = connection.ConnectTimeout,
+			LoginTimeout = connection.LoginTimeout,
 			KeepAliveInterval = connection.KeepAliveInterval,
 			Logger = connection.Logger,
 			RemoteHost = remoteHost,

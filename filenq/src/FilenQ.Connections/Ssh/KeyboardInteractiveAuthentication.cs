@@ -26,7 +26,7 @@ public sealed record KeyboardInteractiveRequest(int Round, string Instruction, I
 /// </summary>
 /// <remarks>
 /// <para>The answers come from the responder, which is called once for every round of questions and may take as long as the person needs, but not longer than
-/// <see cref="SshConnectionOptions.ConnectTimeout"/>: the connection is not complete before the last answer is accepted, and the time of the person counts. An interactive login needs a longer timeout than the default.</para>
+/// <see cref="SshConnectionOptions.ConnectTimeout"/>, or <see cref="SshConnectionOptions.LoginTimeout"/> when that is set: the connection is not complete before the last answer is accepted, and the time of the person counts. An interactive login needs a longer timeout than the default, and <see cref="SshConnectionOptions.LoginTimeout"/> gives it one without lengthening the wait for a server that does not answer.</para>
 /// <para>The responder runs on a thread-pool thread that the SSH library uses to handle what the server sends, never on the context of the caller, so it must not need the thread of the caller; it gets a
 /// token that is canceled when the connection attempt ends for any reason (canceled, timed out, abandoned), so that a window that is waiting for the person can be closed. The library waits for the answers
 /// synchronously, so a login that waits for a person holds one thread-pool thread until the answer, the end of the attempt or the timeout.</para>
