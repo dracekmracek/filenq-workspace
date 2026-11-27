@@ -74,6 +74,13 @@ public sealed record SshEndpoint : ProfileEndpoint
 	/// <summary>The passphrase of the private key, when it has one and the user chose to keep it.</summary>
 	public SecretRef? KeyPassphrase { get; init; }
 
+	/// <summary>
+	/// The server asks questions after <see cref="Authentication"/> was accepted: the code of a second factor, for a server that requires a password, a key or an agent and then these (OpenSSH
+	/// <c>AuthenticationMethods publickey,keyboard-interactive</c>). The questions are put to the person at connection time and nothing of the answers is kept. A server that does not ask
+	/// them after the login is not asked for them. Not for <see cref="SshAuthMethod.KeyboardInteractive"/>, whose whole login is questions.
+	/// </summary>
+	public bool ThenQuestions { get; init; }
+
 	/// <summary>Old algorithms that this endpoint may use in addition to the modern ones. <see cref="LegacySshAlgorithms.None"/> unless the user decided otherwise.</summary>
 	public LegacySshAlgorithms LegacyAlgorithms { get; init; }
 

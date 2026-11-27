@@ -63,6 +63,7 @@ internal static class Samples
 					Authentication = SshAuthMethod.PrivateKey,
 					PrivateKeyPath = "/keys/id_ed25519",
 					KeyPassphrase = new SecretRef(profileId, sshId, SecretPurpose.KeyPassphrase),
+					ThenQuestions = true,
 					LegacyAlgorithms = LegacySshAlgorithms.CbcCiphers | LegacySshAlgorithms.HmacSha1,
 					HostKeyPin = SyntheticPin,
 					DefaultRemoteFolder = "/var/www",

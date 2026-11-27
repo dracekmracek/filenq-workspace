@@ -215,6 +215,9 @@ public static partial class ProfileValidator
 		if (!Enum.IsDefined(ssh.Authentication))
 			problems.Add(new($"{path}.Authentication", "The authentication method is not one of the known values."));
 
+		if (ssh.ThenQuestions && ssh.Authentication == SshAuthMethod.KeyboardInteractive)
+			problems.Add(new($"{path}.ThenQuestions", "The login already signs in with the questions of the server, so there are none to ask for after it."));
+
 		if ((ssh.LegacyAlgorithms & ~KnownLegacyAlgorithms) != 0)
 			problems.Add(new($"{path}.LegacyAlgorithms", "The legacy algorithm set contains an unknown flag."));
 

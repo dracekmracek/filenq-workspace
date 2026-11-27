@@ -262,6 +262,7 @@ public sealed partial class RemoteConnector
 			Password = Usable(endpoint.Password),
 			PrivateKeyPath = endpoint.PrivateKeyPath,
 			KeyPassphrase = Usable(endpoint.KeyPassphrase),
+			ThenQuestions = endpoint.ThenQuestions,
 			Legacy = MapLegacyAlgorithms(endpoint.LegacyAlgorithms, address),
 			HostKeyPin = string.IsNullOrWhiteSpace(endpoint.HostKeyPin) ? null : endpoint.HostKeyPin,
 			StartFolder = withStartFolder && !string.IsNullOrWhiteSpace(endpoint.DefaultRemoteFolder) ? endpoint.DefaultRemoteFolder : null,
@@ -835,6 +836,9 @@ public sealed partial class RemoteConnector
 
 		public SecretRef? KeyPassphrase { get; init; }
 
+		/// <summary>The server asks its questions after <see cref="Authentication"/> was accepted (a key and then a code). Not meant with <see cref="SshAuthMethod.KeyboardInteractive"/>, which is questions already.</summary>
+		public bool ThenQuestions { get; init; }
+
 		public SshLegacyAlgorithms Legacy { get; init; }
 
 		public string? HostKeyPin { get; init; }
@@ -862,11 +866,22 @@ public sealed partial class RemoteConnector
 
 		public int PasswordsTried { get; private set; }
 
+		/// <summary>The rounds of questions that the server put on this connection and that were passed on to the person, over all the tries.</summary>
+		public int QuestionRounds { get; private set; }
+
 		/// <summary>What the person declined to give ("password", "key passphrase" or "login questions"), or <see langword="null"/>.</summary>
 		public string? Canceled { get; private set; }
 
+		/// <summary>
+		/// Whether a refused password is asked for again. Not once the server has put its questions: a server asks them only after it took the password, so what it refused then was an
+		/// answer, and answers are never asked for again.
+		/// </summary>
 		public bool CanAskForPasswordAgain
-			=> plan.Authentication is SshAuthMethod.Password && PasswordsTried < MaxPasswordAttempts;
+			=> plan.Authentication is SshAuthMethod.Password && QuestionRounds == 0 && PasswordsTried < MaxPasswordAttempts;
+
+		/// <summary>Whether the login of this connection puts questions to the person: it is made of them, or the server asks them after the first login.</summary>
+		private bool AsksQuestions
+			=> plan.Authentication is SshAuthMethod.KeyboardInteractive || plan.ThenQuestions;
 
 		public SshConnectionOptions CreateOptions(SshJumpRoute? route)
 		{
@@ -882,13 +897,17 @@ public sealed partial class RemoteConnector
 				_ => new PasswordAuthentication(GetPasswordAsync),
 			};
 
+			// The questions come after the first login, the order in which a server that asks for both wants them.
+			if (plan.ThenQuestions && plan.Authentication is not SshAuthMethod.KeyboardInteractive)
+				authentication = new CombinedAuthentication(authentication, new KeyboardInteractiveAuthentication(AnswerQuestionsAsync));
+
 			return new SshConnectionOptions
 			{
 				Host = plan.Address.Host,
 				Port = plan.Address.Port,
 				UserName = userName,
 				Authentication = authentication,
-				LoginTimeout = plan.Authentication is SshAuthMethod.KeyboardInteractive ? QuestionsLoginTimeout : null,
+				LoginTimeout = AsksQuestions ? QuestionsLoginTimeout : null,
 				HostKeys = owner._hostKeys,
 				PinnedHostKeyFingerprints = plan.HostKeyPin is { } pin ? [pin] : null,
 				JumpRoute = route,
@@ -956,6 +975,8 @@ public sealed partial class RemoteConnector
 		/// </summary>
 		internal async ValueTask<IReadOnlyList<string>?> AnswerQuestionsAsync(KeyboardInteractiveRequest request, CancellationToken cancellationToken)
 		{
+			QuestionRounds++;
+
 			IReadOnlyList<string>? answers = await owner._interaction.AnswerQuestionsAsync(new QuestionsPrompt(plan.Address, userName, plan.ProfileName, request), cancellationToken).ConfigureAwait(false);
 
 			if (answers is null)

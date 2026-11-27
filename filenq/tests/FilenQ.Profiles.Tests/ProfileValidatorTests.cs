@@ -262,6 +262,21 @@ public sealed class ProfileValidatorTests
 	}
 
 	[TestMethod]
+	public void The_questions_of_the_server_after_the_login_go_with_a_password_a_key_or_an_agent_and_not_with_questions()
+	{
+		foreach (SshAuthMethod method in new[] { SshAuthMethod.Password, SshAuthMethod.Agent })
+			Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Authentication = method, ThenQuestions = true })), $"{method} and then the questions is a login");
+
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Authentication = SshAuthMethod.PrivateKey, PrivateKeyPath = "/keys/id", ThenQuestions = true })));
+
+		ImmutableArray<ProfileProblem> twice = Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Authentication = SshAuthMethod.KeyboardInteractive, ThenQuestions = true }));
+		Samples.AssertHasProblem(twice, "Endpoints[0].ThenQuestions");
+		Assert.ContainsSingle(twice, "only the questions twice is wrong with this login");
+
+		Assert.IsEmpty(Samples.Problems(Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { Authentication = SshAuthMethod.KeyboardInteractive })), "questions alone are a login");
+	}
+
+	[TestMethod]
 	public void Only_known_legacy_algorithm_flags_are_accepted()
 	{
 		HostProfile known = Samples.WithEndpoints(Samples.Profile(1), Samples.Ssh(1) with { LegacyAlgorithms = LegacySshAlgorithms.DiffieHellmanSha1 | LegacySshAlgorithms.CbcCiphers | LegacySshAlgorithms.TripleDesCbc | LegacySshAlgorithms.HmacSha1 | LegacySshAlgorithms.RsaSha1HostKey });

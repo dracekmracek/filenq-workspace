@@ -356,6 +356,58 @@ public sealed class SshLoginEditorTests
 	}
 
 	[TestMethod]
+	[DataRow(SshAuthMethod.Password, true)]
+	[DataRow(SshAuthMethod.PrivateKey, true)]
+	[DataRow(SshAuthMethod.Agent, true)]
+	[DataRow(SshAuthMethod.KeyboardInteractive, false)]
+	public void The_questions_after_the_login_are_kept_for_a_password_a_key_and_an_agent_and_not_for_a_login_that_is_questions(SshAuthMethod method, bool kept)
+	{
+		SshLoginPlan plan = SshLoginEditor.Plan(
+			Host(),
+			null,
+			new SshLoginInput { UserName = "root", Method = method, Password = new(false), PrivateKeyPath = method is SshAuthMethod.PrivateKey ? "/keys/id" : null, ThenQuestions = true });
+
+		Assert.AreEqual(kept, plan.Login.ThenQuestions);
+		Assert.IsEmpty(plan.Writes, "what the server asks afterwards is never stored");
+	}
+
+	[TestMethod]
+	public void A_new_login_has_no_questions_after_it_unless_the_form_asked_for_them()
+	{
+		SshLoginPlan plan = SshLoginEditor.Plan(Host(), null, new SshLoginInput { UserName = "root", Method = SshAuthMethod.Password, Password = new(false) });
+
+		Assert.IsFalse(plan.Login.ThenQuestions);
+	}
+
+	[TestMethod]
+	public void The_form_starts_with_the_questions_after_the_login_and_saving_it_unchanged_keeps_them()
+	{
+		Guid hostId = Guid.NewGuid();
+		SshEndpoint login = Login(hostId, "two-step", SshAuthMethod.Agent) with { ThenQuestions = true };
+		SshEndpoint plain = Login(hostId, "one-step", SshAuthMethod.Agent);
+
+		Assert.IsTrue(SshLoginInput.From(login).ThenQuestions);
+		Assert.IsFalse(SshLoginInput.From(plain).ThenQuestions);
+
+		HostProfile host = Host(hostId, login, plain);
+
+		Assert.AreEqual(login, SshLoginEditor.Plan(host, login.Id, SshLoginInput.From(login)).Login);
+		Assert.AreEqual(plain, SshLoginEditor.Plan(host, plain.Id, SshLoginInput.From(plain)).Login);
+	}
+
+	[TestMethod]
+	public void A_login_that_changes_to_the_questions_of_the_server_forgets_the_questions_after_the_login()
+	{
+		Guid hostId = Guid.NewGuid();
+		SshEndpoint login = Login(hostId, "main", SshAuthMethod.Agent) with { ThenQuestions = true };
+
+		SshLoginPlan plan = SshLoginEditor.Plan(Host(hostId, login), login.Id, SshLoginInput.From(login) with { Method = SshAuthMethod.KeyboardInteractive });
+
+		Assert.AreEqual(SshAuthMethod.KeyboardInteractive, plan.Login.Authentication);
+		Assert.IsFalse(plan.Login.ThenQuestions, "a login that is questions has none to ask for after itself");
+	}
+
+	[TestMethod]
 	public void A_method_that_is_chosen_replaces_the_one_the_login_had()
 	{
 		Guid hostId = Guid.NewGuid();

@@ -67,6 +67,12 @@ public sealed record SshLoginInput
 
 	public SecretInput KeyPassphrase { get; init; }
 
+	/// <summary>
+	/// The server asks its questions (a code of a second factor) after the password, the key or the agent was accepted. A login that signs in with the questions of the server has
+	/// no use for it, and the editor keeps it off.
+	/// </summary>
+	public bool ThenQuestions { get; init; }
+
 	public LegacySshAlgorithms LegacyAlgorithms { get; init; }
 
 	/// <summary>The folder that opening the login shows first. Empty is the folder the server starts in.</summary>
@@ -90,6 +96,7 @@ public sealed record SshLoginInput
 			Password = new(login.Password is not null),
 			PrivateKeyPath = login.PrivateKeyPath,
 			KeyPassphrase = new(login.KeyPassphrase is not null),
+			ThenQuestions = login.ThenQuestions,
 			LegacyAlgorithms = login.LegacyAlgorithms,
 			DefaultRemoteFolder = login.DefaultRemoteFolder,
 			JumpHost = login.JumpHost switch

@@ -91,6 +91,7 @@ public static class SshLoginEditor
 			Password = password,
 			PrivateKeyPath = method is SshAuthMethod.PrivateKey or SshAuthMethod.Agent ? input.PrivateKeyPath : null,
 			KeyPassphrase = passphrase,
+			ThenQuestions = method is not SshAuthMethod.KeyboardInteractive && input.ThenQuestions,
 			LegacyAlgorithms = input.LegacyAlgorithms,
 			DefaultRemoteFolder = input.DefaultRemoteFolder,
 			JumpHost = PlanJumpHost(existing, input.JumpHost, path, problems),

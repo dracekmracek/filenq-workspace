@@ -588,4 +588,83 @@ public sealed class RemoteCredentialLogicTests
 			Assert.IsNotInstanceOfType<KeyboardInteractiveAuthentication>(options.Authentication);
 		}
 	}
+
+	// ---- The questions of the server after another login ----
+
+	private static RemoteConnector.Plan WithQuestions(SshAuthMethod method)
+		=> new() { ProfileName = "p", Address = Host, Authentication = method, PrivateKeyPath = method is SshAuthMethod.PrivateKey ? "/keys/id_test" : null, ThenQuestions = true };
+
+	[TestMethod]
+	public void A_login_that_asks_its_questions_afterwards_is_made_of_the_first_login_and_the_questions_and_given_the_time_of_a_person()
+	{
+		Harness harness = new();
+
+		foreach (SshAuthMethod method in new[] { SshAuthMethod.Password, SshAuthMethod.PrivateKey, SshAuthMethod.Agent })
+		{
+			SshConnectionOptions options = Credentials(harness, WithQuestions(method), cache: null).CreateOptions(route: null);
+
+			Assert.IsInstanceOfType<CombinedAuthentication>(options.Authentication, $"{method} and then the questions is two logins");
+			Assert.AreEqual(RemoteConnector.QuestionsLoginTimeout, options.LoginTimeout, $"the questions come inside the login of {method}, so the whole login gets the time of a person");
+		}
+	}
+
+	[TestMethod]
+	public void A_login_that_does_not_ask_afterwards_stays_the_one_login_it_was()
+	{
+		Harness harness = new();
+
+		foreach (RemoteConnector.Plan plan in new[] { PasswordPlan(), KeyPlan(), new RemoteConnector.Plan { ProfileName = "p", Address = Host, Authentication = SshAuthMethod.Agent } })
+		{
+			SshConnectionOptions options = Credentials(harness, plan, cache: null).CreateOptions(route: null);
+
+			Assert.IsNotInstanceOfType<CombinedAuthentication>(options.Authentication, $"{plan.Authentication} alone is one login");
+			Assert.IsNull(options.LoginTimeout);
+		}
+	}
+
+	[TestMethod]
+	public void A_login_made_of_questions_is_not_asked_for_them_twice_even_when_a_file_that_was_edited_says_so()
+	{
+		SshConnectionOptions options = Credentials(new Harness(), WithQuestions(SshAuthMethod.KeyboardInteractive), cache: null).CreateOptions(route: null);
+
+		Assert.IsInstanceOfType<KeyboardInteractiveAuthentication>(options.Authentication);
+		Assert.AreEqual(RemoteConnector.QuestionsLoginTimeout, options.LoginTimeout);
+	}
+
+	[TestMethod]
+	public async Task A_refused_password_is_asked_for_again_until_the_server_puts_its_questions_and_never_after()
+	{
+		Harness harness = new();
+		harness.Interaction.OnPassword = _ => "typed";
+		harness.Interaction.OnQuestions = _ => ["000000"];
+		RemoteConnector.Credentials credentials = Credentials(harness, WithQuestions(SshAuthMethod.Password), cache: null);
+
+		Assert.IsTrue(credentials.CanAskForPasswordAgain, "before anything was tried a refusal can be followed by another try");
+
+		await credentials.GetPasswordAsync(Token);
+
+		Assert.IsTrue(credentials.CanAskForPasswordAgain, "the server refused the password and asked nothing yet: the password is what was wrong");
+
+		await credentials.AnswerQuestionsAsync(Round(1), Token);
+
+		Assert.AreEqual(1, credentials.QuestionRounds);
+		Assert.IsFalse(credentials.CanAskForPasswordAgain, "the server put its questions, so it took the password, and what it refuses now is an answer");
+	}
+
+	[TestMethod]
+	public async Task A_refused_code_does_not_make_the_password_that_was_taken_a_refused_one()
+	{
+		Harness harness = new();
+		harness.Interaction.OnPassword = _ => "typed";
+		harness.Interaction.OnQuestions = _ => ["000000"];
+		RemoteCredentialCache cache = new();
+		RemoteConnector.Credentials credentials = Credentials(harness, WithQuestions(SshAuthMethod.Password), cache);
+
+		await credentials.GetPasswordAsync(Token);
+		await credentials.AnswerQuestionsAsync(Round(1), Token);
+
+		Assert.IsFalse(credentials.CanAskForPasswordAgain);
+		Assert.IsTrue(cache.IsEmpty, "nothing is kept for a login that was not accepted");
+		Assert.IsNull(credentials.Canceled);
+	}
 }
