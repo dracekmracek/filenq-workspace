@@ -33,6 +33,25 @@ public sealed class CombinedAuthenticationTests
 		=> Assert.ThrowsExactly<ArgumentNullException>(() => _ = new CombinedAuthentication(null!));
 
 	[TestMethod]
+	public void A_prepared_login_without_a_method_is_refused()
+	{
+		_ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new PreparedAuthentication(Array.Empty<AuthenticationMethod>()));
+		_ = Assert.ThrowsExactly<ArgumentNullException>(() => new PreparedAuthentication((IReadOnlyList<AuthenticationMethod>)null!));
+	}
+
+	[TestMethod]
+	public void The_first_method_of_a_prepared_login_is_the_one_that_is_offered_first()
+	{
+		PasswordAuthenticationMethod first = new("user", "one");
+		PasswordAuthenticationMethod second = new("user", "two");
+
+		using PreparedAuthentication prepared = new([first, second]);
+
+		Assert.AreSame(first, prepared.Method);
+		CollectionAssert.AreEqual(new AuthenticationMethod[] { first, second }, prepared.Methods.ToArray());
+	}
+
+	[TestMethod]
 	public void A_combination_inside_a_combination_is_refused()
 	{
 		CombinedAuthentication inner = new(Password(), Questions());

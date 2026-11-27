@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Runtime.CompilerServices;
 using FilenQ.Connections.Ssh;
 using Renci.SshNet.Common;
 
@@ -209,6 +210,7 @@ public sealed class KeyboardInteractiveLoginTests
 		SshConnectionFailedException failure = await waiting.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken);
 
 		Assert.AreEqual(SshConnectionFailureReason.AuthenticationFailed, failure.Reason);
+		Assert.Contains("was stopped while", failure.Message, StringComparison.Ordinal, "an end that the login asked for is described as that, not as a failure of the responder");
 		Assert.IsTrue(seenToken.IsCancellationRequested, "the responder must be told that nobody waits for it any more");
 	}
 
@@ -241,6 +243,68 @@ public sealed class KeyboardInteractiveLoginTests
 	}
 
 	[TestMethod]
+	public async Task A_responder_that_fails_after_it_was_abandoned_leaves_no_failure_unobserved()
+	{
+		string marker = $"abandoned-{Guid.NewGuid():N}";
+		int reported = 0;
+
+		void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs e)
+		{
+			if (e.Exception.ToString().Contains(marker, StringComparison.Ordinal))
+				Interlocked.Exchange(ref reported, 1);
+		}
+
+		TaskScheduler.UnobservedTaskException += OnUnobserved;
+
+		try
+		{
+			TaskCompletionSource finish = await AbandonAResponderAsync();
+
+			finish.SetException(new InvalidOperationException(marker));
+
+			// The failed task is garbage now, and a task whose failure nobody asked for reports it when it is finalized.
+			await Task.Delay(100, TestContext.CancellationToken);
+
+			for (int pass = 0; pass < 3; pass++)
+			{
+				GC.Collect();
+				GC.WaitForPendingFinalizers();
+			}
+
+			Assert.AreEqual(0, Volatile.Read(ref reported), "the failure of a responder that nobody waits for must have been observed");
+		}
+		finally
+		{
+			TaskScheduler.UnobservedTaskException -= OnUnobserved;
+		}
+	}
+
+	/// <summary>Leaves a responder that goes on after the login that asked it has ended; kept out of line so that nothing here holds on to what the responder returns.</summary>
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	private async Task<TaskCompletionSource> AbandonAResponderAsync()
+	{
+		TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		TaskCompletionSource finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		KeyboardInteractiveLogin login = new(async (_, _) =>
+		{
+			started.SetResult();
+			await finish.Task;
+
+			return null;
+		}, CancellationToken.None);
+
+		Task<SshConnectionFailedException> waiting = Task.Run(() => Assert.ThrowsExactly<SshConnectionFailedException>(() => login.Answer(Round(string.Empty, ("Password: ", false)))), TestContext.CancellationToken);
+
+		await started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken);
+		login.Dispose();
+
+		_ = await waiting.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken);
+
+		return finish;
+	}
+
+	[TestMethod]
 	public async Task The_token_of_the_connection_is_the_token_of_the_responder()
 	{
 		using CancellationTokenSource connect = new();
@@ -262,6 +326,7 @@ public sealed class KeyboardInteractiveLoginTests
 		SshConnectionFailedException failure = await waiting.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken);
 
 		Assert.AreEqual(SshConnectionFailureReason.AuthenticationFailed, failure.Reason);
+		Assert.Contains("was stopped while", failure.Message, StringComparison.Ordinal);
 	}
 
 	[TestMethod]
@@ -275,6 +340,7 @@ public sealed class KeyboardInteractiveLoginTests
 		SshConnectionFailedException failure = Assert.ThrowsExactly<SshConnectionFailedException>(() => login.Answer(Round(string.Empty, ("Password: ", false))));
 
 		Assert.AreEqual(SshConnectionFailureReason.AuthenticationFailed, failure.Reason);
+		Assert.Contains("stopped before the server asked", failure.Message, StringComparison.Ordinal, "the refusal is the login's own, not a failure that came from using what was disposed");
 		Assert.IsEmpty(seen);
 	}
 

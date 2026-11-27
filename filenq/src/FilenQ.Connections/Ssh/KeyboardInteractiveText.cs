@@ -83,7 +83,7 @@ internal static class KeyboardInteractiveText
 		return Rune.GetUnicodeCategory(rune) switch
 		{
 			UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator => new Rune('\n'),
-			UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned or UnicodeCategory.Surrogate => null,
+			UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned => null,
 			_ => rune,
 		};
 	}

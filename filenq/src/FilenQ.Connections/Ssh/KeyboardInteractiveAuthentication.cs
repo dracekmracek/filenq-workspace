@@ -84,6 +84,9 @@ internal sealed class KeyboardInteractiveLogin : IDisposable
 {
 	private readonly Func<KeyboardInteractiveRequest, CancellationToken, ValueTask<IReadOnlyList<string>?>> _responder;
 	private readonly CancellationTokenSource _lifetime;
+
+	// Taken once: the token of a source that was disposed cannot be asked for again, and the login can end between any two steps of a round.
+	private readonly CancellationToken _token;
 	private int _round;
 	private int _disposed;
 
@@ -91,11 +94,12 @@ internal sealed class KeyboardInteractiveLogin : IDisposable
 	{
 		_responder = responder;
 		_lifetime = CancellationTokenSource.CreateLinkedTokenSource(connectToken);
+		_token = _lifetime.Token;
 	}
 
 	/// <summary>The token that the responder was given; canceled when the connection attempt is over.</summary>
 	internal CancellationToken Token
-		=> _lifetime.Token;
+		=> _token;
 
 	/// <summary>Answers a round of questions of the server: asks the responder and puts its answers in the questions. Throws <see cref="SshConnectionFailedException"/> when the login cannot go on.</summary>
 	internal void Answer(AuthenticationPromptEventArgs round)
@@ -121,9 +125,9 @@ internal sealed class KeyboardInteractiveLogin : IDisposable
 
 		try
 		{
-			answers = Wait(_responder(request, _lifetime.Token).AsTask(), _lifetime.Token);
+			answers = Wait(_responder(request, _token).AsTask(), _token);
 		}
-		catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+		catch (OperationCanceledException) when (_token.IsCancellationRequested)
 		{
 			throw new SshConnectionFailedException(SshConnectionFailureReason.AuthenticationFailed, "The login was stopped while the questions of the server were waiting for an answer.");
 		}
