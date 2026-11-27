@@ -5583,6 +5583,10 @@ ProfileValidator.cs	pv-tunnel-user-unchecked	rejected	rejected	The compiler or a
 ProfileValidator.cs	pv-tunnel-via-never	killed			if (tunnel.Via.IsEmpty) problems.Add(new($"{path}.Via" => if (tunnel.Via.IsEmpty && string.Empty.Length > 0) problems.Add(new($"{path}.Via"
 ProfileValidator.cs	pv-tunnel-via-path	killed			problems.Add(new($"{path}.Via", "The tunnel needs an SSH login to go through.")); => problems.Add(new($"{path}.Tunnel", "The tunnel needs an SSH login to go through."));
 ProfileValidator.cs	pv-tunnel-via-unchecked	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (tunnel.Via.IsEmpty) problems.Add(new($"{path}.Via" => if (false) problems.Add(new($"{path}.Via"
+ProfileValidator.cs	k3-p01-rule-flipped	killed			if (ssh.ThenQuestions && ssh.Authentication == SshAuthMethod.KeyboardInteractive) => if (ssh.ThenQuestions && ssh.Authentication != SshAuthMethod.KeyboardInteractive)
+ProfileValidator.cs	k3-p02-rule-on-every-login-with-the-flag-or-questions	killed			if (ssh.ThenQuestions && ssh.Authentication == SshAuthMethod.KeyboardInteractive) => if (ssh.ThenQuestions || ssh.Authentication == SshAuthMethod.KeyboardInteractive)
+ProfileValidator.cs	k3-p03-rule-never-fires	killed			if (ssh.ThenQuestions && ssh.Authentication == SshAuthMethod.KeyboardInteractive) => if (ssh.ThenQuestions && ssh.Authentication == SshAuthMethod.KeyboardInteractive && ssh.Port == int.MinValue)
+ProfileValidator.cs	k3-p04-problem-reported-at-the-wrong-entry	killed			problems.Add(new($"{path}.ThenQuestions", "The login already signs in => problems.Add(new($"{path}.Authentication", "The login already signs in
 PuttyImporter.cs	pi-L100-eq18	killed			if (host.Length == 0) => if (host.Length != 0)
 PuttyImporter.cs	pi-L107-nn2	rejected	rejected	The compiler or an analyzer refuses it (CS8601: Possible null reference assignment).	if (!HostAddress.TryNormalize(host, out string? address, out string? addressProblem)) => if (HostAddress.TryNormalize(host, out string? address, out string? addressProblem))
 PuttyImporter.cs	pi-L124-eq22	killed			Name = name.Length == 0 ? address : name, => Name = name.Length != 0 ? address : name,
@@ -5860,6 +5864,16 @@ RemoteConnector.cs	k2-r06-decline-for-answers	killed			if (answers is null) Canc
 RemoteConnector.cs	k2-r07-profile-name-not-given	killed			new QuestionsPrompt(plan.Address, userName, plan.ProfileName, request) => new QuestionsPrompt(plan.Address, userName, null, request)
 RemoteConnector.cs	k2-r08-account-not-given	killed			new QuestionsPrompt(plan.Address, userName, plan.ProfileName, request) => new QuestionsPrompt(plan.Address, plan.UserName ?? string.Empty, plan.ProfileName, request)
 RemoteConnector.cs	k2-r09-canceled-says-password	killed			Canceled = "login questions"; => Canceled = "password";
+RemoteConnector.cs	k3-r05-plan-forgets-the-flag	killed			ThenQuestions = endpoint.ThenQuestions, => (removed)
+RemoteConnector.cs	k3-r06-questions-added-also-to-a-login-that-is-questions	killed			if (plan.ThenQuestions && plan.Authentication is not SshAuthMethod.KeyboardInteractive) => if (plan.ThenQuestions)
+RemoteConnector.cs	k3-r07-questions-never-added	killed			if (plan.ThenQuestions && plan.Authentication is not SshAuthMethod.KeyboardInteractive) => if (plan.ThenQuestions && plan.Authentication is not SshAuthMethod.KeyboardInteractive && plan.Address.Port =…
+RemoteConnector.cs	k3-r08-questions-put-before-the-first-login	killed			authentication = new CombinedAuthentication(authentication, new KeyboardInteractiveAuthentication(AnswerQuest… => authentication = new CombinedAuthentication(new KeyboardInteractiveAuthentication(AnswerQuestionsAsync), auth…
+RemoteConnector.cs	k3-r09-time-of-a-person-only-for-a-login-that-is-questions	killed			LoginTimeout = AsksQuestions ? QuestionsLoginTimeout : null, => LoginTimeout = plan.Authentication is SshAuthMethod.KeyboardInteractive ? QuestionsLoginTimeout : null,
+RemoteConnector.cs	k3-r10-time-of-a-person-only-for-the-questions-after-the-login	killed			=> plan.Authentication is SshAuthMethod.KeyboardInteractive || plan.ThenQuestions; => => plan.ThenQuestions;
+RemoteConnector.cs	k3-r11-password-asked-again-after-the-questions	killed			=> plan.Authentication is SshAuthMethod.Password && QuestionRounds == 0 && PasswordsTried < MaxPasswordAttemp… => => plan.Authentication is SshAuthMethod.Password && PasswordsTried < MaxPasswordAttempts;
+RemoteConnector.cs	k3-r12-rounds-not-counted	killed			QuestionRounds++; => (removed)
+RemoteConnector.cs	k3-r13-password-asked-again-only-after-questions	killed			&& QuestionRounds == 0 && => && QuestionRounds > 0 &&
+RemoteConnector.cs	k3-r14-refused-password-never-asked-again-with-questions	killed			=> plan.Authentication is SshAuthMethod.Password && QuestionRounds == 0 && PasswordsTried < MaxPasswordAttemp… => => plan.Authentication is SshAuthMethod.Password && !plan.ThenQuestions && QuestionRounds == 0 && PasswordsTr…
 RemoteCopy.cs	copy-download-raw	killed			long.MaxValue, progress is null ? null : new LegProgress(progress, secondLeg: false), cancellationToken) => long.MaxValue, progress, cancellationToken)
 RemoteCopy.cs	copy-download-unreported	killed			long.MaxValue, progress is null ? null : new LegProgress(progress, secondLeg: false), cancellationToken) => long.MaxValue, null, cancellationToken)
 RemoteCopy.cs	copy-early-refusal-removed	killed			if (collision is RemoteCollision.FailIfExists) _ = await RemoteNaming.ResolveAsync(destination, destinationFol => (removed)
@@ -7638,6 +7652,8 @@ SshConnector.cs	k2-l01-login-timeout-never-applied	killed			info.Timeout = login
 SshConnector.cs	k2-l02-timeout-raised-for-untrusted-keys	survived	equivalent	A host key that was not trusted ends the connection (the event says that it cannot be trusted) before the login begins, so the longer limit that this definition also sets for it is never used by anything.	if (decision.IsTrusted && options.LoginTimeout is { } loginTimeout) => if (options.LoginTimeout is { } loginTimeout)
 SshConnector.cs	k2-l03-timeout-restored-only-without-login-timeout	killed			if (options.LoginTimeout is not null) info.Timeout = options.ConnectTimeout; => if (options.LoginTimeout is null) info.Timeout = options.ConnectTimeout;
 SshConnector.cs	k2-l04-timeout-never-restored	killed			info.Timeout = options.ConnectTimeout; => _ = options.ConnectTimeout;
+SshEndpoint.cs	k3-p05-the-file-always-has-the-property	killed			[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] => [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+SshEndpoint.cs	k3-p06-the-store-forgets-the-property	killed			[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] => [JsonIgnore(Condition = JsonIgnoreCondition.Always)]
 SshHostKeyProbe.cs	C6-probe-ignores-route	killed			forward = via?.OpenForward(endpoint); => forward = null;
 SshHostKeyProbe.cs	C7-probe-forward-not-released	killed			SshConnector.Release(client, null); forward?.Dispose(); => SshConnector.Release(client, null);
 SshHostKeyProbe.cs	probe-any-cancellation-is-ours	survived	unreachable	Nothing in the probe throws a cancellation that the caller's token did not ask for.	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) => catch (OperationCanceledException)
@@ -7891,6 +7907,9 @@ SshLoginEditor.cs	sl015	killed			return new SshLoginSaved(saved, plan.Login); =>
 SshLoginEditor.cs	sl016	killed			plan.Profile, plan.Writes, logger, cancellationToken) => plan.Profile, [], logger, cancellationToken)
 SshLoginEditor.cs	sl017	killed			logger ?? NullLogger.Instance => NullLogger.Instance
 SshLoginEditor.cs	sl018	killed			return new SshLoginSaved(saved, plan.Login); => return new SshLoginSaved(saved, saved.Endpoints.OfType<SshEndpoint>().First());
+SshLoginEditor.cs	k3-r01-editor-keeps-the-flag-for-questions	killed			ThenQuestions = method is not SshAuthMethod.KeyboardInteractive && input.ThenQuestions, => ThenQuestions = input.ThenQuestions,
+SshLoginEditor.cs	k3-r02-editor-never-keeps-the-flag	killed			ThenQuestions = method is not SshAuthMethod.KeyboardInteractive && input.ThenQuestions, => ThenQuestions = false,
+SshLoginEditor.cs	k3-r03-editor-always-sets-the-flag-outside-questions	killed			ThenQuestions = method is not SshAuthMethod.KeyboardInteractive && input.ThenQuestions, => ThenQuestions = method is not SshAuthMethod.KeyboardInteractive || input.ThenQuestions,
 SshLoginInput.cs	I1-no-jump-host-is-keep	killed			null => SshJumpHostInput.None, => null => SshJumpHostInput.Keep,
 SshLoginInput.cs	I2-reference-is-keep	killed			{ IsEmpty: false } reference => SshJumpHostInput.Through(reference), => { IsEmpty: false } reference => SshJumpHostInput.Keep,
 SshLoginInput.cs	I3-empty-reference-is-none	killed			_ => SshJumpHostInput.Keep, => _ => SshJumpHostInput.None,
@@ -7910,6 +7929,7 @@ SshLoginInput.cs	in-from-port	killed			Port = login.Port, => (removed)
 SshLoginInput.cs	in-from-user	killed			UserName = login.UserName, => (removed)
 SshLoginInput.cs	in-secret-ask	killed			=> !Save ? "Ask each time" => => Save ? "Ask each time"
 SshLoginInput.cs	in-secret-keep	killed			? "Keep the saved one" : "Save the typed one" => ? "Save the typed one" : "Keep the saved one"
+SshLoginInput.cs	k3-r04-form-does-not-start-with-the-flag	killed			ThenQuestions = login.ThenQuestions, => (removed)
 SshLogins.cs	H1-any-login-of-the-host	killed			SshEndpoint { JumpHost: { } jump } => jump == reference, => SshEndpoint { JumpHost: { } jump } => jump.ProfileId == reference.ProfileId,
 SshLogins.cs	H2-postgres-tunnel-ignored	killed			PostgreSqlEndpoint { Tunnel: { } tunnel } => tunnel == reference, => PostgreSqlEndpoint { Tunnel: { } tunnel } => false,
 SshLogins.cs	H3-sqlserver-tunnel-ignored	killed			SqlServerEndpoint { Tunnel: { } tunnel } => tunnel == reference, => SqlServerEndpoint { Tunnel: { } tunnel } => false,
