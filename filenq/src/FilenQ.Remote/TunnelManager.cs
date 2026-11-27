@@ -30,8 +30,6 @@ namespace FilenQ.Remote;
 /// </remarks>
 public sealed class TunnelManager : IAsyncDisposable
 {
-	private static readonly TimeSpan DisposeWait = TimeSpan.FromSeconds(15);
-
 	private readonly RemoteConnector _connector;
 	private readonly Func<Guid, HostProfile?> _findProfile;
 	private readonly ILogger _logger;
@@ -56,6 +54,9 @@ public sealed class TunnelManager : IAsyncDisposable
 
 	/// <summary>Raised when a tunnel starts being made, runs, fails, is lost or is stopped. A handler that throws is logged and ignored.</summary>
 	public event EventHandler<TunnelChangedEventArgs>? Changed;
+
+	/// <summary>How long disposing waits for tunnels that are being closed: one that is stuck must not keep the application from closing. A test sets a shorter time.</summary>
+	internal TimeSpan DisposeWait { get; init; } = TimeSpan.FromSeconds(15);
 
 	/// <summary>Everything the manager knows, in the order the tunnels were started.</summary>
 	public ImmutableArray<TunnelStatus> Snapshot()

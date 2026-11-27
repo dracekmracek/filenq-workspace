@@ -7,6 +7,7 @@ using FilenQ.Connections.Ssh;
 using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.TestSupport;
+using Microsoft.Extensions.Logging;
 
 namespace FilenQ.Remote.Tests;
 
@@ -121,10 +122,12 @@ public sealed class TunnelManagerTests
 		{
 			TunnelEndpoint blankHost = Tunnel(through) with { Id = Guid.NewGuid(), Host = blank, Port = 3389 };
 			HostProfile blankHolder = Holder(blankHost);
+			int before = seen.Count;
 
 			_ = await Assert.ThrowsAsync<RemoteConnectionException>(() => manager.StartAsync(blankHolder, blankHost, Token));
 
-			Assert.AreEqual(blankHolder.Address, seen[^1].RemoteHost, $"the host that holds the tunnel, for the name '{blank}'");
+			Assert.HasCount(before + 1, seen, $"the connector was asked for the name '{blank}'");
+			Assert.AreEqual(blankHolder.Address, seen[before].RemoteHost, $"the host that holds the tunnel, for the name '{blank}'");
 		}
 	}
 
@@ -791,6 +794,49 @@ public sealed class TunnelManagerTests
 
 	[TestMethod]
 	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task Disposing_the_manager_waits_for_a_tunnel_that_is_being_closed_but_not_for_ever()
+	{
+		await using TcpEchoServer echo = new();
+		await using SshdFixture sshd = await Integration.RequireAsync(() => SshdFixture.StartAsync(new SshdFixtureOptions { PermitOpenPorts = [echo.Port] }));
+		Harness harness = new();
+		await harness.TrustAsync(sshd, Token);
+		Func<SshTunnelOptions, CancellationToken, Task<SshTunnel>> real = harness.Connector.StartTunnelAsync;
+
+		// What the tunnel logs when it is closed is held, so that its close does not end until the test lets it.
+		HoldingLogger holding = new();
+
+		harness.Connector.StartTunnelAsync = (options, token) => real(WithKeepAlive(options, TimeSpan.FromSeconds(1), holding), token);
+
+		(HostProfile gateway, SshEndpoint login) = TestProfiles.Make(sshd);
+		TunnelEndpoint tunnel = Tunnel(new EndpointRef(gateway.Id, login.Id)) with { Host = "127.0.0.1", Port = echo.Port };
+		HostProfile holder = Holder(tunnel);
+		TunnelManager manager = new(harness.Connector, id => id == gateway.Id ? gateway : null) { DisposeWait = TimeSpan.FromSeconds(2) };
+		Recorder recorder = new(manager);
+
+		try
+		{
+			_ = await manager.StartAsync(holder, tunnel, Token);
+
+			await sshd.KillServerAsync();
+
+			Assert.IsTrue(await TestWait.UntilAsync(() => recorder.States.EndsWith("Faulted", StringComparison.Ordinal), TimeSpan.FromSeconds(30), Token), "the loss of the connection was noticed");
+
+			Task disposing = manager.DisposeAsync().AsTask();
+
+			await Task.Delay(TimeSpan.FromMilliseconds(500), Token);
+
+			Assert.IsFalse(disposing.IsCompleted, "disposing waits for a tunnel that is being closed");
+
+			await disposing.WaitAsync(TimeSpan.FromSeconds(15), Token);
+		}
+		finally
+		{
+			holding.Release();
+		}
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
 	[DataRow(false)]
 	[DataRow(true)]
 	public async Task A_tunnel_that_was_opened_after_its_start_was_stopped_is_closed_and_not_taken_in(bool startedAgain)
@@ -989,7 +1035,7 @@ public sealed class TunnelManagerTests
 	private static HostProfile Holder(TunnelEndpoint tunnel)
 		=> new() { Id = Guid.NewGuid(), Name = "workstation", Address = "workstation.example.test", Endpoints = [tunnel] };
 
-	private static SshTunnelOptions WithKeepAlive(SshTunnelOptions options, TimeSpan keepAlive)
+	private static SshTunnelOptions WithKeepAlive(SshTunnelOptions options, TimeSpan keepAlive, ILogger? logger = null)
 		=> new()
 		{
 			Host = options.Host,
@@ -1002,7 +1048,7 @@ public sealed class TunnelManagerTests
 			LegacyAlgorithms = options.LegacyAlgorithms,
 			ConnectTimeout = options.ConnectTimeout,
 			KeepAliveInterval = keepAlive,
-			Logger = options.Logger,
+			Logger = logger ?? options.Logger,
 			RemoteHost = options.RemoteHost,
 			RemotePort = options.RemotePort,
 			LocalAddress = options.LocalAddress,
@@ -1058,6 +1104,30 @@ public sealed class TunnelManagerTests
 			Assert.IsLessThan(end, DateTimeOffset.UtcNow, $"something still listens at {local}");
 
 			await Task.Delay(100, cancellationToken);
+		}
+	}
+
+	/// <summary>Holds the thread that logs that a tunnel was closed until it is released, so that a test can keep the close of a tunnel from ending.</summary>
+	private sealed class HoldingLogger : ILogger
+	{
+		private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		public void Release()
+			=> _released.TrySetResult();
+
+		public IDisposable? BeginScope<TState>(TState state)
+			where TState : notnull
+			=> null;
+
+		public bool IsEnabled(LogLevel logLevel)
+			=> true;
+
+		public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+		{
+			string message = formatter(state, exception);
+
+			if (message.StartsWith("SSH tunnel to ", StringComparison.Ordinal) && message.EndsWith(" closed.", StringComparison.Ordinal))
+				_ = _released.Task.Wait(TimeSpan.FromSeconds(60));
 		}
 	}
 
