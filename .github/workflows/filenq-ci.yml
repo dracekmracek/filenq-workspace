@@ -102,14 +102,14 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends openssh-server lsof postgresql-16 postgresql-client-16 clang zlib1g-dev
+          sudo apt-get install --yes --no-install-recommends openssh-server lsof postgresql-16 postgresql-client-16 clang zlib1g-dev bind9-dnsutils
           # Debian's sshd looks for this directory when privilege separation is on. Creating it is harmless if it exists
           # and avoids "Missing privilege separation directory" where the packaging did not create it.
           sudo mkdir -p /run/sshd
           # The tests start their own unprivileged servers; record exactly which versions they run against.
-          dpkg-query --show --showformat='${Package} ${Version}\n' openssh-server lsof postgresql-16 clang zlib1g-dev
+          dpkg-query --show --showformat='${Package} ${Version}\n' openssh-server lsof postgresql-16 clang zlib1g-dev bind9-dnsutils
           ls /usr/lib/postgresql/*/bin/initdb /usr/sbin/sshd /usr/bin/ssh-keygen
-          command -v lsof
+          command -v lsof dig
 
       # The FTP test server is a Python program (pyftpdlib with pyOpenSSL). Its packages are pinned with hashes and installed into a throwaway environment that only the tests use.
       - name: Install the FTP test server (pinned, hash-checked packages in a throwaway environment)
@@ -174,7 +174,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_FTP_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Ftp.Tests.trx --results-directory "$RESULTS_DIR/ftp"
 
-      - name: Test - FilenQ.NetworkTools (TCP check, TLS inspector and HTTP probe against scripted networks and servers on loopback; certificates are judged by the rules of FilenQ and described the way the real openssl describes them; the HTTP probe is compared with the http.server of Python and with curl)
+      - name: Test - FilenQ.NetworkTools (TCP check, TLS inspector, HTTP probe and DNS client against scripted networks and servers on loopback; certificates are judged by the rules of FilenQ and described the way the real openssl describes them; the HTTP probe is compared with the http.server of Python and with curl, the DNS client with dig)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_NETWORK_TOOLS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.NetworkTools.Tests.trx --results-directory "$RESULTS_DIR/network-tools"
 
@@ -218,7 +218,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/ftp" -Title 'FilenQ.Ftp on Linux' -FailOnNotExecuted
 
-      # Own directory and own strict gate: a skipped test would hide that the openssl oracle or a loopback TLS server did not run.
+      # Own directory and own strict gate: a skipped test would hide that the openssl, curl or dig oracle or a loopback server did not run.
       - name: Gate - every network tools test must have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/network-tools" -Title 'FilenQ.NetworkTools on Linux' -FailOnNotExecuted
@@ -326,7 +326,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_FTP_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Ftp.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'ftp')
 
-      - name: Test - FilenQ.NetworkTools (TCP check, TLS inspector and HTTP probe against scripted networks and servers on loopback; the tests that compare with the real openssl, with the http.server of Python and with curl are not executed on Windows)
+      - name: Test - FilenQ.NetworkTools (TCP check, TLS inspector, HTTP probe and DNS client against scripted networks and servers on loopback; the tests that compare with the real openssl, with the http.server of Python, with curl and with dig are not executed on Windows)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_NETWORK_TOOLS_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.NetworkTools.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'network-tools')
 
@@ -420,7 +420,7 @@ jobs:
       - name: Gate - the network tools tests that ran must pass, and what was not executed is stated
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          $explanation = 'The tests that compare the description of a certificate with the real openssl, and the tests that compare the HTTP probe with the http.server of Python and with curl, are not executed here: the test support looks for these programs in the usual places of macOS and Linux only. Everything else runs, TLS handshakes included, and this is the first run of these tests where SChannel is the TLS stack.'
+          $explanation = 'The tests that compare the description of a certificate with the real openssl, the tests that compare the HTTP probe with the http.server of Python and with curl, and the tests that compare the DNS client with dig, are not executed here: the test support looks for these programs in the usual places of macOS and Linux only. Everything else runs, TLS handshakes included, and this is the first run of these tests where SChannel is the TLS stack.'
           ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'network-tools') -Title 'FilenQ.NetworkTools on Windows' -NotExecutedExplanation $explanation
 
       - name: Gate - the remote file tests that ran must pass, and what was not executed is stated
