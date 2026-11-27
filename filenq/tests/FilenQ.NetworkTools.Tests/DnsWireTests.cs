@@ -439,6 +439,17 @@ public sealed class DnsWireTests
 	}
 
 	[TestMethod]
+	[DataRow(3, 2)]
+	[DataRow(5, 4)]
+	[DataRow(15, 14)]
+	public void A_certification_authority_record_whose_tag_is_cut_short_by_one_byte_is_kept_as_the_bytes_that_it_is(int tagLength, int tagBytes)
+	{
+		byte[] data = [0, (byte)tagLength, .. new string('a', tagBytes).Select(static c => (byte)c)];
+
+		Assert.IsInstanceOfType<DnsUnknownData>(Parse(OneAnswer(257, b => b.Bytes(data))).Answers[0].Data);
+	}
+
+	[TestMethod]
 	public void A_certification_authority_record_may_have_an_empty_value()
 	{
 		DnsCaaData data = DataOf<DnsCaaData>(Parse(OneAnswer(257, static b => b.U8(0).U8(5).Bytes("issue"u8.ToArray()))).Answers[0]);
@@ -895,9 +906,14 @@ public sealed class DnsWireTests
 	}
 
 	[TestMethod]
-	public void A_question_that_is_cut_short_is_refused()
+	[DataRow(0)]
+	[DataRow(1)]
+	[DataRow(2)]
+	[DataRow(3)]
+	public void A_question_that_is_cut_short_is_refused(int bytesAfterTheName)
 	{
-		byte[] message = new WireBuilder().Header(1, 0x8180, 1, 0, 0, 0).Name("a.b").U16(1).ToArray();
+		// The type and the class take four bytes after the name; the message ends after none, one, two or three of them.
+		byte[] message = new WireBuilder().Header(1, 0x8180, 1, 0, 0, 0).Name("a.b").Bytes(new byte[bytesAfterTheName]).ToArray();
 
 		Assert.Contains("question is cut short", Problem(message));
 	}
@@ -993,6 +1009,14 @@ public sealed class DnsWireTests
 	{
 		Assert.Contains("option of the EDNS record is cut short", Problem(Message(additional: 1).Opt(1232, options: static b => b.U16(10).U8(0)).ToArray()));
 		Assert.Contains("runs past the end of the record", Problem(Message(additional: 1).Opt(1232, options: static b => b.U16(10).U16(9).Bytes(1, 2, 3)).ToArray()));
+	}
+
+	[TestMethod]
+	public void An_option_of_the_edns_record_whose_data_is_short_by_one_byte_is_refused_and_one_that_fits_exactly_is_read()
+	{
+		Assert.Contains("runs past the end of the record", Problem(Message(additional: 1).Opt(1232, options: static b => b.U16(10).U16(1)).ToArray()));
+		Assert.Contains("runs past the end of the record", Problem(Message(additional: 1).Opt(1232, options: static b => b.U16(10).U16(4).Bytes(1, 2, 3)).ToArray()));
+		CollectionAssert.AreEqual(new ushort[] { 10 }, Parse(Message(additional: 1).Opt(1232, options: static b => b.U16(10).U16(3).Bytes(1, 2, 3)).ToArray()).Edns!.OptionCodes.ToArray());
 	}
 
 	// ---- no partial result, no exception, no waiting ------------------------------------------------------------------------------------------------------
