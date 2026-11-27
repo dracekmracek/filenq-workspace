@@ -146,6 +146,29 @@ public sealed class ProfileStoreTests
 	}
 
 	[TestMethod]
+	public async Task A_login_that_asks_its_questions_afterwards_is_written_with_the_property_and_any_other_without_it_and_both_read_back()
+	{
+		using StoreFixture fx = new();
+		SshEndpoint asks = Samples.Ssh(1) with { Authentication = SshAuthMethod.Agent, ThenQuestions = true };
+		SshEndpoint plain = Samples.Ssh(2);
+
+		await fx.Store.AddAsync(Samples.WithEndpoints(Samples.Profile(1), asks, plain), Token);
+
+		using JsonDocument document = JsonDocument.Parse(fx.ReadText());
+		JsonElement endpoints = document.RootElement.GetProperty("profiles")[0].GetProperty("endpoints");
+
+		Assert.IsTrue(endpoints[0].GetProperty("thenQuestions").GetBoolean());
+		Assert.IsFalse(endpoints[1].TryGetProperty("thenQuestions", out _), "a login that does not ask afterwards leaves the property out, so its file is the one that a build without the property wrote");
+
+		using ProfileStore other = new(fx.FilePath);
+		ProfileStoreSnapshot loaded = await other.LoadAsync(Token);
+
+		Assert.AreEqual(ProfileStoreStatus.Ok, loaded.Status);
+		Assert.IsTrue(Assert.IsInstanceOfType<SshEndpoint>(loaded.Profiles[0].Endpoints[0]).ThenQuestions);
+		Assert.IsFalse(Assert.IsInstanceOfType<SshEndpoint>(loaded.Profiles[0].Endpoints[1]).ThenQuestions);
+	}
+
+	[TestMethod]
 	public async Task Add_of_an_invalid_profile_throws_with_the_problems_and_writes_nothing()
 	{
 		using StoreFixture fx = new();

@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Text.Json.Serialization;
 using FilenQ.Profiles.Secrets;
 
 namespace FilenQ.Profiles.Endpoints;
@@ -77,8 +78,10 @@ public sealed record SshEndpoint : ProfileEndpoint
 	/// <summary>
 	/// The server asks questions after <see cref="Authentication"/> was accepted: the code of a second factor, for a server that requires a password, a key or an agent and then these (OpenSSH
 	/// <c>AuthenticationMethods publickey,keyboard-interactive</c>). The questions are put to the person at connection time and nothing of the answers is kept. A server that does not ask
-	/// them after the login is not asked for them. Not for <see cref="SshAuthMethod.KeyboardInteractive"/>, whose whole login is questions.
+	/// them after the login is not asked for them. Not for <see cref="SshAuthMethod.KeyboardInteractive"/>, whose whole login is questions. The file has the property only when it is
+	/// true, so the file of a person who has no such login is the one that an earlier build wrote.
 	/// </summary>
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
 	public bool ThenQuestions { get; init; }
 
 	/// <summary>Old algorithms that this endpoint may use in addition to the modern ones. <see cref="LegacySshAlgorithms.None"/> unless the user decided otherwise.</summary>
