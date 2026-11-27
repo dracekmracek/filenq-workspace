@@ -83,7 +83,7 @@ because **nothing has been built or tested on Windows**. "Library, macOS tests" 
 
 | Capability | Upstream | FilenQ state | Milestone |
 | :--- | :--- | :--- | :-: |
-| Tunnel manager | absent | NOT STARTED (the library underneath exists, see F2) | M6 |
+| Tunnel manager | absent | IN PROGRESS: libraries `FilenQ.Remote` and `FilenQ.Profiles` (slice W4), macOS tests only, **no window**; a tunnel is saved with its host (the service, the local port and the SSH login to go through, which may belong to another host), started, stopped and shown by a manager that listens on the loopback address only, holds nothing secret, saves nothing of what runs and does not reconnect by itself (`docs/KNOWN_LIMITATIONS.md`, section U) | M6 |
 | TCP port check and TLS inspection | absent | IN PROGRESS: library `FilenQ.NetworkTools` (slice W1), macOS tests only, **no window**; the inspector shows the certificate chain and a verdict of FilenQ's own rules and sends nothing but the hello and the closing message (`docs/KNOWN_LIMITATIONS.md`, section S) | M6 |
 | HTTP probe: one request, redirects under rules, timings of the lookup, the connection, the handshake, the wait and the download | absent | IN PROGRESS: library `FilenQ.NetworkTools` (slice W2), macOS tests only, **no window**; TLS by FilenQ's rules with no option that accepts a failing certificate, no redirect from the internet into the local network unless allowed, headers that identify the caller kept from another origin, and one persistable form with redacted addresses and no header value or body (`docs/KNOWN_LIMITATIONS.md`, section T) | M6 |
 | DNS test (an own client of the wire protocol) | absent | NOT STARTED | M6 |

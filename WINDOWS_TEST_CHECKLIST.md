@@ -241,6 +241,15 @@ Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihovny (neb
 
 Nahlas u každého bodu „hotovo“ nebo „selhalo“ a co jsi viděl.
 
+## Síťové nástroje: tunely (W4; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; jsou to jen knihovny, žádné okno, příkaz ani záložka)
+
+Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihoven (nebo je spustí první běh CI) a nahlásit, co řeknou. Anglicky a podrobněji: `docs/WINDOWS_BUILD_AND_TEST.md`, oddíl 16.
+
+- [ ] `dotnet test --project filenq/tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj --configuration Release`, totéž pro `FilenQ.Connections.Tests` a `FilenQ.Remote.Tests` (.NET SDK 10): všechny testy projdou kromě těch, které potřebují skutečný `sshd` (většina `TunnelManagerTests`, které přes něj spouštějí tunel) a na Windows se hlásí jako neprůkazné, protože fixture serveru tam není přenesená. U každého testu, který selže, zapiš jeho jméno a zprávu. Nejpravděodobněji se na Windows liší: testy úložiště profilů s tunelem (nahrazení souboru a zámek jsou volání Windows, která testy úložiště na Windows ještě nespustily) a testy správce tunelů s konektorem, který řídí test (časování a pořadí událostí).
+- [ ] Testy, které na Windows běží, nesmějí otevřít žádné spojení na adresu mimo tento počítač (jen smyčka). Test, který sahá do sítě, je chyba. **Žádný test se nesmí upravit tak, aby otevřel tunel na skutečný počítač**: tunel na skutečný server se zkouší jen na takovém, který určí vlastník, a s přihlášením, které vlastník dodá.
+
+Nahlas u každého bodu „hotovo“ nebo „selhalo“ a co jsi viděl.
+
 ## Admin moduly
 - [ ] SFTP a FTP/FTPS lokal↔server, upload/download, progress, cancel/retry, disconnect, edited file conflict.
 - [ ] PowerShell/CMD/WSL pokud dostupný, SSH terminal, escape sequences, resize (první napsaný kus je v sekci „Terminál“ výše; escape sekvence s nepřátelským výstupem a vlastnosti WebView2 jsou ještě bez kroků).

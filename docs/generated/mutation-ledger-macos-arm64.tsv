@@ -4183,9 +4183,36 @@ PrivateKeyFileGuard.cs	pk2-sq-lf	killed			if (character is not ('\r' or '\n')) =
 PrivateKeyFileGuard.cs	pk2-sq-none	killed			if (character is not ('\r' or '\n')) => if (character is not '\u0000')
 PrivateKeyFileGuard.cs	pk2-text-bom-off	killed			using StreamReader reader = new(stream); => using StreamReader reader = new(stream, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
 PrivateKeyFileGuard.cs	pk2-text-zero	survived	not-observable	Clears the copy of the file that the reader of the text reads from, a buffer that is local to the method.	CryptographicOperations.ZeroMemory(copy); => (removed)
+ProfileEndpoint.cs	pe-tunnel-discriminator	killed			[JsonDerivedType(typeof(TunnelEndpoint), "tunnel")] => [JsonDerivedType(typeof(TunnelEndpoint), "tunnels")]
+ProfileStore.cs	ps-tunnel-references-always	killed			TunnelEndpoint { Via: var via } => via.ProfileId == profileId, => TunnelEndpoint { Via: var via } => true,
+ProfileStore.cs	ps-tunnel-references-endpoint	killed			TunnelEndpoint { Via: var via } => via.ProfileId == profileId, => TunnelEndpoint { Via: var via } => via.EndpointId == profileId,
+ProfileStore.cs	ps-tunnel-references-never	killed			TunnelEndpoint { Via: var via } => via.ProfileId == profileId, => TunnelEndpoint { Via: var via } => false,
+ProfileStore.cs	ps-tunnel-references-other	killed			TunnelEndpoint { Via: var via } => via.ProfileId == profileId, => TunnelEndpoint { Via: var via } => via.ProfileId != profileId,
 ProfileValidator.cs	V01-agent-may-not-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null)
 ProfileValidator.cs	V02-everyone-may-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent && ssh.Authentication == SshAuthMethod.Agent)
 ProfileValidator.cs	V03-key-file-allowed-for-password	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication == SshAuthMethod.KeyboardInteractive)
+ProfileValidator.cs	pv-tunnel-case-dropped	killed			case TunnelEndpoint tunnel: CheckTunnel(problems, path, tunnel); break; => (removed)
+ProfileValidator.cs	pv-tunnel-local-high-ok	killed			if (tunnel.LocalPort is < 0 or > 65535) => if (tunnel.LocalPort is < 0 or > 65536)
+ProfileValidator.cs	pv-tunnel-local-max-refused	killed			if (tunnel.LocalPort is < 0 or > 65535) => if (tunnel.LocalPort is < 0 or > 65534)
+ProfileValidator.cs	pv-tunnel-local-negative-ok	killed			if (tunnel.LocalPort is < 0 or > 65535) => if (tunnel.LocalPort is < -1 or > 65535)
+ProfileValidator.cs	pv-tunnel-local-never	killed			if (tunnel.LocalPort is < 0 or > 65535) => if (tunnel.LocalPort is < 0 or > 65535 && string.Empty.Length > 0)
+ProfileValidator.cs	pv-tunnel-local-path	killed			problems.Add(new($"{path}.LocalPort" => problems.Add(new($"{path}.Port"
+ProfileValidator.cs	pv-tunnel-local-unchecked	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (tunnel.LocalPort is < 0 or > 65535) => if (false)
+ProfileValidator.cs	pv-tunnel-local-zero-refused	killed			if (tunnel.LocalPort is < 0 or > 65535) => if (tunnel.LocalPort is < 1 or > 65535)
+ProfileValidator.cs	pv-tunnel-normalize-dropped	killed			TunnelEndpoint tunnel => tunnel with { Name = name, Host = host, UserName = user }, => (removed)
+ProfileValidator.cs	pv-tunnel-normalize-host-kept	killed			TunnelEndpoint tunnel => tunnel with { Name = name, Host = host, UserName = user }, => TunnelEndpoint tunnel => tunnel with { Name = name, UserName = user },
+ProfileValidator.cs	pv-tunnel-normalize-name-kept	killed			TunnelEndpoint tunnel => tunnel with { Name = name, Host = host, UserName = user }, => TunnelEndpoint tunnel => tunnel with { Host = host, UserName = user },
+ProfileValidator.cs	pv-tunnel-normalize-user-kept	killed			TunnelEndpoint tunnel => tunnel with { Name = name, Host = host, UserName = user }, => TunnelEndpoint tunnel => tunnel with { Name = name, Host = host },
+ProfileValidator.cs	pv-tunnel-reference-dropped	killed			case TunnelEndpoint { Via: { IsEmpty: false } via }: CheckTarget(problems, $"{path}.Via", via, byId); break; => (removed)
+ProfileValidator.cs	pv-tunnel-reference-empty-checked	killed			case TunnelEndpoint { Via: { IsEmpty: false } via }: => case TunnelEndpoint { Via: var via }:
+ProfileValidator.cs	pv-tunnel-reference-path	killed			CheckTarget(problems, $"{path}.Via", via, byId); => CheckTarget(problems, $"{path}.Tunnel", via, byId);
+ProfileValidator.cs	pv-tunnel-user-inverted	killed			if (tunnel.UserName is not null) => if (tunnel.UserName is null)
+ProfileValidator.cs	pv-tunnel-user-never	killed			if (tunnel.UserName is not null) => if (tunnel.UserName is not null && string.Empty.Length > 0)
+ProfileValidator.cs	pv-tunnel-user-path	killed			problems.Add(new($"{path}.UserName", "A tunnel has no account => problems.Add(new($"{path}.Name", "A tunnel has no account
+ProfileValidator.cs	pv-tunnel-user-unchecked	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (tunnel.UserName is not null) => if (false)
+ProfileValidator.cs	pv-tunnel-via-never	killed			if (tunnel.Via.IsEmpty) problems.Add(new($"{path}.Via" => if (tunnel.Via.IsEmpty && string.Empty.Length > 0) problems.Add(new($"{path}.Via"
+ProfileValidator.cs	pv-tunnel-via-path	killed			problems.Add(new($"{path}.Via", "The tunnel needs an SSH login to go through.")); => problems.Add(new($"{path}.Tunnel", "The tunnel needs an SSH login to go through."));
+ProfileValidator.cs	pv-tunnel-via-unchecked	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (tunnel.Via.IsEmpty) problems.Add(new($"{path}.Via" => if (false) problems.Add(new($"{path}.Via"
 PuttyImporter.cs	pi-L100-eq18	killed			if (host.Length == 0) => if (host.Length != 0)
 PuttyImporter.cs	pi-L107-nn2	rejected	rejected	The compiler or an analyzer refuses it (CS8601: Possible null reference assignment).	if (!HostAddress.TryNormalize(host, out string? address, out string? addressProblem)) => if (HostAddress.TryNormalize(host, out string? address, out string? addressProblem))
 PuttyImporter.cs	pi-L124-eq22	killed			Name = name.Length == 0 ? address : name, => Name = name.Length != 0 ? address : name,
@@ -4445,6 +4472,15 @@ RemoteConnector.cs	user-name-not-trimmed	killed			string trimmed = answer.Trim()
 RemoteConnector.cs	user-name-prompt-profile-name-dropped	killed			new UserNamePrompt(plan.Address, plan.ProfileName) => new UserNamePrompt(plan.Address, null)
 RemoteConnector.cs	user-name-question-declined-is-an-error	killed			throw new OperationCanceledException("The question for the user name was canceled."); => throw Failure(RemoteFailureReason.InvalidProfile, "No usable user name was given.", plan.Address);
 RemoteConnector.cs	c5-sftp-plan-protocol-unchecked	killed			if (url.Protocol is not RemoteProtocol.Sftp) throw new ArgumentException("The address is not an SFTP address." => if (url.Protocol is not RemoteProtocol.Sftp && false) throw new ArgumentException("The address is not an SFTP…
+RemoteConnector.cs	rc-tunnel-default-port-one	killed			=> ConnectTunnelAsync(profile, endpoint, remoteHost, remotePort, 0, cancellationToken); => => ConnectTunnelAsync(profile, endpoint, remoteHost, remotePort, 1, cancellationToken);
+RemoteConnector.cs	rc-tunnel-local-high-ok	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(localPort, 65535); => ArgumentOutOfRangeException.ThrowIfGreaterThan(localPort, 65536);
+RemoteConnector.cs	rc-tunnel-local-high-unchecked	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(localPort, 65535); => (removed)
+RemoteConnector.cs	rc-tunnel-local-low-unchecked	killed			ArgumentOutOfRangeException.ThrowIfLessThan(localPort, 0); => (removed)
+RemoteConnector.cs	rc-tunnel-local-max-refused	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(localPort, 65535); => ArgumentOutOfRangeException.ThrowIfGreaterThan(localPort, 65534);
+RemoteConnector.cs	rc-tunnel-local-negative-ok	killed			ArgumentOutOfRangeException.ThrowIfLessThan(localPort, 0); => ArgumentOutOfRangeException.ThrowIfLessThan(localPort, -1);
+RemoteConnector.cs	rc-tunnel-local-port-dropped	killed			SshTunnelOptions.From(connection, remoteHost, remotePort, localPort) => SshTunnelOptions.From(connection, remoteHost, remotePort)
+RemoteConnector.cs	rc-tunnel-local-port-zero	killed			SshTunnelOptions.From(connection, remoteHost, remotePort, localPort) => SshTunnelOptions.From(connection, remoteHost, remotePort, 0)
+RemoteConnector.cs	rc-tunnel-local-zero-refused	killed			ArgumentOutOfRangeException.ThrowIfLessThan(localPort, 0); => ArgumentOutOfRangeException.ThrowIfLessThan(localPort, 1);
 RemoteCopy.cs	copy-download-raw	killed			long.MaxValue, progress is null ? null : new LegProgress(progress, secondLeg: false), cancellationToken) => long.MaxValue, progress, cancellationToken)
 RemoteCopy.cs	copy-download-unreported	killed			long.MaxValue, progress is null ? null : new LegProgress(progress, secondLeg: false), cancellationToken) => long.MaxValue, null, cancellationToken)
 RemoteCopy.cs	copy-early-refusal-removed	killed			if (collision is RemoteCollision.FailIfExists) _ = await RemoteNaming.ResolveAsync(destination, destinationFol => (removed)
@@ -6509,6 +6545,9 @@ SshLogins.cs	sl-limit-null	killed			ArgumentNullException.ThrowIfNull(login); if
 SshLogins.cs	sl-of-cast	killed			[.. profile.Endpoints.OfType<SshEndpoint>()] => [.. profile.Endpoints.Cast<SshEndpoint>()]
 SshLogins.cs	sl-of-isdefault	survived	equivalent	On this runtime `OfType` over a default (never initialized) immutable array yields nothing instead of throwing, so the explicit check changes no result; it states the intent and keeps the result right on a runtime that throws.	return profile.Endpoints.IsDefault ? [] : [.. profile.Endpoints.OfType<SshEndpoint>()]; => return [.. profile.Endpoints.OfType<SshEndpoint>()];
 SshLogins.cs	sl-of-null	killed			ArgumentNullException.ThrowIfNull(profile); return profile.Endpoints.IsDefault => return profile.Endpoints.IsDefault
+SshLogins.cs	sl-goes-through-always	killed			TunnelEndpoint { Via: var via } => via == reference, => TunnelEndpoint { Via: var via } => true,
+SshLogins.cs	sl-goes-through-never	killed			TunnelEndpoint { Via: var via } => via == reference, => TunnelEndpoint { Via: var via } => false,
+SshLogins.cs	sl-goes-through-other	killed			TunnelEndpoint { Via: var via } => via == reference, => TunnelEndpoint { Via: var via } => via != reference,
 SshPublicKey.cs	K01-long-algorithm-name-taken	survived	redundant	A name longer than the limit is not the name of a supported key type, so the check of the type that follows refuses it all the same; the limit only spares building a long string.	name.Length is 0 or > MaxAlgorithmNameBytes => name.Length is 0
 SshPublicKey.cs	K02-name-at-limit-refused	survived	redundant	No supported key type has a name of the limit's length, so refusing a name of exactly that length is what the check of the type does anyway.	name.Length is 0 or > MaxAlgorithmNameBytes => name.Length is 0 or >= MaxAlgorithmNameBytes
 SshPublicKey.cs	K03-empty-name-taken	survived	redundant	An empty name is not the name of a supported key type, so the check of the type that follows refuses it all the same.	name.Length is 0 or > MaxAlgorithmNameBytes => name.Length > MaxAlgorithmNameBytes
@@ -6651,6 +6690,9 @@ SshPublicKeyFile.cs	PF14-read-not-cancellable	killed			throwOnEndOfStream: false
 SshPublicKeyFile.cs	PF15-utf16-problem-generic	killed			return new SshPublicKeyFileContent(null, Utf16Problem); => return new SshPublicKeyFileContent(null, "This is not a public key.");
 SshPublicKeyFile.cs	PF16-read-not-continued	survived	not-observable	A read of a regular file on this computer returns all that was asked for, or what is left of the file, in one call; only a file system that answers in pieces (a network share, a pipe) would show the difference.	stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken) => stream.ReadAsync(buffer, cancellationToken)
 SshTunnelOptions.cs	C15-route-not-in-tunnel-options	killed			JumpRoute = connection.JumpRoute, => JumpRoute = null,
+SshTunnelOptions.cs	so-local-port-default-one	killed			int remotePort, int localPort = 0) => int remotePort, int localPort = 1)
+SshTunnelOptions.cs	so-local-port-dropped	killed			LocalPort = localPort, => (removed)
+SshTunnelOptions.cs	so-local-port-zero	killed			LocalPort = localPort, => LocalPort = 0,
 SshWireWriter.cs	WW01-strip-nonzero	killed			unsignedBigEndian[start] == 0) => unsignedBigEndian[start] != 0)
 SshWireWriter.cs	WW02-empty-mpint-not-special	killed			if (significant.IsEmpty) return WriteUInt32(0); => (removed)
 SshWireWriter.cs	WW03-padding-inverted	killed			bool needsPadding = (significant[0] & 0x80) != 0; => bool needsPadding = (significant[0] & 0x80) == 0;
@@ -7738,6 +7780,196 @@ TrustedCertificate.cs	tc6-paragraph-separator-safe	killed			UnicodeCategory.Line
 TrustedCertificate.cs	tc7-half-characters-safe	killed			if (Rune.DecodeFromUtf16(text, out Rune rune, out int consumed) is not OperationStatus.Done || IsUnsafe(rune)… => if (Rune.DecodeFromUtf16(text, out Rune rune, out int consumed) is OperationStatus.Done && IsUnsafe(rune)) re…
 TrustedCertificate.cs	tc8-sanitize-keeps-spaces-around	killed			ReadOnlySpan<char> text = subject.AsSpan().Trim(); => ReadOnlySpan<char> text = subject.AsSpan();
 TrustedCertificate.cs	tc9-unusable-becomes-space	killed			_ = usable ? builder.Append(text[..consumed]) : builder.Append('?'); => _ = usable ? builder.Append(text[..consumed]) : builder.Append(' ');
+TunnelEndpointEditor.cs	te-index-any-kind	killed			endpoints[index] is TunnelEndpoint tunnel && tunnel.Id == tunnelId => endpoints[index].Id == tunnelId
+TunnelEndpointEditor.cs	te-index-kind-only	killed			endpoints[index] is TunnelEndpoint tunnel && tunnel.Id == tunnelId => endpoints[index] is TunnelEndpoint tunnel
+TunnelEndpointEditor.cs	te-index-name-of-parameter	rejected	rejected	The compiler or an analyzer refuses it (CA2208: Method IndexOfTunnel passes 'id' as the paramName argument to a ArgumentException constructor. Replace this argument with one of the method's parameter names. N).	nameof(tunnelId)); } } => "id"); } }
+TunnelEndpointEditor.cs	te-index-skips-first	killed			for (int index = 0; index < endpoints.Length; index++) => for (int index = 1; index < endpoints.Length; index++)
+TunnelEndpointEditor.cs	te-index-skips-last	killed			for (int index = 0; index < endpoints.Length; index++) => for (int index = 0; index < endpoints.Length - 1; index++)
+TunnelEndpointEditor.cs	te-menu-empty-via-kept	killed			if (existing is { Via.IsEmpty: false } && => if (existing is not null &&
+TunnelEndpointEditor.cs	te-menu-kept-always	killed			&& !items.Any(item => item.Login == existing.Via)) => && true)
+TunnelEndpointEditor.cs	te-menu-kept-duplicate	killed			&& !items.Any(item => item.Login == existing.Via)) => && items.Any(item => item.Login == existing.Via))
+TunnelEndpointEditor.cs	te-menu-kept-flag-choices	killed			items.Add(new TunnelViaItem(choice.Login, choice.Label, Kept: false)); => items.Add(new TunnelViaItem(choice.Login, choice.Label, Kept: true));
+TunnelEndpointEditor.cs	te-menu-kept-flag-off	killed			JumpHostChoices.Find(saved, existing.Via)?.Label, Kept: true) => JumpHostChoices.Find(saved, existing.Via)?.Label, Kept: false)
+TunnelEndpointEditor.cs	te-menu-kept-label-null	killed			JumpHostChoices.Find(saved, existing.Via)?.Label, Kept: true) => null, Kept: true)
+TunnelEndpointEditor.cs	te-menu-kept-never	killed			&& !items.Any(item => item.Login == existing.Via)) => && false)
+TunnelEndpointEditor.cs	te-of-default-unchecked	survived	equivalent	ImmutableArray<T>.OfType answers an empty sequence for a default array itself, so the guard before it is not needed; the test of Of with a default array passes with and without it.	return profile.Endpoints.IsDefault ? [] : [.. profile.Endpoints.OfType<TunnelEndpoint>()]; => return [.. profile.Endpoints.OfType<TunnelEndpoint>()];
+TunnelEndpointEditor.cs	te-of-null-unchecked	killed			public static ImmutableArray<TunnelEndpoint> Of(HostProfile profile) { ArgumentNullException.ThrowIfNull(prof… => public static ImmutableArray<TunnelEndpoint> Of(HostProfile profile) {
+TunnelEndpointEditor.cs	te-plan-add-at-start	killed			int index = tunnelId is { } id ? IndexOfTunnel(endpoints, id) : endpoints.Length; => int index = tunnelId is { } id ? IndexOfTunnel(endpoints, id) : 0;
+TunnelEndpointEditor.cs	te-plan-always-adds	killed			existing is null ? endpoints.Add(tunnel) : endpoints.SetItem(index, tunnel) => endpoints.Add(tunnel)
+TunnelEndpointEditor.cs	te-plan-always-replaces	killed			existing is null ? endpoints.Add(tunnel) : endpoints.SetItem(index, tunnel) => existing is null ? endpoints.Add(tunnel) : endpoints.Add(tunnel)
+TunnelEndpointEditor.cs	te-plan-endpoints-default-unchecked	killed			ArgumentNullException.ThrowIfNull(input); ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints.IsDef… => ArgumentNullException.ThrowIfNull(input); ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints;
+TunnelEndpointEditor.cs	te-plan-existing-ignored	killed			TunnelEndpoint? existing = tunnelId is null ? null : (TunnelEndpoint)endpoints[index]; => TunnelEndpoint? existing = null;
+TunnelEndpointEditor.cs	te-plan-host-kept	killed			Host = input.Host, => (removed)
+TunnelEndpointEditor.cs	te-plan-id-kept-not	killed			(existing ?? new TunnelEndpoint { Id = HostProfile.NewId(), Via = input.Via }) with => (new TunnelEndpoint { Id = HostProfile.NewId(), Via = input.Via }) with
+TunnelEndpointEditor.cs	te-plan-input-unchecked	killed			ArgumentNullException.ThrowIfNull(input); ImmutableArray => ImmutableArray
+TunnelEndpointEditor.cs	te-plan-local-port-kept	killed			LocalPort = input.LocalPort, => (removed)
+TunnelEndpointEditor.cs	te-plan-name-kept	killed			Name = input.Name, => (removed)
+TunnelEndpointEditor.cs	te-plan-not-normalized	killed			ProfileValidator.Normalize(profile with { Endpoints = existing is null ? endpoints.Add(tunnel) : endpoints.Se… => profile with { Endpoints = existing is null ? endpoints.Add(tunnel) : endpoints.SetItem(index, tunnel) }
+TunnelEndpointEditor.cs	te-plan-port-kept	killed			Port = input.Port, => (removed)
+TunnelEndpointEditor.cs	te-plan-problems-one-allowed	killed			if (problems.Length > 0) => if (problems.Length > 1)
+TunnelEndpointEditor.cs	te-plan-problems-unchecked	killed			if (problems.Length > 0) => if (false)
+TunnelEndpointEditor.cs	te-plan-profile-unchecked	killed			ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(input); => ArgumentNullException.ThrowIfNull(input);
+TunnelEndpointEditor.cs	te-plan-tunnel-as-typed	killed			return new TunnelEndpointPlan(candidate, (TunnelEndpoint)candidate.Endpoints[index]); => return new TunnelEndpointPlan(candidate, tunnel);
+TunnelEndpointEditor.cs	te-plan-via-kept	killed			Via = input.Via, => (removed)
+TunnelEndpointEditor.cs	te-plan-via-new-id-only	survived	equivalent	The Via of a new tunnel is set again, from the same input, by the with expression that follows.	new TunnelEndpoint { Id = HostProfile.NewId(), Via = input.Via } => new TunnelEndpoint { Id = HostProfile.NewId(), Via = default }
+TunnelEndpointEditor.cs	te-remove-default-unchecked	killed			ArgumentNullException.ThrowIfNull(profile); ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints.IsD… => ArgumentNullException.ThrowIfNull(profile); ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints; re…
+TunnelEndpointEditor.cs	te-remove-nothing	killed			endpoints.RemoveAt(IndexOfTunnel(endpoints, tunnelId)) => endpoints
+TunnelEndpointEditor.cs	te-remove-profile-unchecked	killed			ArgumentNullException.ThrowIfNull(store); ArgumentNullException.ThrowIfNull(profile); ImmutableArray<ProfileE… => ArgumentNullException.ThrowIfNull(store); ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints.IsDef…
+TunnelEndpointEditor.cs	te-remove-store-unchecked	killed			ArgumentNullException.ThrowIfNull(store); ArgumentNullException.ThrowIfNull(profile); ImmutableArray<ProfileE… => ArgumentNullException.ThrowIfNull(profile); ImmutableArray<ProfileEndpoint> endpoints = profile.Endpoints.IsD…
+TunnelEndpointEditor.cs	te-save-plan-profile-returned	killed			return new TunnelEndpointSaved(saved, plan.Tunnel); => return new TunnelEndpointSaved(plan.Profile, plan.Tunnel);
+TunnelEndpointEditor.cs	te-save-store-unchecked	killed			ArgumentNullException.ThrowIfNull(store); TunnelEndpointPlan plan => TunnelEndpointPlan plan
+TunnelEndpointEditor.cs	te-save-unplanned-profile	killed			await store.UpdateAsync(plan.Profile, cancellationToken) => await store.UpdateAsync(profile, cancellationToken)
+TunnelEndpointInput.cs	ti-from-host-dropped	killed			Host = tunnel.Host, => (removed)
+TunnelEndpointInput.cs	ti-from-local-port-dropped	killed			LocalPort = tunnel.LocalPort, => (removed)
+TunnelEndpointInput.cs	ti-from-name-dropped	killed			Name = tunnel.Name, => (removed)
+TunnelEndpointInput.cs	ti-from-null-unchecked	killed			ArgumentNullException.ThrowIfNull(tunnel); return new() => return new()
+TunnelEndpointInput.cs	ti-from-port-dropped	killed			Port = tunnel.Port, => (removed)
+TunnelEndpointInput.cs	ti-from-via-dropped	killed			Via = tunnel.Via, => (removed)
+TunnelManager.cs	tm-cancel-quietly-other	survived	equivalent	ObjectDisposedException derives from InvalidOperationException and Cancel throws no other InvalidOperationException, so the catch of the base type catches the same thing.	catch (ObjectDisposedException) { // The start finished => catch (InvalidOperationException) { // The start finished
+TunnelManager.cs	tm-close-attempt-ignored	killed			attempt = entry.Attempt; => attempt = null;
+TunnelManager.cs	tm-close-attempt-not-canceled	killed			CancelQuietly(attempt); => (removed)
+TunnelManager.cs	tm-close-log-dropped	killed			RemoteLog.TunnelStopped(_logger, entry.Target, entry.Server ?? entry.Through ?? "an unknown login"); => (removed)
+TunnelManager.cs	tm-close-null-unchecked	killed			if (tunnel is not null) { await tunnel.DisposeAsync() => { await tunnel!.DisposeAsync()
+TunnelManager.cs	tm-close-tunnel-ignored	killed			tunnel = entry.Tunnel; => tunnel = null;
+TunnelManager.cs	tm-close-tunnel-kept	survived	equivalent	An entry has left the books before CloseAsync runs and CloseAsync runs once for it, so nothing reads its Tunnel again.	entry.Tunnel = null; entry.Attempt = null; } CancelQuietly => entry.Attempt = null; } CancelQuietly
+TunnelManager.cs	tm-close-tunnel-not-disposed	killed			await tunnel.DisposeAsync().ConfigureAwait(false); RemoteLog.TunnelStopped => RemoteLog.TunnelStopped
+TunnelManager.cs	tm-ctor-connector-unchecked	killed			ArgumentNullException.ThrowIfNull(connector); => (removed)
+TunnelManager.cs	tm-ctor-find-unchecked	killed			ArgumentNullException.ThrowIfNull(findProfile); => (removed)
+TunnelManager.cs	tm-ctor-logger-null-kept	killed			_logger = logger ?? NullLogger.Instance; => _logger = logger!;
+TunnelManager.cs	tm-dispose-closing-not-awaited	killed			pending = [.. _closing]; => pending = [];
+TunnelManager.cs	tm-dispose-flag-not-set	rejected	rejected	The compiler or an analyzer refuses it (CS0649: Field 'TunnelManager._disposed' is never assigned to, and will always have its default value false).	_disposed = true; => (removed)
+TunnelManager.cs	tm-dispose-no-wait	killed			await WaitQuietlyAsync(pending, DisposeWait).ConfigureAwait(false); => (removed)
+TunnelManager.cs	tm-dispose-not-stopped	killed			_ = await StopAllAsync().ConfigureAwait(false); => (removed)
+TunnelManager.cs	tm-dispose-twice	survived	equivalent	A second disposal finds no entry to stop and waits for the same closings that the first waits for, so the result is the same; the flag only saves the work.	if (_disposed) return; _disposed = true; => _disposed = true;
+TunnelManager.cs	tm-dispose-wait-zero	killed			TimeSpan.FromSeconds(15); => TimeSpan.Zero;
+TunnelManager.cs	tm-fail-log-dropped	killed			RemoteLog.TunnelNotStarted(_logger, entry.Target, entry.Server ?? entry.Through ?? "an unknown login", failur… => (removed)
+TunnelManager.cs	tm-fail-log-unknown-login-text	killed			?? "an unknown login", failure.Reason); => ?? "", failure.Reason);
+TunnelManager.cs	tm-fail-problem-not-kept	killed			entry.Problem = failure.Message; => (removed)
+TunnelManager.cs	tm-fail-raise-always	killed			if (faulted is not null) RaiseChanged(entry.Key, faulted); => RaiseChanged(entry.Key, faulted);
+TunnelManager.cs	tm-fail-raise-inverted	killed			if (faulted is not null) RaiseChanged(entry.Key, faulted); => if (faulted is null) RaiseChanged(entry.Key, faulted);
+TunnelManager.cs	tm-fail-reason-not-kept	killed			entry.Reason = failure.Reason; => (removed)
+TunnelManager.cs	tm-fail-same-entry-unchecked	killed			if (_entries.TryGetValue(entry.Key, out Entry? current) && ReferenceEquals(current, entry)) { entry.State = T… => if (_entries.TryGetValue(entry.Key, out Entry? current)) { entry.State = TunnelState.Faulted; entry.Problem =…
+TunnelManager.cs	tm-fail-state-kept	killed			entry.State = TunnelState.Faulted; entry.Problem = failure.Message; => entry.Problem = failure.Message;
+TunnelManager.cs	tm-find-always-null	killed			return _entries.TryGetValue(tunnel, out Entry? entry) ? entry.ToStatus() : null; => return null;
+TunnelManager.cs	tm-lost-closing-not-kept	killed			_closing.Add(closing); => (removed)
+TunnelManager.cs	tm-lost-closing-pruned-not	survived	not-observable	Only the tasks of closings that are over stay in a list that nothing reads but the wait of the disposal, which has nothing to wait for in a task that is over; the difference is memory in a manager that sees very many losses.	_closing.RemoveAll(task => task.IsCompleted); => (removed)
+TunnelManager.cs	tm-lost-entry-unchecked	survived	not-observable	The condition differs only while a stop has taken the entry out of the books and has not yet cleared its Tunnel, two steps under two takings of the lock; no test can lose a connection there without a hook in the code.	if (_entries.TryGetValue(entry.Key, out Entry? current) && ReferenceEquals(current, entry) && entry.State is … => if (_entries.TryGetValue(entry.Key, out Entry? current) && entry.State is TunnelState.Running
+TunnelManager.cs	tm-lost-ignored-inverted	killed			if (faulted is null) return; => if (faulted is not null) return;
+TunnelManager.cs	tm-lost-local-kept	survived	redundant	ToStatus shows the local address only in the state Running, and a lost tunnel is Faulted.	entry.Local = null; => (removed)
+TunnelManager.cs	tm-lost-log-dropped	killed			RemoteLog.TunnelLost(_logger, entry.Target, entry.Server ?? entry.Through ?? "an unknown login"); => (removed)
+TunnelManager.cs	tm-lost-not-closed	killed			Task closing = Task.Run(async () => await tunnel.DisposeAsync().ConfigureAwait(false)); => Task closing = Task.CompletedTask;
+TunnelManager.cs	tm-lost-not-raised	killed			_closing.Add(closing); } RaiseChanged(entry.Key, faulted); => _closing.Add(closing); }
+TunnelManager.cs	tm-lost-problem-not-kept	killed			entry.Problem = problem; => (removed)
+TunnelManager.cs	tm-lost-state-kept	killed			entry.State = TunnelState.Faulted; entry.Tunnel = null; => entry.Tunnel = null;
+TunnelManager.cs	tm-lost-state-unchecked	survived	redundant	An entry whose Tunnel is the tunnel that was lost is Running: the two are set together when the tunnel starts and cleared together when it is lost.	&& entry.State is TunnelState.Running && ReferenceEquals(entry.Tunnel, tunnel)) => && ReferenceEquals(entry.Tunnel, tunnel))
+TunnelManager.cs	tm-lost-tunnel-kept	killed			entry.State = TunnelState.Faulted; entry.Tunnel = null; => entry.State = TunnelState.Faulted;
+TunnelManager.cs	tm-lost-tunnel-unchecked	survived	redundant	An entry gets one tunnel, when it starts, and the loss is listened to on that tunnel only, so the tunnel that is lost is always the entry's.	&& entry.State is TunnelState.Running && ReferenceEquals(entry.Tunnel, tunnel)) => && entry.State is TunnelState.Running)
+TunnelManager.cs	tm-raise-handler-error-escapes	killed			catch (Exception ex) { Type errorType => catch (ArgumentException ex) { Type errorType
+TunnelManager.cs	tm-raise-handler-error-not-logged	killed			RemoteLog.TunnelHandlerFailed(_logger, errorType); => (removed)
+TunnelManager.cs	tm-raise-no-handlers-inverted	rejected	rejected	The compiler or an analyzer refuses it (CS8602: Dereference of a possibly null reference).	if (handlers is null) return; => if (handlers is not null) return;
+TunnelManager.cs	tm-raise-one-handler	killed			foreach (EventHandler<TunnelChangedEventArgs> handler in handlers.GetInvocationList()) => foreach (EventHandler<TunnelChangedEventArgs> handler in handlers.GetInvocationList().Take(1))
+TunnelManager.cs	tm-raise-status-dropped	killed			TunnelChangedEventArgs arguments = new(tunnel, status); => TunnelChangedEventArgs arguments = new(tunnel, null);
+TunnelManager.cs	tm-raise-tunnel-dropped	killed			TunnelChangedEventArgs arguments = new(tunnel, status); => TunnelChangedEventArgs arguments = new(default, status);
+TunnelManager.cs	tm-remove-not-raised	killed			if (removed) RaiseChanged(entry.Key, null); => (removed)
+TunnelManager.cs	tm-remove-not-removed	killed			&& ReferenceEquals(current, entry) && _entries.Remove(entry.Key); => && ReferenceEquals(current, entry);
+TunnelManager.cs	tm-remove-same-entry-unchecked	killed			removed = _entries.TryGetValue(entry.Key, out Entry? current) && ReferenceEquals(current, entry) && _entries.… => removed = _entries.Remove(entry.Key);
+TunnelManager.cs	tm-resolve-default-unchecked	killed			profile.Endpoints.IsDefault || !profile.Endpoints.Any( => !profile.Endpoints.Any(
+TunnelManager.cs	tm-resolve-host-empty-only	killed			if (string.IsNullOrWhiteSpace(remoteHost)) => if (string.IsNullOrEmpty(remoteHost))
+TunnelManager.cs	tm-resolve-host-unchecked	killed			if (string.IsNullOrWhiteSpace(remoteHost)) => if (false)
+TunnelManager.cs	tm-resolve-local-high-ok	killed			if (tunnel.LocalPort is < 0 or > 65535) => if (tunnel.LocalPort is < 0 or > 65536)
+TunnelManager.cs	tm-resolve-local-max-refused	killed			if (tunnel.LocalPort is < 0 or > 65535) => if (tunnel.LocalPort is < 0 or > 65534)
+TunnelManager.cs	tm-resolve-local-negative-ok	killed			if (tunnel.LocalPort is < 0 or > 65535) => if (tunnel.LocalPort is < -1 or > 65535)
+TunnelManager.cs	tm-resolve-local-unchecked	killed			if (tunnel.LocalPort is < 0 or > 65535) => if (false)
+TunnelManager.cs	tm-resolve-local-zero-refused	killed			if (tunnel.LocalPort is < 0 or > 65535) => if (tunnel.LocalPort is < 1 or > 65535)
+TunnelManager.cs	tm-resolve-login-any	killed			candidate => candidate.Id == tunnel.Via.EndpointId) => candidate => true)
+TunnelManager.cs	tm-resolve-login-missing-ok	rejected	rejected	The compiler or an analyzer refuses it (CS8604: Possible null reference argument for parameter 'Owner' in 'Route.Route(HostProfile Owner, SshEndpoint Login, string RemoteHost, string Through, string Server)').	if (owner is null || login is null) => if (owner is null && login is null)
+TunnelManager.cs	tm-resolve-login-unchecked	rejected	rejected	The compiler or an analyzer refuses it (CS8604: Possible null reference argument for parameter 'Login' in 'Route.Route(HostProfile Owner, SshEndpoint Login, string RemoteHost, string Through, string Server)').	if (owner is null || login is null) => if (owner is null)
+TunnelManager.cs	tm-resolve-owned-and	killed			profile.Endpoints.IsDefault || !profile.Endpoints.Any( => profile.Endpoints.IsDefault && !profile.Endpoints.Any(
+TunnelManager.cs	tm-resolve-owned-inverted	killed			!profile.Endpoints.Any(candidate => candidate.Id == tunnel.Id) => profile.Endpoints.Any(candidate => candidate.Id == tunnel.Id)
+TunnelManager.cs	tm-resolve-owned-unchecked	killed			!profile.Endpoints.Any(candidate => candidate.Id == tunnel.Id) => false
+TunnelManager.cs	tm-resolve-owner-find-only	killed			tunnel.Via.ProfileId == profile.Id ? profile : _findProfile(tunnel.Via.ProfileId) => _findProfile(tunnel.Via.ProfileId)
+TunnelManager.cs	tm-resolve-owner-given-only	rejected	rejected	The compiler or an analyzer refuses it (CA1822: Member 'Resolve' does not access instance data and can be marked as static).	tunnel.Via.ProfileId == profile.Id ? profile : _findProfile(tunnel.Via.ProfileId) => profile
+TunnelManager.cs	tm-resolve-owner-swapped	killed			tunnel.Via.ProfileId == profile.Id ? profile : _findProfile(tunnel.Via.ProfileId) => tunnel.Via.ProfileId != profile.Id ? profile : _findProfile(tunnel.Via.ProfileId)
+TunnelManager.cs	tm-resolve-port-high-ok	killed			if (tunnel.Port is < 1 or > 65535) => if (tunnel.Port is < 1 or > 65536)
+TunnelManager.cs	tm-resolve-port-max-refused	killed			if (tunnel.Port is < 1 or > 65535) => if (tunnel.Port is < 1 or > 65534)
+TunnelManager.cs	tm-resolve-port-one-refused	killed			if (tunnel.Port is < 1 or > 65535) => if (tunnel.Port is < 2 or > 65535)
+TunnelManager.cs	tm-resolve-port-unchecked	killed			if (tunnel.Port is < 1 or > 65535) => if (false)
+TunnelManager.cs	tm-resolve-port-zero-ok	killed			if (tunnel.Port is < 1 or > 65535) => if (tunnel.Port is < 0 or > 65535)
+TunnelManager.cs	tm-resolve-server-owner-address	killed			$"{login.Host ?? owner.Address}: => $"{owner.Address}:
+TunnelManager.cs	tm-resolve-through-login-name	killed			SshLogins.Label(owner, login), $" => login.Name ?? "", $"
+TunnelManager.cs	tm-resolve-via-unchecked	killed			if (tunnel.Via.IsEmpty) => if (false)
+TunnelManager.cs	tm-run-disposed-unchecked	survived	not-observable	Disposing sets the flag and then takes every entry out of the books; the check differs only for a start that ends between those two steps, whose tunnel the same disposal then stops.	if (!_disposed && _entries.TryGetValue(entry.Key, out Entry? current) && ReferenceEquals(current, entry)) => if (_entries.TryGetValue(entry.Key, out Entry? current) && ReferenceEquals(current, entry))
+TunnelManager.cs	tm-run-early-loss-inverted	killed			if (opened.State is SshTunnelState.Faulted) => if (opened.State is not SshTunnelState.Faulted)
+TunnelManager.cs	tm-run-early-loss-unchecked	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (opened.State is SshTunnelState.Faulted) => if (false)
+TunnelManager.cs	tm-run-faulted-check-dropped	killed			if (opened.State is SshTunnelState.Faulted) OnLost(entry, opened, "The connection to the SSH server was lost.… => (removed)
+TunnelManager.cs	tm-run-faulted-state-checked-not	survived	equivalent	A tunnel that the connector returns is Running or Faulted; it has not been started again or stopped by anybody else.	if (opened.State is SshTunnelState.Faulted) => if (opened.State is not SshTunnelState.Running)
+TunnelManager.cs	tm-run-faulted-text	killed			"The connection to the SSH server was lost." => "lost"
+TunnelManager.cs	tm-run-known-unchecked	killed			if (!_disposed && _entries.TryGetValue(entry.Key, out Entry? current) && ReferenceEquals(current, entry)) => if (!_disposed)
+TunnelManager.cs	tm-run-local-not-kept	killed			entry.Local = opened.LocalEndPoint; => (removed)
+TunnelManager.cs	tm-run-log-dropped	killed			RemoteLog.TunnelStarted(_logger, entry.Target, route.Server, opened.LocalEndPoint); => (removed)
+TunnelManager.cs	tm-run-lost-message-not-kept	killed			OnLost(entry, opened, arguments.Exception.Message) => OnLost(entry, opened, "The connection to the SSH server was lost.")
+TunnelManager.cs	tm-run-lost-not-watched	killed			opened.Faulted += (_, arguments) => OnLost(entry, opened, arguments.Exception.Message); => (removed)
+TunnelManager.cs	tm-run-not-raised	killed			RaiseChanged(entry.Key, running); => (removed)
+TunnelManager.cs	tm-run-old-order	killed			RemoteLog.TunnelStarted(_logger, entry.Target, route.Server, opened.LocalEndPoint); RaiseChanged(entry.Key, r… => opened.Faulted += (_, arguments) => OnLost(entry, opened, arguments.Exception.Message); if (opened.State is S…
+TunnelManager.cs	tm-run-same-entry-unchecked	killed			if (!_disposed && _entries.TryGetValue(entry.Key, out Entry? current) && ReferenceEquals(current, entry)) => if (!_disposed && _entries.TryGetValue(entry.Key, out Entry? current))
+TunnelManager.cs	tm-run-state-starting	killed			entry.State = TunnelState.Running; => entry.State = TunnelState.Starting;
+TunnelManager.cs	tm-run-stopped-not-closed	killed			await opened.DisposeAsync().ConfigureAwait(false); throw new OperationCanceledException => throw new OperationCanceledException
+TunnelManager.cs	tm-run-stopped-ok	rejected	rejected	The compiler or an analyzer refuses it (CS8603: Possible null reference return).	if (running is null) { => if (running is not null) {
+TunnelManager.cs	tm-run-stopped-other-exception	killed			throw new OperationCanceledException("The tunnel was stopped while it was starting."); => throw new InvalidOperationException("The tunnel was stopped while it was starting.");
+TunnelManager.cs	tm-run-tunnel-not-kept	killed			entry.Tunnel = opened; => (removed)
+TunnelManager.cs	tm-service-host-empty-only	killed			string.IsNullOrWhiteSpace(tunnel.Host) ? profile.Address => string.IsNullOrEmpty(tunnel.Host) ? profile.Address
+TunnelManager.cs	tm-service-host-never-address	killed			string.IsNullOrWhiteSpace(tunnel.Host) ? profile.Address : tunnel.Host.Trim() => tunnel.Host?.Trim() ?? profile.Address
+TunnelManager.cs	tm-service-host-swapped	rejected	rejected	The compiler or an analyzer refuses it (CS8603: Possible null reference return).	string.IsNullOrWhiteSpace(tunnel.Host) ? profile.Address : tunnel.Host.Trim() => string.IsNullOrWhiteSpace(tunnel.Host) ? tunnel.Host : profile.Address
+TunnelManager.cs	tm-service-host-untrimmed	killed			: tunnel.Host.Trim(); => : tunnel.Host;
+TunnelManager.cs	tm-snapshot-reverse	killed			[.. _entries.Values.OrderBy(entry => entry.Order).Select(entry => entry.ToStatus())] => [.. _entries.Values.OrderByDescending(entry => entry.Order).Select(entry => entry.ToStatus())]
+TunnelManager.cs	tm-snapshot-unordered	killed			[.. _entries.Values.OrderBy(entry => entry.Order).Select(entry => entry.ToStatus())] => [.. _entries.Values.Select(entry => entry.ToStatus())]
+TunnelManager.cs	tm-start-always-restarts	killed			&& current.State is not TunnelState.Faulted) => && false)
+TunnelManager.cs	tm-start-cancel-not-removed	killed			Remove(entry); throw; => throw;
+TunnelManager.cs	tm-start-cancel-unchecked	killed			cancellationToken.ThrowIfCancellationRequested(); EndpointRef key => EndpointRef key
+TunnelManager.cs	tm-start-disposed-inverted	killed			ObjectDisposedException.ThrowIf(_disposed, this); => ObjectDisposedException.ThrowIf(!_disposed, this);
+TunnelManager.cs	tm-start-disposed-unchecked	killed			ObjectDisposedException.ThrowIf(_disposed, this); => (removed)
+TunnelManager.cs	tm-start-failure-not-failed	rejected	rejected	The compiler or an analyzer refuses it (CS0168: The variable 'ex' is declared but never used).	Fail(entry, ex); throw; => throw;
+TunnelManager.cs	tm-start-failure-removes	rejected	rejected	The compiler or an analyzer refuses it (CS0168: The variable 'ex' is declared but never used).	Fail(entry, ex); => Remove(entry);
+TunnelManager.cs	tm-start-faulted-restarts-not	killed			&& current.State is not TunnelState.Faulted) => && true)
+TunnelManager.cs	tm-start-host-name-address	killed			new Entry(key, ++_order, profile.Name, => new Entry(key, ++_order, profile.Address,
+TunnelManager.cs	tm-start-local-port-zero	killed			route.RemoteHost, tunnel.Port, tunnel.LocalPort, attempt.Token) => route.RemoteHost, tunnel.Port, 0, attempt.Token)
+TunnelManager.cs	tm-start-name-null	killed			profile.Name, tunnel.Name, Target( => profile.Name, null, Target(
+TunnelManager.cs	tm-start-not-recorded	killed			_entries[key] = entry; => (removed)
+TunnelManager.cs	tm-start-order-down	killed			new Entry(key, ++_order, => new Entry(key, --_order,
+TunnelManager.cs	tm-start-order-zero	rejected	rejected	The compiler or an analyzer refuses it (CS0169: The field 'TunnelManager._order' is never used).	new Entry(key, ++_order, => new Entry(key, 0,
+TunnelManager.cs	tm-start-owner-profile	killed			ConnectTunnelAsync(route.Owner, route.Login, => ConnectTunnelAsync(profile, route.Login,
+TunnelManager.cs	tm-start-profile-unchecked	killed			ArgumentNullException.ThrowIfNull(profile); ArgumentNullException.ThrowIfNull(tunnel); cancellationToken.Thro… => ArgumentNullException.ThrowIfNull(tunnel); cancellationToken.ThrowIfCancellationRequested();
+TunnelManager.cs	tm-start-remote-port-local	killed			route.RemoteHost, tunnel.Port, tunnel.LocalPort, attempt.Token) => route.RemoteHost, tunnel.LocalPort, tunnel.LocalPort, attempt.Token)
+TunnelManager.cs	tm-start-running-restarts	killed			&& current.State is not TunnelState.Faulted) => && current.State is TunnelState.Starting)
+TunnelManager.cs	tm-start-server-not-kept	killed			entry.Server = route.Server; => (removed)
+TunnelManager.cs	tm-start-starting-not-raised	killed			RaiseChanged(key, starting); => (removed)
+TunnelManager.cs	tm-start-starting-restarts	killed			&& current.State is not TunnelState.Faulted) => && current.State is TunnelState.Running)
+TunnelManager.cs	tm-start-target-local-port	killed			Target(ServiceHost(profile, tunnel), tunnel.Port) => Target(ServiceHost(profile, tunnel), tunnel.LocalPort)
+TunnelManager.cs	tm-start-target-profile-address	killed			Target(ServiceHost(profile, tunnel), tunnel.Port) => Target(profile.Address, tunnel.Port)
+TunnelManager.cs	tm-start-target-raw-host	killed			Target(ServiceHost(profile, tunnel), tunnel.Port) => Target(tunnel.Host ?? profile.Address, tunnel.Port)
+TunnelManager.cs	tm-start-through-not-kept	killed			entry.Through = route.Through; => (removed)
+TunnelManager.cs	tm-start-token-caller	killed			tunnel.LocalPort, attempt.Token) => tunnel.LocalPort, cancellationToken)
+TunnelManager.cs	tm-start-token-none	killed			tunnel.LocalPort, attempt.Token) => tunnel.LocalPort, CancellationToken.None)
+TunnelManager.cs	tm-start-tunnel-unchecked	killed			ArgumentNullException.ThrowIfNull(tunnel); cancellationToken.ThrowIfCancellationRequested(); => cancellationToken.ThrowIfCancellationRequested();
+TunnelManager.cs	tm-status-local-always	survived	redundant	A tunnel that is lost has its local address cleared by the loss, and the address is set in no other state than Running.	State is TunnelState.Running ? Local : null, => Local,
+TunnelManager.cs	tm-status-local-never	killed			State is TunnelState.Running ? Local : null, => null,
+TunnelManager.cs	tm-status-problem-always	survived	equivalent	The problem is set only together with the state Faulted, which an entry never leaves.	State is TunnelState.Faulted ? Problem : null, State is TunnelState.Faulted ? Reason : null) => Problem, State is TunnelState.Faulted ? Reason : null)
+TunnelManager.cs	tm-status-problem-never	killed			State is TunnelState.Faulted ? Problem : null, State is TunnelState.Faulted ? Reason : null) => null, State is TunnelState.Faulted ? Reason : null)
+TunnelManager.cs	tm-status-reason-always	survived	equivalent	The reason is set only together with the state Faulted, which an entry never leaves.	State is TunnelState.Faulted ? Problem : null, State is TunnelState.Faulted ? Reason : null) => State is TunnelState.Faulted ? Problem : null, Reason)
+TunnelManager.cs	tm-stop-not-closed	killed			await CloseAsync(entry).ConfigureAwait(false); RaiseChanged(tunnel, null); => RaiseChanged(tunnel, null);
+TunnelManager.cs	tm-stop-not-raised	killed			RaiseChanged(tunnel, null); => (removed)
+TunnelManager.cs	tm-stop-unknown-true	killed			return false; } await CloseAsync(entry) => return true; } await CloseAsync(entry)
+TunnelManager.cs	tm-stopall-count-zero	killed			return entries.Count; => return 0;
+TunnelManager.cs	tm-stopall-not-cleared	killed			_entries.Clear(); => (removed)
+TunnelManager.cs	tm-stopall-not-closed	killed	time-limit	The tests do not end with the defect in place, and the time limit stopped the run; a defect that makes the code run on without end is found by the time limit and counted as caught.	await Task.WhenAll(entries.Select(CloseAsync)).ConfigureAwait(false); => (removed)
+TunnelManager.cs	tm-stopall-not-raised	killed			foreach (Entry entry in entries) RaiseChanged(entry.Key, null); => (removed)
+TunnelManager.cs	tm-stopall-unordered	killed			entries = [.. _entries.Values.OrderBy(entry => entry.Order)]; => entries = [.. _entries.Values];
+TunnelManager.cs	tm-target-brackets-always	killed			host.Contains(':', StringComparison.Ordinal) ? $"[{host}]" : host => $"[{host}]"
+TunnelManager.cs	tm-target-brackets-inverted	killed			host.Contains(':', StringComparison.Ordinal) ? $"[{host}]" : host => !host.Contains(':', StringComparison.Ordinal) ? $"[{host}]" : host
+TunnelManager.cs	tm-target-brackets-never	killed			host.Contains(':', StringComparison.Ordinal) ? $"[{host}]" : host => host
+TunnelManager.cs	tm-target-no-port	killed			$"{text}:{port}" => $"{text}"
+TunnelManager.cs	tm-target-port-first	killed			$"{text}:{port}" => $"{port}:{text}"
+TunnelManager.cs	tm-wait-unbounded	killed			await Task.WhenAll(tasks).WaitAsync(limit).ConfigureAwait(false); => await Task.WhenAll(tasks).ConfigureAwait(false);
 UnixSocketAgentTransport.cs	U01-blank-path-taken	killed			ArgumentException.ThrowIfNullOrWhiteSpace(path); try => try
 UnixSocketAgentTransport.cs	U02-long-path-not-explained	killed			catch (ArgumentOutOfRangeException ex) => catch (InvalidCastException ex)
 UnixSocketAgentTransport.cs	U03-missing-socket-not-found-is-unreachable	killed			SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported => new SshAgentException(SshAgentFailureReason.NotFound, => SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported => new SshAgentException(SshAgentFailureReason.Unreachable,
