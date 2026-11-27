@@ -398,6 +398,21 @@ public sealed class ProfileStoreTests
 	}
 
 	[TestMethod]
+	public async Task A_tunnel_that_goes_through_one_profile_does_not_keep_another_profile_from_being_removed()
+	{
+		using StoreFixture fx = new();
+		HostProfile gateway = await fx.Store.AddAsync(Samples.WithEndpoints(Samples.Profile(1, "gateway"), Samples.Ssh(1)), Token);
+		HostProfile unrelated = await fx.Store.AddAsync(Samples.WithEndpoints(Samples.Profile(3, "unrelated"), Samples.Ssh(3)), Token);
+		TunnelEndpoint desktop = new() { Id = Samples.Id(711), Name = "desktop", Port = 3389, Via = new EndpointRef(gateway.Id, Samples.Ssh(1).Id) };
+		await fx.Store.AddAsync(Samples.WithEndpoints(Samples.Profile(2, "workstation"), desktop), Token);
+
+		ProfileRemoval removal = await fx.Store.RemoveAsync(unrelated.Id, Token);
+
+		Assert.IsTrue(removal.Removed);
+		Assert.HasCount(2, (await fx.Store.LoadAsync(Token)).Profiles, "the gateway and the workstation are still there");
+	}
+
+	[TestMethod]
 	public async Task A_failing_secret_store_does_not_undo_a_removal_and_the_failures_are_counted_and_logged()
 	{
 		ThrowingSecretStore secrets = new();

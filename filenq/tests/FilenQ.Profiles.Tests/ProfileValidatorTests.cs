@@ -584,6 +584,16 @@ public sealed class ProfileValidatorTests
 	}
 
 	[TestMethod]
+	public void A_tunnel_without_a_login_is_one_problem_and_not_also_a_login_that_does_not_exist()
+	{
+		TunnelEndpoint tunnel = new() { Id = Samples.Id(634), Name = "nowhere", Port = 3389, Via = default };
+
+		ImmutableArray<ProfileProblem> problems = ProfileValidator.ValidateSet([Samples.WithEndpoints(Samples.Profile(1), tunnel)]);
+
+		Assert.AreEqual("Profiles[0].Endpoints[0].Via", Assert.ContainsSingle(problems).Path);
+	}
+
+	[TestMethod]
 	public void A_database_tunnel_must_point_to_an_ssh_endpoint_too()
 	{
 		HostProfile jump = Samples.WithEndpoints(Samples.Profile(1, "jump"), Samples.Ssh(1));

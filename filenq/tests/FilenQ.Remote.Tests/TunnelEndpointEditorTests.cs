@@ -87,6 +87,20 @@ public sealed class TunnelEndpointEditorTests
 	}
 
 	[TestMethod]
+	public void A_tunnel_may_be_moved_to_another_login_and_nothing_else_of_it_changes()
+	{
+		(HostProfile gateway, SshEndpoint login) = Gateway();
+		SshEndpoint spare = Login("spare");
+		EndpointRef instead = new(gateway.Id, spare.Id);
+		TunnelEndpoint tunnel = Tunnel(new EndpointRef(gateway.Id, login.Id), "desktop") with { Host = "desktop.example", LocalPort = 13389 };
+
+		TunnelEndpointPlan plan = TunnelEndpointEditor.Plan(Holder(tunnel), tunnel.Id, TunnelEndpointInput.From(tunnel) with { Via = instead });
+
+		Assert.AreEqual(instead, plan.Tunnel.Via);
+		Assert.AreEqual(tunnel with { Via = instead }, plan.Tunnel, "the login is the one thing that changed");
+	}
+
+	[TestMethod]
 	public void The_entries_of_a_tunnel_are_those_that_it_has()
 	{
 		(HostProfile gateway, SshEndpoint login) = Gateway();
@@ -145,6 +159,16 @@ public sealed class TunnelEndpointEditorTests
 		CollectionAssert.AreEqual(
 			new[] { "Endpoints[1].Host", "Endpoints[1].LocalPort", "Endpoints[1].Name", "Endpoints[1].Port", "Endpoints[1].Via" },
 			paths);
+	}
+
+	[TestMethod]
+	public void One_problem_alone_refuses_the_tunnel_and_is_the_only_one_reported()
+	{
+		(HostProfile gateway, SshEndpoint login) = Gateway();
+
+		ProfileValidationException failure = Assert.Throws<ProfileValidationException>(() => TunnelEndpointEditor.Plan(Holder(), null, new TunnelEndpointInput { Port = 70000, Via = new EndpointRef(gateway.Id, login.Id) }));
+
+		Assert.AreEqual("Endpoints[0].Port", Assert.ContainsSingle(failure.Problems).Path);
 	}
 
 	[TestMethod]
@@ -296,6 +320,7 @@ public sealed class TunnelEndpointEditorTests
 		Assert.IsEmpty(afterSecond.Endpoints);
 		Assert.IsTrue((await fx.Store.RemoveAsync(gateway.Id, Token)).Removed, "nothing goes through the login any more");
 		Assert.AreEqual("tunnelId", (await Assert.ThrowsAsync<ArgumentException>(async () => await TunnelEndpointEditor.RemoveAsync(fx.Store, afterSecond, Guid.NewGuid(), Token))).ParamName);
+		Assert.AreEqual("tunnelId", (await Assert.ThrowsAsync<ArgumentException>(async () => await TunnelEndpointEditor.RemoveAsync(fx.Store, afterSecond with { Endpoints = default }, second.Tunnel.Id, Token))).ParamName, "a host that has no list of endpoints has no such tunnel");
 		Assert.AreEqual("store", (await Assert.ThrowsAsync<ArgumentNullException>(async () => await TunnelEndpointEditor.RemoveAsync(null!, afterSecond, Guid.NewGuid(), Token))).ParamName);
 		Assert.AreEqual("profile", (await Assert.ThrowsAsync<ArgumentNullException>(async () => await TunnelEndpointEditor.RemoveAsync(fx.Store, null!, Guid.NewGuid(), Token))).ParamName);
 		Assert.AreEqual("store", (await Assert.ThrowsAsync<ArgumentNullException>(async () => await TunnelEndpointEditor.SaveAsync(null!, afterSecond, null, new TunnelEndpointInput(), Token))).ParamName);

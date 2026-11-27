@@ -195,6 +195,31 @@ public sealed class RemoteConnectorTunnelTests
 	}
 
 	[TestMethod]
+	[DataRow(0)]
+	[DataRow(1)]
+	[DataRow(13389)]
+	[DataRow(65535)]
+	public async Task The_port_of_this_computer_that_was_asked_for_is_the_port_that_the_forward_is_started_on(int port)
+	{
+		Harness harness = new();
+		(HostProfile profile, SshEndpoint endpoint) = Offline(customize: static endpoint => endpoint with { HostKeyPin = TestKeys.Key(3).FingerprintSha256 });
+		SshTunnelOptions? seen = null;
+
+		harness.Connector.StartTunnelAsync = (options, _) =>
+		{
+			seen = options;
+
+			throw new SshTunnelException(SshTunnelFailureReason.ForwardingFailed, "stop here");
+		};
+
+		await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTunnelAsync(profile, endpoint, "db.example.test", 5432, port, Token));
+
+		Assert.IsNotNull(seen);
+		Assert.AreEqual(port, seen.LocalPort);
+		Assert.IsTrue(IPAddress.IsLoopback(seen.LocalAddress), "and it is still for this computer alone");
+	}
+
+	[TestMethod]
 	public async Task A_local_port_that_cannot_be_opened_is_a_failure_of_its_own_with_the_cause_kept_and_the_reason_logged()
 	{
 		Harness harness = new();

@@ -1288,7 +1288,7 @@ public sealed class SshLoginEditorTests
 	}
 
 	[TestMethod]
-	public void The_hosts_that_go_through_a_login_are_those_with_a_jump_host_or_a_database_tunnel_that_names_it()
+	public void The_hosts_that_go_through_a_login_are_those_with_a_jump_host_a_database_tunnel_or_a_tunnel_that_names_it()
 	{
 		Guid bastionId = Guid.NewGuid();
 		SshEndpoint bastionLogin = Login(bastionId, "main");
@@ -1302,14 +1302,16 @@ public sealed class SshLoginEditorTests
 		HostProfile viaSqlServer = Host(null, new SqlServerEndpoint { Id = Guid.NewGuid(), Name = "mssql", Tunnel = through }) with { Name = "Via SQL Server" };
 		HostProfile viaBoth = Host(null, Login(Guid.NewGuid(), "b") with { JumpHost = through }, new SqlServerEndpoint { Id = Guid.NewGuid(), Name = "mssql", Tunnel = through }) with { Name = "Via both" };
 		HostProfile viaOther = Host(null, Login(Guid.NewGuid(), "c") with { JumpHost = another }) with { Name = "Via another login" };
+		HostProfile viaTunnel = Host(null, new TunnelEndpoint { Id = Guid.NewGuid(), Name = "desktop", Port = 3389, Via = through }) with { Name = "Via tunnel" };
+		HostProfile viaOtherTunnel = Host(null, new TunnelEndpoint { Id = Guid.NewGuid(), Name = "desktop", Port = 3389, Via = another }) with { Name = "Via tunnel of another login" };
 		HostProfile direct = Host(null, Login(Guid.NewGuid(), "d"), new PostgreSqlEndpoint { Id = Guid.NewGuid(), Name = "db", Database = "app" }) with { Name = "Direct" };
 		HostProfile noEndpoints = Host() with { Name = "No endpoints", Endpoints = default };
-		HostProfile[] saved = [bastion, viaJump, viaOther, viaPostgres, direct, viaSqlServer, noEndpoints, viaBoth];
+		HostProfile[] saved = [bastion, viaJump, viaOther, viaPostgres, direct, viaOtherTunnel, viaSqlServer, noEndpoints, viaTunnel, viaBoth];
 
 		CollectionAssert.AreEqual(
-			new[] { "Via jump host", "Via PostgreSQL", "Via SQL Server", "Via both" },
+			new[] { "Via jump host", "Via PostgreSQL", "Via SQL Server", "Via tunnel", "Via both" },
 			SshLogins.HostsGoingThrough(saved, bastion, bastionLogin).ToArray());
-		CollectionAssert.AreEqual(new[] { "Via another login" }, SshLogins.HostsGoingThrough(saved, bastion, otherLogin).ToArray());
+		CollectionAssert.AreEqual(new[] { "Via another login", "Via tunnel of another login" }, SshLogins.HostsGoingThrough(saved, bastion, otherLogin).ToArray());
 		Assert.IsEmpty(SshLogins.HostsGoingThrough(saved, viaJump, (SshEndpoint)viaJump.Endpoints[0]), "nothing goes through the login of the host that goes through another");
 		Assert.IsEmpty(SshLogins.HostsGoingThrough([], bastion, bastionLogin));
 		Assert.IsEmpty(SshLogins.HostsGoingThrough(saved, direct with { Id = Guid.NewGuid() }, bastionLogin), "a login of another host with the same identity is not the same login");
