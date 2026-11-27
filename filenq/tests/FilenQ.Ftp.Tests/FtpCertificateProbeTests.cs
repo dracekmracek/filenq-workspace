@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -340,7 +341,10 @@ public sealed class FtpCertificateProbeTests
 		FtpOperationException failure = await Assert.ThrowsAsync<FtpOperationException>(() => FtpCertificateProbe.CheckAsync(Placeholder(server.Port), Token));
 
 		Assert.AreEqual(FtpFailureReason.ConnectionFailed, failure.Reason, why);
-		Assert.DoesNotContain(greeting.Trim(), failure.Message, StringComparison.Ordinal);
+
+		// The message names the port, a number that the system picked, and the greeting "22" is part of it for some ports (65522): the port is taken out first.
+		string withoutPort = failure.Message.Replace(server.Port.ToString(CultureInfo.InvariantCulture), string.Empty, StringComparison.Ordinal);
+		Assert.DoesNotContain(greeting.Trim(), withoutPort, StringComparison.Ordinal);
 	}
 
 	[TestMethod]
