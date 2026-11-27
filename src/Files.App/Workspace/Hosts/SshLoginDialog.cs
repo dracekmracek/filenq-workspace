@@ -197,12 +197,29 @@ namespace Files.App.Workspace.Hosts
 				Opacity = 0.8,
 			});
 
+			// A password, a key or an agent may be followed by a code that the server asks for; a login that is the questions has none to add.
+			var thenQuestionsBox = new CheckBox
+			{
+				Content = HostsText.ThenQuestions,
+				IsChecked = start.ThenQuestions,
+			};
+
+			var thenQuestionsPanel = new StackPanel { Spacing = 4 };
+			thenQuestionsPanel.Children.Add(thenQuestionsBox);
+			thenQuestionsPanel.Children.Add(new TextBlock
+			{
+				Text = HostsText.ThenQuestionsNote,
+				TextWrapping = TextWrapping.Wrap,
+				Opacity = 0.8,
+			});
+
 			void ShowMethodPanels()
 			{
 				passwordPanel.Visibility = methodBox.SelectedIndex == MethodPassword ? Visibility.Visible : Visibility.Collapsed;
 				keyPanel.Visibility = methodBox.SelectedIndex == MethodKey ? Visibility.Visible : Visibility.Collapsed;
 				agentPanel.Visibility = methodBox.SelectedIndex == MethodAgent ? Visibility.Visible : Visibility.Collapsed;
 				questionsPanel.Visibility = methodBox.SelectedIndex == MethodQuestions ? Visibility.Visible : Visibility.Collapsed;
+				thenQuestionsPanel.Visibility = methodBox.SelectedIndex == MethodQuestions ? Visibility.Collapsed : Visibility.Visible;
 			}
 
 			methodBox.SelectionChanged += (_, _) => ShowMethodPanels();
@@ -283,6 +300,7 @@ namespace Files.App.Workspace.Hosts
 			form.Children.Add(keyPanel);
 			form.Children.Add(agentPanel);
 			form.Children.Add(questionsPanel);
+			form.Children.Add(thenQuestionsPanel);
 			form.Children.Add(folderBox);
 			form.Children.Add(jumpHostPanel);
 			form.Children.Add(nameBox);
@@ -380,6 +398,7 @@ namespace Files.App.Workspace.Hosts
 					Password = new SecretInput(passwordMode.SelectedIndex == HostSecretControls.Save, passwordBox.Password),
 					PrivateKeyPath = methodBox.SelectedIndex == MethodAgent ? agentKeyBox.Text : keyPathBox.Text,
 					KeyPassphrase = new SecretInput(passphraseMode.SelectedIndex == HostSecretControls.Save, passphraseBox.Password),
+					ThenQuestions = methodBox.SelectedIndex != MethodQuestions && thenQuestionsBox.IsChecked == true,
 					LegacyAlgorithms = legacy,
 					DefaultRemoteFolder = folderBox.Text,
 					JumpHost = jumpHostBox.SelectedIndex >= 0 && jumpHostBox.SelectedIndex < jumpHosts.Items.Length

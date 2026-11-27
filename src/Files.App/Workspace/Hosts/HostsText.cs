@@ -179,6 +179,10 @@ namespace Files.App.Workspace.Hosts
 
 		public static string QuestionsNote => "The server asks its questions when you connect: a password that the server checks itself, a code from an app or a token, or several of them one after the other. This app saves nothing for this sign-in; every connection asks again.";
 
+		public static string ThenQuestions => "Then the questions of the server (a code from an app or a token)";
+
+		public static string ThenQuestionsNote => "For a server that wants the password, the key or the agent first and then a code. The code is asked for when you connect and is never saved. A server that asks for no code is not answered.";
+
 		public static string SecretAsk => "Ask every time";
 
 		public static string SecretSave => "Save in the Windows Credential Manager";
