@@ -21,6 +21,11 @@ namespace FilenQ.NetworkTools.Tests;
 [TestClass]
 public sealed class DnsOracleTests
 {
+	// The client waits for the end of its limit only where a message is not the answer to the question and is thrown away. Where a message is read or refused the limit does not matter, and a machine under load must
+	// not decide it.
+	private static readonly TimeSpan Patient = TimeSpan.FromSeconds(10);
+	private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(500);
+
 	private static readonly string[][] NameRows =
 	[
 		["example", "com"],
@@ -499,13 +504,13 @@ public sealed class DnsOracleTests
 			.ToArray()),
 	];
 
-	private async Task<(DnsOutcome Ours, string Dig)> JudgeAsync(Func<DnsQueryInfo, byte[]> build)
+	private async Task<(DnsOutcome Ours, string Dig)> JudgeAsync(Func<DnsQueryInfo, byte[]> build, TimeSpan limit)
 	{
 		await using ScriptedDnsServer server = ScriptedDnsServer.Start(request => DnsServerAction.Reply(build(request.Query)));
 
 		DnsQueryResult result = await new DnsClient().QueryAsync(
 			new DnsQuestion(DnsName.Parse("example.com"), DnsRecordType.A),
-			new DnsQueryOptions { Server = server.Endpoint, Attempts = 1, AttemptTimeout = TimeSpan.FromMilliseconds(500), UseEdns = false },
+			new DnsQueryOptions { Server = server.Endpoint, Attempts = 1, AttemptTimeout = limit, UseEdns = false },
 			TestContext.CancellationToken);
 
 		string output = await DigAsync(server, "+noall", "+answer", "example.com", "A");
@@ -525,7 +530,7 @@ public sealed class DnsOracleTests
 
 		foreach ((string label, Func<DnsQueryInfo, byte[]> build, DnsOutcome expected) in Unreadable)
 		{
-			(DnsOutcome ours, string dig) = await JudgeAsync(build);
+			(DnsOutcome ours, string dig) = await JudgeAsync(build, expected is DnsOutcome.TimedOut ? Short : Patient);
 
 			if (ours != expected)
 				failures.Add($"{label}: the client said {ours}, not {expected}.");
@@ -546,7 +551,7 @@ public sealed class DnsOracleTests
 
 		foreach ((string label, Func<DnsQueryInfo, byte[]> build) in Readable)
 		{
-			(DnsOutcome ours, string dig) = await JudgeAsync(build);
+			(DnsOutcome ours, string dig) = await JudgeAsync(build, Patient);
 
 			if (ours is not DnsOutcome.Answered)
 				failures.Add($"{label}: the client said {ours}.");

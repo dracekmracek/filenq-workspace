@@ -16,6 +16,11 @@ namespace FilenQ.NetworkTools.Tests;
 public sealed class DnsServerTests
 {
 	private static readonly DnsQuestion ExampleA = new(DnsName.Parse("example.com"), DnsRecordType.A);
+
+	// A server that is meant to answer gets far longer than an answer takes, so that a machine under load does not turn a test of the answer into a test of the limit.
+	private static readonly TimeSpan Patient = TimeSpan.FromSeconds(10);
+
+	// A test whose point is that the limit runs out gets a short one, because the test waits for it.
 	private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(400);
 
 	public TestContext TestContext { get; set; } = null!;
@@ -47,7 +52,10 @@ public sealed class DnsServerTests
 	}
 
 	private static DnsQueryOptions To(ScriptedDnsServer server, DnsTransportMode mode = DnsTransportMode.UdpThenTcp)
-		=> new() { Server = server.Endpoint, Mode = mode, AttemptTimeout = Short, TcpTimeout = Short, TotalTimeout = TimeSpan.FromSeconds(10) };
+		=> new() { Server = server.Endpoint, Mode = mode, AttemptTimeout = Patient, TcpTimeout = Patient, TotalTimeout = TimeSpan.FromSeconds(30) };
+
+	private static DnsQueryOptions Quickly(ScriptedDnsServer server, DnsTransportMode mode = DnsTransportMode.UdpThenTcp)
+		=> To(server, mode) with { AttemptTimeout = Short, TcpTimeout = Short, TotalTimeout = TimeSpan.FromSeconds(10) };
 
 	private static IPAddress AddressOf(DnsQueryResult result, int index = 0)
 		=> ((DnsAddressData)result.Response!.Answers[index].Data).Address;
@@ -260,7 +268,7 @@ public sealed class DnsServerTests
 		await using ScriptedDnsServer server = ScriptedDnsServer.Start(static request => DnsServerAction.Raw([0xFF, 0xFF, .. request.Query.Bytes[..20]]).ThenHold());
 		Stopwatch clock = Stopwatch.StartNew();
 
-		DnsQueryResult result = await new DnsClient().QueryAsync(ExampleA, To(server, DnsTransportMode.TcpOnly), TestContext.CancellationToken);
+		DnsQueryResult result = await new DnsClient().QueryAsync(ExampleA, Quickly(server, DnsTransportMode.TcpOnly), TestContext.CancellationToken);
 
 		Assert.AreEqual(DnsOutcome.TimedOut, result.Outcome);
 		Assert.IsLessThan(5000, clock.ElapsedMilliseconds);
@@ -393,7 +401,7 @@ public sealed class DnsServerTests
 		await using ScriptedDnsServer server = ScriptedDnsServer.Start(static _ => DnsServerAction.Silence);
 		Stopwatch clock = Stopwatch.StartNew();
 
-		DnsQueryResult result = await new DnsClient().QueryAsync(ExampleA, To(server), TestContext.CancellationToken);
+		DnsQueryResult result = await new DnsClient().QueryAsync(ExampleA, Quickly(server), TestContext.CancellationToken);
 
 		Assert.AreEqual(DnsOutcome.TimedOut, result.Outcome);
 		Assert.HasCount(2, result.Attempts);
@@ -417,7 +425,8 @@ public sealed class DnsServerTests
 
 		await using ScriptedDnsServer server = ScriptedDnsServer.Start(request => Interlocked.Increment(ref seen) is 1 ? DnsServerAction.Silence : Reply(request, "192.0.2.7"));
 
-		DnsQueryResult result = await new DnsClient().QueryAsync(ExampleA, To(server), TestContext.CancellationToken);
+		// The limit of the lost first try has to run out; the second try must not run out in turn on a machine under load, so the limit is longer than a short one and shorter than a patient one.
+		DnsQueryResult result = await new DnsClient().QueryAsync(ExampleA, To(server) with { AttemptTimeout = TimeSpan.FromMilliseconds(1500) }, TestContext.CancellationToken);
 
 		Assert.AreEqual(DnsOutcome.Answered, result.Outcome);
 		Assert.AreEqual(IPAddress.Parse("192.0.2.7"), AddressOf(result));
