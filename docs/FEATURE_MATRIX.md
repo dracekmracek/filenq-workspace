@@ -85,7 +85,8 @@ because **nothing has been built or tested on Windows**. "Library, macOS tests" 
 | :--- | :--- | :--- | :-: |
 | Tunnel manager | absent | NOT STARTED (the library underneath exists, see F2) | M6 |
 | TCP port check and TLS inspection | absent | IN PROGRESS: library `FilenQ.NetworkTools` (slice W1), macOS tests only, **no window**; the inspector shows the certificate chain and a verdict of FilenQ's own rules and sends nothing but the hello and the closing message (`docs/KNOWN_LIMITATIONS.md`, section S) | M6 |
-| HTTP and API client, DNS test | absent | NOT STARTED | M6 |
+| HTTP probe: one request, redirects under rules, timings of the lookup, the connection, the handshake, the wait and the download | absent | IN PROGRESS: library `FilenQ.NetworkTools` (slice W2), macOS tests only, **no window**; TLS by FilenQ's rules with no option that accepts a failing certificate, no redirect from the internet into the local network unless allowed, headers that identify the caller kept from another origin, and one persistable form with redacted addresses and no header value or body (`docs/KNOWN_LIMITATIONS.md`, section T) | M6 |
+| DNS test (an own client of the wire protocol) | absent | NOT STARTED | M6 |
 | VPN client orchestration | absent | NOT STARTED; must never change corporate VPN policy | M6 |
 
 ## F8 Productivity

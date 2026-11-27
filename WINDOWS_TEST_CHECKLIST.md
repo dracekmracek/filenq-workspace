@@ -231,6 +231,16 @@ Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihovny (neb
 
 Nahlas u každého bodu „hotovo“ nebo „selhalo“ a co jsi viděl.
 
+## Síťové nástroje: HTTP sonda (W2; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; je to jen knihovna, žádné okno, příkaz ani záložka)
+
+Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihovny (nebo je spustí první běh CI) a nahlásit, co řeknou. Anglicky a podrobněji: `docs/WINDOWS_BUILD_AND_TEST.md`, oddíl 15.
+
+- [ ] `dotnet test --project filenq/tests/FilenQ.NetworkTools.Tests/FilenQ.NetworkTools.Tests.csproj --configuration Release` (.NET SDK 10): všechny testy projdou kromě těch, které volají `openssl`, `http.server` z Pythonu nebo `curl` a na Windows se hlásí jako neprůkazné (ať jsou ty programy nainstalované, nebo ne). U každého testu, který selže, zapiš jeho jméno a zprávu. Nejpravděpodobněji se na Windows liší: podání ruky v testech `HttpTlsTests` (SChannel a jediný protokol ALPN `http/1.1`) a časování (testy používají skutečné sockety a limity v sekundách; pomalý nebo vytížený počítač může některý shodit, a to je nález k nahlášení, ne důvod ke dvojímu spuštění). Žádný test sondy se nedotazuje překladače jmen Windows: servery se berou podle adresy nebo přes vymyšlený překladač.
+- [ ] Na Windows 11 zkontroluj testy, které čekají TLS 1.3: na Macu, kde vznikly, TLS 1.3 přes .NET nefunguje, takže se tam jejich větev pro 1.3 nikdy nespustila. Napiš, jestli prošly.
+- [ ] Během běhu testů nesmí vzniknout žádné spojení na adresu mimo tento počítač (jen smyčka): ukáže to log firewallu nebo Resource Monitor. Test, který sahá do sítě, je chyba. **Žádný test neposílá požadavek na skutečný web a žádný se k tomu nesmí upravit**: sondu zkoušet na skutečném serveru jen na takovém, který určí vlastník (`docs/KNOWN_LIMITATIONS.md`, T12).
+
+Nahlas u každého bodu „hotovo“ nebo „selhalo“ a co jsi viděl.
+
 ## Admin moduly
 - [ ] SFTP a FTP/FTPS lokal↔server, upload/download, progress, cancel/retry, disconnect, edited file conflict.
 - [ ] PowerShell/CMD/WSL pokud dostupný, SSH terminal, escape sequences, resize (první napsaný kus je v sekci „Terminál“ výše; escape sekvence s nepřátelským výstupem a vlastnosti WebView2 jsou ještě bez kroků).
