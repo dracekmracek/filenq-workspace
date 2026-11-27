@@ -74,6 +74,7 @@ env:
   FILENQ_REMOTE_FILES_TESTS: filenq/tests/FilenQ.RemoteFiles.Tests/FilenQ.RemoteFiles.Tests.csproj
   FILENQ_REMOTE_TESTS: filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj
   FILENQ_TERMINAL_TESTS: filenq/tests/FilenQ.Terminal.Tests/FilenQ.Terminal.Tests.csproj
+  FILENQ_WORKSPACE_TESTS: filenq/tests/FilenQ.Workspace.Tests/FilenQ.Workspace.Tests.csproj
   FILENQ_UPSTREAM_TESTS: filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj
 
 jobs:
@@ -172,6 +173,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_PROFILES_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Profiles.Tests.trx --results-directory "$RESULTS_DIR/profiles"
 
+      - name: Test - FilenQ.Workspace (the layout of tiles on one screen - edits, arrangement into pixels, drop zones, divider drags, focus neighbours, the file form, long runs of random edits)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project "$FILENQ_WORKSPACE_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Workspace.Tests.trx --results-directory "$RESULTS_DIR/workspace"
+
       - name: Test - FilenQ.Secrets.Windows (store logic with a fake credential API; the real Credential Manager exists only on Windows)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_SECRETS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Secrets.Windows.Tests.trx --results-directory "$RESULTS_DIR/secrets"
@@ -256,6 +261,11 @@ jobs:
       - name: Gate - the profile store tests must all have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/profiles" -Title 'FilenQ.Profiles on Linux' -FailOnNotExecuted
+
+      # Pure logic, no server and no skipped category: every workspace test must run.
+      - name: Gate - the workspace layout tests must all have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/workspace" -Title 'FilenQ.Workspace on Linux' -FailOnNotExecuted
 
       - name: Gate - the secret store tests that ran must pass, and what was not executed is stated
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -377,6 +387,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_PROFILES_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Profiles.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'profiles')
 
+      - name: Test - FilenQ.Workspace (the layout of tiles on one screen; pure logic, shows that it behaves the same on Windows' line endings, culture and file system)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project $env:FILENQ_WORKSPACE_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Workspace.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'workspace')
+
       - name: Test - FilenQ.Secrets.Windows (store logic, and the REAL Windows Credential Manager with synthetic secrets)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project $env:FILENQ_SECRETS_TESTS --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Secrets.Windows.Tests.trx --results-directory (Join-Path $env:RESULTS_DIR 'secrets')
@@ -471,6 +485,11 @@ jobs:
         run: |
           $explanation = 'The test of Unix file modes is not applicable on Windows and reports itself as inconclusive there; the profile file inherits the permissions of the data folder. Every other test of the profile store must run.'
           ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'profiles') -Title 'FilenQ.Profiles on Windows' -NotExecutedExplanation $explanation
+
+      # Strict: the layout library is pure logic, so every one of its tests must run here. This is the library only: no window shows a layout yet.
+      - name: Gate - every workspace layout test must have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory (Join-Path $env:RESULTS_DIR 'workspace') -Title 'FilenQ.Workspace on Windows' -FailOnNotExecuted
 
       # Strict: here the tests of the real Credential Manager must run. A skipped one would look like a pass.
       - name: Gate - every secret store test must have run, including those of the real Credential Manager
