@@ -195,6 +195,30 @@ public sealed class RemoteConnectorCombinedLoginTests
 		Assert.AreEqual("key only", await EchoAsync(tunnel, "key only", Token));
 	}
 
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_server_that_takes_the_key_or_a_code_gets_the_key_and_the_person_is_not_asked_for_a_code_that_is_not_needed()
+	{
+		using TempDirectory directory = new("filenq-combined-login");
+		AgentTestKey key = await AgentKeys.GenerateAsync(directory.Path, "client", "ed25519");
+		await using TcpEchoServer echo = new();
+		await using SshOracleFixture oracle = await StartAsync(new SshOracleOptions
+		{
+			Steps = [["publickey", "keyboard-interactive"]],
+			AuthorizedKeys = [key.PublicLine],
+			KeyboardInteractive = [Round(string.Empty, string.Empty, new SshOraclePrompt("Verification code: ", true, Code))],
+			Forwarding = true,
+		});
+		Harness harness = new();
+		(HostProfile profile, SshEndpoint endpoint) = TestProfiles.Make(oracle, customize: context => context.Base with { Authentication = SshAuthMethod.PrivateKey, PrivateKeyPath = key.PrivatePath, ThenQuestions = true });
+
+		await using SshTunnel tunnel = await harness.Connector.ConnectTunnelAsync(profile, endpoint, "127.0.0.1", echo.Port, Token);
+
+		Assert.AreEqual(0, harness.Interaction.Questions, "the first login is tried first, and it was enough");
+		CollectionAssert.AreEqual(new[] { "publickey" }, AcceptedMethods(oracle));
+		Assert.AreEqual("key was enough", await EchoAsync(tunnel, "key was enough", Token));
+	}
+
 	private static SshOracleOptions PasswordThenCode()
 		=> new()
 		{
