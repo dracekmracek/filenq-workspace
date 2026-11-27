@@ -120,6 +120,8 @@ internal sealed class ScriptedInteraction : IRemoteInteraction
 
 	public Func<PassphrasePrompt, string?> OnPassphrase { get; set; } = static prompt => throw Unexpected("a passphrase for " + prompt.KeyFileName);
 
+	public Func<QuestionsPrompt, IReadOnlyList<string>?> OnQuestions { get; set; } = static prompt => throw Unexpected("the questions of the SSH server " + prompt.Endpoint);
+
 	public List<HostKeyPrompt> HostKeyPrompts { get; } = [];
 
 	public List<CertificatePrompt> CertificatePrompts { get; } = [];
@@ -130,12 +132,14 @@ internal sealed class ScriptedInteraction : IRemoteInteraction
 
 	public List<PassphrasePrompt> PassphrasePrompts { get; } = [];
 
+	public List<QuestionsPrompt> QuestionsPrompts { get; } = [];
+
 	public int Questions
 	{
 		get
 		{
 			lock (_gate)
-				return HostKeyPrompts.Count + CertificatePrompts.Count + UserNamePrompts.Count + PasswordPrompts.Count + PassphrasePrompts.Count;
+				return HostKeyPrompts.Count + CertificatePrompts.Count + UserNamePrompts.Count + PasswordPrompts.Count + PassphrasePrompts.Count + QuestionsPrompts.Count;
 		}
 	}
 
@@ -179,8 +183,42 @@ internal sealed class ScriptedInteraction : IRemoteInteraction
 		return ValueTask.FromResult(OnPassphrase(prompt));
 	}
 
+	public ValueTask<IReadOnlyList<string>?> AnswerQuestionsAsync(QuestionsPrompt prompt, CancellationToken cancellationToken)
+	{
+		lock (_gate)
+			QuestionsPrompts.Add(prompt);
+
+		return ValueTask.FromResult(OnQuestions(prompt));
+	}
+
 	private static AssertFailedException Unexpected(string question)
 		=> new("The person was asked " + question + ", which this test did not expect.");
+}
+
+/// <summary>Passes everything on to a scripted interaction and shows the test the token that the questions of a server were asked with.</summary>
+internal sealed class ScriptedTokenInteraction(ScriptedInteraction inner, Action<CancellationToken> onToken) : IRemoteInteraction
+{
+	public ValueTask<bool> ConfirmHostKeyAsync(HostKeyPrompt prompt, CancellationToken cancellationToken)
+		=> inner.ConfirmHostKeyAsync(prompt, cancellationToken);
+
+	public ValueTask<bool> ConfirmCertificateAsync(CertificatePrompt prompt, CancellationToken cancellationToken)
+		=> inner.ConfirmCertificateAsync(prompt, cancellationToken);
+
+	public ValueTask<string?> RequestUserNameAsync(UserNamePrompt prompt, CancellationToken cancellationToken)
+		=> inner.RequestUserNameAsync(prompt, cancellationToken);
+
+	public ValueTask<string?> RequestPasswordAsync(PasswordPrompt prompt, CancellationToken cancellationToken)
+		=> inner.RequestPasswordAsync(prompt, cancellationToken);
+
+	public ValueTask<string?> RequestKeyPassphraseAsync(PassphrasePrompt prompt, CancellationToken cancellationToken)
+		=> inner.RequestKeyPassphraseAsync(prompt, cancellationToken);
+
+	public ValueTask<IReadOnlyList<string>?> AnswerQuestionsAsync(QuestionsPrompt prompt, CancellationToken cancellationToken)
+	{
+		onToken(cancellationToken);
+
+		return inner.AnswerQuestionsAsync(prompt, cancellationToken);
+	}
 }
 
 /// <summary>An in-memory secret store that counts how often a secret is read.</summary>
@@ -279,6 +317,42 @@ internal static class TestProfiles
 
 	public static HostEndpoint EndpointOf(SshdFixture sshd)
 		=> new("127.0.0.1", sshd.Port);
+
+	public static HostEndpoint EndpointOf(SshOracleFixture oracle)
+		=> new(SshOracleFixture.Host, oracle.Port);
+
+	/// <summary>
+	/// A profile with one SSH endpoint that logs in to the throwaway server <paramref name="oracle"/> by answering its questions (keyboard-interactive). The server is pinned by its fingerprint unless
+	/// <paramref name="pinned"/> is false, so that no question about its key is asked; <paramref name="customize"/> changes the endpoint.
+	/// </summary>
+	public static (HostProfile Profile, SshEndpoint Endpoint) Make(SshOracleFixture oracle, bool pinned = true, string profileName = ProfileName, Func<ProfileContext, SshEndpoint>? customize = null)
+	{
+		Guid profileId = Guid.NewGuid();
+		Guid endpointId = Guid.NewGuid();
+
+		SshEndpoint baseEndpoint = new()
+		{
+			Id = endpointId,
+			Name = "main",
+			Host = SshOracleFixture.Host,
+			Port = oracle.Port,
+			UserName = SshOracleFixture.UserName,
+			Authentication = SshAuthMethod.KeyboardInteractive,
+			HostKeyPin = pinned ? oracle.HostKeyFingerprint : null,
+		};
+
+		SshEndpoint endpoint = customize?.Invoke(new ProfileContext(profileId, endpointId, baseEndpoint)) ?? baseEndpoint;
+
+		HostProfile profile = new()
+		{
+			Id = profileId,
+			Name = profileName,
+			Address = SshOracleFixture.Host,
+			Endpoints = [endpoint],
+		};
+
+		return (profile, endpoint);
+	}
 
 	/// <summary>A profile with one SSH endpoint that logs in to <paramref name="sshd"/> with the key it accepts; <paramref name="customize"/> changes the endpoint.</summary>
 	public static (HostProfile Profile, SshEndpoint Endpoint) Make(SshdFixture sshd, Func<ProfileContext, SshEndpoint>? customize = null)

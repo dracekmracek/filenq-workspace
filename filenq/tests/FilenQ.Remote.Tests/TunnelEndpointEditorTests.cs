@@ -186,7 +186,7 @@ public sealed class TunnelEndpointEditorTests
 	// ---- The login that a tunnel goes through ----
 
 	[TestMethod]
-	public void A_tunnel_may_go_through_any_saved_ssh_login_that_this_version_can_open_even_one_of_its_own_host()
+	public void A_tunnel_may_go_through_any_saved_ssh_login_even_one_of_its_own_host()
 	{
 		SshEndpoint own = Login("own");
 		SshEndpoint gate = Login("gate");
@@ -198,21 +198,24 @@ public sealed class TunnelEndpointEditorTests
 		ImmutableArray<JumpHostChoice> choices = TunnelEndpointEditor.ViaChoices([holder, bastion], holder);
 
 		CollectionAssert.AreEqual(
-			new[] { new EndpointRef(holder.Id, own.Id), new EndpointRef(bastion.Id, gate.Id), new EndpointRef(bastion.Id, agent.Id) },
+			new[] { new EndpointRef(holder.Id, own.Id), new EndpointRef(bastion.Id, gate.Id), new EndpointRef(bastion.Id, interactive.Id), new EndpointRef(bastion.Id, agent.Id) },
 			choices.Select(choice => choice.Login).ToArray(),
-			"not the one that signs in with keyboard-interactive authentication, which this version cannot do");
+			"the one that signs in with keyboard-interactive authentication asks its questions of the person when the tunnel is opened, like any other");
 		Assert.AreEqual("Bastion: gate (ops@bastion.example.test)", choices[1].Label);
 	}
 
 	[TestMethod]
 	public void The_list_of_logins_keeps_the_one_that_the_tunnel_goes_through_now_even_when_it_cannot_be_chosen_any_more()
 	{
+		// A hand-edited file: a jump host whose own chain leads in a circle cannot carry a connection, and cannot be chosen.
 		SshEndpoint gate = Login("gate");
-		SshEndpoint interactive = Login("interactive", method: SshAuthMethod.KeyboardInteractive);
-		HostProfile bastion = Host("Bastion", gate, interactive);
+		SshEndpoint loopA = Login("loop-a");
+		SshEndpoint loopB = Login("loop-b");
+		HostProfile bastion = Host("Bastion", gate, loopA, loopB);
+		bastion = bastion with { Endpoints = [gate, loopA with { JumpHost = new EndpointRef(bastion.Id, loopB.Id) }, loopB with { JumpHost = new EndpointRef(bastion.Id, loopA.Id) }] };
 		HostProfile holder = Holder();
 		TunnelEndpoint viaGate = Tunnel(new EndpointRef(bastion.Id, gate.Id), "a");
-		TunnelEndpoint viaInteractive = Tunnel(new EndpointRef(bastion.Id, interactive.Id), "b");
+		TunnelEndpoint viaLoop = Tunnel(new EndpointRef(bastion.Id, loopA.Id), "b");
 		TunnelEndpoint viaMissing = Tunnel(new EndpointRef(Guid.NewGuid(), Guid.NewGuid()), "c");
 
 		ImmutableArray<TunnelViaItem> added = TunnelEndpointEditor.ViaMenu([holder, bastion], holder, null);
@@ -223,10 +226,10 @@ public sealed class TunnelEndpointEditorTests
 
 		CollectionAssert.AreEqual(added.ToArray(), same.ToArray(), "a login that can be chosen is in the list once and is not kept");
 
-		ImmutableArray<TunnelViaItem> kept = TunnelEndpointEditor.ViaMenu([holder, bastion], holder, viaInteractive);
+		ImmutableArray<TunnelViaItem> kept = TunnelEndpointEditor.ViaMenu([holder, bastion], holder, viaLoop);
 
 		Assert.HasCount(2, kept);
-		Assert.AreEqual(new TunnelViaItem(new EndpointRef(bastion.Id, interactive.Id), "Bastion: interactive (ops@bastion.example.test)", Kept: true), kept[1], "the login stays what it is unless another is chosen");
+		Assert.AreEqual(new TunnelViaItem(new EndpointRef(bastion.Id, loopA.Id), "Bastion: loop-a (ops@bastion.example.test)", Kept: true), kept[1], "the login stays what it is unless another is chosen");
 
 		ImmutableArray<TunnelViaItem> gone = TunnelEndpointEditor.ViaMenu([holder, bastion], holder, viaMissing);
 

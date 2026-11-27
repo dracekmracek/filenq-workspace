@@ -152,22 +152,6 @@ public sealed class RemoteConnectorTerminalTests
 	}
 
 	[TestMethod]
-	[DataRow(SshAuthMethod.KeyboardInteractive)]
-	public async Task A_login_that_this_version_cannot_do_is_refused_before_anything_is_asked_or_sent(SshAuthMethod method)
-	{
-		using TcpListener listener = Listen();
-		Harness harness = new();
-		(HostProfile profile, SshEndpoint endpoint) = Profile(((IPEndPoint)listener.LocalEndpoint).Port, e => e with { Authentication = method });
-
-		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectTerminalAsync(profile, endpoint, TerminalSize.Default, cancellationToken: Token));
-
-		Assert.AreEqual(RemoteConnectionFailure.NotSupported, failure.Reason);
-		Assert.AreEqual(0, harness.Interaction.Questions);
-		await Task.Delay(100, Token);
-		Assert.IsFalse(listener.Pending(), "nothing may be sent to the server");
-	}
-
-	[TestMethod]
 	public async Task An_endpoint_that_does_not_belong_to_the_profile_is_refused()
 	{
 		using TcpListener listener = Listen();

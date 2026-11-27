@@ -67,7 +67,6 @@ public static class RemoteFileSystemErrors
 			RemoteConnectionFailure.AgentUnavailable => new UnauthorizedAccessException(failure.Message, failure),
 			RemoteConnectionFailure.TooManyAttempts => new UnauthorizedAccessException(failure.Message, failure),
 			RemoteConnectionFailure.ConnectTimeout => new TimeoutException(failure.Message, failure),
-			RemoteConnectionFailure.NotSupported => new NotSupportedException(failure.Message, failure),
 			RemoteConnectionFailure.NoCommonAlgorithm => new NotSupportedException(failure.Message, failure),
 			RemoteConnectionFailure.EncryptionNotAvailable => new NotSupportedException(failure.Message, failure),
 			RemoteConnectionFailure.TerminalRefused => new NotSupportedException(failure.Message, failure),

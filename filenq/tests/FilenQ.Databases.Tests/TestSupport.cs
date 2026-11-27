@@ -52,6 +52,9 @@ internal sealed class ScriptedSshInteraction : IRemoteInteraction
 	public ValueTask<string?> RequestKeyPassphraseAsync(PassphrasePrompt prompt, CancellationToken cancellationToken)
 		=> throw Unexpected("a passphrase for " + prompt.KeyFileName);
 
+	public ValueTask<IReadOnlyList<string>?> AnswerQuestionsAsync(QuestionsPrompt prompt, CancellationToken cancellationToken)
+		=> throw Unexpected("the questions of the SSH server " + prompt.Endpoint);
+
 	private static AssertFailedException Unexpected(string question)
 		=> new("The person was asked " + question + ", which this test did not expect.");
 }

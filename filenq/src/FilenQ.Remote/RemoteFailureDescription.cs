@@ -138,7 +138,6 @@ public sealed record RemoteFailureDescription(string Title, string Message, Host
 		string title = failure.Reason switch
 		{
 			RemoteConnectionFailure.InvalidProfile => "The connection is not set up correctly",
-			RemoteConnectionFailure.NotSupported => "This kind of connection is not available yet",
 			RemoteConnectionFailure.HostKeyDeclined => "The server was not trusted",
 			RemoteConnectionFailure.HostKeyChanged => "The key of the server has changed",
 			RemoteConnectionFailure.HostKeyPinMismatch => "The server does not match the pinned key",

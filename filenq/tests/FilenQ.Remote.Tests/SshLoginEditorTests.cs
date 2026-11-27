@@ -203,7 +203,6 @@ public sealed class SshLoginEditorTests
 		Assert.AreEqual("profile", Assert.Throws<ArgumentNullException>(() => SshLogins.Of(null!)).ParamName);
 		Assert.AreEqual("profile", Assert.Throws<ArgumentNullException>(() => SshLogins.Address(null!, new SshEndpoint { Id = Guid.NewGuid() })).ParamName);
 		Assert.AreEqual("login", Assert.Throws<ArgumentNullException>(() => SshLogins.Address(host, null!)).ParamName);
-		Assert.AreEqual("login", Assert.Throws<ArgumentNullException>(() => SshLogins.LimitOf(null!)).ParamName);
 	}
 
 	[TestMethod]
@@ -1231,38 +1230,14 @@ public sealed class SshLoginEditorTests
 	}
 
 	[TestMethod]
-	[DataRow(SshAuthMethod.Password, false, SshLoginLimit.None)]
-	[DataRow(SshAuthMethod.PrivateKey, false, SshLoginLimit.None)]
-	[DataRow(SshAuthMethod.Agent, false, SshLoginLimit.None)]
-	[DataRow(SshAuthMethod.KeyboardInteractive, false, SshLoginLimit.KeyboardInteractive)]
-	[DataRow(SshAuthMethod.Password, true, SshLoginLimit.None)]
-	[DataRow(SshAuthMethod.PrivateKey, true, SshLoginLimit.None)]
-	[DataRow(SshAuthMethod.Agent, true, SshLoginLimit.None)]
-	[DataRow(SshAuthMethod.KeyboardInteractive, true, SshLoginLimit.KeyboardInteractive)]
-	public void What_keeps_a_login_from_being_opened_is_told_in_the_order_the_connection_checks_it(SshAuthMethod method, bool jumpHost, SshLoginLimit expected)
-	{
-		SshEndpoint login = new()
-		{
-			Id = Guid.NewGuid(),
-			Authentication = method,
-			JumpHost = jumpHost ? new EndpointRef(Guid.NewGuid(), Guid.NewGuid()) : null,
-		};
-
-		Assert.AreEqual(expected, SshLogins.LimitOf(login));
-	}
-
-	[TestMethod]
-	public void A_jump_host_reference_that_refers_to_nothing_is_no_limit()
-		=> Assert.AreEqual(SshLoginLimit.None, SshLogins.LimitOf(new SshEndpoint { Id = Guid.NewGuid(), JumpHost = default(EndpointRef) }));
-
-	[TestMethod]
 	[DataRow(SshAuthMethod.Password, "")]
 	[DataRow(SshAuthMethod.PrivateKey, "/keys/id")]
 	[DataRow(SshAuthMethod.Agent, "")]
 	[DataRow(SshAuthMethod.Agent, "/keys/id.pub")]
-	public async Task A_login_without_a_limit_is_not_refused_by_the_connection_as_unsupported(SshAuthMethod method, string keyPath)
+	[DataRow(SshAuthMethod.KeyboardInteractive, "")]
+	public async Task A_login_of_every_method_is_tried_and_fails_only_for_what_is_not_there(SshAuthMethod method, string keyPath)
 	{
-		// The connection to a port that nobody listens on fails, but not for the reason that the login cannot be used.
+		// The connection to a port that nobody listens on fails (an agent that is not there is found missing first), and for no reason that has to do with the method of the login.
 		using System.Net.Sockets.TcpListener closed = new(System.Net.IPAddress.Loopback, 0);
 		closed.Start();
 		int port = ((System.Net.IPEndPoint)closed.LocalEndpoint).Port;
@@ -1279,12 +1254,11 @@ public sealed class SshLoginEditorTests
 			PrivateKeyPath = keyPath.Length == 0 ? null : keyPath,
 		};
 		HostProfile host = new() { Id = hostId, Name = "n", Address = "127.0.0.1", Endpoints = [login] };
-		Assert.AreEqual(SshLoginLimit.None, SshLogins.LimitOf(login));
 		Harness harness = new();
 
 		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(host, login, cancellationToken: Token));
 
-		Assert.AreNotEqual(RemoteConnectionFailure.NotSupported, failure.Reason);
+		Assert.IsTrue(failure.Reason is RemoteConnectionFailure.ConnectionFailed or RemoteConnectionFailure.AgentUnavailable, $"{method} login failed with {failure.Reason}: nobody listens, or there is no agent to ask");
 	}
 
 	[TestMethod]

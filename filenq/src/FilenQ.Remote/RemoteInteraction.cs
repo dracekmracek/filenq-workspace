@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Connections.HostKeys;
+using FilenQ.Connections.Ssh;
 
 namespace FilenQ.Remote;
 
@@ -33,6 +34,17 @@ public sealed record PasswordPrompt(HostEndpoint Endpoint, string UserName, stri
 public sealed record PassphrasePrompt(HostEndpoint Endpoint, string KeyFileName, string? ProfileName, bool PreviousWasRefused);
 
 /// <summary>
+/// An SSH server asks questions while it logs a person in (keyboard-interactive, RFC 4256): a password that it checks itself, the code of a second factor, one round after the other. The person answers
+/// or declines. What the server sent has been cleaned and bounded before it gets here (<see cref="KeyboardInteractiveRequest"/>), but it is still the server's text: a dialog shows it as plain text and never
+/// as markup, and says which server is asking, because a question that looks like another dialog is what a server that is not the right one would send.
+/// </summary>
+/// <param name="Endpoint">The server that asks. A jump host asks for itself and not for the server behind it.</param>
+/// <param name="UserName">The account that is being logged in to.</param>
+/// <param name="ProfileName">The name of the profile that is being connected, or <see langword="null"/> for an address that was typed.</param>
+/// <param name="Request">The round: its number from 1, the instruction of the server and its questions, each with the flag that says whether what is typed may be shown.</param>
+public sealed record QuestionsPrompt(HostEndpoint Endpoint, string UserName, string? ProfileName, KeyboardInteractiveRequest Request);
+
+/// <summary>
 /// What a connection needs from the person at the keyboard. The application implements it with dialogs; a test implements it with answers. Every method
 /// may be called on any thread and must not block it, and an implementation that shows a dialog queues the questions of connections that are made at
 /// the same time. <see langword="null"/> (or <see langword="false"/>) means that the person declined: the connection is then abandoned without an
@@ -58,4 +70,12 @@ public interface IRemoteInteraction
 	ValueTask<string?> RequestPasswordAsync(PasswordPrompt prompt, CancellationToken cancellationToken);
 
 	ValueTask<string?> RequestKeyPassphraseAsync(PassphrasePrompt prompt, CancellationToken cancellationToken);
+
+	/// <summary>
+	/// Puts the questions of an SSH server to the person: one answer for each question, in the order of the questions, or an empty list for a round that only informs (which the person reads and
+	/// acknowledges); <see langword="null"/> when the person declines, which ends the login with nothing sent to the server. A server may ask several rounds in one login, and each is asked on its own.
+	/// What is typed is never kept: the next connection of the login asks again, because a code is good once. The token ends with the attempt (canceled, timed out, abandoned), so that a window that
+	/// waits for the person can be closed; the library waits for the answer on a thread of the pool, so the call must not need the thread of a window.
+	/// </summary>
+	ValueTask<IReadOnlyList<string>?> AnswerQuestionsAsync(QuestionsPrompt prompt, CancellationToken cancellationToken);
 }

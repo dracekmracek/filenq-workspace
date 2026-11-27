@@ -231,35 +231,6 @@ public sealed class RemoteConnectorLogicTests
 	}
 
 	[TestMethod]
-	[DataRow(SshAuthMethod.KeyboardInteractive, "keyboard")]
-	public async Task What_this_version_cannot_do_is_said_before_anything_is_sent(SshAuthMethod method, string what)
-	{
-		using TcpListener listener = Listen();
-		int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-		Harness harness = new();
-		Guid profileId = Guid.NewGuid();
-		SshEndpoint endpoint = new()
-		{
-			Id = Guid.NewGuid(),
-			Host = "127.0.0.1",
-			Port = port,
-			UserName = "u",
-			Authentication = method,
-			PrivateKeyPath = "/keys/k",
-		};
-		HostProfile profile = new() { Id = profileId, Name = "n", Address = "127.0.0.1", Endpoints = [endpoint] };
-
-		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(profile, endpoint, cancellationToken: TestContext.CancellationToken));
-
-		Assert.AreEqual(RemoteConnectionFailure.NotSupported, failure.Reason, what);
-		Assert.AreNotEqual(SshLoginLimit.None, SshLogins.LimitOf(endpoint), $"the list of logins must say what the connection refuses: {what}");
-		Assert.AreEqual(0, harness.Interaction.Questions);
-		Assert.IsFalse(listener.Pending(), "nothing may be sent to the server");
-		await Task.Delay(100, TestContext.CancellationToken);
-		Assert.IsFalse(listener.Pending(), "nothing may be sent to the server");
-	}
-
-	[TestMethod]
 	[DataRow(null)]
 	[DataRow("")]
 	[DataRow("   ")]

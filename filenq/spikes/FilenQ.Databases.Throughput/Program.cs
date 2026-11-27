@@ -104,6 +104,9 @@ internal sealed class NoQuestions : IRemoteInteraction, IDatabaseInteraction
 	public ValueTask<string?> RequestKeyPassphraseAsync(PassphrasePrompt prompt, CancellationToken cancellationToken)
 		=> throw Unexpected();
 
+	public ValueTask<IReadOnlyList<string>?> AnswerQuestionsAsync(QuestionsPrompt prompt, CancellationToken cancellationToken)
+		=> throw Unexpected();
+
 	public ValueTask<string?> RequestPasswordAsync(DatabasePasswordPrompt prompt, CancellationToken cancellationToken)
 		=> throw Unexpected();
 

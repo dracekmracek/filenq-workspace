@@ -24,19 +24,27 @@ public sealed record RemoteSftpConnection(SftpSession Session, string StartPath,
 
 /// <summary>
 /// Turns a profile's SSH endpoint, or an address that was typed, into an open SFTP session or a terminal, and asks the person for what is missing on the
-/// way: a user name, a password, a key's passphrase, and whether to trust a server they have not connected to before. Everything the layers below decide stays
-/// decided here: a key that has changed is never put to the person as a question, a pinned fingerprint is never overruled, and nothing is sent to a
-/// server before its key is trusted.
+/// way: a user name, a password, a key's passphrase, the answers to the questions of a server that asks them (keyboard-interactive), and whether to trust a server
+/// they have not connected to before. Everything the layers below decide stays decided here: a key that has changed is never put to the person as a question,
+/// a pinned fingerprint is never overruled, and nothing is sent to a server before its key is trusted.
 /// </summary>
 /// <remarks>
 /// A stored password or passphrase is read from the secret store when the connection needs it, never earlier, and is not kept. When the server refuses
 /// a password the person is asked again (up to <see cref="MaxPasswordAttempts"/> passwords in all, the stored one included). A question the person
-/// cancels ends the connection with an <see cref="OperationCanceledException"/>, not with an error.
+/// cancels ends the connection with an <see cref="OperationCanceledException"/>, not with an error. The answers to the questions of a server are used for the
+/// round that asked and then forgotten, and a login that they did not open is not tried again by itself: a code is good once, so the person connects again.
 /// </remarks>
 public sealed partial class RemoteConnector
 {
 	/// <summary>How many passwords the server may refuse (the stored one counts) before the connection is given up.</summary>
 	public const int MaxPasswordAttempts = 3;
+
+	/// <summary>
+	/// The most that a login which asks questions (keyboard-interactive) may take from the moment the server was heard, the time of the person included (<see cref="SshConnectionOptions.LoginTimeout"/>). The
+	/// socket and the key exchange keep the usual 15 seconds, so that a server that does not answer is given up on as soon as it is for any other login. A server has its own limit, often two minutes, and ends the
+	/// login when it is over.
+	/// </summary>
+	public static readonly TimeSpan QuestionsLoginTimeout = TimeSpan.FromMinutes(3);
 
 	private static readonly (LegacySshAlgorithms From, SshLegacyAlgorithms To)[] LegacyMap =
 	[
@@ -488,10 +496,6 @@ public sealed partial class RemoteConnector
 		CancellationToken cancellationToken)
 		where TSession : class, IAsyncDisposable
 	{
-		// What cannot be done at all is refused before anybody is asked or anything is sent, for every login of the chain.
-		for (Plan? step = plan; step is not null; step = step.Via)
-			RefuseWhatIsNotSupported(step);
-
 		// The agent of a login is local: whether it can be used does not depend on any server, so it is found out before a server is asked about or contacted.
 		for (Plan? step = plan; step is not null; step = step.Via)
 			await CheckAgentAsync(step, cancellationToken).ConfigureAwait(false);
@@ -508,12 +512,6 @@ public sealed partial class RemoteConnector
 			if (route is not null)
 				await route.DisposeAsync().ConfigureAwait(false);
 		}
-	}
-
-	private static void RefuseWhatIsNotSupported(Plan plan)
-	{
-		if (plan.Authentication is SshAuthMethod.KeyboardInteractive)
-			throw Failure(RemoteConnectionFailure.NotSupported, "Keyboard-interactive login is not supported by this version.", plan.Address);
 	}
 
 	/// <summary>The agent of a login, and the key that the login names in it, if any. The agent asks the person for whatever it wants to know itself; nothing is asked here, and nothing secret is held.</summary>
@@ -864,7 +862,7 @@ public sealed partial class RemoteConnector
 
 		public int PasswordsTried { get; private set; }
 
-		/// <summary>What the person declined to give ("password" or "key passphrase"), or <see langword="null"/>.</summary>
+		/// <summary>What the person declined to give ("password", "key passphrase" or "login questions"), or <see langword="null"/>.</summary>
 		public string? Canceled { get; private set; }
 
 		public bool CanAskForPasswordAgain
@@ -880,6 +878,7 @@ public sealed partial class RemoteConnector
 					RequestPassphraseAsync),
 
 				SshAuthMethod.Agent => owner.CreateAgentAuthentication(plan),
+				SshAuthMethod.KeyboardInteractive => new KeyboardInteractiveAuthentication(AnswerQuestionsAsync),
 				_ => new PasswordAuthentication(GetPasswordAsync),
 			};
 
@@ -889,6 +888,7 @@ public sealed partial class RemoteConnector
 				Port = plan.Address.Port,
 				UserName = userName,
 				Authentication = authentication,
+				LoginTimeout = plan.Authentication is SshAuthMethod.KeyboardInteractive ? QuestionsLoginTimeout : null,
 				HostKeys = owner._hostKeys,
 				PinnedHostKeyFingerprints = plan.HostKeyPin is { } pin ? [pin] : null,
 				JumpRoute = route,
@@ -948,6 +948,20 @@ public sealed partial class RemoteConnector
 			_lastPasswordSource = PasswordSource.Typed;
 
 			return typed;
+		}
+
+		/// <summary>
+		/// The questions of the server, put to the person one round at a time. What is typed is not kept, not even for the next connection of the login: a code is good once, and a password that a
+		/// server asks for as a question is not this layer's to remember.
+		/// </summary>
+		internal async ValueTask<IReadOnlyList<string>?> AnswerQuestionsAsync(KeyboardInteractiveRequest request, CancellationToken cancellationToken)
+		{
+			IReadOnlyList<string>? answers = await owner._interaction.AnswerQuestionsAsync(new QuestionsPrompt(plan.Address, userName, plan.ProfileName, request), cancellationToken).ConfigureAwait(false);
+
+			if (answers is null)
+				Canceled = "login questions";
+
+			return answers;
 		}
 
 		internal async ValueTask<string?> GetStoredPassphraseAsync(CancellationToken cancellationToken)

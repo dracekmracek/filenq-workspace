@@ -38,8 +38,8 @@ public sealed record JumpHostMenu(ImmutableArray<JumpHostItem> Items, int Select
 /// <summary>
 /// Which saved logins a login may go through as a jump host, worked out from the rules that the profile store enforces when a host is saved (the login
 /// must exist and be an SSH login, may not be the login itself, may not lead back to it, and no chain may have more than
-/// <see cref="ProfileLimits.MaxJumpHostDepth"/> jump hosts, which includes the chains of the logins that go through the one that is changed) and one
-/// more: a login that signs in in a way this version cannot do (<see cref="SshLogins.LimitOf"/>), or that goes through one, cannot carry a connection.
+/// <see cref="ProfileLimits.MaxJumpHostDepth"/> jump hosts, which includes the chains of the logins that go through the one that is changed). Whatever way a login signs in is no reason to leave it out: a
+/// jump host that asks questions asks them of the person, and each hop is asked for itself.
 /// </summary>
 public static class JumpHostChoices
 {
@@ -79,7 +79,7 @@ public static class JumpHostChoices
 		{
 			EndpointRef candidate = new(host.Id, login.Id);
 
-			if (candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate))
+			if (candidate == self || !listed.Add(candidate))
 				continue;
 
 			// A chain that is already broken (a cycle, a link that is not saved, too long) is not a place to go on from.
@@ -88,9 +88,6 @@ public static class JumpHostChoices
 
 			// A candidate that goes through the login would make a cycle with it.
 			if (self is { } changed && chain.Contains(changed))
-				continue;
-
-			if (chain.Any(link => SshLogins.LimitOf(byReference[link]) != SshLoginLimit.None))
 				continue;
 
 			if (deepest + 1 + chain.Count > ProfileLimits.MaxJumpHostDepth)

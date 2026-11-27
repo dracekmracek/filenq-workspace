@@ -23,7 +23,7 @@ public sealed record TunnelViaItem(EndpointRef Login, string? Label, bool Kept);
 
 /// <summary>
 /// Adds, changes and removes the tunnels of a host. Everything a form needs that is not the form itself is here, so that it can be tested without a window: what a person typed becomes a
-/// tunnel that passes the rules of the profile store, and the login that it goes through is one that exists and that this version can sign in to.
+/// tunnel that passes the rules of the profile store, and the login that it goes through is one that exists.
 /// </summary>
 /// <remarks>
 /// A tunnel is an endpoint of a host of its own kind (<see cref="TunnelEndpoint"/>). It has no secret, so there is no secret store here: the password or the key that it needs is the one of the login
@@ -39,7 +39,7 @@ public static class TunnelEndpointEditor
 		return profile.Endpoints.IsDefault ? [] : [.. profile.Endpoints.OfType<TunnelEndpoint>()];
 	}
 
-	/// <summary>The logins that a tunnel of <paramref name="profile"/> may go through: every saved SSH login that this version can sign in to, with the chain of jump hosts that it goes through (see <see cref="JumpHostChoices"/>).</summary>
+	/// <summary>The logins that a tunnel of <paramref name="profile"/> may go through: every saved SSH login, whatever way it signs in, with the chain of jump hosts that it goes through (see <see cref="JumpHostChoices"/>).</summary>
 	/// <param name="saved">The saved hosts.</param>
 	/// <param name="profile">The host that holds the tunnel. It is used as it is given when it is not among the saved hosts, and in place of the saved one when it is.</param>
 	public static ImmutableArray<JumpHostChoice> ViaChoices(IReadOnlyList<HostProfile> saved, HostProfile profile)

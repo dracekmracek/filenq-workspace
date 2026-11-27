@@ -7,16 +7,6 @@ using FilenQ.Profiles.Endpoints;
 
 namespace FilenQ.Remote;
 
-/// <summary>What keeps a login from being opened as a file location by this version.</summary>
-public enum SshLoginLimit
-{
-	/// <summary>Nothing does: the login can be opened.</summary>
-	None = 0,
-
-	/// <summary>The login signs in with keyboard-interactive authentication, which this version cannot do.</summary>
-	KeyboardInteractive = 2,
-}
-
 /// <summary>How the SSH logins of a host are listed and told apart.</summary>
 public static class SshLogins
 {
@@ -85,16 +75,4 @@ public static class SshLogins
 			TunnelEndpoint { Via: var via } => via == reference,
 			_ => false,
 		};
-
-	/// <summary>
-	/// Why a login cannot be opened as a file location, in the order the connection checks it (<c>RemoteConnector</c>). A host that was edited by
-	/// hand can have a login that signs in with a method this version has no code for; it is listed, kept, and not opened. This looks at the login
-	/// alone: whether the logins of its jump hosts can be opened is found out when it is connected, and told then.
-	/// </summary>
-	public static SshLoginLimit LimitOf(SshEndpoint login)
-	{
-		ArgumentNullException.ThrowIfNull(login);
-
-		return login.Authentication == SshAuthMethod.KeyboardInteractive ? SshLoginLimit.KeyboardInteractive : SshLoginLimit.None;
-	}
 }

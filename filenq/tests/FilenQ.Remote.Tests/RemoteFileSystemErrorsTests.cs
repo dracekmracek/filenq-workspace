@@ -47,7 +47,6 @@ public sealed class RemoteFileSystemErrorsTests
 	private static readonly Dictionary<RemoteConnectionFailure, Type> ConnectionDecisions = new()
 	{
 		[RemoteConnectionFailure.InvalidProfile] = typeof(IOException),
-		[RemoteConnectionFailure.NotSupported] = typeof(NotSupportedException),
 		[RemoteConnectionFailure.HostKeyDeclined] = typeof(UnauthorizedAccessException),
 		[RemoteConnectionFailure.HostKeyChanged] = typeof(UnauthorizedAccessException),
 		[RemoteConnectionFailure.HostKeyPinMismatch] = typeof(UnauthorizedAccessException),

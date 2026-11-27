@@ -652,26 +652,6 @@ public sealed class RemoteConnectorJumpHostTests
 		Assert.AreEqual(0, harness.Interaction.Questions);
 	}
 
-	[TestMethod]
-	[DataRow(SshAuthMethod.KeyboardInteractive)]
-	public async Task A_jump_host_with_a_login_that_this_version_cannot_do_is_refused_before_anything_is_asked_or_sent_to_any_server(SshAuthMethod method)
-	{
-		using TcpListener hopListener = Listen();
-		using TcpListener targetListener = Listen();
-		Harness harness = new();
-		(HostProfile hop, SshEndpoint hopLogin) = Offline(harness, "hop", ((IPEndPoint)hopListener.LocalEndpoint).Port, method: method);
-		(HostProfile targetHost, SshEndpoint targetLogin) = Offline(harness, "target", ((IPEndPoint)targetListener.LocalEndpoint).Port, via: (hop, hopLogin));
-
-		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => harness.Connector.ConnectSftpAsync(targetHost, targetLogin, cancellationToken: Token));
-
-		Assert.AreEqual(RemoteConnectionFailure.NotSupported, failure.Reason);
-		Assert.AreEqual(new HostEndpoint("127.0.0.1", ((IPEndPoint)hopListener.LocalEndpoint).Port), failure.Endpoint, "the failure says which login of the chain it cannot use");
-		Assert.AreEqual(0, harness.Interaction.Questions);
-		await Task.Delay(100, Token);
-		Assert.IsFalse(hopListener.Pending(), "nothing may be sent to the jump host");
-		Assert.IsFalse(targetListener.Pending(), "nothing may be sent to the server");
-	}
-
 	// ---- Helpers ----
 
 	private static HostEndpoint EndpointOf(SshdFixture sshd)

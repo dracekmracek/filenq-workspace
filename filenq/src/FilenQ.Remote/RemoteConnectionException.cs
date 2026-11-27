@@ -11,9 +11,6 @@ public enum RemoteConnectionFailure
 	/// <summary>What was asked for cannot be connected as it is: the endpoint does not belong to the profile, there is no host, user name or key file to use, or a jump host cannot be found, goes round in a circle or makes the chain too long.</summary>
 	InvalidProfile,
 
-	/// <summary>The endpoint uses something this version does not do yet: keyboard-interactive login, in the endpoint or in one of its jump hosts. Nothing was tried and nothing was sent.</summary>
-	NotSupported,
-
 	/// <summary>The server is not known and the person did not trust its key.</summary>
 	HostKeyDeclined,
 

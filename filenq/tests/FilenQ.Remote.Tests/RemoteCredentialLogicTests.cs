@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using FilenQ.Connections.HostKeys;
+using FilenQ.Connections.Ssh;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.Profiles.Secrets;
 
@@ -9,7 +10,7 @@ namespace FilenQ.Remote.Tests;
 /// <summary>
 /// What the connection keeps of the secrets that a person typed, and when: only what the server accepted, only for the same login, never what it
 /// refused, and never a copy of what the secret store holds. These tests drive the object that answers the connection layer's questions, so the
-/// password path is covered although the test server cannot check a password.
+/// password path is covered although the test server cannot check a password. The answers to the questions of a server (keyboard-interactive) are never kept at all.
 /// </summary>
 [TestClass]
 public sealed class RemoteCredentialLogicTests
@@ -468,5 +469,123 @@ public sealed class RemoteCredentialLogicTests
 
 		Assert.AreEqual("the-password", cache.Password);
 		Assert.AreEqual("the-phrase", cache.KeyPassphrase);
+	}
+
+	// ---- The questions of the server ----
+
+	private static RemoteConnector.Plan QuestionsPlan()
+		=> new() { ProfileName = "p", Address = Host, Authentication = SshAuthMethod.KeyboardInteractive };
+
+	private static KeyboardInteractiveRequest Round(int number)
+		=> new(number, "Enter the code from your app.", [new KeyboardInteractivePrompt("Password: ", false), new KeyboardInteractivePrompt("Code: ", true)]);
+
+	[TestMethod]
+	public async Task The_questions_of_the_server_are_put_to_the_person_with_the_server_the_account_and_the_profile_and_the_answers_go_back()
+	{
+		Harness harness = new();
+		harness.Interaction.OnQuestions = _ => ["secret-one", "123456"];
+		RemoteConnector.Credentials credentials = Credentials(harness, QuestionsPlan(), cache: null);
+		KeyboardInteractiveRequest request = Round(2);
+
+		IReadOnlyList<string>? answers = await credentials.AnswerQuestionsAsync(request, Token);
+
+		CollectionAssert.AreEqual(new[] { "secret-one", "123456" }, answers?.ToArray());
+		QuestionsPrompt prompt = Assert.ContainsSingle(harness.Interaction.QuestionsPrompts);
+		Assert.AreEqual(Host, prompt.Endpoint);
+		Assert.AreEqual("someone", prompt.UserName);
+		Assert.AreEqual("p", prompt.ProfileName);
+		Assert.AreSame(request, prompt.Request, "what the server asked reaches the person as the library cleaned it");
+		Assert.IsNull(credentials.Canceled);
+		Assert.AreEqual(1, harness.Interaction.Questions, "nothing but the questions of the server was asked");
+	}
+
+	[TestMethod]
+	public async Task Declining_the_questions_is_a_cancellation_that_names_the_questions_and_nothing_is_kept()
+	{
+		Harness harness = new();
+		harness.Interaction.OnQuestions = _ => null;
+		RemoteCredentialCache cache = new();
+		RemoteConnector.Credentials credentials = Credentials(harness, QuestionsPlan(), cache);
+
+		Assert.IsNull(await credentials.AnswerQuestionsAsync(Round(1), Token));
+
+		Assert.AreEqual("login questions", credentials.Canceled);
+		credentials.Accepted();
+		Assert.IsTrue(cache.IsEmpty);
+	}
+
+	[TestMethod]
+	public async Task What_was_typed_for_the_questions_of_the_server_is_not_kept_not_even_after_the_login_was_accepted()
+	{
+		Harness harness = new();
+		harness.Interaction.OnQuestions = _ => ["one-time-code-canary", "other-canary"];
+		RemoteCredentialCache cache = new();
+		RemoteConnector.Credentials credentials = Credentials(harness, QuestionsPlan(), cache);
+
+		await credentials.AnswerQuestionsAsync(Round(1), Token);
+		credentials.Accepted();
+
+		Assert.IsTrue(cache.IsEmpty, "a code is good once");
+		Assert.IsNull(cache.Password);
+		Assert.IsNull(cache.KeyPassphrase);
+		Assert.AreEqual(0, harness.CountingSecrets.Reads, "the secret store is not asked for what a server asks as a question");
+
+		RemoteConnector.Credentials next = Credentials(harness, QuestionsPlan(), cache);
+		harness.Interaction.OnQuestions = _ => ["again", "again"];
+
+		await next.AnswerQuestionsAsync(Round(1), Token);
+
+		Assert.HasCount(2, harness.Interaction.QuestionsPrompts, "the next connection of the same login asks again");
+	}
+
+	[TestMethod]
+	public async Task A_round_that_only_informs_is_put_to_the_person_who_acknowledges_it_with_no_answers()
+	{
+		Harness harness = new();
+		harness.Interaction.OnQuestions = _ => [];
+		RemoteConnector.Credentials credentials = Credentials(harness, QuestionsPlan(), cache: null);
+
+		IReadOnlyList<string>? answers = await credentials.AnswerQuestionsAsync(new KeyboardInteractiveRequest(1, "Your password expires in 3 days.", []), Token);
+
+		Assert.IsNotNull(answers);
+		Assert.IsEmpty(answers);
+		Assert.IsNull(credentials.Canceled, "an empty list is an acknowledgement and not a refusal");
+	}
+
+	[TestMethod]
+	public async Task The_token_of_the_attempt_reaches_the_person_so_that_a_window_can_be_closed()
+	{
+		Harness harness = new();
+		harness.Interaction.OnQuestions = _ => ["x", "y"];
+		using CancellationTokenSource attempt = new();
+		CancellationToken seen = default;
+		RemoteConnector connector = new(harness.HostKeys, harness.Secrets, new ScriptedTokenInteraction(harness.Interaction, token => seen = token));
+		RemoteConnector.Credentials credentials = new(connector, QuestionsPlan(), "someone", null);
+
+		await credentials.AnswerQuestionsAsync(Round(1), attempt.Token);
+
+		Assert.AreEqual(attempt.Token, seen);
+	}
+
+	[TestMethod]
+	public void A_login_that_asks_questions_is_given_the_time_of_a_person_and_every_other_login_keeps_the_connect_timeout()
+	{
+		Harness harness = new();
+		RemoteConnector.Credentials questions = Credentials(harness, QuestionsPlan(), cache: null);
+		SshConnectionOptions asking = questions.CreateOptions(route: null);
+
+		Assert.IsInstanceOfType<KeyboardInteractiveAuthentication>(asking.Authentication);
+		Assert.AreEqual(TimeSpan.FromMinutes(3), RemoteConnector.QuestionsLoginTimeout);
+		Assert.AreEqual(RemoteConnector.QuestionsLoginTimeout, asking.LoginTimeout);
+		Assert.IsGreaterThan(asking.ConnectTimeout, RemoteConnector.QuestionsLoginTimeout, "a person needs more time than a socket");
+		Assert.IsLessThanOrEqualTo(TimeSpan.FromMinutes(5), RemoteConnector.QuestionsLoginTimeout, "within the longest login that the connection layer allows");
+
+		foreach (RemoteConnector.Plan plan in new[] { PasswordPlan(), KeyPlan() })
+		{
+			SshConnectionOptions options = Credentials(harness, plan, cache: null).CreateOptions(route: null);
+
+			Assert.IsNull(options.LoginTimeout, $"a login with {plan.Authentication} keeps the connect timeout for the whole login");
+			Assert.IsNotInstanceOfType<KeyboardInteractiveAuthentication>(options.Authentication);
+		}
 	}
 }
