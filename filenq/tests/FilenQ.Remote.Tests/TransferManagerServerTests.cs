@@ -37,6 +37,26 @@ public abstract class TransferManagerServerTests
 	private static string Describe(TransferSnapshot transfer)
 		=> $"{transfer.State}: {transfer.Failure}";
 
+	/// <summary>The size of the largest file in a folder, which is what a transfer into it has written so far.</summary>
+	private static long LargestFile(string directory)
+	{
+		long largest = 0;
+
+		foreach (string path in Directory.EnumerateFiles(directory))
+		{
+			try
+			{
+				largest = Math.Max(largest, new FileInfo(path).Length);
+			}
+			catch (FileNotFoundException)
+			{
+				// A part file that was renamed since the listing.
+			}
+		}
+
+		return largest;
+	}
+
 	private static void AssertTimeIs(DateTime expected, string path, string what)
 		=> Assert.IsLessThanOrEqualTo(TimeSpan.FromSeconds(2), (File.GetLastWriteTimeUtc(path) - expected).Duration(), what);
 
@@ -402,7 +422,9 @@ public abstract class TransferManagerServerTests
 		Guid bigId = manager.Enqueue(TransferRequest.DownloadInto(server.Target, server.Remote("big.bin"), TransferItemKind.File, local.Path)).Id;
 		Guid smallId = manager.Enqueue(TransferRequest.DownloadInto(server.Target, server.Remote("small.bin"), TransferItemKind.File, local.Path)).Id;
 
-		await WaitUntilAsync(() => manager.Get(bigId)!.Progress.BytesTransferred >= 800_000, "a good part of the big file has arrived");
+		// What has arrived is read from the folder, not from the progress: the FTP library hands on at most one report in 100 ms, and a server that sends in bursts (two seconds' worth at once, then two
+		// seconds of silence) is done with its first burst before a report is due, so the report that says a good part has arrived comes with the second burst, when the file is nearly over.
+		await WaitUntilAsync(() => LargestFile(local.Path) >= 800_000, "a good part of the big file has arrived");
 		bool accepted = manager.Cancel(bigId);
 
 		Assert.IsTrue(accepted, "The big transfer was not running any more when it was canceled: " + Describe(manager.Get(bigId)!) + ", " + manager.Get(bigId)!.Progress.BytesTransferred + " bytes");
@@ -441,7 +463,8 @@ public abstract class TransferManagerServerTests
 
 		Guid id = manager.Enqueue(TransferRequest.UploadInto(server.Target, local.Combine("big.bin"), TransferItemKind.File, server.Remote(string.Empty))).Id;
 
-		await WaitUntilAsync(() => manager.Get(id)!.Progress.BytesTransferred >= 500_000, "a good part of the file was sent");
+		// What has arrived is read from the folder of the server, for the reason that is given in the download above.
+		await WaitUntilAsync(() => LargestFile(server.LocalRoot) >= 500_000, "a good part of the file was sent");
 		bool accepted = manager.Cancel(id);
 
 		Assert.IsTrue(accepted, "The upload was not running any more when it was canceled: " + Describe(manager.Get(id)!) + ", " + manager.Get(id)!.Progress.BytesTransferred + " bytes");
