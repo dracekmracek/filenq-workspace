@@ -49,7 +49,7 @@ internal sealed class SystemHostResolver : IHostResolver
 	private readonly Func<string, CancellationToken, ValueTask<IPAddress[]>> _lookup;
 
 	private SystemHostResolver()
-		: this(static async (host, token) => await Dns.GetHostAddressesAsync(host, token).ConfigureAwait(false))
+		: this(static async (host, token) => await System.Net.Dns.GetHostAddressesAsync(host, token).ConfigureAwait(false))
 	{
 	}
 
