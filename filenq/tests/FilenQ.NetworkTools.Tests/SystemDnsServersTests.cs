@@ -143,6 +143,28 @@ public sealed class SystemDnsServersTests
 	}
 
 	[TestMethod]
+	public void The_servers_of_the_system_are_those_of_the_interfaces_that_are_up()
+	{
+		// The oracle is the list of the system itself, read here the plain way: Current takes the interfaces that are up and the servers that they list, and nothing else.
+		List<IPAddress> expected = [];
+
+		try
+		{
+			foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
+			{
+				if (adapter.OperationalStatus is OperationalStatus.Up)
+					expected.AddRange(adapter.GetIPProperties().DnsAddresses);
+			}
+		}
+		catch (NetworkInformationException ex)
+		{
+			Assert.Inconclusive($"The system cannot list its interfaces ({ex.Message}).");
+		}
+
+		CollectionAssert.AreEqual(SystemDnsServers.Select(expected).ToArray(), SystemDnsServers.Current().ToArray());
+	}
+
+	[TestMethod]
 	public void What_the_system_lists_now_holds_only_servers_that_can_be_used_and_each_once()
 	{
 		// The list depends on the computer; what must hold on every computer is what the rules promise, and that reading it does not throw.
