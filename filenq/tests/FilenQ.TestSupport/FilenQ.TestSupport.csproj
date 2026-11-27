@@ -37,4 +37,9 @@
 		<EmbeddedResource Include="Oracles\http_oracle.py" LogicalName="http_oracle.py" />
 	</ItemGroup>
 
+	<!--  The independent SSH server (paramiko) that checks passwords and asks questions, for the tests of the login methods; written to a temporary directory by the fixture.  -->
+	<ItemGroup>
+		<EmbeddedResource Include="Oracles\ssh_oracle.py" LogicalName="ssh_oracle.py" />
+	</ItemGroup>
+
 </Project>

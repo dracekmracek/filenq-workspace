@@ -69,6 +69,7 @@ env:
   FILENQ_SFTP_TESTS: filenq/tests/FilenQ.Sftp.Tests/FilenQ.Sftp.Tests.csproj
   FILENQ_FTP_TESTS: filenq/tests/FilenQ.Ftp.Tests/FilenQ.Ftp.Tests.csproj
   FILENQ_FTP_ORACLE_REQUIREMENTS: filenq/tests/FilenQ.TestSupport/Oracles/ftp-oracle-requirements.txt
+  FILENQ_SSH_ORACLE_REQUIREMENTS: filenq/tests/FilenQ.TestSupport/Oracles/ssh-oracle-requirements.txt
   FILENQ_NETWORK_TOOLS_TESTS: filenq/tests/FilenQ.NetworkTools.Tests/FilenQ.NetworkTools.Tests.csproj
   FILENQ_REMOTE_FILES_TESTS: filenq/tests/FilenQ.RemoteFiles.Tests/FilenQ.RemoteFiles.Tests.csproj
   FILENQ_REMOTE_TESTS: filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj
@@ -120,6 +121,15 @@ jobs:
           "$RUNNER_TEMP/ftp-venv/bin/python" -c "import pyftpdlib, OpenSSL; print('pyftpdlib', pyftpdlib.__ver__, 'pyOpenSSL', OpenSSL.__version__)"
           echo "FILENQ_TEST_FTP_PYTHON=$RUNNER_TEMP/ftp-venv/bin/python" >> "$GITHUB_ENV"
 
+      # The SSH test server that checks passwords and asks questions is a Python program too (paramiko, LGPL-2.1, a test tool only: nothing of it is shipped). Pinned the same way.
+      - name: Install the SSH test server (pinned, hash-checked packages in a throwaway environment)
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/ssh-venv"
+          "$RUNNER_TEMP/ssh-venv/bin/pip" install --disable-pip-version-check --require-hashes --no-deps -r "$FILENQ_SSH_ORACLE_REQUIREMENTS"
+          "$RUNNER_TEMP/ssh-venv/bin/python" -c "import paramiko; print('paramiko', paramiko.__version__)"
+          echo "FILENQ_TEST_SSH_PYTHON=$RUNNER_TEMP/ssh-venv/bin/python" >> "$GITHUB_ENV"
+
       - name: Setup .NET (version from global.json)
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
@@ -146,7 +156,7 @@ jobs:
         run: pwsh -NoProfile -File scripts/ci/Assert-NoAotWarnings.ps1 -LogPath "$RESULTS_DIR/aot-publish.log" -Title 'NativeAOT publish (linux-x64)'
 
       # The category WindowsOnly (the access list of a private key file) cannot run here; the gate below requires that no test is skipped, so it is left out, and the Windows job runs it.
-      - name: Test - FilenQ.Connections (real sshd and ssh-keygen)
+      - name: Test - FilenQ.Connections (real sshd, ssh-keygen and a paramiko server that checks passwords and asks questions)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_CONNECTIONS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Connections.Tests.trx --results-directory "$RESULTS_DIR" -- --filter "TestCategory!=WindowsOnly"
 
@@ -402,7 +412,7 @@ jobs:
       - name: Gate - tests that ran must pass, and what was not executed is stated
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          $explanation = 'The sshd and PostgreSQL integration fixtures have not been ported to Windows, so every test that needs a server is not executed here. This job shows that the code builds, that the server-free tests pass and that the NativeAOT publish has no analysis warnings on Windows. It does not show SSH or PostgreSQL behavior on Windows.'
+          $explanation = 'The sshd, SSH test server (paramiko) and PostgreSQL integration fixtures have not been ported to Windows, so every test that needs a server is not executed here. This job shows that the code builds, that the server-free tests pass and that the NativeAOT publish has no analysis warnings on Windows. It does not show SSH or PostgreSQL behavior on Windows.'
           ./scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory $env:RESULTS_DIR -Title 'FilenQ.Connections on Windows' -NotExecutedExplanation $explanation
 
       - name: Gate - the SFTP tests that ran must pass, and what was not executed is stated

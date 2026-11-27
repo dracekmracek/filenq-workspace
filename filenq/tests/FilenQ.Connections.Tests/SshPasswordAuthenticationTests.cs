@@ -8,9 +8,9 @@ using Renci.SshNet;
 namespace FilenQ.Connections.Tests;
 
 /// <summary>
-/// What can be tested of password login without a server that accepts a password. The test server is an unprivileged OpenSSH that has no way to
-/// check a password, so a successful password login is NOT covered here (docs/KNOWN_LIMITATIONS.md); these tests cover the parts around it: when the
-/// password is requested, what happens when none is given, how a refusal is reported, and that the password never reaches a log.
+/// What can be tested of password login with the unprivileged OpenSSH server, which has no way to check a password. A password that is right, the exact bytes that
+/// reach the server, a slow server and the like are in <see cref="SshPasswordLoginTests"/>, against a server that does check it; these tests cover the parts around it:
+/// when the password is requested, what happens when none is given, how a refusal is reported, and that the password never reaches a log.
 /// </summary>
 [TestClass]
 public sealed class SshPasswordAuthenticationTests

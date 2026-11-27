@@ -11,11 +11,12 @@
 #   .tools/bin/actionlint    GitHub Actions workflow linter
 #   .tools/bin/shellcheck    shell linter; actionlint runs it on `run:` scripts when it is on PATH, and silently skips it when it is not
 #   .tools/ftp-venv          Python packages of the FTP test server (target "ftp" only: it needs python3 on the path and builds pyftpdlib from its source archive)
+#   .tools/ssh-venv          Python packages of the SSH test server that checks passwords and asks questions (target "ssh" only: it needs python3 on the path)
 #
 # The WinUI app itself (Files.App), the MSIX packaging and the C++ projects can NOT be
 # built on macOS/Linux; they build only on Windows (see docs/WINDOWS_BUILD_AND_TEST.md).
 #
-# Usage:  scripts/dev/bootstrap-tools.sh [all|dotnet|pwsh|actionlint|shellcheck|ftp]
+# Usage:  scripts/dev/bootstrap-tools.sh [all|dotnet|pwsh|actionlint|shellcheck|ftp|ssh]
 # Then:   source scripts/dev/env.sh
 
 set -euo pipefail
@@ -133,6 +134,20 @@ install_ftp_oracle() {
   echo "$stamp" > "$dir/.installed-requirements"
 }
 
+# The SSH test server (paramiko) that checks passwords and asks questions; its packages and their hashes are in the requirements file that the Linux job of the CI workflow installs too.
+install_ssh_oracle() {
+  local dir="$TOOLS/ssh-venv" requirements="$REPO_ROOT/filenq/tests/FilenQ.TestSupport/Oracles/ssh-oracle-requirements.txt" stamp
+  stamp="$(sha256_of "$requirements")"
+  if [ -x "$dir/bin/python" ] && [ "$(cat "$dir/.installed-requirements" 2>/dev/null || true)" = "$stamp" ]; then echo "SSH test server packages already installed"; return; fi
+  command -v python3 >/dev/null 2>&1 || { echo "python3 is needed for the SSH test server and was not found on the path." >&2; exit 1; }
+  echo "Installing the SSH test server packages (pinned, hash-checked)"
+  rm -rf "$dir"
+  python3 -m venv "$dir"
+  "$dir/bin/pip" install --disable-pip-version-check --require-hashes --no-deps -r "$requirements"
+  "$dir/bin/python" -c "import paramiko"
+  echo "$stamp" > "$dir/.installed-requirements"
+}
+
 target="${1:-all}"
 mkdir -p "$TOOLS"
 case "$target" in
@@ -142,7 +157,8 @@ case "$target" in
   pwsh)       install_pwsh ;;
   dotnet)     install_dotnet ;;
   ftp)        install_ftp_oracle ;;
-  *) echo "Usage: $0 [all|dotnet|pwsh|actionlint|shellcheck|ftp]" >&2; exit 2 ;;
+  ssh)        install_ssh_oracle ;;
+  *) echo "Usage: $0 [all|dotnet|pwsh|actionlint|shellcheck|ftp|ssh]" >&2; exit 2 ;;
 esac
 
 echo
