@@ -114,6 +114,20 @@ public sealed class TilePresetsTests
 		=> Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TilePresets.Grid(rows, columns, []));
 
 	[TestMethod]
+	public void A_grid_is_refused_for_its_size_when_it_has_too_many_tiles_even_if_it_is_also_too_deep_and_for_its_depth_otherwise()
+	{
+		ArgumentOutOfRangeException inARow = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TilePresets.Grid(1, 17, []));
+		ArgumentOutOfRangeException inAColumn = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TilePresets.Grid(17, 1, []));
+		ArgumentOutOfRangeException shallowButLarge = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TilePresets.Grid(5, 4, []));
+		ArgumentOutOfRangeException deepButSmall = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TilePresets.Grid(1, 10, []));
+
+		StringAssert.Contains(inARow.Message, "more than 16 tiles");
+		StringAssert.Contains(inAColumn.Message, "more than 16 tiles");
+		StringAssert.Contains(shallowButLarge.Message, "more than 16 tiles");
+		StringAssert.Contains(deepButSmall.Message, "deeper than 8 splits");
+	}
+
+	[TestMethod]
 	public void More_contents_than_tiles_are_refused()
 		=> Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TilePresets.Grid(1, 2, [L.Files(), L.Files(), L.Files()]));
 

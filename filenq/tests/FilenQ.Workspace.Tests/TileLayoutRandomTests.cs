@@ -158,6 +158,7 @@ public sealed class TileLayoutRandomTests
 			bool first = random.Next(2) == 0;
 			name = $"Split({target}, {direction}, {content.Kind}, first {first})";
 			LayoutEdit edit = before.Split(target, direction, content, first);
+			Assert.AreEqual(ExpectedSplit(before, target, content), edit.Refusal, name);
 
 			if (edit.Changed)
 				CheckSplit(before, edit, target, direction, content, first, name);
@@ -170,6 +171,7 @@ public sealed class TileLayoutRandomTests
 			TileId target = PickTile(random, before);
 			name = $"Close({target})";
 			LayoutEdit edit = before.Close(target);
+			Assert.AreEqual(ExpectedClose(before, target), edit.Refusal, name);
 
 			if (edit.Changed)
 				CheckClose(before, edit, target, name);
@@ -183,6 +185,7 @@ public sealed class TileLayoutRandomTests
 			TileId b = PickTile(random, before);
 			name = $"Swap({a}, {b})";
 			LayoutEdit edit = before.Swap(a, b);
+			Assert.AreEqual(ExpectedSwap(before, a, b), edit.Refusal, name);
 
 			if (edit.Changed)
 				CheckSwap(before, edit, a, b, name);
@@ -197,6 +200,7 @@ public sealed class TileLayoutRandomTests
 			DropZone zone = Enum.GetValues<DropZone>()[random.Next(Enum.GetValues<DropZone>().Length)];
 			name = $"Drop({moving}, {target}, {zone})";
 			LayoutEdit edit = before.Drop(moving, target, zone);
+			Assert.AreEqual(ExpectedDrop(before, moving, target, zone), edit.Refusal, name);
 
 			if (edit.Changed && zone != DropZone.Center)
 				CheckDrop(before, edit, moving, name);
@@ -210,6 +214,7 @@ public sealed class TileLayoutRandomTests
 			int share = random.Next(-100, 1100);
 			name = $"Resize({split}, {share})";
 			LayoutEdit edit = before.Resize(split, share);
+			Assert.AreEqual(before.Find(split) is null ? LayoutRefusal.UnknownSplit : LayoutRefusal.None, edit.Refusal, name);
 
 			if (edit.Changed)
 				CheckResize(before, edit, split, share, name);
@@ -221,6 +226,7 @@ public sealed class TileLayoutRandomTests
 		{
 			name = "Equalize()";
 			LayoutEdit edit = before.Equalize();
+			Assert.AreEqual(LayoutRefusal.None, edit.Refusal, name);
 			Assert.IsFalse(edit.Layout.Equalize().Changed, $"{name}: equalizing is not idempotent.");
 			Assert.AreEqual(before.Focused, edit.Layout.Focused);
 			AssertSameContents(before, edit.Layout, name);
@@ -233,6 +239,7 @@ public sealed class TileLayoutRandomTests
 			TileContent content = PickContent(random);
 			name = $"SetContent({target}, {content.Kind})";
 			LayoutEdit edit = before.SetContent(target, content);
+			Assert.AreEqual(ExpectedSetContent(before, target, content), edit.Refusal, name);
 
 			if (edit.Changed)
 			{
@@ -251,6 +258,7 @@ public sealed class TileLayoutRandomTests
 			TileKind kind = (TileKind)random.Next(0, 8);
 			name = $"ChangeKind({target}, {(int)kind})";
 			LayoutEdit edit = before.ChangeKind(target, kind);
+			Assert.AreEqual(ExpectedChangeKind(before, target, kind), edit.Refusal, name);
 
 			if (edit.Changed)
 			{
@@ -266,6 +274,7 @@ public sealed class TileLayoutRandomTests
 			TileId target = PickTile(random, before);
 			name = $"Focus({target})";
 			LayoutEdit edit = before.Focus(target);
+			Assert.AreEqual(before.Contains(target) ? LayoutRefusal.None : LayoutRefusal.UnknownTile, edit.Refusal, name);
 			CheckOnlyFocusAndZoom(before, edit, name);
 			return edit;
 		}
@@ -274,6 +283,7 @@ public sealed class TileLayoutRandomTests
 		{
 			name = "FocusNext()";
 			LayoutEdit edit = before.FocusNext();
+			Assert.AreEqual(LayoutRefusal.None, edit.Refusal, name);
 			CheckOnlyFocusAndZoom(before, edit, name);
 			return edit;
 		}
@@ -282,6 +292,7 @@ public sealed class TileLayoutRandomTests
 		{
 			name = "FocusPrevious()";
 			LayoutEdit edit = before.FocusPrevious();
+			Assert.AreEqual(LayoutRefusal.None, edit.Refusal, name);
 			CheckOnlyFocusAndZoom(before, edit, name);
 			return edit;
 		}
@@ -291,6 +302,7 @@ public sealed class TileLayoutRandomTests
 			TileId target = PickTile(random, before);
 			name = $"Zoom({target})";
 			LayoutEdit edit = before.Zoom(target);
+			Assert.AreEqual(ExpectedZoom(before, target), edit.Refusal, name);
 			CheckOnlyFocusAndZoom(before, edit, name);
 			return edit;
 		}
@@ -299,15 +311,83 @@ public sealed class TileLayoutRandomTests
 		{
 			name = "Unzoom()";
 			LayoutEdit edit = before.Unzoom();
+			Assert.AreEqual(LayoutRefusal.None, edit.Refusal, name);
 			CheckOnlyFocusAndZoom(before, edit, name);
 			return edit;
 		}
 
 		name = "ToggleZoom()";
 		LayoutEdit toggled = before.ToggleZoom();
+		Assert.AreEqual(before.Zoomed is null && before.TileCount == 1 ? LayoutRefusal.OnlyOneTile : LayoutRefusal.None, toggled.Refusal, name);
 		CheckOnlyFocusAndZoom(before, toggled, name);
 		return toggled;
 	}
+
+	// What each edit must answer, worked out from the rules that the documents give and not from the code that carries the edits out: an edit that is refused although it could be carried
+	// out, or carried out although a rule forbids it, or refused for another reason than the first rule that it breaks, fails the run.
+	private static int SplitsAbove(LayoutNode node, TileId id, int depth = 0)
+		=> node switch
+		{
+			TileNode tile => tile.Id == id ? depth : -1,
+			SplitNode split => Math.Max(SplitsAbove(split.First, id, depth + 1), SplitsAbove(split.Second, id, depth + 1)),
+			_ => -1,
+		};
+
+	private static LayoutRefusal ExpectedSplit(TileLayout before, TileId target, TileContent content)
+	{
+		int above = SplitsAbove(before.Root, target);
+
+		if (above < 0)
+			return LayoutRefusal.UnknownTile;
+
+		if (content.FindProblem() is not null)
+			return LayoutRefusal.InvalidContent;
+
+		if (before.TileCount >= TileLimits.MaxTiles)
+			return LayoutRefusal.TileLimit;
+
+		return above + 1 > TileLimits.MaxDepth ? LayoutRefusal.DepthLimit : LayoutRefusal.None;
+	}
+
+	private static LayoutRefusal ExpectedClose(TileLayout before, TileId target)
+		=> !before.Contains(target) ? LayoutRefusal.UnknownTile : before.TileCount == 1 ? LayoutRefusal.OnlyOneTile : LayoutRefusal.None;
+
+	private static LayoutRefusal ExpectedSwap(TileLayout before, TileId a, TileId b)
+		=> !before.Contains(a) || !before.Contains(b) ? LayoutRefusal.UnknownTile : a == b ? LayoutRefusal.SameTile : LayoutRefusal.None;
+
+	private static LayoutRefusal ExpectedDrop(TileLayout before, TileId moving, TileId target, DropZone zone)
+	{
+		if (zone == DropZone.Center)
+			return ExpectedSwap(before, moving, target);
+
+		if (!before.Contains(moving) || !before.Contains(target))
+			return LayoutRefusal.UnknownTile;
+
+		if (moving == target)
+			return LayoutRefusal.SameTile;
+
+		// The dropped tile goes beside the target in the layout that is left when it has been taken away from its place, one split deeper than the target is there.
+		int above = SplitsAbove(before.Close(moving).Layout.Root, target);
+
+		return above + 1 > TileLimits.MaxDepth ? LayoutRefusal.DepthLimit : LayoutRefusal.None;
+	}
+
+	private static LayoutRefusal ExpectedSetContent(TileLayout before, TileId target, TileContent content)
+		=> !before.Contains(target) ? LayoutRefusal.UnknownTile : content.FindProblem() is not null ? LayoutRefusal.InvalidContent : LayoutRefusal.None;
+
+	private static LayoutRefusal ExpectedChangeKind(TileLayout before, TileId target, TileKind kind)
+	{
+		if (before.Find(target) is not { } node)
+			return LayoutRefusal.UnknownTile;
+
+		if (node.Content.Kind == kind)
+			return LayoutRefusal.None;
+
+		return node.Content.WithKind(kind).FindProblem() is not null ? LayoutRefusal.InvalidContent : LayoutRefusal.None;
+	}
+
+	private static LayoutRefusal ExpectedZoom(TileLayout before, TileId target)
+		=> !before.Contains(target) ? LayoutRefusal.UnknownTile : before.TileCount == 1 ? LayoutRefusal.OnlyOneTile : LayoutRefusal.None;
 
 	private static void CheckSplit(TileLayout before, LayoutEdit edit, TileId target, SplitDirection direction, TileContent content, bool newFirst, string name)
 	{

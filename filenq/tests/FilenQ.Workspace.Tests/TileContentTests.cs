@@ -82,6 +82,10 @@ public sealed class TileContentTests
 		yield return [new TileContent { Kind = (TileKind)(-1) }, "not one of the known tools"];
 		yield return [new TileContent { Kind = TileKind.Terminal, Host = new HostBinding((HostBindingMode)3, Guid.Empty) }, "known ways"];
 		yield return [L.Terminal(HostBinding.Pinned(Guid.Empty)), "identity of the host"];
+		yield return [L.Terminal(HostBinding.Pinned(Guid.Empty), "/var/log"), "identity of the host"];
+		yield return [TileContent.Of(TileKind.Files, HostBinding.Pinned(Guid.Empty), "/srv"), "identity of the host"];
+		yield return [TileContent.Of(TileKind.RemoteDesktop, HostBinding.Pinned(Guid.Empty)), "identity of the host"];
+		yield return [TileContent.Of(TileKind.Empty, HostBinding.Pinned(Guid.Empty)), "identity of the host"];
 		yield return [L.Terminal(new HostBinding(HostBindingMode.Linked, L.HostA)), "Only a tile that stays"];
 		yield return [L.Terminal(new HostBinding(HostBindingMode.None, L.HostA)), "Only a tile that stays"];
 		yield return [TileContent.Of(TileKind.Hosts, HostBinding.Linked), "does not work on a host"];

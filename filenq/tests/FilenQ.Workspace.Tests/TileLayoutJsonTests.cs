@@ -430,6 +430,32 @@ public sealed class TileLayoutJsonTests
 	}
 
 	[TestMethod]
+	public void A_layout_that_is_too_deep_is_stopped_by_the_reader_before_it_is_built_and_not_only_by_the_rules_of_layouts()
+	{
+		// The rules of layouts would also refuse it, in other words: what is checked here is that the reader stops first.
+		foreach (int tiles in new[] { 10, 11, 12 })
+			StringAssert.Contains(Read(ChainText(tiles)).Problem, "deeper than a layout can be", $"{tiles} tiles in a chain.");
+	}
+
+	[TestMethod]
+	public void A_split_that_lacks_its_share_or_one_of_its_sides_is_unreadable_and_says_so()
+	{
+		string noShare = $"{{\"type\":\"split\",\"id\":3,\"direction\":\"columns\",\"first\":{Tile(1)},\"second\":{Tile(2)}}}";
+		string nullShare = $"{{\"type\":\"split\",\"id\":3,\"direction\":\"columns\",\"share\":null,\"first\":{Tile(1)},\"second\":{Tile(2)}}}";
+		string noFirst = $"{{\"type\":\"split\",\"id\":3,\"direction\":\"columns\",\"share\":500,\"second\":{Tile(2)}}}";
+		string noSecond = $"{{\"type\":\"split\",\"id\":3,\"direction\":\"columns\",\"share\":500,\"first\":{Tile(1)}}}";
+		string nullSecond = $"{{\"type\":\"split\",\"id\":3,\"direction\":\"columns\",\"share\":500,\"first\":{Tile(1)},\"second\":null}}";
+
+		foreach (string split in new[] { noShare, nullShare, noFirst, noSecond, nullSecond })
+		{
+			LayoutReadResult result = Read(Document(split));
+
+			Assert.AreEqual(LayoutReadStatus.Unreadable, result.Status, split);
+			StringAssert.Contains(result.Problem, "lacks its share or one of its sides", split);
+		}
+	}
+
+	[TestMethod]
 	public void Text_nested_far_deeper_than_json_may_be_is_unreadable_and_costs_no_stack()
 	{
 		string deep = string.Concat(Enumerable.Repeat("{\"a\":", 100_000)) + "1" + new string('}', 100_000);

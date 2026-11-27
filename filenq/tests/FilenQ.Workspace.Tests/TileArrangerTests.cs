@@ -349,6 +349,16 @@ public sealed class TileArrangerTests
 	}
 
 	[TestMethod]
+	public void The_usual_measures_and_the_largest_one_are_the_numbers_that_the_documents_state()
+	{
+		ArrangeOptions usual = ArrangeOptions.Default;
+		int[] actual = [usual.DividerThickness, usual.MinTileWidth, usual.MinTileHeight, ArrangeOptions.MaxMeasure];
+		int[] expected = [6, 160, 100, 100_000];
+
+		CollectionAssert.AreEqual(expected, actual, "Divider, least width, least height, largest measure: " + string.Join(", ", actual));
+	}
+
+	[TestMethod]
 	public void The_largest_size_and_the_largest_measures_are_allowed()
 	{
 		TileLayout layout = L.Squares();
@@ -446,6 +456,25 @@ public sealed class TileArrangerTests
 		Assert.AreEqual(DropZone.Top, arrangement.DropTargetAt(403, 24)!.Value.Zone);
 		Assert.AreEqual(DropZone.Center, arrangement.DropTargetAt(403, 25)!.Value.Zone);
 		Assert.AreEqual(DropZone.Bottom, arrangement.DropTargetAt(403, 75)!.Value.Zone);
+	}
+
+	[TestMethod]
+	public void The_zones_of_a_tile_are_the_same_wherever_the_tile_is()
+	{
+		Arrangement arrangement = TileArranger.Arrange(L.Squares(), 806, 606);
+
+		foreach (TilePlacement tile in arrangement.Tiles)
+		{
+			TileRect b = tile.Bounds;
+			int middleX = b.X + (b.Width / 2);
+			int middleY = b.Y + (b.Height / 2);
+
+			Assert.AreEqual(new DropTarget(tile.Id, DropZone.Left), arrangement.DropTargetAt(b.X + 2, middleY), $"Left of {tile.Id}");
+			Assert.AreEqual(new DropTarget(tile.Id, DropZone.Right), arrangement.DropTargetAt(b.Right - 3, middleY), $"Right of {tile.Id}");
+			Assert.AreEqual(new DropTarget(tile.Id, DropZone.Top), arrangement.DropTargetAt(middleX, b.Y + 2), $"Top of {tile.Id}");
+			Assert.AreEqual(new DropTarget(tile.Id, DropZone.Bottom), arrangement.DropTargetAt(middleX, b.Bottom - 3), $"Bottom of {tile.Id}");
+			Assert.AreEqual(new DropTarget(tile.Id, DropZone.Center), arrangement.DropTargetAt(middleX, middleY), $"Middle of {tile.Id}");
+		}
 	}
 
 	[TestMethod]
@@ -572,6 +601,40 @@ public sealed class TileArrangerTests
 	}
 
 	[TestMethod]
+	public void A_divider_of_a_split_that_does_not_start_at_the_edge_is_dragged_from_where_its_own_space_starts()
+	{
+		// The inner split of the second column has the space from x = 406 to 806: 400 wide, 394 without its divider, and each side at least 160.
+		TileLayout columns = L.Parse("C500(1 C500(2 3))");
+		DividerPlacement inner = TileArranger.Arrange(columns, 806, 300).Find(L.S(5))!;
+
+		Assert.AreEqual(new TileRect(406, 0, 400, 300), inner.Area);
+		Assert.AreEqual(500, inner.ShareAt(606), "The pointer in the middle of the divider where it is.");
+
+		for (int position = -10; position < 820; position++)
+		{
+			TileLayout moved = columns.Resize(inner.Id, inner.ShareAt(position)).Layout;
+			TileRect drawn = TileArranger.Arrange(moved, 806, 300).Find(inner.Id)!.Bounds;
+
+			Assert.AreEqual(Math.Clamp(position - 3, 566, 640), drawn.X, $"Pointer at {position}.");
+		}
+
+		// The same between rows: the inner split of the second row has the space from y = 306 to 606, and each side at least 100.
+		TileLayout rows = L.Parse("R500(1 R500(2 3))");
+		DividerPlacement lower = TileArranger.Arrange(rows, 300, 606).Find(L.S(5))!;
+
+		Assert.AreEqual(new TileRect(0, 306, 300, 300), lower.Area);
+		Assert.AreEqual(500, lower.ShareAt(456));
+
+		for (int position = -10; position < 620; position++)
+		{
+			TileLayout moved = rows.Resize(lower.Id, lower.ShareAt(position)).Layout;
+			TileRect drawn = TileArranger.Arrange(moved, 300, 606).Find(lower.Id)!.Bounds;
+
+			Assert.AreEqual(Math.Clamp(position - 3, 406, 500), drawn.Y, $"Pointer at {position}.");
+		}
+	}
+
+	[TestMethod]
 	public void Moving_the_focus_goes_to_the_tile_that_is_next_to_this_one_in_that_direction()
 	{
 		TileLayout squares = L.Squares();
@@ -665,6 +728,99 @@ public sealed class TileArrangerTests
 		Assert.AreEqual(new TileRect(400, 403, 400, 403), BoundsOf(arrangement, 4));
 		Assert.AreEqual(L.T(2), TileArranger.Neighbor(layout, L.T(4), FocusDirection.Up, 1000, 806, options));
 		Assert.AreEqual(L.T(5), TileArranger.Neighbor(layout, L.T(2), FocusDirection.Down, 1000, 806, options), "Looking down from 2 (600 to 1000): 3 (0 to 400) is not under it, and 4 (400 to 800) and 5 (800 to 1000) are each under 200 of it, and the middle of 5 is nearer.");
+	}
+
+	[TestMethod]
+	public void How_wide_or_how_high_a_tile_is_does_not_make_it_nearer()
+	{
+		// Looking left from 4: tile 1 is wide, and tiles 2 and 3 share the same height with it and are narrow. Tiles 1 and 3 touch tile 4 along the same length, so the first in
+		// reading order is taken, not the narrower. The same looking up from 4 with tiles that are high and low, and in the other two directions.
+		TileLayout left = L.Parse("C500(R500(1 C500(2 3)) 4)");
+		TileLayout up = L.Parse("R500(C500(1 R500(2 3)) 4)");
+		TileLayout right = L.Parse("C500(4 R500(1 C500(2 3)))");
+		TileLayout down = L.Parse("R500(4 C500(1 R500(2 3)))");
+
+		Assert.AreEqual(L.T(1), TileArranger.Neighbor(left, L.T(4), FocusDirection.Left, 806, 606));
+		Assert.AreEqual(L.T(1), TileArranger.Neighbor(up, L.T(4), FocusDirection.Up, 806, 606));
+		Assert.AreEqual(L.T(1), TileArranger.Neighbor(right, L.T(4), FocusDirection.Right, 806, 606));
+		Assert.AreEqual(L.T(1), TileArranger.Neighbor(down, L.T(4), FocusDirection.Down, 806, 606));
+	}
+
+	[TestMethod]
+	public void A_tile_that_has_no_room_is_nobodys_neighbour_and_has_none()
+	{
+		TileLayout layout = L.Parse("C500(1 2)");
+
+		// At four pixels wide the divider takes all the room and both tiles are empty.
+		Assert.IsNull(TileArranger.Neighbor(layout, L.T(1), FocusDirection.Right, 4, 50));
+		Assert.IsNull(TileArranger.Neighbor(layout, L.T(2), FocusDirection.Left, 4, 50));
+	}
+
+	[TestMethod]
+	public void A_tile_that_has_no_room_has_no_neighbour_even_when_a_tile_with_room_lies_beside_it()
+	{
+		ArrangeOptions options = new() { DividerThickness = 1 };
+
+		// Two pixels wide and one high: the tile 1 has the first pixel, the divider the second, and the tiles 2 and 3 are left with nothing, a point at the edge of the area.
+		TileLayout columns = L.Parse("C500(1 R500(2 3))");
+		Arrangement wide = TileArranger.Arrange(columns, 2, 1, options);
+
+		Assert.AreEqual(new TileRect(0, 0, 1, 1), BoundsOf(wide, 1));
+		Assert.IsTrue(BoundsOf(wide, 2).IsEmpty && BoundsOf(wide, 3).IsEmpty, "The tiles 2 and 3 have no room.");
+		Assert.IsNull(TileArranger.Neighbor(columns, L.T(2), FocusDirection.Left, 2, 1, options), "From 2 to the left, where 1 lies with its right edge one pixel away.");
+		Assert.IsNull(TileArranger.Neighbor(columns, L.T(3), FocusDirection.Left, 2, 1, options));
+
+		// The same turned a quarter: one pixel wide and two high.
+		TileLayout rows = L.Parse("R500(1 C500(2 3))");
+		Arrangement high = TileArranger.Arrange(rows, 1, 2, options);
+
+		Assert.AreEqual(new TileRect(0, 0, 1, 1), BoundsOf(high, 1));
+		Assert.IsTrue(BoundsOf(high, 2).IsEmpty && BoundsOf(high, 3).IsEmpty, "The tiles 2 and 3 have no room.");
+		Assert.IsNull(TileArranger.Neighbor(rows, L.T(2), FocusDirection.Up, 1, 2, options), "From 2 up, where 1 lies with its lower edge one pixel away.");
+		Assert.IsNull(TileArranger.Neighbor(rows, L.T(3), FocusDirection.Up, 1, 2, options));
+	}
+
+	[TestMethod]
+	public void A_tile_has_no_neighbour_in_a_direction_where_the_edge_that_faces_it_has_no_length_in_any_small_area()
+	{
+		// A tile that is squeezed to nothing across has no edge to share with a tile to its left or right, and one squeezed to nothing down has none to share with a tile above or below.
+		string[] shapes = ["C500(1 2)", "C500(1 R500(2 3))", "R500(1 C500(2 3))", "C333(1 C500(2 R500(3 4)))", "R667(C500(1 2) C500(3 R500(4 5)))"];
+		int edgesWithoutLength = 0;
+
+		foreach (string shape in shapes)
+		{
+			TileLayout layout = L.Parse(shape);
+
+			for (int thickness = 0; thickness <= 6; thickness += 2)
+			{
+				ArrangeOptions options = new() { DividerThickness = thickness };
+
+				for (int width = 0; width <= 12; width++)
+				{
+					for (int height = 0; height <= 12; height++)
+					{
+						Arrangement arrangement = TileArranger.Arrange(layout, width, height, options);
+
+						foreach (TilePlacement placement in arrangement.Tiles)
+						{
+							foreach (FocusDirection direction in Enum.GetValues<FocusDirection>())
+							{
+								bool horizontal = direction is FocusDirection.Left or FocusDirection.Right;
+								int length = horizontal ? placement.Bounds.Height : placement.Bounds.Width;
+
+								if (length > 0)
+									continue;
+
+								edgesWithoutLength++;
+								Assert.IsNull(TileArranger.Neighbor(layout, placement.Id, direction, width, height, options), $"{shape} at {width}x{height} with dividers of {thickness}: the tile {placement.Id} at {placement.Bounds} looks {direction}.");
+							}
+						}
+					}
+				}
+			}
+		}
+
+		Assert.IsTrue(edgesWithoutLength > 1000, $"Only {edgesWithoutLength} edges without length were met.");
 	}
 
 	[TestMethod]

@@ -246,6 +246,46 @@ public sealed class TileLayoutValidatorTests
 	}
 
 	[TestMethod]
+	public void A_chain_down_the_first_sides_is_as_deep_as_one_down_the_second_sides()
+	{
+		L.AssertValid(L.LeftChain(9, SplitDirection.Columns), "Eight splits above the deepest tile.");
+
+		ImmutableArray<LayoutProblem> problems = Problems(L.LeftChain(10, SplitDirection.Rows));
+
+		Assert.IsTrue(problems.Any(p => p.Message.Contains("deeper than 8", StringComparison.Ordinal)), string.Join("; ", problems.Select(p => p.Message)));
+		Assert.IsTrue(problems.Any(p => p.Path == "root.first.first.first.first.first.first.first.first"), string.Join("; ", problems.Select(p => p.Path)));
+	}
+
+	[TestMethod]
+	public void Depth_is_counted_down_a_path_that_turns_from_one_side_to_the_other()
+	{
+		// First, second, first, second ... : nine splits above the deepest tile.
+		LayoutNode node = new TileNode(new TileId(1), TileContent.Empty);
+		int tile = 2;
+		int split = 100;
+
+		for (int i = 0; i < 9; i++)
+		{
+			TileNode other = new(new TileId(tile++), TileContent.Empty);
+			node = new SplitNode(new SplitId(split++), SplitDirection.Columns, 500, i % 2 == 0 ? node : other, i % 2 == 0 ? other : node);
+		}
+
+		ImmutableArray<LayoutProblem> problems = Problems(new TileLayout { Root = node, Focused = new TileId(1), NextId = 200 });
+
+		Assert.IsTrue(problems.Any(p => p.Message.Contains("deeper than 8", StringComparison.Ordinal)), string.Join("; ", problems.Select(p => p.Message)));
+	}
+
+	[TestMethod]
+	public void A_tile_and_a_split_that_share_a_number_are_a_problem_also_when_the_tile_is_met_first()
+	{
+		TileLayout layout = L.Parse("R500(1 C500(2 3))");
+		SplitNode root = (SplitNode)layout.Root;
+		SplitNode inner = (SplitNode)root.Second;
+
+		AssertOneProblem(layout with { Root = root with { Second = inner with { Id = new SplitId(1) } } }, "root.second", "used twice");
+	}
+
+	[TestMethod]
 	public void A_null_layout_is_a_fault_of_the_caller()
 		=> Assert.ThrowsExactly<ArgumentNullException>(() => TileLayoutValidator.Validate(null!));
 

@@ -162,6 +162,26 @@ internal static class L
 		return Parse(shape.ToString());
 	}
 
+	/// <summary>A chain like <see cref="Chain"/> that goes down the first side of each split: the tile with the largest number is deepest.</summary>
+	public static TileLayout LeftChain(int count, SplitDirection direction)
+	{
+		if (count == 1)
+			return Parse("1");
+
+		char letter = direction == SplitDirection.Columns ? 'C' : 'R';
+		StringBuilder shape = new();
+
+		for (int i = 1; i < count; i++)
+			shape.Append(letter).Append("500(");
+
+		shape.Append("1 2)");
+
+		for (int i = 3; i <= count; i++)
+			shape.Append(CultureInfo.InvariantCulture, $" {i})");
+
+		return Parse(shape.ToString());
+	}
+
 	/// <summary>A layout that must hold: the rules of the validator, and the identities that it numbers in the way that the edits do.</summary>
 	public static void AssertValid(TileLayout layout, string? because = null)
 	{

@@ -25,6 +25,36 @@ public sealed class TileLayoutPropertyEditTests
 	}
 
 	[TestMethod]
+	public void Every_divider_of_a_large_layout_is_found_and_moved_and_no_other_moves()
+	{
+		TileLayout layout = L.Parse(L.Balanced(1, 16, 'C'));
+
+		Assert.AreEqual(15, layout.Splits.Count);
+
+		foreach (SplitNode split in layout.Splits)
+		{
+			Assert.AreEqual(split, layout.Find(split.Id), $"The split {split.Id} is found.");
+
+			LayoutEdit edit = layout.Resize(split.Id, 300);
+
+			Assert.IsTrue(edit.Succeeded, $"The split {split.Id} is moved.");
+			Assert.IsTrue(edit.Changed);
+			Assert.AreEqual(300, edit.Layout.Find(split.Id)!.FirstShare);
+			Assert.AreEqual(14, edit.Layout.Splits.Count(s => s.FirstShare == 500), $"Only the split {split.Id} moved.");
+		}
+	}
+
+	[TestMethod]
+	public void A_divider_in_the_second_side_is_moved_as_well_as_one_in_the_first()
+	{
+		TileLayout layout = L.Parse("R500(C500(1 2) C500(3 4))");
+
+		Assert.AreEqual("R500(C500(1 2) C300(3 4))", L.Shape(layout.Resize(L.S(7), 300).Layout));
+		Assert.AreEqual("R500(C300(1 2) C500(3 4))", L.Shape(layout.Resize(L.S(6), 300).Layout));
+		Assert.AreEqual("R300(C500(1 2) C500(3 4))", L.Shape(layout.Resize(L.S(5), 300).Layout));
+	}
+
+	[TestMethod]
 	[DataRow(10, 50)]
 	[DataRow(0, 50)]
 	[DataRow(-400, 50)]
