@@ -165,6 +165,9 @@ public sealed class HttpUrlTests
 	[DataRow("http://[fe80::1%25en0]/")]
 	[DataRow("http://[fe80::1%en0]/")]
 	[DataRow("http://::1/")]
+	[DataRow("http://#frag")]
+	[DataRow("https://#/path")]
+	[DataRow("http://#@example.com/")]
 	public void A_host_or_port_that_NetworkTarget_does_not_accept_is_refused(string text)
 	{
 		Assert.AreEqual("The host or the port of the address is not valid (a name, or an address written in full, and a port from 1 to 65535).", Problem(text));

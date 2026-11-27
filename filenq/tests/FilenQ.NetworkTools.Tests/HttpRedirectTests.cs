@@ -315,6 +315,48 @@ public sealed class HttpRedirectTests
 	}
 
 	[TestMethod]
+	[DataRow("location: /next")]
+	[DataRow("LOCATION: /next")]
+	[DataRow("LoCaTiOn: /next")]
+	public async Task The_name_of_the_location_header_is_read_whatever_its_case_is(string header)
+	{
+		await using HttpTestServer server = new((_, index) => index is 0 ? HttpTestReply.Status(302, "Found", string.Empty, "text/plain", header) : HttpTestReply.Ok("there"));
+
+		HttpProbeResult result = await RunAsync(server, "http://a.example/");
+
+		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome);
+		Assert.HasCount(2, result.Hops);
+		Assert.AreEqual("http://a.example/next", result.Hops[1].Url);
+	}
+
+	[TestMethod]
+	[DataRow("Location-Hint: /other")]
+	[DataRow("Locations: /other")]
+	[DataRow("X-Location: /other")]
+	[DataRow("Content-Location: /other")]
+	public async Task A_header_whose_name_only_contains_location_is_not_a_second_place_to_go_to(string other)
+	{
+		await using HttpTestServer server = new((_, index) => index is 0 ? HttpTestReply.Status(302, "Found", string.Empty, "text/plain", "Location: /next", other) : HttpTestReply.Ok("there"));
+
+		HttpProbeResult result = await RunAsync(server, "http://a.example/");
+
+		Assert.AreEqual(HttpProbeOutcome.Completed, result.Outcome, "Only the header that is called Location says where to go.");
+		Assert.AreEqual("http://a.example/next", result.Hops[1].Url);
+	}
+
+	[TestMethod]
+	public async Task A_header_that_is_not_called_location_does_not_say_where_to_go()
+	{
+		await using HttpTestServer server = new(HttpTestReply.Status(302, "Found", "elsewhere", "text/plain", "Location-Hint: /other", "Content-Location: /other"));
+
+		HttpProbeResult result = await RunAsync(server, "http://a.example/");
+
+		Assert.AreEqual(HttpProbeOutcome.RedirectRefused, result.Outcome);
+		Assert.AreEqual(new HttpRedirect(HttpRedirectDecision.RefusedLocation, null), result.Final.Redirect);
+		Assert.AreEqual(1, server.Accepted);
+	}
+
+	[TestMethod]
 	public async Task Two_locations_are_refused_because_the_probe_does_not_choose_between_them()
 	{
 		await using HttpTestServer server = new(HttpTestReply.Status(302, "Found", string.Empty, "text/plain", "Location: /one", "Location: /two"));

@@ -740,6 +740,23 @@ public sealed class HttpProbeTests
 	}
 
 	[TestMethod]
+	public async Task A_body_that_the_connection_cut_off_in_the_middle_of_a_character_is_shown_as_text_as_far_as_it_came()
+	{
+		// The answer says five bytes and has 'a', 'b' and the first byte of a character that has two.
+		byte[] answer = [.. "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n"u8.ToArray(), (byte)'a', (byte)'b', 0xC3];
+
+		await using HttpTestServer server = new(HttpTestReply.Binary(answer));
+		HttpProbeResult result = await RunAsync(server);
+		HttpBody body = result.Final.Response!.Body;
+
+		Assert.AreEqual(HttpProbeOutcome.ConnectionLost, result.Outcome);
+		Assert.AreEqual(HttpBodyEnd.ConnectionLost, body.End);
+		Assert.IsTrue(body.IsText);
+		Assert.AreEqual("ab", body.Text);
+		Assert.IsNull(body.FirstBytes);
+	}
+
+	[TestMethod]
 	public async Task A_body_that_ends_in_the_middle_of_a_character_is_text_only_when_the_probe_cut_it()
 	{
 		// 'a', 'b' and the first byte of a character that has two.

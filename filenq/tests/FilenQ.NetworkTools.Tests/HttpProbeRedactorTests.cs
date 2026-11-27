@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Globalization;
 using FilenQ.NetworkTools.Http;
 
 namespace FilenQ.NetworkTools.Tests;
@@ -69,6 +70,23 @@ public sealed class HttpProbeRedactorTests
 	[DataRow("", false)]
 	public void The_rule_that_tells_a_token_from_a_word_is_the_one_that_is_written_down(string text, bool secret)
 		=> Assert.AreEqual(secret, HttpProbeRedactor.LooksLikeSecret(text));
+
+	[TestMethod]
+	public void Only_the_characters_that_are_written_down_can_be_part_of_a_token()
+	{
+		const string Others = "-_.~%+=";
+		const string Token = "aB3dE6gH9jK2mN5pQ8s";
+
+		for (char c = '\0'; c < 128; c++)
+		{
+			bool belongs = char.IsAsciiLetterOrDigit(c) || Others.Contains(c, StringComparison.Ordinal);
+
+			Assert.AreEqual(belongs, HttpProbeRedactor.LooksLikeSecret(Token + c), $"The character U+{((int)c).ToString("X4", CultureInfo.InvariantCulture)}");
+		}
+
+		foreach (char c in "\u00e9\u20ac\u0660\u0e50\u00b2")
+			Assert.IsFalse(HttpProbeRedactor.LooksLikeSecret(Token + c), $"The character U+{((int)c).ToString("X4", CultureInfo.InvariantCulture)} is not one of the characters of a token");
+	}
 
 	/// <summary>The rule is a heuristic, and this is where it stops: a secret that is short, or that is a plain word, is kept. That is why a path is not safe to share.</summary>
 	[TestMethod]
