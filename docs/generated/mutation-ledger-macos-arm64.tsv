@@ -192,6 +192,15 @@ CellReader.cs	o4d-cr06-buffer-not-returned	killed			ArrayPool<char>.Shared.Retur
 CellReader.cs	o4d-cr07-null-is-truncated	killed			return new QueryCell(null, false); => return new QueryCell(null, true);
 CellReader.cs	o4d-cr08-null-has-text	killed			if (await reader.IsDBNullAsync(ordinal, cancellationToken).ConfigureAwait(false)) return new QueryCell(null, false); => (removed)
 CellReader.cs	o4d-cr09-first-column	killed			_text.Start(reader.GetStream(ordinal)); => _text.Start(reader.GetStream(0));
+CombinedAuthentication.cs	k1-c01-a-single-login-is-a-combination	killed			if (parts.Length < 2) => if (parts.Length < 1)
+CombinedAuthentication.cs	k1-c02-combination-inside-combination	killed			if (part is CombinedAuthentication) => if (part is CombinedAuthentication && parts.Length < 0)
+CombinedAuthentication.cs	k1-c03-same-method-twice	killed			if (!methods.Add(part.WireName)) => if (!methods.Add(part.WireName) && parts.Length < 0)
+CombinedAuthentication.cs	k1-c04-missing-login	killed			if (part is null) throw new ArgumentException("A login of the combination is missing.", nameof(parts)); => (removed)
+CombinedAuthentication.cs	k1-c05-prepared-parts-not-released	killed			item.Dispose(); => _ = item;
+CombinedAuthentication.cs	k1-c06-owned-parts-forgotten	killed			], [.. prepared]); => ], []);
+CombinedAuthentication.cs	k1-c07-order-reversed	killed			[.. prepared.SelectMany(static item => item.Methods)] => [.. prepared.SelectMany(static item => item.Methods).Reverse()]
+CombinedAuthentication.cs	k1-c08-no-list-at-all-accepted	killed			ArgumentNullException.ThrowIfNull(parts); => _ = 0;
+CombinedAuthentication.cs	k1-c09-wire-name-separator	killed			string.Join(',', _parts => string.Join(';', _parts
 CsvFormat.cs	cf01	killed			CsvDelimiter.Semicolon => ';', => CsvDelimiter.Semicolon => ',',
 CsvFormat.cs	cf02	killed			CsvDelimiter.Tab => '\t', => CsvDelimiter.Tab => ' ',
 CsvFormat.cs	cf03	killed			_ => ',', => _ => ';',
@@ -3984,6 +3993,45 @@ KeyInstallReport.cs	KR13-already-without-path	killed			$"{result.AuthorizedKeysP
 KeyInstallReport.cs	KR14-installed-without-path	killed			$"The key was added as the last line of {result.AuthorizedKeysPath}." => "The key was added as the last line of the file."
 KeyInstallReport.cs	KR15-options-without-path	killed			=> $"{result.AuthorizedKeysPath} has this key, but only on a line => => $"The file has this key, but only on a line
 KeyInstallReport.cs	KR16-installed-without-advice	killed			return text + " A login with the private key that belongs to it should work now."; => return text;
+KeyboardInteractiveAuthentication.cs	k1-l01-no-refusal-after-dispose	killed			if (Volatile.Read(ref _disposed) is 1) => if (Volatile.Read(ref _disposed) is 2)
+KeyboardInteractiveAuthentication.cs	k1-l02-one-round-too-few	killed			if (++_round > KeyboardInteractiveAuthentication.MaxRounds) => if (++_round >= KeyboardInteractiveAuthentication.MaxRounds)
+KeyboardInteractiveAuthentication.cs	k1-l03-one-question-too-few	killed			if (round.Prompts.Count > KeyboardInteractiveAuthentication.MaxPrompts) => if (round.Prompts.Count >= KeyboardInteractiveAuthentication.MaxPrompts)
+KeyboardInteractiveAuthentication.cs	k1-l04-instruction-not-cleaned	killed			KeyboardInteractiveText.Clean(round.Instruction, KeyboardInteractiveAuthentication.MaxInstructionLength) => round.Instruction
+KeyboardInteractiveAuthentication.cs	k1-l05-question-not-cleaned	killed			KeyboardInteractiveText.Clean(prompt.Request, KeyboardInteractiveAuthentication.MaxPromptLength) => prompt.Request
+KeyboardInteractiveAuthentication.cs	k1-l06-echo-turned-around	killed			prompt.IsEchoed))]); => !prompt.IsEchoed))]);
+KeyboardInteractiveAuthentication.cs	k1-l07-round-counted-from-0	killed			_round, => _round - 1,
+KeyboardInteractiveAuthentication.cs	k1-l08-cancel-is-a-failure-of-the-responder	killed			catch (OperationCanceledException) when (_token.IsCancellationRequested) { throw new SshConnectionFailedExcep… => catch (OperationCanceledException) when (_round < 0) { throw new SshConnectionFailedException(SshConnectionFa…
+KeyboardInteractiveAuthentication.cs	k1-l09-text-of-the-exception-in-the-failure	killed			({ex.GetType().Name}) => ({ex.Message})
+KeyboardInteractiveAuthentication.cs	k1-l10-too-many-answers-accepted	killed			if (answers.Count != round.Prompts.Count) => if (answers.Count < round.Prompts.Count)
+KeyboardInteractiveAuthentication.cs	k1-l11-null-answer-stays-null	killed			answers[index] ?? string.Empty; => answers[index]!;
+KeyboardInteractiveAuthentication.cs	k1-l12-wait-ignores-the-token	killed			pending.Wait(token); => pending.Wait(CancellationToken.None);
+KeyboardInteractiveAuthentication.cs	k1-l13-failure-of-the-responder-is-wrapped	killed			catch (AggregateException) { => catch (ArgumentNullException) {
+KeyboardInteractiveAuthentication.cs	k1-l14-dispose-does-not-cancel	killed			_lifetime.Cancel(); => _ = 0;
+KeyboardInteractiveAuthentication.cs	k1-l15-second-dispose-runs-again	killed			if (Interlocked.Exchange(ref _disposed, 1) is 1) => if (Interlocked.Exchange(ref _disposed, 1) is 2)
+KeyboardInteractiveAuthentication.cs	k1-l16-connect-token-not-linked	killed			CancellationTokenSource.CreateLinkedTokenSource(connectToken) => new CancellationTokenSource()
+KeyboardInteractiveAuthentication.cs	k1-l17-abandoned-failure-unobserved	killed			_ = pending.ContinueWith(static task => _ = task.Exception, CancellationToken.None, TaskContinuationOptions.O… => _ = pending;
+KeyboardInteractiveAuthentication.cs	k1-l18-canceled-token-not-checked-on-prepare	killed			cancellationToken.ThrowIfCancellationRequested(); KeyboardInteractiveLogin login => KeyboardInteractiveLogin login
+KeyboardInteractiveAuthentication.cs	k1-l19-no-responder-accepted	killed			ArgumentNullException.ThrowIfNull(responder); => _ = 0;
+KeyboardInteractiveAuthentication.cs	k1-l20-kbdint-named-password	killed			=> "keyboard-interactive"; => => "password";
+KeyboardInteractiveAuthentication.cs	k1-l21-null-round-accepted	killed			ArgumentNullException.ThrowIfNull(round); => _ = 0;
+KeyboardInteractiveAuthentication.cs	k1-l22-round-ignores-the-token-of-the-login	killed			answers = Wait(_responder(request, _token).AsTask(), _token); => answers = Wait(_responder(request, CancellationToken.None).AsTask(), _token);
+KeyboardInteractiveText.cs	k1-t01-cr-lf-gives-two-breaks	killed			mapped = wasCarriageReturn ? null : new Rune('\n'); => mapped = new Rune('\n');
+KeyboardInteractiveText.cs	k1-t02-cr-forgets-itself	killed			afterCarriageReturn = true; => afterCarriageReturn = false;
+KeyboardInteractiveText.cs	k1-t03-text-of-exactly-the-limit-is-cut	killed			if (builder.Length + keep.Utf16SequenceLength > maxLength) => if (builder.Length + keep.Utf16SequenceLength >= maxLength)
+KeyboardInteractiveText.cs	k1-t04-a-pair-may-pass-the-limit	killed			if (builder.Length + keep.Utf16SequenceLength > maxLength) => if (builder.Length > maxLength)
+KeyboardInteractiveText.cs	k1-t05-room-for-no-ellipsis	killed			while (builder.Length > maxLength - 1) => while (builder.Length > maxLength)
+KeyboardInteractiveText.cs	k1-t06-pair-cut-in-two	killed			char.IsLowSurrogate(builder[^1]) ? 2 : 1; => char.IsLowSurrogate(builder[^1]) ? 1 : 1;
+KeyboardInteractiveText.cs	k1-t07-tab-stays-a-tab	killed			return new Rune(' '); => return rune;
+KeyboardInteractiveText.cs	k1-t08-paragraph-separator-stays	killed			UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator => new Rune('\n'), => UnicodeCategory.LineSeparator => new Rune('\n'),
+KeyboardInteractiveText.cs	k1-t09-line-separator-stays	killed			UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator => new Rune('\n'), => UnicodeCategory.ParagraphSeparator => new Rune('\n'),
+KeyboardInteractiveText.cs	k1-t10-format-characters-stay	killed			UnicodeCategory.Control or UnicodeCategory.Format or => UnicodeCategory.Control or
+KeyboardInteractiveText.cs	k1-t11-private-use-stays	killed			UnicodeCategory.PrivateUse or => (removed)
+KeyboardInteractiveText.cs	k1-t12-unassigned-stays	killed			UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned => null, => UnicodeCategory.PrivateUse => null,
+KeyboardInteractiveText.cs	k1-t13-control-characters-stay	killed			UnicodeCategory.Control or UnicodeCategory.Format => UnicodeCategory.Format
+KeyboardInteractiveText.cs	k1-t14-limit-of-1-accepted	killed			ThrowIfLessThan(maxLength, 2) => ThrowIfLessThan(maxLength, 1)
+KeyboardInteractiveText.cs	k1-t15-no-ellipsis	killed			return builder.Append(Ellipsis).ToString(); => return builder.ToString();
+KeyboardInteractiveText.cs	k1-t16-cr-becomes-a-space	killed			mapped = new Rune('\n'); } else if => mapped = new Rune(' '); } else if
+KeyboardInteractiveText.cs	k1-t17-surrogate-kept	withdrawn	withdrawn	A lone surrogate cannot reach this switch: a Rune is never a surrogate, and EnumerateRunes turns one into U+FFFD, which is kept. The case survived the first round as an equivalent change, and the unreachable case was removed from the code (the line is gone).	or UnicodeCategory.Surrogate => null => => null
 KnownHostsFile.cs	kh-L105-ne19	killed			if (parts.Length != 4 || !TryDecode(parts[2], out byte[]? salt) || !TryDecode(parts[3], out byte[]? hash)) => if (parts.Length == 4 || !TryDecode(parts[2], out byte[]? salt) || !TryDecode(parts[3], out byte[]? hash))
 KnownHostsFile.cs	kh-L105-no24	killed			if (parts.Length != 4 || !TryDecode(parts[2], out byte[]? salt) || !TryDecode(parts[3], out byte[]? hash)) => if (parts.Length != 4 || TryDecode(parts[2], out byte[]? salt) || !TryDecode(parts[3], out byte[]? hash))
 KnownHostsFile.cs	kh-L105-no66	killed			if (parts.Length != 4 || !TryDecode(parts[2], out byte[]? salt) || !TryDecode(parts[3], out byte[]? hash)) => if (parts.Length != 4 || !TryDecode(parts[2], out byte[]? salt) || TryDecode(parts[3], out byte[]? hash))
@@ -7387,6 +7435,7 @@ SshAuthentication.cs	pn-notes-no-throw	killed			notes.PassphraseMayBeTheCause = 
 SshAuthentication.cs	pn-notes-not-read	killed			!(notes.PassphraseMayBeTheCause || MayOpenWithAnotherPassphrase(ex, passphrase)) => !MayOpenWithAnotherPassphrase(ex, passphrase)
 SshAuthentication.cs	pn-notes-only	killed			!(notes.PassphraseMayBeTheCause || MayOpenWithAnotherPassphrase(ex, passphrase)) => !notes.PassphraseMayBeTheCause
 SshAuthentication.cs	pn-notes-or-and	killed			!(notes.PassphraseMayBeTheCause || MayOpenWithAnotherPassphrase(ex, passphrase)) => !(notes.PassphraseMayBeTheCause && MayOpenWithAnotherPassphrase(ex, passphrase))
+SshAuthentication.cs	k1-s01-no-method-accepted	killed			ArgumentOutOfRangeException.ThrowIfZero(methods.Count); => _ = 0;
 SshBlobReader.cs	B01-byte-read-from-empty	killed			if (_remaining.IsEmpty) return false; value = _remaining[0]; => value = _remaining.IsEmpty ? (byte)0 : _remaining[0];
 SshBlobReader.cs	B02-byte-not-consumed	killed			value = _remaining[0]; _remaining = _remaining[1..]; => value = _remaining[0]; _remaining = _remaining[0..];
 SshBlobReader.cs	B03-uint-needs-five-bytes	killed			if (_remaining.Length < sizeof(uint)) return false; value = BinaryPrimitives.ReadUInt32BigEndian(_remaining); => if (_remaining.Length <= sizeof(uint)) return false; value = BinaryPrimitives.ReadUInt32BigEndian(_remaining);
@@ -7568,6 +7617,8 @@ SshConnector.cs	F04-max-auth-tries-wording	killed			message.Contains("max auth t
 SshConnector.cs	F05-maximum-authentication-wording	killed			message.Contains("maximum authentication", StringComparison.OrdinalIgnoreCase) => message.Contains("maximum authenticationx", StringComparison.OrdinalIgnoreCase)
 SshConnector.cs	F06-wording-case-sensitive	killed			message.Contains("too many auth", StringComparison.OrdinalIgnoreCase) => message.Contains("too many auth", StringComparison.Ordinal)
 SshConnector.cs	F07-any-hang-up-is-too-many-tries	killed			SshConnectionException when verdict is { IsTrusted: true } && SaysTooManyAttempts(exception.Message) => => SshConnectionException when verdict is { IsTrusted: true } =>
+SshConnector.cs	k1-n01-stopped-login-described-as-refused	killed			SshConnectionFailedException stopped => stopped, => SshConnectionFailedException stopped when stopped.Message.Length < 0 => stopped,
+SshConnector.cs	k1-n02-only-the-first-method-offered	killed			[.. authentication.Methods]) => authentication.Method)
 SshHostKeyProbe.cs	C6-probe-ignores-route	killed			forward = via?.OpenForward(endpoint); => forward = null;
 SshHostKeyProbe.cs	C7-probe-forward-not-released	killed			SshConnector.Release(client, null); forward?.Dispose(); => SshConnector.Release(client, null);
 SshHostKeyProbe.cs	probe-any-cancellation-is-ours	survived	unreachable	Nothing in the probe throws a cancellation that the caller's token did not ask for.	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) => catch (OperationCanceledException)
