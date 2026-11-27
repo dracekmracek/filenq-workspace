@@ -69,6 +69,31 @@ public sealed class TileContentTests
 		yield return [L.Files("a\U0001F600b")];
 		yield return [L.Files("\U0001F600")];
 		yield return [L.Files("a\uFFFDb")];
+		yield return [L.Files("ftp://anonymous:@host/pub")];
+		yield return [L.Files(":p@host")];
+		yield return [L.Files("sftp://deploy@host/srv")];
+		yield return [L.Files("sftp://deploy@host:2222/srv")];
+		yield return [L.Files("sftp://host:2222/srv")];
+		yield return [L.Files("ftp://[::1]:21/pub")];
+		yield return [L.Files("ftp://user@host/pub:a@b")];
+		yield return [L.Files("https://host/path?next=a:b@c")];
+		yield return [L.Files("https://host/a:b@c")];
+		yield return [L.Files("https://host?a:b@c")];
+		yield return [L.Files("https://host#a:b@c")];
+		yield return [L.Files("https://host\\a:b@c")];
+		yield return [L.Files("/srv/a://user:pw@host")];
+		yield return [L.Files("://user:pw@host")];
+		yield return [L.Files("1a://user:pw@host")];
+		yield return [L.Files("+a://user:pw@host")];
+		yield return [L.Files("-a://user:pw@host")];
+		yield return [L.Files(".a://user:pw@host")];
+		yield return [L.Files("a_b://user:pw@host")];
+		yield return [L.Files("a b://user:pw@host")];
+		yield return [L.Files("\u00E9://user:pw@host")];
+		yield return [L.Files("C:\\Users\\a:b@c")];
+		yield return [L.Files("ftp://:@host/")];
+		yield return [L.Files("file:///home/a:b@c")];
+		yield return [L.Sql(HostBinding.Linked, "Host=db;User=app")];
 	}
 
 	[TestMethod]
@@ -107,6 +132,27 @@ public sealed class TileContentTests
 		yield return [L.Files("\uD83D"), "not valid Unicode"];
 		yield return [L.Files("\uDE00\uD83D"), "not valid Unicode"];
 		yield return [L.Files("a\uD83D\uD83Db"), "not valid Unicode"];
+		yield return [L.Files("ftp://user:secret@host/pub"), "password written in it"];
+		yield return [L.Files("FTP://User:Secret@Host/"), "password written in it"];
+		yield return [L.Files("sftp://root:hunter2@10.0.0.1:22/etc"), "password written in it"];
+		yield return [L.Files("ftp://user:p@ss@host/"), "password written in it"];
+		yield return [L.Files("ftp://a@b:c@host/"), "password written in it"];
+		yield return [L.Files("ftp://user:%73ecret@host/"), "password written in it"];
+		yield return [L.Files("ftp://:secret@host/"), "password written in it"];
+		yield return [L.Files("ftp://user::@host/"), "password written in it"];
+		yield return [L.Files("a://u:p@h"), "password written in it"];
+		yield return [L.Files("a1://u:p@h"), "password written in it"];
+		yield return [L.Files("a+b://u:p@h"), "password written in it"];
+		yield return [L.Files("a-b://u:p@h"), "password written in it"];
+		yield return [L.Files("a.b://u:p@h"), "password written in it"];
+		yield return [L.Files("svn+ssh://user:secret@host/path"), "password written in it"];
+		yield return [L.Files("ftp://user:secret@host"), "password written in it"];
+		yield return [L.Files("ftp://user:secret@host/dir/x://y"), "password written in it"];
+		yield return [L.Files("https://user:secret@host?x=1"), "password written in it"];
+		yield return [L.Files("https://user:secret@host#frag"), "password written in it"];
+		yield return [L.Files("https://user:secret@host\\path"), "password written in it"];
+		yield return [L.Terminal(HostBinding.Linked, "ssh://deploy:hunter2@host/var/log"), "password written in it"];
+		yield return [L.Sql(HostBinding.Linked, "postgres://app:hunter2@db/orders"), "password written in it"];
 	}
 
 	[TestMethod]
@@ -127,6 +173,16 @@ public sealed class TileContentTests
 
 		Assert.IsNotNull(problem);
 		Assert.IsFalse(problem.Contains("hunter2", StringComparison.Ordinal), problem);
+	}
+
+	[TestMethod]
+	public void A_problem_never_quotes_the_password_that_was_refused()
+	{
+		string? problem = L.Files("sftp://deploy:hunter2@host/srv").FindProblem();
+
+		Assert.IsNotNull(problem);
+		Assert.IsFalse(problem.Contains("hunter2", StringComparison.Ordinal), problem);
+		Assert.IsFalse(problem.Contains("deploy", StringComparison.Ordinal), problem);
 	}
 
 	[TestMethod]

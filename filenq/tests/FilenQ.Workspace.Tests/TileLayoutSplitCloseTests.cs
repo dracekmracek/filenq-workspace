@@ -123,6 +123,7 @@ public sealed class TileLayoutSplitCloseTests
 
 		AssertRefused(layout, layout.Split(L.T(1), SplitDirection.Columns, TileContent.Of(TileKind.Hosts, HostBinding.Linked)), LayoutRefusal.InvalidContent);
 		AssertRefused(layout, layout.Split(L.T(1), SplitDirection.Columns, L.Files(string.Empty)), LayoutRefusal.InvalidContent);
+		AssertRefused(layout, layout.Split(L.T(1), SplitDirection.Columns, L.Files("sftp://deploy:hunter2@host/srv")), LayoutRefusal.InvalidContent);
 	}
 
 	[TestMethod]

@@ -600,4 +600,27 @@ public sealed class TileLayoutJsonTests
 		Assert.AreEqual(LayoutReadStatus.Ok, result.Status);
 		Assert.AreEqual(L.T(4), result.Layout!.Focused);
 	}
+
+	[TestMethod]
+	public void A_place_with_a_password_in_it_is_not_written_and_not_read_and_the_reason_does_not_quote_it()
+	{
+		TileLayout clean = L.Parse("C500(1 2)", content: number => number == 1 ? L.Files("sftp://deploy@host/srv") : TileContent.Empty);
+		string text = TileLayoutJson.Write(clean);
+		string spoiled = text.Replace("deploy@host", "deploy:hunter2@host", StringComparison.Ordinal);
+
+		Assert.AreNotEqual(text, spoiled);
+
+		LayoutReadResult result = Read(spoiled);
+
+		Assert.AreEqual(LayoutReadStatus.Unreadable, result.Status);
+		Assert.IsNull(result.Layout);
+		StringAssert.Contains(result.Problem, "password written in it");
+		Assert.IsFalse(result.Problem!.Contains("hunter2", StringComparison.Ordinal), result.Problem);
+
+		SplitNode split = (SplitNode)clean.Root;
+		TileLayout bad = clean with { Root = split with { First = new TileNode(L.T(1), L.Files("sftp://deploy:hunter2@host/srv")) } };
+		ArgumentException refused = Assert.ThrowsExactly<ArgumentException>(() => TileLayoutJson.Write(bad));
+
+		Assert.IsFalse(refused.Message.Contains("hunter2", StringComparison.Ordinal), refused.Message);
+	}
 }

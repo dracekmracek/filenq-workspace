@@ -277,6 +277,7 @@ public sealed class TileLayoutPropertyEditTests
 			TileContent.Of(TileKind.Files, HostBinding.Pinned(Guid.Empty)),
 			TileContent.Of(TileKind.Files, HostBinding.None, string.Empty),
 			TileContent.Of(TileKind.Files, HostBinding.None, "a\nb"),
+			TileContent.Of(TileKind.Files, HostBinding.None, "ftp://deploy:hunter2@host/srv"),
 			TileContent.Of(TileKind.Files, HostBinding.None, new string('x', TileLimits.MaxLocationLength + 1)),
 			TileContent.Of(TileKind.Hosts, HostBinding.None, "/x"),
 			TileContent.Of((TileKind)99),

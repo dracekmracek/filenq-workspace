@@ -11,6 +11,8 @@ namespace FilenQ.Workspace.Tiles;
 /// </summary>
 public sealed record TileContent
 {
+	private static readonly SearchValues<char> AuthorityEnd = SearchValues.Create("/\\?#");
+
 	/// <summary>A tile that has no tool yet.</summary>
 	public static TileContent Empty { get; } = new();
 
@@ -22,7 +24,8 @@ public sealed record TileContent
 
 	/// <summary>
 	/// Where the tool starts, for a tool that has a place (<see cref="TileKindInfo.UsesLocation"/>): the folder of the files, the folder the terminal starts in, the
-	/// database of the SQL window. Null is the tool's own default. The text is the tool's to read; it is not a command and nothing runs it.
+	/// database of the SQL window. Null is the tool's own default. The text is the tool's to read; it is not a command and nothing runs it. It is saved as it is, so an address that has
+	/// a password written in it is refused (<see cref="FindProblem"/>).
 	/// </summary>
 	public string? Location { get; init; }
 
@@ -90,6 +93,50 @@ public sealed record TileContent
 			rest = rest[consumed..];
 		}
 
+		// A layout is saved in a file, and a password does not belong in a file: an address with one in it is refused, however it got there.
+		if (HasPasswordInAddress(Location))
+			return "The place to start in has a password written in it.";
+
 		return null;
+	}
+
+	/// <summary>
+	/// Whether the place is an address with a password in front of the host, as in <c>ftp://user:secret@host/</c>. An address is a scheme, <c>://</c> and an authority that ends at the first
+	/// <c>/</c>, <c>\</c>, <c>?</c> or <c>#</c>; what stands before the last <c>@</c> of the authority is the user information, and what follows a colon in it is the password. A colon with
+	/// nothing after it is a password that is empty, which is no secret. Another way of writing a secret into a text is not recognized.
+	/// </summary>
+	private static bool HasPasswordInAddress(string place)
+	{
+		int separator = place.IndexOf("://", StringComparison.Ordinal);
+
+		if (separator <= 0 || !IsScheme(place.AsSpan(0, separator)))
+			return false;
+
+		ReadOnlySpan<char> rest = place.AsSpan(separator + 3);
+		int end = rest.IndexOfAny(AuthorityEnd);
+		ReadOnlySpan<char> authority = end < 0 ? rest : rest[..end];
+		int at = authority.LastIndexOf('@');
+
+		if (at < 0)
+			return false;
+
+		ReadOnlySpan<char> userInformation = authority[..at];
+		int colon = userInformation.IndexOf(':');
+
+		return colon >= 0 && colon < userInformation.Length - 1;
+	}
+
+	private static bool IsScheme(ReadOnlySpan<char> text)
+	{
+		if (!char.IsAsciiLetter(text[0]))
+			return false;
+
+		foreach (char c in text)
+		{
+			if (!char.IsAsciiLetterOrDigit(c) && c is not ('+' or '-' or '.'))
+				return false;
+		}
+
+		return true;
 	}
 }
