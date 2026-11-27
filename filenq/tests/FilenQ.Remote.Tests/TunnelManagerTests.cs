@@ -365,7 +365,7 @@ public sealed class TunnelManagerTests
 			Assert.AreEqual(TunnelState.Starting, manager.Find(key)!.State);
 
 			await cancel.CancelAsync();
-			_ = await Assert.ThrowsAsync<OperationCanceledException>(() => start);
+			_ = await Assert.ThrowsAsync<OperationCanceledException>(() => start.WaitAsync(Patience, Token));
 		}
 
 		Assert.IsNull(manager.Find(key), "a start that was canceled is not a state of the tunnel");
@@ -379,7 +379,7 @@ public sealed class TunnelManagerTests
 		await started.Task.WaitAsync(Patience, Token);
 
 		Assert.IsTrue(await manager.StopAsync(key));
-		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => second);
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => second.WaitAsync(Patience, Token));
 
 		Assert.AreEqual(2, calls);
 		Assert.IsNull(manager.Find(key));
@@ -502,7 +502,7 @@ public sealed class TunnelManagerTests
 		await started.Task.WaitAsync(Patience, Token);
 		await manager.DisposeAsync();
 
-		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => start);
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => start.WaitAsync(Patience, Token));
 
 		Assert.IsEmpty(manager.Snapshot());
 		Assert.AreEqual("Starting,Stopped", recorder.States);
@@ -655,12 +655,20 @@ public sealed class TunnelManagerTests
 		await harness.TrustAsync(sshd, Token);
 		Func<SshTunnelOptions, CancellationToken, Task<SshTunnel>> real = harness.Connector.StartTunnelAsync;
 		int opened = 0;
+		SshTunnel? made = null;
+		string? said = null;
 
-		harness.Connector.StartTunnelAsync = (options, token) =>
+		harness.Connector.StartTunnelAsync = async (options, token) =>
 		{
 			opened++;
 
-			return real(WithKeepAlive(options, TimeSpan.FromSeconds(1)), token);
+			SshTunnel tunnel = await real(WithKeepAlive(options, TimeSpan.FromSeconds(1)), token).ConfigureAwait(false);
+
+			// Added before the manager adds its own, so what the tunnel says is known when the manager has reported it.
+			tunnel.Faulted += (_, arguments) => said = arguments.Exception.Message;
+			made = tunnel;
+
+			return tunnel;
 		};
 
 		(HostProfile gateway, SshEndpoint login) = TestProfiles.Make(sshd);
@@ -683,19 +691,186 @@ public sealed class TunnelManagerTests
 
 		Assert.IsNull(lost.Local, "nothing listens any more");
 		Assert.IsNull(lost.Reason, "it was not a failure to start");
-		Assert.IsNotNull(lost.Problem);
-		Assert.Contains("was lost", lost.Problem);
+		Assert.IsNotNull(said, "the tunnel said what was lost");
+		Assert.AreEqual(said, lost.Problem, "the list has the words of the tunnel");
 		Assert.AreEqual(running.Target, lost.Target);
 		Assert.AreEqual(running.Through, lost.Through);
 		Assert.AreEqual("Starting,Running,Faulted", recorder.States, "the loss was reported once");
 		Assert.IsTrue(harness.Logger.All.Contains("was lost with its connection", StringComparison.Ordinal));
 		await AssertRefusedAsync(running.Local!, Token, TimeSpan.FromSeconds(15));
+		Assert.IsTrue(await TestWait.UntilAsync(() => made!.State is SshTunnelState.Stopped, TimeSpan.FromSeconds(30)), "the manager closed the tunnel that was lost");
 
 		await Task.Delay(TimeSpan.FromSeconds(2), Token);
 
 		Assert.AreEqual(1, opened, "nothing reconnected by itself");
 		Assert.AreEqual(TunnelState.Faulted, manager.Find(key)!.State);
 		Assert.IsTrue(await manager.StopAsync(key), "the faulted tunnel is forgotten by stopping it");
+		Assert.IsFalse(harness.Logger.All.Contains("was stopped", StringComparison.Ordinal), "and nothing that was running is said to have been stopped");
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task A_tunnel_that_lost_its_connection_before_the_manager_took_it_is_listed_as_faulted_after_its_start()
+	{
+		await using TcpEchoServer echo = new();
+		await using SshdFixture sshd = await Integration.RequireAsync(() => SshdFixture.StartAsync(new SshdFixtureOptions { PermitOpenPorts = [echo.Port] }));
+		Harness harness = new();
+		await harness.TrustAsync(sshd, Token);
+		Func<SshTunnelOptions, CancellationToken, Task<SshTunnel>> real = harness.Connector.StartTunnelAsync;
+		SshTunnel? made = null;
+
+		harness.Connector.StartTunnelAsync = async (options, token) =>
+		{
+			SshTunnel tunnel = await real(WithKeepAlive(options, TimeSpan.FromSeconds(1)), token).ConfigureAwait(false);
+
+			made = tunnel;
+
+			// The connection ends while the manager has not got the tunnel yet: nobody listens to the event.
+			await sshd.KillServerAsync().ConfigureAwait(false);
+
+			if (!await TestWait.UntilAsync(() => tunnel.State is SshTunnelState.Faulted, TimeSpan.FromSeconds(30), token).ConfigureAwait(false))
+				throw new InvalidOperationException("The tunnel did not notice that its connection was lost.");
+
+			return tunnel;
+		};
+
+		(HostProfile gateway, SshEndpoint login) = TestProfiles.Make(sshd);
+		TunnelEndpoint tunnel = Tunnel(new EndpointRef(gateway.Id, login.Id)) with { Host = "127.0.0.1", Port = echo.Port };
+		HostProfile holder = Holder(tunnel);
+		EndpointRef key = new(holder.Id, tunnel.Id);
+
+		await using TunnelManager manager = new(harness.Connector, id => id == gateway.Id ? gateway : null);
+		Recorder recorder = new(manager);
+
+		_ = await manager.StartAsync(holder, tunnel, Token);
+
+		TunnelStatus lost = manager.Find(key)!;
+
+		Assert.AreEqual(TunnelState.Faulted, lost.State);
+		Assert.AreEqual("The connection to the SSH server was lost.", lost.Problem);
+		Assert.IsNull(lost.Local);
+		Assert.AreEqual("Starting,Running,Faulted", recorder.States, "the start is reported before the loss");
+		Assert.IsTrue(await TestWait.UntilAsync(() => made!.State is SshTunnelState.Stopped, TimeSpan.FromSeconds(30)), "the tunnel that was lost is closed");
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task Disposing_the_manager_waits_until_the_tunnel_that_was_lost_is_closed()
+	{
+		await using TcpEchoServer echo = new();
+		await using SshdFixture sshd = await Integration.RequireAsync(() => SshdFixture.StartAsync(new SshdFixtureOptions { PermitOpenPorts = [echo.Port] }));
+		Harness harness = new();
+		await harness.TrustAsync(sshd, Token);
+		Func<SshTunnelOptions, CancellationToken, Task<SshTunnel>> real = harness.Connector.StartTunnelAsync;
+		SshTunnel? made = null;
+
+		harness.Connector.StartTunnelAsync = async (options, token) =>
+		{
+			made = await real(WithKeepAlive(options, TimeSpan.FromSeconds(1)), token).ConfigureAwait(false);
+
+			return made;
+		};
+
+		(HostProfile gateway, SshEndpoint login) = TestProfiles.Make(sshd);
+		TunnelEndpoint tunnel = Tunnel(new EndpointRef(gateway.Id, login.Id)) with { Host = "127.0.0.1", Port = echo.Port };
+		HostProfile holder = Holder(tunnel);
+		TunnelManager manager = new(harness.Connector, id => id == gateway.Id ? gateway : null);
+		Recorder recorder = new(manager);
+
+		_ = await manager.StartAsync(holder, tunnel, Token);
+
+		await sshd.KillServerAsync();
+
+		// The loss is reported last, when what closes the tunnel is already known to the manager.
+		Assert.IsTrue(await TestWait.UntilAsync(() => recorder.States.EndsWith("Faulted", StringComparison.Ordinal), TimeSpan.FromSeconds(30)), "the loss of the connection was noticed");
+
+		await manager.DisposeAsync();
+
+		Assert.AreEqual(SshTunnelState.Stopped, made!.State, "disposing waited for the tunnel that was lost to be closed");
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	[DataRow(false)]
+	[DataRow(true)]
+	public async Task A_tunnel_that_was_opened_after_its_start_was_stopped_is_closed_and_not_taken_in(bool startedAgain)
+	{
+		await using TcpEchoServer echo = new();
+		await using SshdFixture sshd = await Integration.RequireAsync(() => SshdFixture.StartAsync(new SshdFixtureOptions { PermitOpenPorts = [echo.Port] }));
+		Harness harness = new();
+		await harness.TrustAsync(sshd, Token);
+		Func<SshTunnelOptions, CancellationToken, Task<SshTunnel>> real = harness.Connector.StartTunnelAsync;
+		int calls = 0;
+		SshTunnel? late = null;
+		IPEndPoint? lateLocal = null;
+		TaskCompletionSource opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		TaskCompletionSource letItGo = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		TaskCompletionSource secondStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		harness.Connector.StartTunnelAsync = async (options, token) =>
+		{
+			if (Interlocked.Increment(ref calls) == 1)
+			{
+				// The first start does not notice that it was stopped and ends with a tunnel, as a start that was nearly done would.
+				late = await real(options, CancellationToken.None).ConfigureAwait(false);
+				lateLocal = late.LocalEndPoint;
+
+				opened.TrySetResult();
+
+				await letItGo.Task.ConfigureAwait(false);
+
+				return late;
+			}
+
+			secondStarted.TrySetResult();
+
+			await Task.Delay(Timeout.Infinite, token).ConfigureAwait(false);
+
+			throw new InvalidOperationException("not reached");
+		};
+
+		(HostProfile gateway, SshEndpoint login) = TestProfiles.Make(sshd);
+		TunnelEndpoint tunnel = Tunnel(new EndpointRef(gateway.Id, login.Id)) with { Host = "127.0.0.1", Port = echo.Port };
+		HostProfile holder = Holder(tunnel);
+		EndpointRef key = new(holder.Id, tunnel.Id);
+
+		await using TunnelManager manager = new(harness.Connector, id => id == gateway.Id ? gateway : null);
+		Recorder recorder = new(manager);
+		Task<TunnelStatus> first = manager.StartAsync(holder, tunnel, Token);
+
+		await opened.Task.WaitAsync(Patience, Token);
+
+		Assert.IsTrue(await manager.StopAsync(key));
+
+		Task<TunnelStatus>? second = null;
+
+		if (startedAgain)
+		{
+			second = manager.StartAsync(holder, tunnel, Token);
+
+			await secondStarted.Task.WaitAsync(Patience, Token);
+		}
+
+		letItGo.SetResult();
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => first.WaitAsync(Patience, Token));
+
+		Assert.AreEqual(SshTunnelState.Stopped, late!.State, "the tunnel that came too late was closed");
+
+		await AssertRefusedAsync(lateLocal!, Token, TimeSpan.FromSeconds(15));
+
+		if (second is null)
+		{
+			Assert.IsNull(manager.Find(key), "nothing was taken in");
+			Assert.AreEqual("Starting,Stopped", recorder.States);
+
+			return;
+		}
+
+		Assert.AreEqual(TunnelState.Starting, manager.Find(key)!.State, "the end of the old start is not the end of the new one");
+		Assert.AreEqual("Starting,Stopped,Starting", recorder.States);
+		Assert.IsTrue(await manager.StopAsync(key));
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => second.WaitAsync(Patience, Token));
 	}
 
 	[TestMethod]
