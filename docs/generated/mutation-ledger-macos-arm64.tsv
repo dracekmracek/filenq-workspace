@@ -3959,7 +3959,7 @@ JumpHostChoices.cs	M6-kept-not-selected	killed			selected = items.Count - 1; => 
 JumpHostChoices.cs	M7-self-not-excluded-in-menu	killed			foreach (JumpHostChoice choice in For(saved, profile, existing?.Id)) => foreach (JumpHostChoice choice in For(saved, profile, null))
 JumpHostChoices.cs	M8-kept-is-a-login	killed			items.Add(new JumpHostItem(JumpHostItemKind.Kept, => items.Add(new JumpHostItem(JumpHostItemKind.Login,
 JumpHostChoices.cs	M9-kept-keeps-nothing	killed			new JumpHostItem(JumpHostItemKind.Kept, SshJumpHostInput.Through(current), => new JumpHostItem(JumpHostItemKind.Kept, SshJumpHostInput.Keep,
-JumpHostChoices.cs	U1-self-offered	killed			candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate) => SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate)
+JumpHostChoices.cs	U1-self-offered	withdrawn	withdrawn	The line was rewritten in slice K2 (the clause on SshLogins.LimitOf was removed); the same defect is k2-u01-self-offered on the line as it is.	candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate) => SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate)
 JumpHostChoices.cs	U10-depth-of-dependent-off-by-one	killed			deepest = Math.Max(deepest, chain.IndexOf(own) + 1); => deepest = Math.Max(deepest, chain.IndexOf(own));
 JumpHostChoices.cs	U11-depth-of-dependent-last-wins	killed			deepest = Math.Max(deepest, chain.IndexOf(own) + 1); => deepest = chain.IndexOf(own) + 1;
 JumpHostChoices.cs	U12-no-dependents-looked-at	killed			foreach (EndpointRef start in byReference.Keys) => foreach (EndpointRef start in Array.Empty<EndpointRef>())
@@ -3969,14 +3969,16 @@ JumpHostChoices.cs	U15-saved-host-used-as-saved	killed			bool replaced = host.Id
 JumpHostChoices.cs	U16-unsaved-host-not-added	killed			if (!seen) => if (seen)
 JumpHostChoices.cs	U17-label-without-host	killed			=> $"{host.Name}: {SshLogins.Label(host, login)}"; => => SshLogins.Label(host, login);
 JumpHostChoices.cs	U18-first-duplicate-not-kept	killed			_ = byReference.TryAdd(new EndpointRef(host.Id, login.Id), login); => byReference[new EndpointRef(host.Id, login.Id)] = login;
-JumpHostChoices.cs	U2-unopenable-offered	killed			candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate) => candidate == self || !listed.Add(candidate)
-JumpHostChoices.cs	U3-duplicates-offered	killed			candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate) => candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None
+JumpHostChoices.cs	U2-unopenable-offered	withdrawn	withdrawn	The refusal of a login that this version could not open was removed in slice K2 (the clause that left out a login that could not be opened): every login can be opened, so there is no code left that this definition changes.	candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate) => candidate == self || !listed.Add(candidate)
+JumpHostChoices.cs	U3-duplicates-offered	withdrawn	withdrawn	The line was rewritten in slice K2 (the clause on SshLogins.LimitOf was removed); the same defect is k2-u02-duplicates-offered on the line as it is.	candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None || !listed.Add(candidate) => candidate == self || SshLogins.LimitOf(login) != SshLoginLimit.None
 JumpHostChoices.cs	U4-broken-chain-offered	killed			if (Chain(candidate, byReference) is not { } chain) continue; => List<EndpointRef> chain = Chain(candidate, byReference) ?? [];
 JumpHostChoices.cs	U5-cycle-offered	killed			if (self is { } changed && chain.Contains(changed)) => if (self is { } changed && changed.IsEmpty && chain.Contains(changed))
-JumpHostChoices.cs	U6-unopenable-link-offered	killed			if (chain.Any(link => SshLogins.LimitOf(byReference[link]) != SshLoginLimit.None)) => if (chain.Any(link => SshLogins.LimitOf(byReference[link]) != SshLoginLimit.None && link.IsEmpty))
+JumpHostChoices.cs	U6-unopenable-link-offered	withdrawn	withdrawn	The refusal of a login that this version could not open was removed in slice K2 (the check of the links of a chain for a login that could not be opened): every login can be opened, so there is no code left that this definition changes.	if (chain.Any(link => SshLogins.LimitOf(byReference[link]) != SshLoginLimit.None)) => if (chain.Any(link => SshLogins.LimitOf(byReference[link]) != SshLoginLimit.None && link.IsEmpty))
 JumpHostChoices.cs	U7-dependents-ignored	killed			if (deepest + 1 + chain.Count > ProfileLimits.MaxJumpHostDepth) => if (1 + chain.Count > ProfileLimits.MaxJumpHostDepth)
 JumpHostChoices.cs	U8-length-off-by-one-low	killed			if (deepest + 1 + chain.Count > ProfileLimits.MaxJumpHostDepth) => if (deepest + chain.Count > ProfileLimits.MaxJumpHostDepth)
 JumpHostChoices.cs	U9-length-off-by-one-high	killed			if (deepest + 1 + chain.Count > ProfileLimits.MaxJumpHostDepth) => if (deepest + 1 + chain.Count >= ProfileLimits.MaxJumpHostDepth)
+JumpHostChoices.cs	k2-u01-self-offered	killed			if (candidate == self || !listed.Add(candidate)) => if (!listed.Add(candidate))
+JumpHostChoices.cs	k2-u02-duplicates-offered	killed			if (candidate == self || !listed.Add(candidate)) => if (candidate == self)
 KeyInstallReport.cs	KR01-installed-is-information	killed			SftpKeyInstallOutcome.Installed => (KeyInstallSeverity.Success, => SftpKeyInstallOutcome.Installed => (KeyInstallSeverity.Informational,
 KeyInstallReport.cs	KR02-already-is-success	killed			SftpKeyInstallOutcome.AlreadyInstalled => (KeyInstallSeverity.Informational, => SftpKeyInstallOutcome.AlreadyInstalled => (KeyInstallSeverity.Success,
 KeyInstallReport.cs	KR03-options-is-information	killed			SftpKeyInstallOutcome.AlreadyInstalledWithOptions => (KeyInstallSeverity.Warning, => SftpKeyInstallOutcome.AlreadyInstalledWithOptions => (KeyInstallSeverity.Informational,
@@ -5654,8 +5656,8 @@ RemoteConnector.Ftp.cs	c4-ftp-plan-protocol-unchecked	killed			if (url.Protocol 
 RemoteConnector.Ftp.cs	c7-start-folder-not-asked	killed			FtpPlan plan = CreateFtpPlan(url, withStartFolder: true); => FtpPlan plan = CreateFtpPlan(url, withStartFolder: false);
 RemoteConnector.Ftp.cs	c8-user-dropped	killed			UserName = url.UserName, Password = null, => UserName = null, Password = null,
 RemoteConnector.Ftp.cs	c9-start-folder-always	killed			StartFolder = withStartFolder ? url.Path : null, => StartFolder = url.Path,
-RemoteConnector.cs	R01-agent-refused-as-unsupported	killed			if (plan.Authentication is SshAuthMethod.KeyboardInteractive) throw Failure(RemoteFailureReason.NotSupported => if (plan.Authentication is SshAuthMethod.KeyboardInteractive or SshAuthMethod.Agent) throw Failure(RemoteFailureReason.NotSupported
-RemoteConnector.cs	R02-keyboard-interactive-taken	killed			if (plan.Authentication is SshAuthMethod.KeyboardInteractive) throw Failure(RemoteFailureReason.NotSupported => if (plan.Authentication is SshAuthMethod.Password && false) throw Failure(RemoteFailureReason.NotSupported
+RemoteConnector.cs	R01-agent-refused-as-unsupported	withdrawn	withdrawn	The refusal of a login that this version could not open was removed in slice K2 (RefuseWhatIsNotSupported and RemoteConnectionFailure.NotSupported): every login can be opened, so there is no code left that this definition changes.	if (plan.Authentication is SshAuthMethod.KeyboardInteractive) throw Failure(RemoteFailureReason.NotSupported => if (plan.Authentication is SshAuthMethod.KeyboardInteractive or SshAuthMethod.Agent) throw Failure(RemoteFailureReason.NotSupported
+RemoteConnector.cs	R02-keyboard-interactive-taken	withdrawn	withdrawn	The refusal of a login that this version could not open was removed in slice K2 (RefuseWhatIsNotSupported and RemoteConnectionFailure.NotSupported): every login can be opened, so there is no code left that this definition changes.	if (plan.Authentication is SshAuthMethod.KeyboardInteractive) throw Failure(RemoteFailureReason.NotSupported => if (plan.Authentication is SshAuthMethod.Password && false) throw Failure(RemoteFailureReason.NotSupported
 RemoteConnector.cs	R03-agent-not-checked-first	killed			// The agent of a login is local: whether it can be used does not depend on any server, so it is found out before a server is asked about o… => (removed)
 RemoteConnector.cs	R04-only-the-last-login-checked	killed			for (Plan? step = plan; step is not null; step = step.Via) await CheckAgentAsync(step, cancellationToken).ConfigureAwait(false); => await CheckAgentAsync(plan, cancellationToken).ConfigureAwait(false);
 RemoteConnector.cs	R05-check-failure-not-mapped	killed			RemoteLog.Failed(_logger, mapped.Endpoint ?? plan.Address, mapped.Reason); throw mapped; } } /// <summary> /// Opens the jump hosts => RemoteLog.Failed(_logger, mapped.Endpoint ?? plan.Address, mapped.Reason); throw; } } /// <summary> /// Opens the jump hosts
@@ -5762,7 +5764,7 @@ RemoteConnector.cs	key-path-environment-not-expanded	killed			return Environment
 RemoteConnector.cs	key-path-not-trimmed	killed			string expanded = path.Trim(); => string expanded = path;
 RemoteConnector.cs	key-store-failure-before-probe-escapes	killed			throw LoggedFailure(RemoteFailureReason.HostKeyStoreUnusable, "The file of trusted host keys cannot be used, s => throw new InvalidOperationException("mutant", ex); } } private async Task AskAboutHostKeyAsync
 RemoteConnector.cs	key-store-failure-escapes	killed			throw LoggedFailure(RemoteFailureReason.HostKeyStoreUnusable, "The file of trusted host keys cannot be used, s => throw new InvalidOperationException("mutant", ex);
-RemoteConnector.cs	keyboard-interactive-attempted	killed			if (plan.Authentication is SshAuthMethod.KeyboardInteractive) => if (false)
+RemoteConnector.cs	keyboard-interactive-attempted	withdrawn	withdrawn	The refusal of a login that this version could not open was removed in slice K2 (RefuseWhatIsNotSupported and RemoteConnectionFailure.NotSupported): every login can be opened, so there is no code left that this definition changes.	if (plan.Authentication is SshAuthMethod.KeyboardInteractive) => if (false)
 RemoteConnector.cs	known-server-is-asked-again	killed			.Count > 0) => .Count < 0)
 RemoteConnector.cs	legacy-algorithms-not-passed-to-connection	killed			LegacyAlgorithms = plan.Legacy, => LegacyAlgorithms = SshLegacyAlgorithms.None,
 RemoteConnector.cs	legacy-flag-dropped	killed			result |= to; => result |= SshLegacyAlgorithms.None;
@@ -5849,6 +5851,15 @@ RemoteConnector.cs	rc-tunnel-local-negative-ok	killed			ArgumentOutOfRangeExcept
 RemoteConnector.cs	rc-tunnel-local-port-dropped	killed			SshTunnelOptions.From(connection, remoteHost, remotePort, localPort) => SshTunnelOptions.From(connection, remoteHost, remotePort)
 RemoteConnector.cs	rc-tunnel-local-port-zero	killed			SshTunnelOptions.From(connection, remoteHost, remotePort, localPort) => SshTunnelOptions.From(connection, remoteHost, remotePort, 0)
 RemoteConnector.cs	rc-tunnel-local-zero-refused	killed			ArgumentOutOfRangeException.ThrowIfLessThan(localPort, 0); => ArgumentOutOfRangeException.ThrowIfLessThan(localPort, 1);
+RemoteConnector.cs	k2-r01-questions-login-taken-as-password	killed			SshAuthMethod.KeyboardInteractive => new KeyboardInteractiveAuthentication(AnswerQuestionsAsync), => (removed)
+RemoteConnector.cs	k2-r02-no-login-timeout-for-questions	killed			LoginTimeout = plan.Authentication is SshAuthMethod.KeyboardInteractive ? QuestionsLoginTimeout : null, => LoginTimeout = null,
+RemoteConnector.cs	k2-r03-login-timeout-for-every-login	killed			LoginTimeout = plan.Authentication is SshAuthMethod.KeyboardInteractive ? QuestionsLoginTimeout : null, => LoginTimeout = QuestionsLoginTimeout,
+RemoteConnector.cs	k2-r04-questions-timeout-of-one-minute	killed			TimeSpan QuestionsLoginTimeout = TimeSpan.FromMinutes(3); => TimeSpan QuestionsLoginTimeout = TimeSpan.FromMinutes(1);
+RemoteConnector.cs	k2-r05-decline-is-not-remembered	killed			if (answers is null) Canceled = "login questions"; => _ = answers;
+RemoteConnector.cs	k2-r06-decline-for-answers	killed			if (answers is null) Canceled = "login questions"; => if (answers is not null) Canceled = "login questions";
+RemoteConnector.cs	k2-r07-profile-name-not-given	killed			new QuestionsPrompt(plan.Address, userName, plan.ProfileName, request) => new QuestionsPrompt(plan.Address, userName, null, request)
+RemoteConnector.cs	k2-r08-account-not-given	killed			new QuestionsPrompt(plan.Address, userName, plan.ProfileName, request) => new QuestionsPrompt(plan.Address, plan.UserName ?? string.Empty, plan.ProfileName, request)
+RemoteConnector.cs	k2-r09-canceled-says-password	killed			Canceled = "login questions"; => Canceled = "password";
 RemoteCopy.cs	copy-download-raw	killed			long.MaxValue, progress is null ? null : new LegProgress(progress, secondLeg: false), cancellationToken) => long.MaxValue, progress, cancellationToken)
 RemoteCopy.cs	copy-download-unreported	killed			long.MaxValue, progress is null ? null : new LegProgress(progress, secondLeg: false), cancellationToken) => long.MaxValue, null, cancellationToken)
 RemoteCopy.cs	copy-early-refusal-removed	killed			if (collision is RemoteCollision.FailIfExists) _ = await RemoteNaming.ResolveAsync(destination, destinationFol => (removed)
@@ -6167,7 +6178,7 @@ RemoteFileSystemErrors.cs	not-a-file-gets-exists-code	killed			SftpFailureReason
 RemoteFileSystemErrors.cs	not-found-is-io	killed			SftpFailureReason.NotFound => new FileNotFoundException(failure.Message, failure.Path, failure), => SftpFailureReason.NotFound => new IOException(failure.Message, failure),
 RemoteFileSystemErrors.cs	not-found-without-inner	killed			SftpFailureReason.NotFound => new FileNotFoundException(failure.Message, failure.Path, failure), => SftpFailureReason.NotFound => new FileNotFoundException(failure.Message, failure.Path),
 RemoteFileSystemErrors.cs	not-found-without-path	killed			SftpFailureReason.NotFound => new FileNotFoundException(failure.Message, failure.Path, failure), => SftpFailureReason.NotFound => new FileNotFoundException(failure.Message, null, failure),
-RemoteFileSystemErrors.cs	not-supported-is-io	killed			RemoteFailureReason.NotSupported => new NotSupportedException(failure.Message, failure), => RemoteFailureReason.NotSupported => new IOException(failure.Message, failure),
+RemoteFileSystemErrors.cs	not-supported-is-io	withdrawn	withdrawn	RemoteConnectionFailure.NotSupported was removed in slice K2 (nothing is refused as not supported any more), and so was its line in the translation of failures.	RemoteFailureReason.NotSupported => new NotSupportedException(failure.Message, failure), => RemoteFailureReason.NotSupported => new IOException(failure.Message, failure),
 RemoteFileSystemErrors.cs	null-not-checked	killed			ArgumentNullException.ThrowIfNull(failure); return failure switch => return failure switch
 RemoteFileSystemErrors.cs	operation-message-replaced	killed			SftpFailureReason.Failure => new IOException(failure.Message, failure), => SftpFailureReason.Failure => new IOException("The operation failed.", failure),
 RemoteFileSystemErrors.cs	operation-unknown-is-timeout	killed			_ => new IOException(failure.Message, failure), }; private static Exception FromConnection => _ => new TimeoutException(failure.Message, failure), }; private static Exception FromConnection
@@ -7605,6 +7616,10 @@ SshConfigText.cs	sct-L91-or82	killed			if (position + 1 < text.Length && (text[p
 SshConnectionFailedException.cs	C16-failure-server-overwritten	killed			=> Server ??= server; => => Server = server;
 SshConnectionFailedException.cs	C17-failure-server-never-set	killed			=> Server ??= server; => => Server ??= null;
 SshConnectionOptions.cs	C14-limit-six	killed			public const int MaxJumpHosts = 5; => public const int MaxJumpHosts = 6;
+SshConnectionOptions.cs	k2-l05-login-timeout-equal-to-connect-refused	killed			loginTimeout < ConnectTimeout || => loginTimeout <= ConnectTimeout ||
+SshConnectionOptions.cs	k2-l06-login-timeout-of-five-minutes-refused	killed			loginTimeout > TimeSpan.FromMinutes(5)) => loginTimeout >= TimeSpan.FromMinutes(5))
+SshConnectionOptions.cs	k2-l07-login-timeout-below-connect-accepted	killed			loginTimeout < ConnectTimeout || => false ||
+SshConnectionOptions.cs	k2-l08-login-timeout-above-five-minutes-accepted	killed			|| loginTimeout > TimeSpan.FromMinutes(5)) => || false)
 SshConnector.cs	C1-forward-host-ignored	killed			ConnectionInfo info = new(forward?.Host ?? endpoint.Host, forward?.Port ?? endpoint.Port, options.UserName, => ConnectionInfo info = new(endpoint.Host, endpoint.Port, options.UserName,
 SshConnector.cs	C2-connection-forward-not-released	killed			// After the client: closing the forward waits for the connections that still go through it, and the client was one of them. _forward?.Disp… => // mutant
 SshConnector.cs	C3-abandoned-forward-not-released	killed			Release(failed, authentication); abandoned?.Dispose(); => Release(failed, authentication);
@@ -7619,6 +7634,10 @@ SshConnector.cs	F06-wording-case-sensitive	killed			message.Contains("too many a
 SshConnector.cs	F07-any-hang-up-is-too-many-tries	killed			SshConnectionException when verdict is { IsTrusted: true } && SaysTooManyAttempts(exception.Message) => => SshConnectionException when verdict is { IsTrusted: true } =>
 SshConnector.cs	k1-n01-stopped-login-described-as-refused	killed			SshConnectionFailedException stopped => stopped, => SshConnectionFailedException stopped when stopped.Message.Length < 0 => stopped,
 SshConnector.cs	k1-n02-only-the-first-method-offered	killed			[.. authentication.Methods]) => authentication.Method)
+SshConnector.cs	k2-l01-login-timeout-never-applied	killed			info.Timeout = loginTimeout; => _ = loginTimeout;
+SshConnector.cs	k2-l02-timeout-raised-for-untrusted-keys	survived	equivalent	A host key that was not trusted ends the connection (the event says that it cannot be trusted) before the login begins, so the longer limit that this definition also sets for it is never used by anything.	if (decision.IsTrusted && options.LoginTimeout is { } loginTimeout) => if (options.LoginTimeout is { } loginTimeout)
+SshConnector.cs	k2-l03-timeout-restored-only-without-login-timeout	killed			if (options.LoginTimeout is not null) info.Timeout = options.ConnectTimeout; => if (options.LoginTimeout is null) info.Timeout = options.ConnectTimeout;
+SshConnector.cs	k2-l04-timeout-never-restored	killed			info.Timeout = options.ConnectTimeout; => _ = options.ConnectTimeout;
 SshHostKeyProbe.cs	C6-probe-ignores-route	killed			forward = via?.OpenForward(endpoint); => forward = null;
 SshHostKeyProbe.cs	C7-probe-forward-not-released	killed			SshConnector.Release(client, null); forward?.Dispose(); => SshConnector.Release(client, null);
 SshHostKeyProbe.cs	probe-any-cancellation-is-ours	survived	unreachable	Nothing in the probe throws a cancellation that the caller's token did not ask for.	catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) => catch (OperationCanceledException)
@@ -7905,13 +7924,13 @@ SshLogins.cs	sl-addr-port-always	killed			if (login.Port != SshLoginEditor.Defau
 SshLogins.cs	sl-addr-port-eq	killed			if (login.Port != SshLoginEditor.DefaultPort) => if (login.Port == SshLoginEditor.DefaultPort)
 SshLogins.cs	sl-addr-user-null	killed			string.IsNullOrWhiteSpace(login.UserName) ? text : => login.UserName is null ? text :
 SshLogins.cs	sl-addr-user-trim	killed			$"{login.UserName.Trim()}@{text}" => $"{login.UserName}@{text}"
-SshLogins.cs	sl-label-agent-wrong	killed			return SshLoginLimit.Agent; => return SshLoginLimit.KeyboardInteractive;
+SshLogins.cs	sl-label-agent-wrong	withdrawn	withdrawn	The refusal of a login that this version could not open was removed in slice K2 (SshLogins.LimitOf and SshLoginLimit): every login can be opened, so there is no code left that this definition changes.	return SshLoginLimit.Agent; => return SshLoginLimit.KeyboardInteractive;
 SshLogins.cs	sl-label-name-null	killed			string.IsNullOrWhiteSpace(login.Name) ? address : => login.Name is null ? address :
 SshLogins.cs	sl-label-name-trim	killed			$"{login.Name.Trim()} ({address})" => $"{login.Name} ({address})"
 SshLogins.cs	sl-limit-agent	killed			if (login.Authentication == SshAuthMethod.Agent) => if (login.Authentication != SshAuthMethod.Agent)
-SshLogins.cs	sl-limit-jump-any	killed			login.JumpHost is { IsEmpty: false } ? SshLoginLimit.JumpHost => login.JumpHost is not null ? SshLoginLimit.JumpHost
-SshLogins.cs	sl-limit-jump-none	killed			login.JumpHost is { IsEmpty: false } ? SshLoginLimit.JumpHost : SshLoginLimit.None => login.JumpHost is { IsEmpty: false } ? SshLoginLimit.None : SshLoginLimit.None
-SshLogins.cs	sl-limit-ki	killed			if (login.Authentication == SshAuthMethod.KeyboardInteractive) => if (login.Authentication != SshAuthMethod.KeyboardInteractive)
+SshLogins.cs	sl-limit-jump-any	withdrawn	withdrawn	The refusal of a login that this version could not open was removed in slice K2 (SshLogins.LimitOf and SshLoginLimit): every login can be opened, so there is no code left that this definition changes.	login.JumpHost is { IsEmpty: false } ? SshLoginLimit.JumpHost => login.JumpHost is not null ? SshLoginLimit.JumpHost
+SshLogins.cs	sl-limit-jump-none	withdrawn	withdrawn	The refusal of a login that this version could not open was removed in slice K2 (SshLogins.LimitOf and SshLoginLimit): every login can be opened, so there is no code left that this definition changes.	login.JumpHost is { IsEmpty: false } ? SshLoginLimit.JumpHost : SshLoginLimit.None => login.JumpHost is { IsEmpty: false } ? SshLoginLimit.None : SshLoginLimit.None
+SshLogins.cs	sl-limit-ki	withdrawn	withdrawn	The refusal of a login that this version could not open was removed in slice K2 (SshLogins.LimitOf and SshLoginLimit): every login can be opened, so there is no code left that this definition changes.	if (login.Authentication == SshAuthMethod.KeyboardInteractive) => if (login.Authentication != SshAuthMethod.KeyboardInteractive)
 SshLogins.cs	sl-limit-null	killed			ArgumentNullException.ThrowIfNull(login); if (login.Authentication == SshAuthMethod.Agent) => if (login.Authentication == SshAuthMethod.Agent)
 SshLogins.cs	sl-of-cast	killed			[.. profile.Endpoints.OfType<SshEndpoint>()] => [.. profile.Endpoints.Cast<SshEndpoint>()]
 SshLogins.cs	sl-of-isdefault	survived	equivalent	On this runtime `OfType` over a default (never initialized) immutable array yields nothing instead of throwing, so the explicit check changes no result; it states the intent and keeps the result right on a runtime that throws.	return profile.Endpoints.IsDefault ? [] : [.. profile.Endpoints.OfType<SshEndpoint>()]; => return [.. profile.Endpoints.OfType<SshEndpoint>()];
@@ -8064,6 +8083,7 @@ SshTunnelOptions.cs	C15-route-not-in-tunnel-options	killed			JumpRoute = connect
 SshTunnelOptions.cs	so-local-port-default-one	killed			int remotePort, int localPort = 0) => int remotePort, int localPort = 1)
 SshTunnelOptions.cs	so-local-port-dropped	killed			LocalPort = localPort, => (removed)
 SshTunnelOptions.cs	so-local-port-zero	killed			LocalPort = localPort, => LocalPort = 0,
+SshTunnelOptions.cs	k2-l09-tunnel-forgets-the-login-timeout	killed			LoginTimeout = connection.LoginTimeout, => (removed)
 SshWireWriter.cs	WW01-strip-nonzero	killed			unsignedBigEndian[start] == 0) => unsignedBigEndian[start] != 0)
 SshWireWriter.cs	WW02-empty-mpint-not-special	killed			if (significant.IsEmpty) return WriteUInt32(0); => (removed)
 SshWireWriter.cs	WW03-padding-inverted	killed			bool needsPadding = (significant[0] & 0x80) != 0; => bool needsPadding = (significant[0] & 0x80) == 0;
