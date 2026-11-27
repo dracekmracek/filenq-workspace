@@ -115,6 +115,172 @@ public sealed class TunnelManagerTests
 		Assert.AreEqual("2001:db8::10", seen[1].RemoteHost);
 		Assert.AreEqual("[2001:db8::10]:3389", manager.Find(new EndpointRef(ipv6.Id, unnamed.Id))!.Target);
 		Assert.AreEqual(0, seen[1].LocalPort, "a free port");
+
+		// A name that is empty or only spaces is no name.
+		foreach (string blank in new[] { "", "   " })
+		{
+			TunnelEndpoint blankHost = Tunnel(through) with { Id = Guid.NewGuid(), Host = blank, Port = 3389 };
+			HostProfile blankHolder = Holder(blankHost);
+
+			_ = await Assert.ThrowsAsync<RemoteConnectionException>(() => manager.StartAsync(blankHolder, blankHost, Token));
+
+			Assert.AreEqual(blankHolder.Address, seen[^1].RemoteHost, $"the host that holds the tunnel, for the name '{blank}'");
+		}
+	}
+
+	[TestMethod]
+	[DataRow(1, 0)]
+	[DataRow(1, 1)]
+	[DataRow(65535, 65535)]
+	public async Task The_smallest_and_the_largest_ports_are_given_to_the_connector_as_they_are(int port, int localPort)
+	{
+		Harness harness = new();
+		(HostProfile gateway, SshEndpoint login) = Gateway();
+		TunnelEndpoint tunnel = Tunnel(new EndpointRef(gateway.Id, login.Id)) with { Port = port, LocalPort = localPort };
+		SshTunnelOptions? seen = null;
+
+		harness.Connector.StartTunnelAsync = (options, _) =>
+		{
+			seen = options;
+
+			throw new SshTunnelException(SshTunnelFailureReason.ForwardingFailed, "stop here");
+		};
+
+		await using TunnelManager manager = new(harness.Connector, id => id == gateway.Id ? gateway : null);
+
+		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => manager.StartAsync(Holder(tunnel), tunnel, Token));
+
+		Assert.AreEqual(RemoteConnectionFailure.TunnelFailed, failure.Reason, "the connector was reached, so nothing was refused before");
+		Assert.IsNotNull(seen);
+		Assert.AreEqual(port, seen.RemotePort);
+		Assert.AreEqual(localPort, seen.LocalPort);
+	}
+
+	[TestMethod]
+	public async Task A_tunnel_through_a_login_of_its_own_host_needs_no_saved_copy_of_the_host()
+	{
+		Harness harness = new();
+		(HostProfile gateway, SshEndpoint login) = Gateway();
+		TunnelEndpoint tunnel = Tunnel(new EndpointRef(gateway.Id, login.Id));
+		HostProfile holder = gateway with { Endpoints = [login, tunnel] };
+		SshTunnelOptions? seen = null;
+
+		harness.Connector.StartTunnelAsync = (options, _) =>
+		{
+			seen = options;
+
+			throw new SshTunnelException(SshTunnelFailureReason.ForwardingFailed, "stop here");
+		};
+
+		await using TunnelManager manager = new(harness.Connector, static _ => null);
+
+		RemoteConnectionException failure = await Assert.ThrowsAsync<RemoteConnectionException>(() => manager.StartAsync(holder, tunnel, Token));
+
+		Assert.AreEqual(RemoteConnectionFailure.TunnelFailed, failure.Reason, "the host that was passed in was used, and the saved ones were not asked");
+		Assert.IsNotNull(seen);
+		Assert.AreEqual("ssh.example.test", seen.Host);
+	}
+
+	[TestMethod]
+	public async Task The_log_says_which_server_a_tunnel_goes_through_and_what_it_leads_to()
+	{
+		Harness harness = new();
+		(HostProfile gateway, SshEndpoint login) = Gateway(endpoint => endpoint with { Host = "jump.example.test", Port = 2222 });
+		(HostProfile plain, SshEndpoint plainLogin) = Gateway(endpoint => endpoint with { Host = null });
+		TunnelEndpoint tunnel = Tunnel(new EndpointRef(gateway.Id, login.Id)) with { Host = "db.internal.example.test", Port = 5432 };
+		TunnelEndpoint viaPlain = Tunnel(new EndpointRef(plain.Id, plainLogin.Id)) with { Host = "web.internal.example.test", Port = 8080 };
+
+		harness.Connector.StartTunnelAsync = static (_, _) => throw new SshTunnelException(SshTunnelFailureReason.ForwardingFailed, "stop here");
+
+		await using TunnelManager manager = new(harness.Connector, id => id == gateway.Id ? gateway : id == plain.Id ? plain : null, harness.Logger);
+
+		_ = await Assert.ThrowsAsync<RemoteConnectionException>(() => manager.StartAsync(Holder(tunnel), tunnel, Token));
+		_ = await Assert.ThrowsAsync<RemoteConnectionException>(() => manager.StartAsync(Holder(viaPlain), viaPlain, Token));
+
+		Assert.Contains("The tunnel to db.internal.example.test:5432 through jump.example.test:2222 could not be started: TunnelFailed.", harness.Logger.Messages);
+		Assert.Contains("The tunnel to web.internal.example.test:8080 through ssh.example.test:22 could not be started: TunnelFailed.", harness.Logger.Messages, "a login without a server of its own is on the address of its host");
+
+		// What was refused before a login was looked at has none to name.
+		TunnelEndpoint refused = Tunnel(new EndpointRef(gateway.Id, login.Id)) with { Port = 0 };
+
+		_ = await Assert.ThrowsAsync<RemoteConnectionException>(() => manager.StartAsync(Holder(refused), refused, Token));
+
+		Assert.Contains("The tunnel to desktop.internal.example.test:0 through an unknown login could not be started: InvalidProfile.", harness.Logger.Messages);
+	}
+
+	[TestMethod]
+	[DataRow(false)]
+	[DataRow(true)]
+	public async Task A_start_that_ends_after_it_was_stopped_and_started_again_changes_nothing_of_the_new_start(bool endsInFailure)
+	{
+		Harness harness = new();
+		(HostProfile gateway, SshEndpoint login) = Gateway();
+		TunnelEndpoint tunnel = Tunnel(new EndpointRef(gateway.Id, login.Id));
+		HostProfile holder = Holder(tunnel);
+		EndpointRef key = new(holder.Id, tunnel.Id);
+		int calls = 0;
+		TaskCompletionSource firstStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		TaskCompletionSource secondStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		TaskCompletionSource letTheFirstEnd = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		harness.Connector.StartTunnelAsync = async (_, token) =>
+		{
+			if (Interlocked.Increment(ref calls) == 1)
+			{
+				firstStarted.TrySetResult();
+
+				try
+				{
+					await Task.Delay(Timeout.Infinite, token).ConfigureAwait(false);
+				}
+				catch (OperationCanceledException)
+				{
+					// The first start is told to stop, and it ends when the test lets it, after the second one has begun.
+					await letTheFirstEnd.Task.ConfigureAwait(false);
+
+					if (!endsInFailure)
+						throw;
+
+					throw new SshTunnelException(SshTunnelFailureReason.ForwardingFailed, "too late");
+				}
+			}
+
+			secondStarted.TrySetResult();
+
+			await Task.Delay(Timeout.Infinite, token).ConfigureAwait(false);
+
+			throw new InvalidOperationException("not reached");
+		};
+
+		await using TunnelManager manager = new(harness.Connector, id => id == gateway.Id ? gateway : null);
+		Recorder recorder = new(manager);
+
+		Task<TunnelStatus> first = manager.StartAsync(holder, tunnel, Token);
+
+		await firstStarted.Task.WaitAsync(Patience, Token);
+
+		Assert.IsTrue(await manager.StopAsync(key));
+
+		Task<TunnelStatus> second = manager.StartAsync(holder, tunnel, Token);
+
+		await secondStarted.Task.WaitAsync(Patience, Token);
+
+		Assert.AreEqual("Starting,Stopped,Starting", recorder.States);
+
+		letTheFirstEnd.SetResult();
+
+		if (endsInFailure)
+			_ = await Assert.ThrowsAsync<RemoteConnectionException>(() => first.WaitAsync(Patience, Token));
+		else
+			_ = await Assert.ThrowsAsync<OperationCanceledException>(() => first.WaitAsync(Patience, Token));
+
+		TunnelStatus current = manager.Find(key) ?? throw new AssertFailedException("the new start was taken out of the list by the end of the old one");
+
+		Assert.AreEqual(TunnelState.Starting, current.State, "the end of the old start is not the end of the new one");
+		Assert.AreEqual("Starting,Stopped,Starting", recorder.States, "and it reports nothing");
+
+		Assert.IsTrue(await manager.StopAsync(key));
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => second.WaitAsync(Patience, Token));
 	}
 
 	[TestMethod]
@@ -246,7 +412,7 @@ public sealed class TunnelManagerTests
 
 		await started.Task.WaitAsync(Patience, Token);
 
-		TunnelStatus again = await manager.StartAsync(holder, tunnel, Token);
+		TunnelStatus again = await manager.StartAsync(holder, tunnel, Token).WaitAsync(Patience, Token);
 
 		Assert.AreEqual(TunnelState.Starting, again.State);
 		Assert.IsNull(again.Local);
@@ -568,6 +734,41 @@ public sealed class TunnelManagerTests
 		await manager.DisposeAsync();
 
 		Assert.IsEmpty(manager.Snapshot());
+	}
+
+	[TestMethod]
+	[Timeout(Integration.TimeoutMilliseconds)]
+	public async Task The_list_and_the_stopping_of_all_keep_the_order_of_the_starts_whatever_was_stopped_and_started_in_between()
+	{
+		await using TcpEchoServer echo = new();
+		await using SshdFixture sshd = await Integration.RequireAsync(() => SshdFixture.StartAsync(new SshdFixtureOptions { PermitOpenPorts = [echo.Port] }));
+		Harness harness = new();
+		await harness.TrustAsync(sshd, Token);
+		(HostProfile gateway, SshEndpoint login) = TestProfiles.Make(sshd);
+		EndpointRef through = new(gateway.Id, login.Id);
+		TunnelEndpoint[] tunnels = [.. Enumerable.Range(1, 4).Select(number => Tunnel(through) with { Id = Guid.NewGuid(), Name = $"t{number}", Host = "127.0.0.1", Port = echo.Port })];
+		HostProfile holder = Holder(tunnels[0]) with { Endpoints = [.. tunnels] };
+		await using TunnelManager manager = new(harness.Connector, id => id == gateway.Id ? gateway : null);
+
+		_ = await manager.StartAsync(holder, tunnels[0], Token);
+		_ = await manager.StartAsync(holder, tunnels[1], Token);
+		_ = await manager.StartAsync(holder, tunnels[2], Token);
+
+		Assert.IsTrue(await manager.StopAsync(new EndpointRef(holder.Id, tunnels[1].Id)));
+
+		_ = await manager.StartAsync(holder, tunnels[3], Token);
+
+		CollectionAssert.AreEqual(new[] { "t1", "t3", "t4" }, manager.Snapshot().Select(status => status.Name).ToArray(), "the one that was started last is last, whatever place the stopped one left");
+
+		Recorder recorder = new(manager);
+
+		Assert.AreEqual(3, await manager.StopAllAsync());
+
+		CollectionAssert.AreEqual(
+			new[] { tunnels[0].Id, tunnels[2].Id, tunnels[3].Id }.Select(id => new EndpointRef(holder.Id, id)).ToArray(),
+			recorder.Events.Select(arguments => arguments.Tunnel).ToArray(),
+			"they are reported gone in the order of the starts");
+		Assert.IsTrue(recorder.Events.All(arguments => arguments.Status is null));
 	}
 
 	// ---- Helpers ----
