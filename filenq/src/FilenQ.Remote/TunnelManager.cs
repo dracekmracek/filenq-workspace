@@ -265,14 +265,15 @@ public sealed class TunnelManager : IAsyncDisposable
 			throw new OperationCanceledException("The tunnel was stopped while it was starting.");
 		}
 
-		opened.Faulted += (_, arguments) => OnLost(entry, opened, arguments.Exception.Message);
-
-		// A tunnel that lost its connection between its start and the line above raised the event to nobody.
-		if (opened.State is SshTunnelState.Faulted)
-			OnLost(entry, opened, "The connection to the SSH server was lost.");
-
 		RemoteLog.TunnelStarted(_logger, entry.Target, route.Server, opened.LocalEndPoint);
 		RaiseChanged(entry.Key, running);
+
+		// The loss is listened to only after the start was reported, so that it is never reported before it.
+		opened.Faulted += (_, arguments) => OnLost(entry, opened, arguments.Exception.Message);
+
+		// A tunnel that lost its connection before the line above raised the event to nobody.
+		if (opened.State is SshTunnelState.Faulted)
+			OnLost(entry, opened, "The connection to the SSH server was lost.");
 
 		return running;
 	}
