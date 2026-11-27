@@ -156,12 +156,15 @@ public sealed class DnsServerTests
 		Assert.AreEqual(DnsTransportKind.Tcp, result.Transport);
 		Assert.HasCount(300, result.Response!.Answers);
 		Assert.IsGreaterThan(4000, result.Response.Size);
+		Assert.AreEqual(0, result.Attempts[^1].IgnoredPackets, "Nothing is thrown away over TCP.");
 
 		IReadOnlyList<DnsServerRequest> seen = server.Requests;
 
 		Assert.HasCount(2, seen);
 		Assert.AreEqual(DnsTransportKind.Udp, seen[0].Transport);
 		Assert.AreEqual(DnsTransportKind.Tcp, seen[1].Transport);
+		Assert.AreEqual(0, seen[0].TrailingBytes);
+		Assert.AreEqual(0, seen[1].TrailingBytes, "The query over TCP is its length and the message and nothing after them.");
 		Assert.AreNotEqual(seen[0].Query.Id, seen[1].Query.Id);
 		Assert.AreEqual(seen[0].Query.Name, seen[1].Query.Name);
 		Assert.AreEqual(seen[0].Query.Type, seen[1].Query.Type);
@@ -177,6 +180,7 @@ public sealed class DnsServerTests
 
 		Assert.AreEqual(DnsOutcome.Answered, result.Outcome);
 		Assert.AreEqual(DnsTransportKind.Tcp, result.Transport);
+		Assert.AreEqual(0, result.Attempts[0].IgnoredPackets);
 		CollectionAssert.AreEqual(
 			new[] { IPAddress.Parse("192.0.2.1"), IPAddress.Parse("192.0.2.2"), IPAddress.Parse("192.0.2.3") },
 			result.Response!.Answers.Select(static record => ((DnsAddressData)record.Data).Address).ToArray());
@@ -205,7 +209,9 @@ public sealed class DnsServerTests
 		DnsQueryResult result = await new DnsClient().QueryAsync(ExampleA, To(server, DnsTransportMode.TcpOnly), TestContext.CancellationToken);
 
 		Assert.AreEqual(DnsOutcome.Failed, result.Outcome);
+		Assert.AreEqual(DnsAttemptOutcome.Failed, result.Attempts[0].Outcome);
 		Assert.AreEqual("ConnectionClosed", result.Attempts[0].Detail);
+		Assert.AreEqual(0, result.Attempts[0].IgnoredPackets);
 		Assert.AreEqual(0, server.Count(DnsTransportKind.Udp));
 	}
 
@@ -218,7 +224,22 @@ public sealed class DnsServerTests
 		DnsQueryResult result = await new DnsClient().QueryAsync(ExampleA, To(server, DnsTransportMode.TcpOnly), TestContext.CancellationToken);
 
 		Assert.AreEqual(DnsOutcome.Failed, result.Outcome);
+		Assert.AreEqual(DnsAttemptOutcome.Failed, result.Attempts[0].Outcome);
 		Assert.AreEqual("ConnectionClosed", result.Attempts[0].Detail);
+		Assert.AreEqual(0, result.Attempts[0].IgnoredPackets);
+	}
+
+	[TestMethod]
+	public async Task A_connection_that_the_server_resets_is_a_failure_of_the_exchange_and_not_an_unreachable_server()
+	{
+		await using ScriptedDnsServer server = ScriptedDnsServer.Start(static request => request.Transport is DnsTransportKind.Tcp ? DnsServerAction.Abort : DnsServerAction.Silence);
+
+		DnsQueryResult result = await new DnsClient().QueryAsync(ExampleA, To(server, DnsTransportMode.TcpOnly), TestContext.CancellationToken);
+
+		Assert.AreEqual(DnsOutcome.Failed, result.Outcome, "A server that answers with a reset over TCP was reached: it is not unreachable.");
+		Assert.AreEqual(DnsAttemptOutcome.Failed, result.Attempts[0].Outcome);
+		Assert.IsNotNull(result.Attempts[0].Detail);
+		Assert.AreEqual(0, result.Attempts[0].IgnoredPackets);
 	}
 
 	[TestMethod]
@@ -244,6 +265,10 @@ public sealed class DnsServerTests
 		Assert.AreEqual(DnsOutcome.TimedOut, result.Outcome);
 		Assert.IsLessThan(5000, clock.ElapsedMilliseconds);
 		Assert.IsGreaterThanOrEqualTo(300, clock.ElapsedMilliseconds);
+		Assert.HasCount(1, result.Attempts);
+		Assert.AreEqual(DnsAttemptOutcome.TimedOut, result.Attempts[0].Outcome);
+		Assert.IsNull(result.Attempts[0].Detail, "The time limit of the exchange ran out and the query did not: the exchange says so itself.");
+		Assert.AreEqual(0, result.Attempts[0].IgnoredPackets);
 	}
 
 	[TestMethod]

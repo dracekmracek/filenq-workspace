@@ -47,6 +47,13 @@ public sealed class DnsNameTests
 	[DataRow("пример.рф", "xn--e1afmkfd.xn--p1ai.")]
 	[DataRow("bücher.example.", "xn--bcher-kva.example.")]
 	[DataRow("example\u3002com", "example.com.")]
+	[DataRow("_dmarc.b\u00fccher.example", "_dmarc.xn--bcher-kva.example.")]
+	[DataRow("_sip._tcp.p\u0159\u00edklad.cz", "_sip._tcp.xn--pklad-zsa96e.cz.")]
+	[DataRow("*.b\u00fccher.example", "*.xn--bcher-kva.example.")]
+	[DataRow("_acme-challenge.\u043f\u0440\u0438\u043c\u0435\u0440.\u0440\u0444", "_acme-challenge.xn--e1afmkfd.xn--p1ai.")]
+	[DataRow("B\u00dcCHER.Example", "xn--bcher-kva.example.")]
+	[DataRow("b\u00fccher\uFF0Eexample", "xn--bcher-kva.example.")]
+	[DataRow("b\u00fccher\uFF61example", "xn--bcher-kva.example.")]
 	public void An_international_name_is_turned_into_its_ascii_form(string typed, string expected)
 	{
 		Assert.IsTrue(DnsName.TryParse(typed, out DnsName? name, out string? problem), problem);
@@ -123,6 +130,8 @@ public sealed class DnsNameTests
 	[DataRow("example.com-")]
 	[DataRow("-")]
 	[DataRow("a.-.b")]
+	[DataRow("*.-a.example")]
+	[DataRow("*.example.com-")]
 	public void A_part_that_begins_or_ends_with_a_hyphen_is_refused(string typed)
 	{
 		Assert.IsFalse(DnsName.TryParse(typed, out _, out string? problem));
@@ -148,6 +157,8 @@ public sealed class DnsNameTests
 	[DataRow("exa\"mple.com")]
 	[DataRow("exa\\mple.com")]
 	[DataRow("exa;mple.com")]
+	[DataRow("*.exa mple.com")]
+	[DataRow("*.example.com:53")]
 	public void A_character_that_a_host_name_does_not_have_is_refused(string typed)
 	{
 		Assert.IsFalse(DnsName.TryParse(typed, out DnsName? name, out string? problem));
@@ -202,6 +213,25 @@ public sealed class DnsNameTests
 			Assert.IsNull(name);
 			Assert.Contains("international name", problem);
 		}
+	}
+
+	[TestMethod]
+	[DataRow("b\u00fccher_.example")]
+	[DataRow("b\u00fcch er.example")]
+	[DataRow("\u00fc*.example")]
+	[DataRow("b\u00fccher!.example")]
+	public void An_international_part_with_a_character_that_a_host_name_does_not_have_is_refused(string typed)
+	{
+		Assert.IsFalse(DnsName.TryParse(typed, out DnsName? name, out string? problem));
+		Assert.IsNull(name);
+		Assert.Contains("international name", problem);
+	}
+
+	[TestMethod]
+	public void An_empty_part_of_an_international_name_is_refused_as_an_empty_part()
+	{
+		Assert.IsFalse(DnsName.TryParse("b\u00fccher..example", out _, out string? problem));
+		Assert.Contains("empty parts", problem);
 	}
 
 	[TestMethod]

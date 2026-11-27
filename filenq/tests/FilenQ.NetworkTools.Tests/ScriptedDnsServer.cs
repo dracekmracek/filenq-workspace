@@ -8,10 +8,14 @@ using FilenQ.TestSupport;
 namespace FilenQ.NetworkTools.Tests;
 
 /// <summary>A question that reached a scripted server, and how it came.</summary>
-internal sealed record DnsServerRequest(DnsTransportKind Transport, DnsQueryInfo Query, IPEndPoint Remote);
+/// <param name="Transport">How the question came.</param>
+/// <param name="Query">What the question says.</param>
+/// <param name="Remote">Where it came from.</param>
+/// <param name="TrailingBytes">Over TCP: the bytes that had already arrived after the message, which the length before it did not announce; always zero over UDP.</param>
+internal sealed record DnsServerRequest(DnsTransportKind Transport, DnsQueryInfo Query, IPEndPoint Remote, int TrailingBytes = 0);
 
 /// <summary>What a scripted server does with a question.</summary>
-internal sealed record DnsServerAction(IReadOnlyList<byte[]> Messages, TimeSpan Delay, bool Unframed, bool Hangup, int ChunkSize = 0, bool Hold = false)
+internal sealed record DnsServerAction(IReadOnlyList<byte[]> Messages, TimeSpan Delay, bool Unframed, bool Hangup, int ChunkSize = 0, bool Hold = false, bool Reset = false)
 {
 	/// <summary>Sends each message: as a datagram over UDP, and over TCP after its length.</summary>
 	public static DnsServerAction Reply(params byte[][] messages)
@@ -30,6 +34,9 @@ internal sealed record DnsServerAction(IReadOnlyList<byte[]> Messages, TimeSpan 
 
 	/// <summary>Over TCP, closes the connection without an answer; over UDP, says nothing.</summary>
 	public static DnsServerAction Close { get; } = new([], TimeSpan.Zero, false, true);
+
+	/// <summary>Over TCP, ends the connection with a reset, as a program that crashed does; over UDP, says nothing.</summary>
+	public static DnsServerAction Abort { get; } = new([], TimeSpan.Zero, false, false, Reset: true);
 
 	/// <summary>Sends the messages (over TCP, with their lengths) in pieces of the given size, with a pause between the pieces.</summary>
 	public static DnsServerAction Trickle(int chunkSize, params byte[][] messages)
@@ -230,7 +237,7 @@ internal sealed class ScriptedDnsServer : IAsyncDisposable
 
 					await stream.ReadExactlyAsync(message, _stop.Token).ConfigureAwait(false);
 
-					DnsServerAction action = Receive(new DnsServerRequest(DnsTransportKind.Tcp, DnsQueryInfo.Read(message), remote));
+					DnsServerAction action = Receive(new DnsServerRequest(DnsTransportKind.Tcp, DnsQueryInfo.Read(message), remote, client.Available));
 
 					if (action.Delay > TimeSpan.Zero)
 						await Task.Delay(action.Delay, _stop.Token).ConfigureAwait(false);
@@ -248,6 +255,14 @@ internal sealed class ScriptedDnsServer : IAsyncDisposable
 							if (action.ChunkSize > 0)
 								await Task.Delay(1, _stop.Token).ConfigureAwait(false);
 						}
+					}
+
+					if (action.Reset)
+					{
+						// A linger time of zero makes the close a reset and not an orderly end.
+						client.LingerState = new LingerOption(true, 0);
+
+						return;
 					}
 
 					if (action.Hold)

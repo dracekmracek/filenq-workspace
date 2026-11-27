@@ -6,6 +6,11 @@ using System.Net.Sockets;
 
 namespace FilenQ.NetworkTools.Dns;
 
+/// <summary>An interface of the computer as far as its name servers go: whether it is up, and the servers that it lists (asked for only when it is up, and which the system may fail to tell).</summary>
+/// <param name="Status">The operational state of the interface.</param>
+/// <param name="Servers">Reads the DNS addresses of the interface.</param>
+internal readonly record struct SystemAdapter(OperationalStatus Status, Func<IEnumerable<IPAddress>> Servers);
+
 /// <summary>
 /// The name servers that the system uses: the DNS addresses of the network interfaces that are up, in the order of the interfaces, without the addresses that cannot be a server (the unspecified address,
 /// a multicast or reserved address, the site-local addresses that Windows lists for an interface that has no IPv6 server, a link-local address that has no scope and so cannot be reached) and without
@@ -15,19 +20,23 @@ internal static class SystemDnsServers
 {
 	/// <summary>The servers of the system now; empty when they cannot be read.</summary>
 	public static IReadOnlyList<IPAddress> Current()
+		=> From(ListAdapters);
+
+	/// <summary>The servers of the interfaces that <paramref name="adapters"/> lists: only those that are up, an interface that cannot tell its servers is left out, and nothing is left when the interfaces cannot be listed.</summary>
+	internal static IReadOnlyList<IPAddress> From(Func<IEnumerable<SystemAdapter>> adapters)
 	{
 		List<IPAddress> found = [];
 
 		try
 		{
-			foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
+			foreach (SystemAdapter adapter in adapters())
 			{
-				if (adapter.OperationalStatus is not OperationalStatus.Up)
+				if (adapter.Status is not OperationalStatus.Up)
 					continue;
 
 				try
 				{
-					found.AddRange(adapter.GetIPProperties().DnsAddresses);
+					found.AddRange(adapter.Servers());
 				}
 				catch (NetworkInformationException)
 				{
@@ -42,6 +51,9 @@ internal static class SystemDnsServers
 
 		return Select(found);
 	}
+
+	private static IEnumerable<SystemAdapter> ListAdapters()
+		=> NetworkInterface.GetAllNetworkInterfaces().Select(static adapter => new SystemAdapter(adapter.OperationalStatus, () => adapter.GetIPProperties().DnsAddresses));
 
 	/// <summary>The addresses that can be used, in order and without repeats.</summary>
 	internal static IReadOnlyList<IPAddress> Select(IEnumerable<IPAddress> candidates)

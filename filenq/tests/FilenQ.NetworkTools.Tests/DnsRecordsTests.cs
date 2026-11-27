@@ -177,6 +177,18 @@ public sealed class DnsRecordsTests
 	}
 
 	[TestMethod]
+	public void The_limit_of_the_text_is_4096_characters_and_a_text_of_that_length_is_not_cut()
+	{
+		static DnsTextData OfLength(int length)
+			=> new([.. Enumerable.Range(0, (length + 254) / 255).Select(index => Encoding.ASCII.GetBytes(new string('x', Math.Min(255, length - (index * 255)))))]);
+
+		Assert.AreEqual(4096, OfLength(4096).Text.Length);
+		Assert.DoesNotContain("\u2026", OfLength(4096).Text, "A text that fits is not cut.");
+		Assert.AreEqual(4096, OfLength(4097).Text.Length, "One character more is cut to the limit, and the cut shows.");
+		Assert.EndsWith("\u2026", OfLength(4097).Text);
+	}
+
+	[TestMethod]
 	public void A_certification_authority_record_is_written_with_its_flags_its_tag_and_its_value_in_quotation_marks()
 	{
 		Assert.AreEqual("0 issue \"letsencrypt.org\"", new DnsCaaData(0, "issue", Encoding.ASCII.GetBytes("letsencrypt.org")).ToString());

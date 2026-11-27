@@ -101,6 +101,8 @@ public sealed class DnsRecordTypesTests
 	[DataRow("TYPE")]
 	[DataRow("TYPE0")]
 	[DataRow("TYPE000000")]
+	[DataRow("TYPE000001")]
+	[DataRow("TYPE065535")]
 	[DataRow("TYPE65536")]
 	[DataRow("TYPE100000")]
 	[DataRow("TYPE-1")]

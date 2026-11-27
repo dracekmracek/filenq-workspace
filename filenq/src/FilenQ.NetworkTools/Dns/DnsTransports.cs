@@ -150,7 +150,7 @@ internal sealed class SocketDnsTransport : IDnsTransport
 	/// What a socket error means for the exchange. Over UDP the answer of the network to a datagram that nobody listens for shows as a refusal (Linux and macOS) or as a reset (Windows); over TCP a reset
 	/// is a connection that the server ended and is a failure of its own.
 	/// </summary>
-	private static DnsExchange Map(SocketException ex, int ignored, bool udp)
+	internal static DnsExchange Map(SocketException ex, int ignored, bool udp)
 	{
 		DnsAttemptOutcome outcome = ex.SocketErrorCode switch
 		{

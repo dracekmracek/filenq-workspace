@@ -420,6 +420,25 @@ public sealed class DnsWireTests
 	}
 
 	[TestMethod]
+	public void A_certification_authority_record_of_three_bytes_has_a_tag_of_one_letter_and_no_value()
+	{
+		DnsCaaData data = DataOf<DnsCaaData>(Parse(OneAnswer(257, static b => b.U8(0).U8(1).Bytes((byte)'a'))).Answers[0]);
+
+		Assert.AreEqual("a", data.Tag);
+		Assert.IsEmpty(data.Value);
+	}
+
+	[TestMethod]
+	public void A_tag_of_15_bytes_is_the_longest_that_a_certification_authority_record_has()
+	{
+		DnsCaaData data = DataOf<DnsCaaData>(Parse(OneAnswer(257, static b => b.U8(0).U8(15).Bytes("abcdefghijklmno"u8.ToArray()).Bytes("v"u8.ToArray()))).Answers[0]);
+
+		Assert.AreEqual("abcdefghijklmno", data.Tag);
+		Assert.AreEqual("v", Encoding.ASCII.GetString(data.Value));
+		Assert.IsInstanceOfType<DnsUnknownData>(Parse(OneAnswer(257, static b => b.U8(0).U8(16).Bytes("abcdefghijklmnop"u8.ToArray()).Bytes("v"u8.ToArray()))).Answers[0].Data);
+	}
+
+	[TestMethod]
 	public void A_certification_authority_record_may_have_an_empty_value()
 	{
 		DnsCaaData data = DataOf<DnsCaaData>(Parse(OneAnswer(257, static b => b.U8(0).U8(5).Bytes("issue"u8.ToArray()))).Answers[0]);
@@ -436,6 +455,16 @@ public sealed class DnsWireTests
 		Assert.AreEqual(4, data.Algorithm);
 		Assert.AreEqual(2, data.FingerprintType);
 		CollectionAssert.AreEqual(new byte[] { 0x0A, 0x0B, 0x0C, 0xDD }, data.Fingerprint);
+	}
+
+	[TestMethod]
+	public void A_fingerprint_of_one_byte_is_still_a_fingerprint()
+	{
+		DnsSshfpData data = DataOf<DnsSshfpData>(Parse(OneAnswer(44, static b => b.U8(1).U8(1).U8(0xAB))).Answers[0]);
+
+		Assert.AreEqual(1, data.Algorithm);
+		Assert.AreEqual(1, data.FingerprintType);
+		CollectionAssert.AreEqual(new byte[] { 0xAB }, data.Fingerprint);
 	}
 
 	[TestMethod]
@@ -618,6 +647,54 @@ public sealed class DnsWireTests
 	}
 
 	[TestMethod]
+	[DataRow(256)]
+	[DataRow(257)]
+	[DataRow(511)]
+	[DataRow(512)]
+	[DataRow(1000)]
+	[DataRow(4000)]
+	public void A_pointer_may_point_to_any_place_before_it_and_not_only_to_one_of_the_first_256_bytes(int place)
+	{
+		// The first answer is filler that puts the name of the second where the test wants it; the owner of the third is a pointer to that name (its first byte is 0xC1 or more for these places).
+		WireBuilder builder = new WireBuilder().Header(1, 0x8180, 1, 3, 0, 0).Question("example.com", 1);
+
+		_ = builder.Answer(65280, 1, b => b.Bytes(new byte[place - 41]));
+
+		Assert.AreEqual(place, builder.Position, "The name of the second answer starts where the test says.");
+
+		_ = builder.Record("later.example.org", 65280, 1, 1, static _ => { });
+		_ = builder.Record(b => b.Pointer(place), 1, 1, 1, static b => b.Bytes(1, 2, 3, 4));
+
+		DnsResponse response = Parse(builder.ToArray());
+
+		Assert.AreEqual("later.example.org.", response.Answers[1].Name);
+		Assert.AreEqual("later.example.org.", response.Answers[2].Name);
+		Assert.AreEqual(IPAddress.Parse("1.2.3.4"), DataOf<DnsAddressData>(response.Answers[2]).Address);
+	}
+
+	[TestMethod]
+	public void A_name_that_a_pointer_leads_to_is_read_to_its_end_even_where_it_runs_past_the_data_of_the_record_with_the_pointer()
+	{
+		// The data of the first answer is the length of a label of 63 bytes, which cover the whole of the second answer and most of the third; the root that ends the name is the last byte of the third.
+		// The data of the second answer is a pointer to the length of that label. Only the part of a name that is written in the data of a record is bound by that data.
+		int labelAt = 0;
+		WireBuilder builder = new WireBuilder().Header(1, 0x8180, 1, 3, 0, 0).Question("example.com", 1);
+
+		_ = builder.Answer(65280, 1, b =>
+		{
+			labelAt = b.Position;
+			_ = b.U8(63);
+		});
+		_ = builder.Answer(5, 1, b => b.Pointer(labelAt));
+		_ = builder.Answer(65280, 1, static b => b.Bytes(new byte[37]).U8(0));
+
+		DnsResponse response = Parse(builder.ToArray());
+
+		Assert.IsInstanceOfType<DnsNameData>(response.Answers[1].Data);
+		Assert.IsInstanceOfType<DnsUnknownData>(response.Answers[2].Data);
+	}
+
+	[TestMethod]
 	public void A_label_of_63_bytes_and_a_name_of_255_bytes_are_read()
 	{
 		string name = string.Join('.', new string('a', 63), new string('b', 63), new string('c', 63), new string('d', 61));
@@ -784,6 +861,29 @@ public sealed class DnsWireTests
 		byte[] oneExtra = Message(1).Answer(1, 1, static b => b.Bytes(1, 2, 3, 4)).Answer(1, 1, static b => b.Bytes(5, 6, 7, 8)).ToArray();
 
 		Assert.Contains("after its last record", Problem(oneExtra));
+	}
+
+	[TestMethod]
+	[DataRow(500, 0, 0)]
+	[DataRow(0, 500, 0)]
+	[DataRow(0, 0, 500)]
+	[DataRow(0, 300, 200)]
+	public void A_count_that_the_message_cannot_hold_is_refused_in_whichever_section_it_is(int answers, int authority, int additional)
+	{
+		byte[] message = new WireBuilder().Header(1, 0x8180, 1, answers, authority, additional).Question(".", 1).ToArray();
+
+		Assert.Contains("larger than the message can hold", Problem(message));
+	}
+
+	[TestMethod]
+	public void A_record_takes_at_least_eleven_bytes_and_the_counts_of_the_header_are_judged_by_that()
+	{
+		// A question of the root (5 bytes) and a record of the root whose data is empty (11 bytes) are the smallest that the counts promise, and such a message is read.
+		byte[] smallest = [.. new WireBuilder().Header(1, 0x8180, 1, 0, 0, 1).Question(".", 1).Record(static b => b.U8(0), 65280, 1, 1, static _ => { }).ToArray()];
+		byte[] oneByteShort = [.. new WireBuilder().Header(1, 0x8180, 1, 0, 0, 1).Question(".", 1).ToArray(), .. new byte[10]];
+
+		Assert.HasCount(1, Parse(smallest).Additional);
+		Assert.Contains("larger than the message can hold", Problem(oneByteShort));
 	}
 
 	[TestMethod]
@@ -1066,7 +1166,18 @@ public sealed class DnsWireTests
 		Assert.IsFalse(DnsResponseParser.IsAnswerTo(Echo(flags: 0x8180 | (4 << 11)), 0x1234, ExampleA), "A notification is not an answer.");
 		Assert.IsFalse(DnsResponseParser.IsAnswerTo(Echo(flags: 0x8180 | (1 << 11)), 0x1234, ExampleA), "An inverse question is not an answer.");
 		Assert.IsFalse(DnsResponseParser.IsAnswerTo(Echo(flags: 0x8180 | (2 << 11)), 0x1234, ExampleA), "A status request is not an answer.");
+		Assert.IsFalse(DnsResponseParser.IsAnswerTo(Echo(flags: 0x8180 | (8 << 11)), 0x1234, ExampleA), "Only the operation 0 is an answer, whichever of its four bits is set.");
+		Assert.IsFalse(DnsResponseParser.IsAnswerTo(Echo(flags: 0x8180 | (15 << 11)), 0x1234, ExampleA));
 	}
+
+	[TestMethod]
+	[DataRow(0x0001)]
+	[DataRow(0x0005)]
+	[DataRow(0x0181)]
+	[DataRow(0x0F8F)]
+	[DataRow(0x7FFF & ~(0xF << 11))]
+	public void A_question_is_not_a_response_whatever_else_its_flags_say(int flags)
+		=> Assert.IsFalse(DnsResponseParser.IsAnswerTo(Echo(flags: flags), 0x1234, ExampleA));
 
 	[TestMethod]
 	public void The_codes_do_not_matter_to_whether_a_response_is_the_answer()

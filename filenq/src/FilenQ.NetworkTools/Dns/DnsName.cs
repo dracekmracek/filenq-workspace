@@ -151,11 +151,18 @@ public sealed record DnsName
 	private static char Nibble(int value)
 		=> "0123456789abcdef"[value];
 
+	/// <summary>
+	/// Turns the parts of an international name into ASCII, each by itself: a part that is ASCII is left to the rules for ASCII names (so that the underscore of <c>_dmarc.bücher.example</c> and the <c>*</c> of
+	/// <c>*.bücher.example</c> are not taken for part of an international name), and a part that is not is put in lower case (the conversion does not do that when the program runs without the libraries of the system for text) and converted with the strict rules for host names. The three characters that stand for a dot in an
+	/// international name (U+3002, U+FF0E and U+FF61) separate parts as the dot does.
+	/// </summary>
 	private static bool TryToAscii(string value, out string ascii)
 	{
+		IdnMapping mapping = new() { UseStd3AsciiRules = true };
+
 		try
 		{
-			ascii = new IdnMapping { UseStd3AsciiRules = true }.GetAscii(value);
+			ascii = string.Join('.', value.Split('.', '\u3002', '\uFF0E', '\uFF61').Select(part => part.All(char.IsAscii) ? part : mapping.GetAscii(part.ToLowerInvariant())));
 
 			return true;
 		}

@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using System.Net;
+using System.Net.NetworkInformation;
 using FilenQ.NetworkTools.Dns;
 
 namespace FilenQ.NetworkTools.Tests;
@@ -72,6 +73,73 @@ public sealed class SystemDnsServersTests
 		Assert.IsTrue(SystemDnsServers.IsUsable(IPAddress.Parse("fe7f::1")), "Below the link-local range.");
 		Assert.IsFalse(SystemDnsServers.IsUsable(IPAddress.Parse("fec0::1")), "The start of the site-local range.");
 		Assert.IsTrue(SystemDnsServers.IsUsable(IPAddress.Parse("fd00::1")), "A unique local address is a server.");
+	}
+
+	private static SystemAdapter Adapter(OperationalStatus status, params string[] servers)
+		=> new(status, () => servers.Select(IPAddress.Parse));
+
+	[TestMethod]
+	public void Only_the_interfaces_that_are_up_are_asked_for_their_servers()
+	{
+		List<OperationalStatus> asked = [];
+		SystemAdapter Counted(OperationalStatus status, string server)
+			=> new(status, () =>
+			{
+				asked.Add(status);
+
+				return [IPAddress.Parse(server)];
+			});
+
+		IReadOnlyList<IPAddress> servers = SystemDnsServers.From(() =>
+		[
+			Counted(OperationalStatus.Down, "192.0.2.1"),
+			Counted(OperationalStatus.Up, "192.0.2.2"),
+			Counted(OperationalStatus.Dormant, "192.0.2.3"),
+			Counted(OperationalStatus.NotPresent, "192.0.2.4"),
+			Counted(OperationalStatus.LowerLayerDown, "192.0.2.5"),
+			Counted(OperationalStatus.Testing, "192.0.2.6"),
+			Counted(OperationalStatus.Unknown, "192.0.2.7"),
+			Counted(OperationalStatus.Up, "192.0.2.8"),
+		]);
+
+		CollectionAssert.AreEqual(new[] { IPAddress.Parse("192.0.2.2"), IPAddress.Parse("192.0.2.8") }, servers.ToArray());
+		CollectionAssert.AreEqual(new[] { OperationalStatus.Up, OperationalStatus.Up }, asked, "An interface that is not up is not even asked.");
+	}
+
+	[TestMethod]
+	public void The_servers_of_the_interfaces_come_in_the_order_of_the_interfaces_and_each_once()
+	{
+		IReadOnlyList<IPAddress> servers = SystemDnsServers.From(() =>
+		[
+			Adapter(OperationalStatus.Up, "192.0.2.1", "2001:db8::1"),
+			Adapter(OperationalStatus.Up, "192.0.2.1", "0.0.0.0", "192.0.2.2"),
+			Adapter(OperationalStatus.Up),
+		]);
+
+		CollectionAssert.AreEqual(new[] { "192.0.2.1", "2001:db8::1", "192.0.2.2" }, servers.Select(static address => address.ToString()).ToArray());
+	}
+
+	[TestMethod]
+	public void An_interface_that_cannot_tell_its_servers_is_left_out_and_the_others_still_count()
+	{
+		IReadOnlyList<IPAddress> servers = SystemDnsServers.From(() =>
+		[
+			new SystemAdapter(OperationalStatus.Up, static () => throw new NetworkInformationException()),
+			Adapter(OperationalStatus.Up, "192.0.2.9"),
+		]);
+
+		CollectionAssert.AreEqual(new[] { IPAddress.Parse("192.0.2.9") }, servers.ToArray());
+	}
+
+	[TestMethod]
+	public void A_system_that_cannot_list_its_interfaces_has_no_servers()
+		=> Assert.IsEmpty(SystemDnsServers.From(static () => throw new NetworkInformationException()));
+
+	[TestMethod]
+	public void Only_the_failure_of_the_system_to_tell_is_taken_as_no_servers()
+	{
+		_ = Assert.ThrowsExactly<InvalidOperationException>(() => SystemDnsServers.From(static () => [new SystemAdapter(OperationalStatus.Up, static () => throw new InvalidOperationException("a defect"))]));
+		_ = Assert.ThrowsExactly<InvalidOperationException>(static () => SystemDnsServers.From(static () => throw new InvalidOperationException("a defect")));
 	}
 
 	[TestMethod]

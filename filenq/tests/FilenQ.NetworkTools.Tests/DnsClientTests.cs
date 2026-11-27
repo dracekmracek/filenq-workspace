@@ -662,6 +662,7 @@ public sealed class DnsClientTests
 		Assert.HasCount(1, result.Attempts);
 		Assert.AreEqual(DnsAttemptOutcome.TimedOut, result.Attempts[0].Outcome);
 		Assert.AreEqual("The query ended before this exchange did.", result.Attempts[0].Detail);
+		Assert.AreEqual(0, result.Attempts[0].IgnoredPackets);
 		Assert.IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(100), result.Elapsed);
 		Assert.IsLessThan(TimeSpan.FromSeconds(5), result.Elapsed);
 	}
