@@ -54,6 +54,9 @@ public sealed class DnsNameTests
 	[DataRow("B\u00dcCHER.Example", "xn--bcher-kva.example.")]
 	[DataRow("b\u00fccher\uFF0Eexample", "xn--bcher-kva.example.")]
 	[DataRow("b\u00fccher\uFF61example", "xn--bcher-kva.example.")]
+	[DataRow("_dmarc\u3002b\u00fccher.example", "_dmarc.xn--bcher-kva.example.")]
+	[DataRow("_dmarc\uFF0Eb\u00fccher.example", "_dmarc.xn--bcher-kva.example.")]
+	[DataRow("_dmarc\uFF61b\u00fccher.example", "_dmarc.xn--bcher-kva.example.")]
 	public void An_international_name_is_turned_into_its_ascii_form(string typed, string expected)
 	{
 		Assert.IsTrue(DnsName.TryParse(typed, out DnsName? name, out string? problem), problem);
