@@ -216,6 +216,24 @@ BodyText.cs	bt-nul-ok	killed			if (status is not OperationStatus.Done || rune.Va
 BodyText.cs	bt-shown-inverted	killed			_ = IsShown(rune) ? builder.Append(rune.ToString()) : builder.Append('?'); => _ = IsShown(rune) ? builder.Append('?') : builder.Append(rune.ToString());
 BodyText.cs	bt-tab-hidden	killed			rune.Value is '\n' or '\t' || !ToolText.IsUnsafe(rune) => rune.Value is '\n' || !ToolText.IsUnsafe(rune)
 BodyText.cs	bt-unsafe-shown	killed			rune.Value is '\n' or '\t' || !ToolText.IsUnsafe(rune) => true
+BuiltInLayouts.cs	h2b-bl01-the-keys-are-in-another-order	killed			[SingleKey, PairKey, SysadminKey]; => [SingleKey, SysadminKey, PairKey];
+BuiltInLayouts.cs	h2b-bl02-a-key-is-missing	killed			[SingleKey, PairKey, SysadminKey]; => [SingleKey, PairKey];
+BuiltInLayouts.cs	h2b-bl03-the-single-key-is-another-word	killed			SingleKey = "single"; => SingleKey = "one";
+BuiltInLayouts.cs	h2b-bl04-the-pair-key-is-another-word	killed			PairKey = "pair"; => PairKey = "two";
+BuiltInLayouts.cs	h2b-bl05-the-sysadmin-key-is-another-word	killed			SysadminKey = "sysadmin"; => SysadminKey = "admin";
+BuiltInLayouts.cs	h2b-bl06-a-key-of-any-case-is-built-in	killed			=> key is not null && Keys.Contains(key); => => key is not null && Keys.Contains(key, StringComparer.OrdinalIgnoreCase);
+BuiltInLayouts.cs	h2b-bl07-nothing-is-built-in-that-is-null	killed			=> key is not null && Keys.Contains(key); => => key is null || Keys.Contains(key);
+BuiltInLayouts.cs	h2b-bl08-a-key-that-is-not-one-has-a-layout	killed			_ => null, => _ => TilePresets.OneTile(TileContent.Empty),
+BuiltInLayouts.cs	h2b-bl09-the-single-layout-is-a-terminal	killed			SingleKey => TilePresets.OneTile(TileContent.Of(TileKind.Files, HostBinding.Linked)), => SingleKey => TilePresets.OneTile(TileContent.Of(TileKind.Terminal, HostBinding.Linked)),
+BuiltInLayouts.cs	h2b-bl10-the-single-layout-is-on-this-computer	killed			SingleKey => TilePresets.OneTile(TileContent.Of(TileKind.Files, HostBinding.Linked)), => SingleKey => TilePresets.OneTile(TileContent.Of(TileKind.Files, HostBinding.None)),
+BuiltInLayouts.cs	h2b-bl11-the-pair-has-the-terminal-first	killed			TilePresets.TwoColumns(TileContent.Of(TileKind.Files, HostBinding.Linked), TileContent.Of(TileKind.Terminal, … => TilePresets.TwoColumns(TileContent.Of(TileKind.Terminal, HostBinding.Linked), TileContent.Of(TileKind.Files, …
+BuiltInLayouts.cs	h2b-bl12-the-pair-is-in-rows	killed			PairKey => TilePresets.TwoColumns( => PairKey => TilePresets.TwoRows(
+BuiltInLayouts.cs	h2b-bl13-the-terminal-of-the-pair-is-on-this-computer	killed			TileContent.Of(TileKind.Files, HostBinding.Linked), TileContent.Of(TileKind.Terminal, HostBinding.Linked)) => TileContent.Of(TileKind.Files, HostBinding.Linked), TileContent.Of(TileKind.Terminal, HostBinding.None))
+BuiltInLayouts.cs	h2b-bl14-the-database-of-the-sysadmin-is-above	killed			TileContent.Of(TileKind.Hosts), TileContent.Of(TileKind.Sql, HostBinding.Linked)), => TileContent.Of(TileKind.Sql, HostBinding.Linked), TileContent.Of(TileKind.Hosts)),
+BuiltInLayouts.cs	h2b-bl15-the-files-of-the-sysadmin-are-on-this-computer	killed			SysadminKey => TilePresets.FourSquares( TileContent.Of(TileKind.Files, HostBinding.Linked), => SysadminKey => TilePresets.FourSquares( TileContent.Of(TileKind.Files, HostBinding.None),
+BuiltInLayouts.cs	h2b-bl16-the-terminal-of-the-sysadmin-is-in-the-wrong-corner	killed			TileContent.Of(TileKind.Files, HostBinding.Linked), TileContent.Of(TileKind.Terminal, HostBinding.Linked), Ti… => TileContent.Of(TileKind.Terminal, HostBinding.Linked), TileContent.Of(TileKind.Files, HostBinding.Linked), Ti…
+BuiltInLayouts.cs	h2b-bl17-the-database-of-the-sysadmin-has-a-fixed-place	killed			TileContent.Of(TileKind.Sql, HostBinding.Linked)), _ => null, => TileContent.Of(TileKind.Sql, HostBinding.Linked, "public")), _ => null,
+BuiltInLayouts.cs	h2b-bl18-the-database-of-the-sysadmin-is-on-no-host	killed			TileContent.Of(TileKind.Sql, HostBinding.Linked)), _ => null, => TileContent.Of(TileKind.Sql)), _ => null,
 CatalogModels.cs	cm001	rejected	rejected	The analyzer refuses to compile it: a property that always gives true could be static (CA1822); cm003 changes the kinds instead.	=> Kind is not PostgreSqlRelationKind.Sequence; => => true;
 CatalogModels.cs	cm002	killed			=> Kind is not PostgreSqlRelationKind.Sequence; => => Kind is PostgreSqlRelationKind.Sequence;
 CatalogModels.cs	cm003	killed			=> Kind is not PostgreSqlRelationKind.Sequence; => => Kind is not PostgreSqlRelationKind.Sequence and not PostgreSqlRelationKind.ForeignTable;
@@ -5618,6 +5636,7 @@ ProfileStore.cs	ps-tunnel-references-always	killed			TunnelEndpoint { Via: var v
 ProfileStore.cs	ps-tunnel-references-endpoint	killed			TunnelEndpoint { Via: var via } => via.ProfileId == profileId, => TunnelEndpoint { Via: var via } => via.EndpointId == profileId,
 ProfileStore.cs	ps-tunnel-references-never	killed			TunnelEndpoint { Via: var via } => via.ProfileId == profileId, => TunnelEndpoint { Via: var via } => false,
 ProfileStore.cs	ps-tunnel-references-other	killed			TunnelEndpoint { Via: var via } => via.ProfileId == profileId, => TunnelEndpoint { Via: var via } => via.ProfileId != profileId,
+ProfileStore.cs	h2b-r102-the-profile-store-lets-the-exception-through	killed			catch (InvalidOperationException) { // A name that is written as half of a surrogate pair is no text; the rea… => (removed)
 ProfileValidator.cs	V01-agent-may-not-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null)
 ProfileValidator.cs	V02-everyone-may-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent && ssh.Authentication == SshAuthMethod.Agent)
 ProfileValidator.cs	V03-key-file-allowed-for-password	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication == SshAuthMethod.KeyboardInteractive)
@@ -8962,6 +8981,7 @@ TileLayoutJson.cs	h2-b08-the-file-has-an-endpoint-only-when-none-is-named	killed
 TileLayoutJson.cs	h2-b09-the-reader-takes-an-endpoint-for-a-linked-host	killed			&& hostDocument.Profile is null && hostDocument.Endpoint is null) => && hostDocument.Profile is null)
 TileLayoutJson.cs	h2-b10-the-reader-takes-the-empty-endpoint	killed			&& hostDocument.Profile is { } profile && hostDocument.Endpoint != Guid.Empty) => && hostDocument.Profile is { } profile)
 TileLayoutJson.cs	h2-b11-the-reader-forgets-the-endpoint	killed			host = HostBinding.Pinned(profile, hostDocument.Endpoint ?? Guid.Empty); => host = HostBinding.Pinned(profile);
+TileLayoutJson.cs	h2b-r101-the-layout-reader-lets-the-exception-through	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException) => catch (Exception ex) when (ex is JsonException)
 TileLayoutValidator.cs	h1-v01-validator-allows-one-tile-too-many	killed			if (walk.TileIds.Count > TileLimits.MaxTiles) => if (walk.TileIds.Count > TileLimits.MaxTiles + 1)
 TileLayoutValidator.cs	h1-v02-validator-refuses-the-most-tiles	killed			if (walk.TileIds.Count > TileLimits.MaxTiles) => if (walk.TileIds.Count >= TileLimits.MaxTiles)
 TileLayoutValidator.cs	h1-v03-validator-accepts-a-focus-on-no-tile	killed			if (!walk.TileIds.Contains(layout.Focused.Value)) => if (walk.TileIds.Contains(layout.Focused.Value) && layout.NextId < 0)
@@ -9938,3 +9958,143 @@ WorkArea.cs	folder-not-private	killed			_ = Directory.CreateDirectory(path, Unix
 WorkArea.cs	sweep-any-name	killed			if (!IsWorkFolderName(Path.GetFileName(folder)) || new DirectoryInfo(folder).LinkTarget is not null) => if (new DirectoryInfo(folder).LinkTarget is not null)
 WorkArea.cs	sweep-folder-time-only	killed			if (NewestWrite(folder) >= limit) => if (Directory.GetLastWriteTimeUtc(folder) >= limit)
 WorkArea.cs	sweep-follows-links	killed			if (!IsWorkFolderName(Path.GetFileName(folder)) || new DirectoryInfo(folder).LinkTarget is not null) => if (!IsWorkFolderName(Path.GetFileName(folder)))
+WorkspaceDocument.cs	h2b-wd01-an-empty-identity-is-allowed-when-there-is-a-name	killed			if (Id == Guid.Empty) return "A workspace needs an identity."; => if (Id == Guid.Empty && Name is null) return "A workspace needs an identity.";
+WorkspaceDocument.cs	h2b-wd02-the-name-is-not-trimmed-for-the-check	killed			string name = Name?.Trim() ?? string.Empty; => string name = Name ?? string.Empty;
+WorkspaceDocument.cs	h2b-wd03-a-missing-name-is-a-crash	killed			string name = Name?.Trim() ?? string.Empty; => string name = Name!.Trim();
+WorkspaceDocument.cs	h2b-wd04-an-empty-name-is-allowed	killed			if (name.Length == 0) return "A workspace needs a name."; => if (name.Length == 0 && Name is null) return "A workspace needs a name.";
+WorkspaceDocument.cs	h2b-wd05-a-name-may-be-one-character-longer	killed			if (name.Length > WorkspaceLimits.MaxNameLength) => if (name.Length > WorkspaceLimits.MaxNameLength + 1)
+WorkspaceDocument.cs	h2b-wd06-a-name-may-be-one-character-shorter	killed			if (name.Length > WorkspaceLimits.MaxNameLength) => if (name.Length >= WorkspaceLimits.MaxNameLength)
+WorkspaceDocument.cs	h2b-wd07-a-space-in-a-name-is-refused	killed			if (char.IsControl(character)) => if (char.IsControl(character) || character == ' ')
+WorkspaceDocument.cs	h2b-wd08-a-bell-in-a-name-is-allowed	killed			if (char.IsControl(character)) => if (char.IsControl(character) && character != '\u0007')
+WorkspaceDocument.cs	h2b-wd09-a-delete-in-a-name-is-allowed	killed			if (char.IsControl(character)) => if (char.IsControl(character) && character != '\u007f')
+WorkspaceDocument.cs	h2b-wd10-a-next-line-in-a-name-is-allowed	killed			if (char.IsControl(character)) => if (char.IsControl(character) && character != '\u0085')
+WorkspaceDocument.cs	h2b-wd11-a-tab-in-a-name-is-allowed	killed			if (char.IsControl(character)) => if (char.IsControl(character) && character != '\t')
+WorkspaceDocument.cs	h2b-wd12b-a-missing-layout-is-not-a-problem	killed			if (Layout is null) return => if (Layout is null && Id == Guid.NewGuid()) return (and a null-forgiving operator where the compiler needs it)
+WorkspaceDocument.cs	h2b-wd13-a-layout-that-breaks-a-rule-is-fine	killed			is { IsEmpty: false } problems => is { IsEmpty: false } problems && Id == Guid.NewGuid()
+WorkspaceDocument.cs	h2b-wd14-normalizing-keeps-the-name-as-it-is	killed			=> Name is null ? this : this with { Name = Name.Trim() }; => => this;
+WorkspaceDocument.cs	h2b-wd15-normalizing-a-missing-name-is-a-crash	killed			=> Name is null ? this : this with { Name = Name.Trim() }; => => this with { Name = Name!.Trim() };
+WorkspaceDocument.cs	h2b-wx01-the-name-is-not-checked-for-halves-of-pairs	killed			if (!IsWellFormed(name)) => if (!IsWellFormed(name) && name.Length < 0)
+WorkspaceDocument.cs	h2b-wx02-a-low-half-alone-is-text	killed			else if (char.IsSurrogate(text[index])) => else if (char.IsHighSurrogate(text[index]))
+WorkspaceDocument.cs	h2b-wx03-a-high-half-alone-is-text	killed			else if (char.IsSurrogate(text[index])) => else if (char.IsLowSurrogate(text[index]))
+WorkspaceDocument.cs	h2b-wx04-a-high-half-then-a-high-half-is-a-pair	killed			&& index + 1 < text.Length && char.IsLowSurrogate(text[index + 1])) => && index + 1 < text.Length)
+WorkspaceDocument.cs	h2b-wx05-the-end-of-the-text-is-not-looked-for	killed			char.IsHighSurrogate(text[index]) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1]) => char.IsHighSurrogate(text[index]) && char.IsLowSurrogate(text[index + 1])
+WorkspaceDocument.cs	h2b-wx06b-the-second-half-of-a-pair-is-not-skipped	killed			index++; else if => { } else if
+WorkspaceDocument.cs	h2b-wx07-the-sentence-is-another	killed			The name of a workspace is not valid Unicode text. => The name of a workspace is not valid.
+WorkspaceDocument.cs	h2b-wx08-a-name-that-is-well-formed-is-refused	killed			return true; } /// <summary>The same workspace => return false; } /// <summary>The same workspace
+WorkspaceFile.cs	h2b-wf01-the-schema-version-is-two	killed			CurrentSchemaVersion = 1; => CurrentSchemaVersion = 2;
+WorkspaceFile.cs	h2b-wf02-the-current-version-is-newer	killed			if (version > CurrentSchemaVersion) => if (version >= CurrentSchemaVersion)
+WorkspaceFile.cs	h2b-wf03-a-version-of-zero-is-valid	killed			|| version < 1) => || version < 0)
+WorkspaceFile.cs	h2b-wf04-a-byte-order-mark-is-not-skipped	killed			bytes.AsSpan().StartsWith(mark) ? bytes.AsMemory(mark.Length) : bytes; => bytes;
+WorkspaceFile.cs	h2b-wf05-a-byte-order-mark-is-skipped-by-too-little	killed			bytes.AsMemory(mark.Length) : bytes; => bytes.AsMemory(mark.Length - 1) : bytes;
+WorkspaceFile.cs	h2b-wf06-text-that-is-not-utf8-is-not-checked	killed			if (!Utf8.IsValid(text.Span)) => if (!Utf8.IsValid(text.Span) && text.Length < 0)
+WorkspaceFile.cs	h2b-wf07-half-of-a-surrogate-pair-in-a-name-is-an-exception	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException) => catch (Exception ex) when (ex is JsonException)
+WorkspaceFile.cs	h2b-wf08-the-file-may-be-less-deep	killed			MaxDepth = 40, => MaxDepth = 34,
+WorkspaceFile.cs	h2b-wf09-a-property-may-be-named-twice	killed			AllowDuplicateProperties = false => AllowDuplicateProperties = true
+WorkspaceFile.cs	h2b-wf10-an-array-is-no-file-but-a-number-is	killed			if (root.ValueKind != JsonValueKind.Object) return Unusable(WorkspaceStoreStatus.Unreadable, "The file does n… => if (root.ValueKind == JsonValueKind.Array) return Unusable(WorkspaceStoreStatus.Unreadable, "The file does no…
+WorkspaceFile.cs	h2b-wf11-the-version-need-not-be-a-number	killed			|| versionElement.ValueKind != JsonValueKind.Number || !versionElement.TryGetInt32(out int version) => || !versionElement.TryGetInt32(out int version)
+WorkspaceFile.cs	h2b-wf12-a-negative-revision-is-valid	killed			|| revision < 0) => || revision < -5)
+WorkspaceFile.cs	h2b-wf13-the-revision-need-not-be-a-number	killed			if (property.Value.ValueKind != JsonValueKind.Number || !property.Value.TryGetInt64(out revision) || revision… => if (!property.Value.TryGetInt64(out revision) || revision < 0)
+WorkspaceFile.cs	h2b-wf14-the-workspaces-need-not-be-a-list	killed			if (property.Value.ValueKind != JsonValueKind.Array) return Unusable(WorkspaceStoreStatus.Unreadable, "The wo… => if (property.Value.ValueKind == JsonValueKind.Number) return Unusable(WorkspaceStoreStatus.Unreadable, "The w…
+WorkspaceFile.cs	h2b-wf15-a-member-that-is-not-known-is-dropped	killed			default: return Unusable(WorkspaceStoreStatus.Unreadable, "The file has a member that this version does not k… => default: break;
+WorkspaceFile.cs	h2b-wf16-a-file-needs-only-one-of-revision-and-workspaces	killed			if (!hasRevision || !hasList) => if (!hasRevision && !hasList)
+WorkspaceFile.cs	h2b-wf17-one-workspace-more-than-there-can-be-is-read	killed			if (list.GetArrayLength() > WorkspaceLimits.MaxWorkspaces) => if (list.GetArrayLength() > WorkspaceLimits.MaxWorkspaces + 1)
+WorkspaceFile.cs	h2b-wf18-the-most-workspaces-are-too-many	killed			if (list.GetArrayLength() > WorkspaceLimits.MaxWorkspaces) => if (list.GetArrayLength() >= WorkspaceLimits.MaxWorkspaces)
+WorkspaceFile.cs	h2b-wf19-a-workspace-may-be-listed-twice	killed			if (!seen.Add(workspace!.Id)) => if (!seen.Add(workspace!.Id) && number < 0)
+WorkspaceFile.cs	h2b-wf20-an-entry-that-is-null-is-the-only-one-refused	killed			if (element.ValueKind != JsonValueKind.Object) return (null, => if (element.ValueKind == JsonValueKind.Null) return (null,
+WorkspaceFile.cs	h2b-wf21-the-identity-need-not-be-a-string	killed			if (property.Value.ValueKind != JsonValueKind.String || !property.Value.TryGetGuid(out id)) => if (!property.Value.TryGetGuid(out id))
+WorkspaceFile.cs	h2b-wf22-a-name-with-half-a-pair-is-an-empty-name	killed			return null; } } private static WorkspaceFileContent Unusable => return string.Empty; } } private static WorkspaceFileContent Unusable
+WorkspaceFile.cs	h2b-wf23-a-name-that-is-not-a-string-is-read-as-its-text	killed			name = property.Value.ValueKind == JsonValueKind.String ? TryGetString(property.Value) : null; => name = TryGetString(property.Value) ?? property.Value.GetRawText();
+WorkspaceFile.cs	h2b-wf24-the-host-may-be-the-empty-identity	killed			|| linkedHost == Guid.Empty) => )
+WorkspaceFile.cs	h2b-wf25-the-host-need-not-be-a-string	killed			if (property.Value.ValueKind != JsonValueKind.String || !property.Value.TryGetGuid(out linkedHost) => if (!property.Value.TryGetGuid(out linkedHost)
+WorkspaceFile.cs	h2b-wf26-a-newer-layout-is-an-unreadable-one	killed			if (read.Status == LayoutReadStatus.Newer) => if (read.Status == LayoutReadStatus.Newer && number < 0)
+WorkspaceFile.cs	h2b-wf27-a-layout-that-is-empty-is-no-problem-to-report	survived	unreachable	The layout reader answers Empty only for a blank text, and the raw text of a JSON value is never blank; Newer is handled before, so the two conditions differ only for a status that cannot occur here.	if (read.Status != LayoutReadStatus.Ok) => if (read.Status == LayoutReadStatus.Unreadable)
+WorkspaceFile.cs	h2b-wf28-a-workspace-needs-no-identity-to-be-read	killed			if (id == Guid.Empty || name is null || layout is null) => if (name is null || layout is null)
+WorkspaceFile.cs	h2b-wf29-a-workspace-needs-no-name-to-be-read	killed			if (id == Guid.Empty || name is null || layout is null) => if (id == Guid.Empty || layout is null) (and a null-forgiving operator where the compiler needs it)
+WorkspaceFile.cs	h2b-wf30-a-workspace-that-is-read-is-not-trimmed	killed			new WorkspaceDocument(id, name, layout, linkedHost).Normalized(); => new WorkspaceDocument(id, name, layout, linkedHost);
+WorkspaceFile.cs	h2b-wf31-a-workspace-that-is-read-is-not-checked	killed			if (workspace.FindProblem() is { } problem) => if (workspace.FindProblem() is { } problem && number < 0)
+WorkspaceFile.cs	h2b-wf32-the-host-is-always-written	killed			if (workspace.LinkedHost != Guid.Empty) => if (workspace.LinkedHost != Guid.Empty || workspace.Id != Guid.Empty)
+WorkspaceFile.cs	h2b-wf33-the-host-is-never-written	killed			if (workspace.LinkedHost != Guid.Empty) => if (workspace.LinkedHost != Guid.Empty && workspace.Id == Guid.Empty)
+WorkspaceFile.cs	h2b-wf34-the-file-is-not-indented	killed			Indented = true, => Indented = false,
+WorkspaceFile.cs	h2b-wf35-the-file-has-windows-line-ends	killed			NewLine = "\n" => NewLine = "\r\n"
+WorkspaceFile.cs	h2b-wf36-the-revision-is-written-one-up	killed			writer.WriteNumber("revision", revision); => writer.WriteNumber("revision", revision + 1);
+WorkspaceFile.cs	h2b-wf37-the-version-is-written-as-zero	killed			writer.WriteNumber("schemaVersion", CurrentSchemaVersion); => writer.WriteNumber("schemaVersion", 0);
+WorkspaceFile.cs	h2b-wf38-the-name-is-written-trimmed-no-more	killed			writer.WriteString("name", workspace.Name); => writer.WriteString("name", workspace.Name + " ");
+WorkspaceLimits.cs	h2b-wl01-one-more-workspace	killed			MaxWorkspaces = 32; => MaxWorkspaces = 33;
+WorkspaceLimits.cs	h2b-wl02-one-workspace-fewer	killed			MaxWorkspaces = 32; => MaxWorkspaces = 31;
+WorkspaceLimits.cs	h2b-wl03-a-name-one-character-longer	killed			MaxNameLength = 64; => MaxNameLength = 65;
+WorkspaceLimits.cs	h2b-wl04-a-name-one-character-shorter	killed			MaxNameLength = 64; => MaxNameLength = 63;
+WorkspaceLimits.cs	h2b-wl05-a-smaller-file	killed			MaxFileBytes = 16 * 1024 * 1024; => MaxFileBytes = 8 * 1024 * 1024;
+WorkspaceLimits.cs	h2b-wl06-a-larger-file	killed			MaxFileBytes = 16 * 1024 * 1024; => MaxFileBytes = 32 * 1024 * 1024;
+WorkspaceStore.cs	h2b-ws01-a-relative-path-is-allowed	killed			if (!Path.IsPathFullyQualified(filePath)) => if (!Path.IsPathFullyQualified(filePath) && filePath.Length < 0)
+WorkspaceStore.cs	h2b-ws02-the-backup-has-another-name	killed			_backupPath = _path + ".bak"; => _backupPath = _path + ".backup";
+WorkspaceStore.cs	h2b-ws03-the-temporary-file-has-another-name	killed			_tempPath = _path + ".tmp"; => _tempPath = _path + ".temp";
+WorkspaceStore.cs	h2b-ws04-the-lock-has-another-name	killed			_lockPath = _path + ".lock"; => _lockPath = _path + ".lck";
+WorkspaceStore.cs	h2b-ws05-a-name-is-saved-as-it-was-given	killed			WorkspaceDocument prepared = workspace.Normalized(); => WorkspaceDocument prepared = workspace;
+WorkspaceStore.cs	h2b-ws06-a-workspace-that-breaks-a-rule-is-saved	killed			if (prepared.FindProblem() is { } problem) => if (prepared.FindProblem() is { } problem && workspace.Id == Guid.NewGuid())
+WorkspaceStore.cs	h2b-ws07-one-workspace-more-than-the-most-is-saved	killed			if (index < 0 && workspaces.Length >= WorkspaceLimits.MaxWorkspaces) => if (index < 0 && workspaces.Length > WorkspaceLimits.MaxWorkspaces)
+WorkspaceStore.cs	h2b-ws08-a-workspace-that-is-there-cannot-be-saved-when-full	killed			if (index < 0 && workspaces.Length >= WorkspaceLimits.MaxWorkspaces) => if (workspaces.Length >= WorkspaceLimits.MaxWorkspaces)
+WorkspaceStore.cs	h2b-ws09-a-workspace-that-is-there-is-added-again	killed			return index < 0 ? workspaces.Add(prepared) : workspaces.SetItem(index, prepared); => return workspaces.Add(prepared);
+WorkspaceStore.cs	h2b-ws10-a-workspace-that-is-replaced-moves-to-the-end	killed			return index < 0 ? workspaces.Add(prepared) : workspaces.SetItem(index, prepared); => return index < 0 ? workspaces.Add(prepared) : workspaces.RemoveAt(index).Add(prepared);
+WorkspaceStore.cs	h2b-ws11-remove-announces-a-change-that-did-not-happen	killed			RaiseChanged(written ? snapshot : null); return snapshot; } /// <summary> /// Moves an unreadable => RaiseChanged(snapshot); return snapshot; } /// <summary> /// Moves an unreadable
+WorkspaceStore.cs	h2b-ws12-remove-removes-nothing	killed			return index < 0 ? default : workspaces.RemoveAt(index); => return index < 0 ? default : workspaces;
+WorkspaceStore.cs	h2b-ws13-a-file-that-is-newer-cannot-be-started-fresh	killed			if (current.Status is not (WorkspaceStoreStatus.Unreadable or WorkspaceStoreStatus.NewerVersion)) => if (current.Status is not WorkspaceStoreStatus.Unreadable)
+WorkspaceStore.cs	h2b-ws14-a-file-that-is-unreadable-cannot-be-started-fresh	killed			if (current.Status is not (WorkspaceStoreStatus.Unreadable or WorkspaceStoreStatus.NewerVersion)) => if (current.Status is not WorkspaceStoreStatus.NewerVersion)
+WorkspaceStore.cs	h2b-ws15-a-readable-file-can-be-started-fresh	killed			if (current.Status is not (WorkspaceStoreStatus.Unreadable or WorkspaceStoreStatus.NewerVersion)) => if (current.Status is WorkspaceStoreStatus.Missing)
+WorkspaceStore.cs	h2b-ws16-a-newer-file-is-moved-aside-as-unreadable	killed			current.Status == WorkspaceStoreStatus.NewerVersion ? "newer" : "unreadable" => "unreadable"
+WorkspaceStore.cs	h2b-ws17-start-fresh-answers-ok	killed			return ToSnapshot(new WorkspaceFileContent(WorkspaceStoreStatus.Missing, 0, [], null)); => return ToSnapshot(new WorkspaceFileContent(WorkspaceStoreStatus.Ok, 0, [], null));
+WorkspaceStore.cs	h2b-ws18-restore-without-a-backup-goes-on	killed			if (!File.Exists(_backupPath)) throw new InvalidOperationException("There is no backup of the workspace file.… => if (!File.Exists(_backupPath) && _path.Length < 0) throw new InvalidOperationException("There is no backup of…
+WorkspaceStore.cs	h2b-ws19-a-backup-that-is-newer-is-restored	killed			if (backup.Status != WorkspaceStoreStatus.Ok) => if (backup.Status == WorkspaceStoreStatus.Unreadable)
+WorkspaceStore.cs	h2b-ws20-a-missing-backup-reports-its-own-status	survived	unreachable	The backup was found to exist a few lines earlier; the file would have to be deleted by another process between that check and the read for the status to be Missing.	backup.Status == WorkspaceStoreStatus.Missing ? WorkspaceStoreStatus.Unreadable : backup.Status => backup.Status
+WorkspaceStore.cs	h2b-ws21-restore-takes-the-revision-of-the-backup	killed			long revision = Math.Max(backup.Revision, main.Revision) + 1; => long revision = backup.Revision + 1;
+WorkspaceStore.cs	h2b-ws22-restore-takes-the-revision-of-the-file	killed			long revision = Math.Max(backup.Revision, main.Revision) + 1; => long revision = main.Revision + 1;
+WorkspaceStore.cs	h2b-ws23-restore-does-not-raise-the-revision	killed			long revision = Math.Max(backup.Revision, main.Revision) + 1; => long revision = Math.Max(backup.Revision, main.Revision);
+WorkspaceStore.cs	h2b-ws24-restore-deletes-the-file-it-replaces	killed			if (File.Exists(_path)) MoveAside(_path, "replaced"); => if (File.Exists(_path)) File.Delete(_path);
+WorkspaceStore.cs	h2b-ws25-restore-keeps-the-file-it-replaces-in-place	killed			if (File.Exists(_path)) MoveAside(_path, "replaced"); => if (File.Exists(_path) && _path.Length < 0) MoveAside(_path, "replaced");
+WorkspaceStore.cs	h2b-ws26-restore-announces-nothing	killed			RaiseChanged(snapshot); return snapshot; } private async ValueTask<(WorkspaceStoreSnapshot Snapshot, bool Wri… => return snapshot; } private async ValueTask<(WorkspaceStoreSnapshot Snapshot, bool Written)> CommitAsync(
+WorkspaceStore.cs	h2b-ws27-a-change-overwrites-a-newer-file	killed			if (current.Status is WorkspaceStoreStatus.Unreadable or WorkspaceStoreStatus.NewerVersion) { WorkspaceStoreL… => if (current.Status is WorkspaceStoreStatus.Unreadable) { WorkspaceStoreLog.Refused
+WorkspaceStore.cs	h2b-ws28-a-change-overwrites-an-unreadable-file	killed			if (current.Status is WorkspaceStoreStatus.Unreadable or WorkspaceStoreStatus.NewerVersion) { WorkspaceStoreL… => if (current.Status is WorkspaceStoreStatus.NewerVersion) { WorkspaceStoreLog.Refused
+WorkspaceStore.cs	h2b-ws29-a-change-that-changes-nothing-is-written	killed			if (next.IsDefault) return => if (next.IsDefault && current.Revision < 0) return
+WorkspaceStore.cs	h2b-ws30-a-change-raises-the-revision-by-two	killed			long revision = current.Revision + 1; => long revision = current.Revision + 2;
+WorkspaceStore.cs	h2b-ws31-a-change-keeps-the-revision	killed			long revision = current.Revision + 1; => long revision = current.Revision;
+WorkspaceStore.cs	h2b-ws32-a-file-of-exactly-the-most-bytes-is-refused	killed			if (bytes.LongLength > MaxFileBytes) => if (bytes.LongLength >= MaxFileBytes)
+WorkspaceStore.cs	h2b-ws33-a-file-past-the-most-bytes-is-written	killed			if (bytes.LongLength > MaxFileBytes) => if (bytes.LongLength > MaxFileBytes && MaxFileBytes < 0)
+WorkspaceStore.cs	h2b-ws34-the-temporary-file-of-an-earlier-attempt-is-trusted	killed			new(_tempPath, PrivateFile(FileMode.Create, => new(_tempPath, PrivateFile(FileMode.CreateNew,
+WorkspaceStore.cs	h2b-ws35-the-temporary-file-is-not-flushed-to-disk	survived	not-observable	A flush to disk is about what survives a power cut; a test that writes and reads in the same session sees the same file with or without it.	temp.Flush(flushToDisk: true); => (removed)
+WorkspaceStore.cs	h2b-ws36-the-backup-cannot-be-replaced	killed			File.Copy(_path, _backupPath, overwrite: true) => File.Copy(_path, _backupPath, overwrite: false)
+WorkspaceStore.cs	h2b-ws37-no-backup-is-made	killed			if (File.Exists(_path)) await RetryAsync(() => File.Copy( => if (File.Exists(_path) && _path.Length < 0) await RetryAsync(() => File.Copy(
+WorkspaceStore.cs	h2b-ws38-the-file-is-copied-and-not-moved-into-place	killed			File.Move(_tempPath, _path, overwrite: true) => File.Copy(_tempPath, _path, overwrite: true)
+WorkspaceStore.cs	h2b-ws39-a-file-of-exactly-the-most-bytes-is-unreadable	killed			if (stream.Length > MaxFileBytes) => if (stream.Length >= MaxFileBytes)
+WorkspaceStore.cs	h2b-ws40-a-file-past-the-most-bytes-is-read	killed			if (stream.Length > MaxFileBytes) => if (stream.Length > MaxFileBytes && MaxFileBytes < 0)
+WorkspaceStore.cs	h2b-ws41-a-file-is-read-with-a-share-that-lets-no-writer-in	survived	platform	On macOS and Linux .NET turns a share mode into an advisory lock that only other opens through .NET obey, and a rename over an open file is always allowed; on Windows a reader without the delete share would block the atomic replace, which only a run on Windows shows.	Share = FileShare.ReadWrite | FileShare.Delete, => Share = FileShare.Read,
+WorkspaceStore.cs	h2b-ws42-a-missing-folder-is-an-error	killed			catch (DirectoryNotFoundException) { return new WorkspaceFileContent(WorkspaceStoreStatus.Missing, 0, [], nul… => (removed)
+WorkspaceStore.cs	h2b-ws43-a-missing-file-is-an-error	killed			catch (FileNotFoundException) { return new WorkspaceFileContent(WorkspaceStoreStatus.Missing, 0, [], null); } => (removed)
+WorkspaceStore.cs	h2b-ws44-the-lock-is-not-waited-for	killed			catch (IOException) when (Stopwatch.GetElapsedTime(started) < LockTimeout) => catch (IOException) when (Stopwatch.GetElapsedTime(started) < TimeSpan.Zero)
+WorkspaceStore.cs	h2b-ws45-a-lock-that-stays-is-an-io-error	killed			throw new WorkspaceStoreBusyException(); => throw;
+WorkspaceStore.cs	h2b-ws46-a-cancelled-token-is-not-looked-at-before-the-lock	survived	redundant	The wait for the in-process gate has already thrown for a token that was cancelled before the call, and a cancel that comes later is seen by the delay between two tries and by the next read.	cancellationToken.ThrowIfCancellationRequested(); try { return new FileStream(_lockPath => try { return new FileStream(_lockPath
+WorkspaceStore.cs	h2b-ws47a-the-file-of-a-user-is-readable-by-others-on-unix	killed			if (!OperatingSystem.IsWindows()) => if (!OperatingSystem.IsWindows() && mode != FileMode.Create)
+WorkspaceStore.cs	h2b-ws47b-the-lock-of-a-user-is-readable-by-others-on-unix	killed			if (!OperatingSystem.IsWindows()) => if (!OperatingSystem.IsWindows() && mode != FileMode.OpenOrCreate)
+WorkspaceStore.cs	h2b-ws48-the-file-of-a-user-is-readable-by-the-group	killed			result.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite; => result.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead;
+WorkspaceStore.cs	h2b-ws49-a-file-that-is-held-for-a-moment-is-an-error	killed			catch (IOException) when (attempt < 5) => catch (IOException) when (attempt < 1)
+WorkspaceStore.cs	h2b-ws50-a-name-moved-aside-is-used-twice	killed			for (int counter = 1; File.Exists(target); counter++) => for (int counter = 1; File.Exists(target) && counter < 0; counter++)
+WorkspaceStore.cs	h2b-ws51-a-file-moved-aside-has-no-time-in-its-name	killed			string target = $"{_path}.{reason}-{stamp}"; => string target = $"{_path}.{reason}";
+WorkspaceStore.cs	h2b-ws52-the-time-in-a-name-has-no-milliseconds	killed			yyyyMMdd'T'HHmmssfff => yyyyMMdd'T'HHmmss
+WorkspaceStore.cs	h2b-ws53b-the-folder-is-not-created	killed			if (!string.IsNullOrEmpty(folder)) => if (!string.IsNullOrEmpty(folder) && _path.Length < 0)
+WorkspaceStore.cs	h2b-ws54b-a-backup-is-never-reported	killed			content.Problem, File.Exists(_backupPath)); => content.Problem, _path.Length < 0);
+WorkspaceStore.cs	h2b-ws55b-a-backup-is-always-reported	killed			content.Problem, File.Exists(_backupPath)); => content.Problem, _path.Length > 0);
+WorkspaceStore.cs	h2b-ws56-an-event-without-a-state-is-raised	killed			if (snapshot is null || Changed is not { } handlers) => if (Changed is not { } handlers) (and a null-forgiving operator where the compiler needs it)
+WorkspaceStore.cs	h2b-ws57b-a-failing-listener-fails-the-change	killed			WorkspaceStoreLog.ChangedHandlerFailed(_logger, ex); => WorkspaceStoreLog.ChangedHandlerFailed(_logger, ex); throw;
+WorkspaceStore.cs	h2b-ws58-only-the-first-listener-is-told	killed			handlers.GetInvocationList().Cast<EventHandler<WorkspacesChangedEventArgs>>()) => handlers.GetInvocationList().Cast<EventHandler<WorkspacesChangedEventArgs>>().Take(1))
+WorkspaceStore.cs	h2b-ws59-the-first-workspace-with-another-identity-is-found	killed			if (workspaces[index].Id == id) => if (workspaces[index].Id != id)
+WorkspaceStore.cs	h2b-ws60-dispose-keeps-the-lock	killed			=> _gate.Dispose(); => { }
+WorkspaceStore.cs	h2b-ws61-a-change-is-written-without-the-folder-created	killed			EnsureFolder(); await using FileStream fileLock = await AcquireFileLockAsync(cancellationToken).ConfigureAwai… => await using FileStream fileLock = await AcquireFileLockAsync(cancellationToken).ConfigureAwait(false); Worksp…
+WorkspaceStore.cs	h2b-ws62-a-file-that-is-held-is-tried-four-times	killed			catch (IOException) when (attempt < 5) => catch (IOException) when (attempt < 4)
+WorkspaceStore.cs	h2b-ws63-a-file-that-is-held-is-tried-six-times	killed			catch (IOException) when (attempt < 5) => catch (IOException) when (attempt < 6)
+WorkspaceStore.cs	h2b-ws64-any-error-of-a-write-is-tried-again	killed			catch (IOException) when (attempt < 5) => catch (Exception) when (attempt < 5)
+WorkspaceStore.cs	h2b-ws65-the-wait-between-two-tries-ignores-a-cancel	killed			await Task.Delay(TimeSpan.FromMilliseconds(40 * attempt), cancellationToken).ConfigureAwait(false); => await Task.Delay(TimeSpan.FromMilliseconds(40 * attempt), CancellationToken.None).ConfigureAwait(false);
+WorkspaceStoreExceptions.cs	h2b-wn05-an-unreadable-file-says-nothing-of-why	killed			"it is unreadable" + (problem is null ? "." : ": " + problem) => "it is unreadable."
+WorkspaceStoreExceptions.cs	h2b-wn06-a-newer-file-is-called-unreadable	killed			WorkspaceStoreStatus.NewerVersion => "it was written by a newer version of the application.", => WorkspaceStoreStatus.NewerVersion => "it is unreadable.",
+WorkspaceStoreExceptions.cs	h2b-wn07-the-limit-of-the-count-is-described-as-a-size	killed			limit == WorkspaceLimit.Count ? $"There are already => limit != WorkspaceLimit.Count ? $"There are already
+WorkspaceStoreSnapshot.cs	h2b-wn01-a-missing-file-cannot-be-written	killed			=> Status is WorkspaceStoreStatus.Ok or WorkspaceStoreStatus.Missing; => => Status is WorkspaceStoreStatus.Ok;
+WorkspaceStoreSnapshot.cs	h2b-wn02-a-newer-file-can-be-written	killed			=> Status is WorkspaceStoreStatus.Ok or WorkspaceStoreStatus.Missing; => => Status is WorkspaceStoreStatus.Ok or WorkspaceStoreStatus.Missing or WorkspaceStoreStatus.NewerVersion;
+WorkspaceStoreSnapshot.cs	h2b-wn03-an-unreadable-file-can-be-written	killed			=> Status is WorkspaceStoreStatus.Ok or WorkspaceStoreStatus.Missing; => => Status is WorkspaceStoreStatus.Ok or WorkspaceStoreStatus.Missing or WorkspaceStoreStatus.Unreadable;
+WorkspaceStoreSnapshot.cs	h2b-wn04-the-workspace-found-is-another-one	killed			if (workspace.Id == id) => if (workspace.Id != id)
