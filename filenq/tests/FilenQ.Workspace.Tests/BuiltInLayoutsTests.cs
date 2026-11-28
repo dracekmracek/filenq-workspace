@@ -16,10 +16,10 @@ public sealed class BuiltInLayoutsTests
 	[TestMethod]
 	public void The_keys_are_single_pair_and_sysadmin_in_the_order_of_a_list()
 	{
-		CollectionAssert.AreEqual(new[] { "single", "pair", "sysadmin" }, BuiltInLayouts.Keys.ToArray());
-		Assert.AreEqual("single", BuiltInLayouts.SingleKey);
-		Assert.AreEqual("pair", BuiltInLayouts.PairKey);
-		Assert.AreEqual("sysadmin", BuiltInLayouts.SysadminKey);
+		string[] expected = ["single", "pair", "sysadmin"];
+
+		CollectionAssert.AreEqual(expected, BuiltInLayouts.Keys.ToArray());
+		CollectionAssert.AreEqual(expected, new[] { BuiltInLayouts.SingleKey, BuiltInLayouts.PairKey, BuiltInLayouts.SysadminKey });
 	}
 
 	[TestMethod]
