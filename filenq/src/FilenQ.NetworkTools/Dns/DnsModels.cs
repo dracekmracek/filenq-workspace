@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -357,17 +358,36 @@ public sealed record DnsQueryOptions
 	/// <summary>The servers that a query may be sent to: an address of one host. The addresses that no host has (unspecified, broadcast) and those of a group (multicast) are refused, and so is port 0.</summary>
 	internal static void CheckServer(IPEndPoint server)
 	{
+		if (!IsAcceptableServer(server, out string? problem))
+			throw new ArgumentException(problem, nameof(server));
+	}
+
+	/// <summary>The rule of <see cref="CheckServer"/> as a question, with the sentence that says what is wrong.</summary>
+	internal static bool IsAcceptableServer(IPEndPoint server, [NotNullWhen(false)] out string? problem)
+	{
 		IPAddress address = server.Address;
 
+		problem = null;
+
 		if (server.Port is 0)
-			throw new ArgumentException("The port of the server must be a number from 1 to 65535.", nameof(server));
+		{
+			problem = "The port of the server must be a number from 1 to 65535.";
+
+			return false;
+		}
 
 		bool unspecified = address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any);
 		bool broadcast = address.Equals(IPAddress.Broadcast);
 		bool multicast = address.AddressFamily is AddressFamily.InterNetwork ? address.GetAddressBytes()[0] is >= 224 and <= 239 : address.IsIPv6Multicast;
 
 		if (unspecified || broadcast || multicast)
-			throw new ArgumentException("The address of the server must be the address of one host: not the unspecified address, not the broadcast address and not a multicast address.", nameof(server));
+		{
+			problem = "The address of the server must be the address of one host: not the unspecified address, not the broadcast address and not a multicast address.";
+
+			return false;
+		}
+
+		return true;
 	}
 
 	private static void CheckTimeout(TimeSpan value, string name)
