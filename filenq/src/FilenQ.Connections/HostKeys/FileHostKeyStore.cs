@@ -259,7 +259,11 @@ public sealed class FileHostKeyStore : IHostKeyStore
 
 	private Dictionary<HostEndpoint, List<TrustedHostKey>> Parse(byte[] bytes)
 	{
-		int version = ReadVersion(bytes);
+		if (StoredFileBytes.IsUtf16(bytes))
+			throw Corrupt("it is saved as UTF-16 text and must be UTF-8");
+
+		ReadOnlyMemory<byte> text = StoredFileBytes.WithoutUtf8Mark(bytes);
+		int version = ReadVersion(text);
 
 		if (version > FormatVersion)
 			throw new HostKeyStoreTooNewException(FilePath, version, FormatVersion);
@@ -271,7 +275,7 @@ public sealed class FileHostKeyStore : IHostKeyStore
 
 		try
 		{
-			file = JsonSerializer.Deserialize(bytes, HostKeyFileJsonContext.Strict.StoredHostKeyFile);
+			file = JsonSerializer.Deserialize(text.Span, HostKeyFileJsonContext.Strict.StoredHostKeyFile);
 		}
 		catch (JsonException ex)
 		{
@@ -317,11 +321,11 @@ public sealed class FileHostKeyStore : IHostKeyStore
 	}
 
 	/// <summary>The version is read first and apart from the rest, so that a file of a newer layout is recognized as that and not as damaged.</summary>
-	private int ReadVersion(byte[] bytes)
+	private int ReadVersion(ReadOnlyMemory<byte> text)
 	{
 		try
 		{
-			using JsonDocument document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 16 });
+			using JsonDocument document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 16 });
 			JsonElement root = document.RootElement;
 
 			if (root.ValueKind is JsonValueKind.Object

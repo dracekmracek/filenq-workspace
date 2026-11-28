@@ -3,6 +3,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using FilenQ.Profiles.Endpoints;
@@ -35,6 +36,10 @@ public sealed class ProfileStore : IDisposable
 
 	private static readonly TimeSpan LockRetryDelay = TimeSpan.FromMilliseconds(20);
 	private static readonly JsonDocumentOptions ParseOptions = new() { MaxDepth = 32, AllowDuplicateProperties = false };
+
+	private static ReadOnlySpan<byte> Utf16LittleEndianMark => [0xFF, 0xFE];
+
+	private static ReadOnlySpan<byte> Utf16BigEndianMark => [0xFE, 0xFF];
 
 	private readonly string _path;
 	private readonly string _backupPath;
@@ -375,10 +380,17 @@ public sealed class ProfileStore : IDisposable
 			return new LoadResult(ProfileStoreStatus.Missing, EmptyDocument(), _currentVersion, null);
 		}
 
+		// A program that saves with a byte order mark (an editor, or a script of Windows PowerShell 5.1) has not damaged the file; the mark is skipped, and the next write has none.
+		// Text in UTF-16 is not read, and the reason is named, because the message of the reader of JSON does not say it.
+		if (bytes.AsSpan().StartsWith(Utf16LittleEndianMark) || bytes.AsSpan().StartsWith(Utf16BigEndianMark))
+			return Unusable(ProfileStoreStatus.Unreadable, "The file is saved as UTF-16 text; it must be UTF-8.");
+
+		ReadOnlyMemory<byte> text = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? bytes.AsMemory(Encoding.UTF8.Preamble.Length) : bytes;
+
 		JsonNode? node;
 		try
 		{
-			node = JsonNode.Parse(bytes, documentOptions: ParseOptions);
+			node = JsonNode.Parse(text.Span, documentOptions: ParseOptions);
 		}
 		catch (JsonException ex)
 		{

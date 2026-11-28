@@ -233,7 +233,11 @@ public sealed class FileCertificateStore : ICertificateStore
 
 	private Dictionary<HostEndpoint, TrustedCertificate> Parse(byte[] bytes)
 	{
-		int version = ReadVersion(bytes);
+		if (StoredFileBytes.IsUtf16(bytes))
+			throw Corrupt("it is saved as UTF-16 text and must be UTF-8");
+
+		ReadOnlyMemory<byte> text = StoredFileBytes.WithoutUtf8Mark(bytes);
+		int version = ReadVersion(text);
 
 		if (version > FormatVersion)
 			throw new CertificateStoreTooNewException(FilePath, version, FormatVersion);
@@ -245,7 +249,7 @@ public sealed class FileCertificateStore : ICertificateStore
 
 		try
 		{
-			file = JsonSerializer.Deserialize(bytes, CertificateFileJsonContext.Strict.StoredCertificateFile);
+			file = JsonSerializer.Deserialize(text.Span, CertificateFileJsonContext.Strict.StoredCertificateFile);
 		}
 		catch (JsonException ex)
 		{
@@ -272,11 +276,11 @@ public sealed class FileCertificateStore : ICertificateStore
 	}
 
 	/// <summary>The version is read first and apart from the rest, so that a file of a newer layout is recognized as that and not as damaged.</summary>
-	private int ReadVersion(byte[] bytes)
+	private int ReadVersion(ReadOnlyMemory<byte> text)
 	{
 		try
 		{
-			using JsonDocument document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 16 });
+			using JsonDocument document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 16 });
 			JsonElement root = document.RootElement;
 
 			if (root.ValueKind is JsonValueKind.Object
