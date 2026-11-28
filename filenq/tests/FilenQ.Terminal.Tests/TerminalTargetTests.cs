@@ -93,6 +93,17 @@ public sealed class TerminalTargetTests
 	}
 
 	[TestMethod]
+	[DataRow("""{"v":1,"profile":"0f8fad5b-d9cb-469f-a165-70867728950e","endpoint":"7c9e6679-7425-40de-944b-e07fc1f90ae7","\ud800":1}""")]
+	[DataRow("""{"\udc00":1,"v":1,"profile":"0f8fad5b-d9cb-469f-a165-70867728950e","endpoint":"7c9e6679-7425-40de-944b-e07fc1f90ae7"}""")]
+	[DataRow("""{"v":1,"profile":"0f8fad5b-d9cb-469f-a165-70867728950e","endpoint":"7c9e6679-7425-40de-944b-e07fc1f90ae7","title":"\ud800"}""")]
+	[DataRow("""{"v":1,"profile":"\ud83d","endpoint":"7c9e6679-7425-40de-944b-e07fc1f90ae7"}""")]
+	public void A_name_or_a_value_that_is_half_of_a_pair_makes_the_text_refused_and_nothing_throws(string text)
+	{
+		Assert.IsFalse(TerminalTarget.TryParse(text, out TerminalTarget? target));
+		Assert.IsNull(target);
+	}
+
+	[TestMethod]
 	public void What_is_missing_wrong_or_empty_in_a_target_makes_it_refused()
 	{
 		Assert.IsTrue(TerminalTarget.TryParse(Text(), out _), "the text that the other cases change is a target");

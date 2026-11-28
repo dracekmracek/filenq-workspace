@@ -658,6 +658,31 @@ public sealed class RemoteEditRecoveryTests
 	}
 
 	[TestMethod]
+	[DataRow(0, DisplayName = "a name in front of the others")]
+	[DataRow(1, DisplayName = "a name after the others")]
+	[DataRow(2, DisplayName = "the value of the name of the copy")]
+	public async Task A_journal_with_a_name_or_a_value_that_is_half_of_a_pair_is_not_trusted_and_nothing_throws(int where)
+	{
+		using TempDirectory work = new("filenq-recovery");
+		string folder = await MakeFolderAsync(work, "doc.txt", "original");
+		string path = Path.Combine(folder, ".filenq-edit.json");
+		string valid = await File.ReadAllTextAsync(path, Token);
+		Assert.AreEqual(1, valid.Split("\"doc.txt\"").Length - 1, "the name of the copy occurs once in the journal");
+
+		string damaged = where switch
+		{
+			0 => valid.Insert(valid.IndexOf('{', StringComparison.Ordinal) + 1, "\"\\ud800\": 1,"),
+			1 => valid.Insert(valid.LastIndexOf('}'), ", \"\\udc00\": 1"),
+			_ => valid.Replace("\"doc.txt\"", "\"\\ud83d\"", StringComparison.Ordinal),
+		};
+
+		Assert.AreNotEqual(valid, damaged);
+		await File.WriteAllTextAsync(path, damaged, Token);
+
+		await AssertFolderIsNotTrustedAsync(work, folder);
+	}
+
+	[TestMethod]
 	public async Task A_journal_that_is_empty_or_not_an_object_is_not_trusted()
 	{
 		using TempDirectory work = new("filenq-recovery");

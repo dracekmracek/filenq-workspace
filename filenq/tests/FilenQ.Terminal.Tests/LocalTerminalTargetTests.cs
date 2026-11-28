@@ -87,6 +87,17 @@ public sealed class LocalTerminalTargetTests
 	}
 
 	[TestMethod]
+	[DataRow("""{"v":1,"shell":"pwsh","\ud800":1}""")]
+	[DataRow("""{"\udc00":1,"v":1,"shell":"pwsh"}""")]
+	[DataRow("""{"v":1,"shell":"\ud800"}""")]
+	[DataRow("""{"v":1,"shell":"pwsh","title":"\ud83d"}""")]
+	public void A_name_or_a_value_that_is_half_of_a_pair_makes_the_text_refused_and_nothing_throws(string text)
+	{
+		Assert.IsFalse(LocalTerminalTarget.TryParse(text, out LocalTerminalTarget? target));
+		Assert.IsNull(target);
+	}
+
+	[TestMethod]
 	public void What_is_missing_wrong_or_empty_in_a_target_makes_it_refused()
 	{
 		Assert.IsTrue(LocalTerminalTarget.TryParse(Text(), out _), "the text that the other cases change is a target");

@@ -134,6 +134,17 @@ public sealed class SqlTabTargetTests
 	}
 
 	[TestMethod]
+	[DataRow("""{"v":1,"kind":"sql","profile":"11111111-2222-3333-4444-555555555555","endpoint":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","\ud800":1}""")]
+	[DataRow("""{"\udc00":1,"v":1,"kind":"sql","profile":"11111111-2222-3333-4444-555555555555","endpoint":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}""")]
+	[DataRow("""{"v":1,"kind":"\ud800","profile":"11111111-2222-3333-4444-555555555555","endpoint":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}""")]
+	[DataRow("""{"v":1,"kind":"sql","profile":"11111111-2222-3333-4444-555555555555","endpoint":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","title":"\ud83d"}""")]
+	public void A_name_or_a_value_that_is_half_of_a_pair_makes_the_text_refused_and_nothing_throws(string text)
+	{
+		Assert.IsFalse(SqlTabTarget.TryParse(text, out SqlTabTarget? target), "the file of saved tabs can be edited, and a name that is no text makes the reader throw unless it is caught");
+		Assert.IsNull(target);
+	}
+
+	[TestMethod]
 	[DataRow("zz")]
 	[DataRow("")]
 	[DataRow("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")]
