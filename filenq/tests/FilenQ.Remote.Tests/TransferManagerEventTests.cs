@@ -184,7 +184,8 @@ public sealed class TransferManagerEventTests
 			}
 		};
 
-		_ = manager.Enqueue(world.Download(ScriptedWorld.Login("a")));
+		// Whoever makes a change tells the ones that are in the line, so the thread that adds the transfer can be the one that tells its last change and stays in the handler: it is not the thread of the test.
+		Task<TransferSnapshot> adding = Task.Run(() => manager.Enqueue(world.Download(ScriptedWorld.Login("a"))), Token);
 
 		await WaitUntilAsync(() => Volatile.Read(ref held) == 1, "the handler holds the last change");
 
@@ -197,6 +198,7 @@ public sealed class TransferManagerEventTests
 
 		hold.Set();
 		await idle;
+		_ = await adding;
 	}
 
 	// ---- Progress and speed ----
