@@ -95,6 +95,8 @@ public sealed class WorkspaceControllerSaveTests
 		Assert.IsTrue(f.Snapshot.HasUnsavedChanges);
 		Assert.IsTrue(f.Snapshot.CanSave);
 		Assert.IsFalse(f.Log.Entries.Any(entry => entry.Contains(f.Folder.Path, StringComparison.Ordinal)), "No place is logged.");
+		Assert.AreEqual(1, NotWrittenCount(f));
+		Assert.IsFalse(f.Log.Entries.Any(entry => entry.Contains("unexpected", StringComparison.OrdinalIgnoreCase)), "A disk that refuses is an expected failure.");
 
 		Directory.Delete(f.Folder.File());
 		await f.Controller.FlushAsync(Token);
@@ -139,7 +141,9 @@ public sealed class WorkspaceControllerSaveTests
 	public async Task A_file_that_another_window_left_damaged_is_not_written_from_then_on_and_the_snapshot_says_what_it_is()
 	{
 		await using ControllerFixture f = new();
+		await f.SeedAsync(Token, W.Doc(1), W.Doc(2), W.Doc(3));
 		await f.OpenAsync(Token);
+		Assert.HasCount(3, f.Snapshot.Workspaces);
 		await File.WriteAllTextAsync(f.Folder.File(), "{ damaged by another window", Token);
 		byte[] damaged = f.FileBytes();
 
@@ -179,6 +183,69 @@ public sealed class WorkspaceControllerSaveTests
 		Assert.AreEqual(WorkspaceStoreStatus.NewerVersion, f.Snapshot.StoreStatus);
 		Assert.AreEqual(WorkspaceSaveProblem.FileProtected, f.Snapshot.SaveProblem);
 		CollectionAssert.AreEqual(newer, f.FileBytes());
+	}
+
+	[TestMethod]
+	public async Task A_closed_controller_writes_nothing_more_even_when_its_last_flush_failed()
+	{
+		await using ControllerFixture f = new(lockTimeout: TimeSpan.FromMilliseconds(200));
+		await f.OpenAsync(Token);
+		Assert.IsTrue(f.Controller.Edit(layout => layout.Focus(layout.Tiles[3].Id), persist: false).Changed);
+		string shown = Text(f.Snapshot.Workspace!.Layout);
+
+		await using (FileStream foreign = new(f.Folder.File() + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+			await f.Controller.DisposeAsync();
+
+		byte[] before = f.FileBytes();
+		Assert.AreNotEqual(shown, Text((await f.OnDiskAsync(Token)).Workspaces.Single().Layout), "The flush that closed the controller could not write: the file was held.");
+
+		await f.Controller.FlushAsync(Token);
+
+		CollectionAssert.AreEqual(before, f.FileBytes(), "The file is free now, and a controller that is closed does not write into it.");
+	}
+
+	[TestMethod]
+	public async Task A_failure_that_nobody_expected_is_a_failed_write_and_its_type_is_logged_and_nothing_else_about_it()
+	{
+		await using ControllerFixture f = new();
+		await f.OpenAsync(Token);
+		f.Store.Dispose();
+
+		Assert.IsTrue(f.Controller.Edit(layout => layout.Focus(layout.Tiles[3].Id)).Changed);
+		await f.Controller.FlushAsync(Token);
+
+		Assert.AreEqual(WorkspaceSaveProblem.Failed, f.Snapshot.SaveProblem);
+		Assert.IsTrue(f.Snapshot.HasUnsavedChanges);
+		Assert.AreEqual(1, f.Log.Entries.Count(entry => entry.Contains("unexpected", StringComparison.OrdinalIgnoreCase)));
+		Assert.IsTrue(f.Log.Entries.Any(entry => entry.Contains(nameof(ObjectDisposedException), StringComparison.Ordinal)), "The type of the exception is logged.");
+		Assert.IsFalse(f.Log.Entries.Any(entry => entry.Contains(f.Folder.Path, StringComparison.Ordinal)), "No place is logged.");
+	}
+
+	[TestMethod]
+	public async Task A_folder_that_cannot_be_made_is_a_failed_write_and_not_an_unexpected_one_and_the_change_is_written_when_it_can()
+	{
+		await using ControllerFixture f = new();
+		await f.OpenAsync(Token);
+		await f.Controller.FlushAsync(Token);
+		string folder = f.Folder.Path;
+
+		Directory.Delete(folder, recursive: true);
+		await File.WriteAllTextAsync(folder, "A file where the folder of the workspaces should be.", Token);
+
+		Assert.IsTrue(f.Controller.Edit(layout => layout.Focus(layout.Tiles[3].Id)).Changed);
+		await f.Controller.FlushAsync(Token);
+
+		Assert.AreEqual(WorkspaceSaveProblem.Failed, f.Snapshot.SaveProblem);
+		Assert.IsTrue(f.Snapshot.HasUnsavedChanges);
+		Assert.IsFalse(f.Log.Entries.Any(entry => entry.Contains("unexpected", StringComparison.OrdinalIgnoreCase)), "A disk error is an expected failure.");
+
+		File.Delete(folder);
+		Directory.CreateDirectory(folder);
+		await f.Controller.FlushAsync(Token);
+
+		Assert.AreEqual(WorkspaceSaveProblem.None, f.Snapshot.SaveProblem);
+		Assert.IsFalse(f.Snapshot.HasUnsavedChanges);
+		W.AssertSame([f.Snapshot.Workspace!], (await f.OnDiskAsync(Token)).Workspaces, "on disk");
 	}
 
 	[TestMethod]

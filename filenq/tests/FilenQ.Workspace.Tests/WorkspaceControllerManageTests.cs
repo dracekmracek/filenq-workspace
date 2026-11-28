@@ -279,6 +279,64 @@ public sealed class WorkspaceControllerManageTests
 	}
 
 	[TestMethod]
+	public async Task Removing_a_workspace_that_is_not_the_one_shown_keeps_the_one_shown_with_what_is_not_written_of_it()
+	{
+		await using ControllerFixture f = new();
+		await f.SeedAsync(Token, W.Doc(1), W.Doc(2), W.Doc(3));
+		await f.OpenAsync(Token);
+		Assert.IsTrue(f.Controller.Edit(layout => layout.Focus(layout.Tiles[3].Id), persist: false).Changed);
+		string edited = Text(f.Snapshot.Workspace!.Layout);
+
+		Assert.IsTrue(await f.Controller.DeleteAsync(H.G(3), Token));
+
+		Assert.AreEqual(H.G(1), f.Snapshot.Workspace!.Id);
+		Assert.AreEqual(edited, Text(f.Snapshot.Workspace.Layout), "The change that was not written is not lost because another workspace was removed.");
+		Assert.IsTrue(f.Snapshot.HasUnsavedChanges);
+
+		await f.Controller.FlushAsync(Token);
+
+		Assert.AreEqual(edited, Text((await f.OnDiskAsync(Token)).Find(H.G(1))!.Layout));
+	}
+
+	[TestMethod]
+	public async Task The_workspace_that_replaces_a_removed_one_is_the_first_whatever_the_tab_asked_for()
+	{
+		HostDirectory hosts = ControllerFixture.Hosts(1);
+		await using ControllerFixture f = new();
+		await f.SeedAsync(Token, W.Doc(1), W.Doc(2, host: 1));
+		await f.OpenAsync(Token, new WorkspaceTabTarget(host: H.G(1)), hosts);
+		Assert.AreEqual(H.G(2), f.Snapshot.Workspace!.Id, "The tab asked for the host and got the workspace on it.");
+
+		Assert.IsTrue(await f.Controller.DeleteAsync(H.G(2), Token));
+
+		Assert.AreEqual(H.G(1), f.Snapshot.Workspace!.Id, "The person removed the workspace of the host; a tab that shows the first one is not asked to make another for the host.");
+		Assert.IsFalse(f.Snapshot.HasUnsavedChanges);
+		CollectionAssert.AreEqual(new[] { H.G(1) }, (await f.OnDiskAsync(Token)).Workspaces.Select(w => w.Id).ToArray(), "Nothing was made.");
+		ControllerFixture.AssertConsistent(f.Snapshot, hosts);
+	}
+
+	[TestMethod]
+	public async Task A_disk_that_refuses_makes_a_new_and_a_removed_workspace_a_failed_write_and_changes_nothing()
+	{
+		await using ControllerFixture f = new();
+		await f.SeedAsync(Token, W.Doc(1), W.Doc(2));
+		await f.OpenAsync(Token);
+		File.Delete(f.Folder.File());
+		Directory.CreateDirectory(f.Folder.File());
+
+		Assert.IsFalse(await f.Controller.CreateAsync("New", BuiltInLayouts.PairKey, Token));
+		Assert.AreEqual(WorkspaceSaveProblem.Failed, f.Snapshot.SaveProblem);
+
+		Assert.IsFalse(await f.Controller.DeleteAsync(H.G(2), Token));
+		Assert.AreEqual(WorkspaceSaveProblem.Failed, f.Snapshot.SaveProblem);
+
+		Assert.AreEqual(H.G(1), f.Snapshot.Workspace!.Id);
+		CollectionAssert.AreEqual(new[] { H.G(1), H.G(2) }, f.Snapshot.Workspaces.Select(w => w.Id).ToArray());
+		Assert.AreEqual(2, f.Log.Entries.Count(entry => entry.Contains("not written", StringComparison.OrdinalIgnoreCase)), "Both failures are logged.");
+		Assert.IsFalse(f.Log.Entries.Any(entry => entry.Contains("unexpected", StringComparison.OrdinalIgnoreCase)), "A disk that refuses is an expected failure.");
+	}
+
+	[TestMethod]
 	public async Task The_workspace_that_is_shown_when_removed_is_replaced_by_the_first_that_is_left()
 	{
 		await using ControllerFixture f = new();
