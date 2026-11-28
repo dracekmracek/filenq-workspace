@@ -56,9 +56,11 @@ public sealed class WorkspaceStoreTests
 			Assert.AreEqual(WorkspaceStoreStatus.Ok, saved.Status);
 			Assert.AreEqual(1, saved.Revision);
 			Assert.HasCount(1, saved.Workspaces);
+			Assert.AreEqual("Main", saved.Workspaces[0].Name, "The answer has the name trimmed.");
 		}
 
 		Assert.IsTrue(File.Exists(path));
+		StringAssert.Contains(await File.ReadAllTextAsync(path, Token), "\"name\": \"Main\"", "The file has the name trimmed.");
 
 		using WorkspaceStore reader = new(path);
 		WorkspaceStoreSnapshot loaded = await reader.LoadAsync(Token);

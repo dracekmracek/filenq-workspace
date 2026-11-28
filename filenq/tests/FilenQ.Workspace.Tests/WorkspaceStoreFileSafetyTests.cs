@@ -478,6 +478,63 @@ public sealed class WorkspaceStoreFileSafetyTests
 	}
 
 	[TestMethod]
+	public async Task A_file_that_is_held_for_a_moment_is_tried_again_up_to_five_times_and_the_last_failure_is_the_error()
+	{
+		int calls = 0;
+
+		await WorkspaceStore.RetryAsync(
+			() =>
+			{
+				if (++calls < 5)
+					throw new IOException("held");
+			},
+			Token);
+
+		Assert.AreEqual(5, calls, "Four failures and then a success need five calls.");
+
+		calls = 0;
+
+		IOException failure = await Assert.ThrowsExactlyAsync<IOException>(async () => await WorkspaceStore.RetryAsync(() =>
+		{
+			calls++;
+			throw new IOException("held for good");
+		}, Token));
+
+		Assert.AreEqual(5, calls, "The fifth failure is not tried again.");
+		Assert.AreEqual("held for good", failure.Message);
+	}
+
+	[TestMethod]
+	public async Task An_error_that_is_not_an_io_error_is_not_tried_again()
+	{
+		int calls = 0;
+
+		await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(async () => await WorkspaceStore.RetryAsync(() =>
+		{
+			calls++;
+			throw new UnauthorizedAccessException();
+		}, Token));
+
+		Assert.AreEqual(1, calls);
+	}
+
+	[TestMethod]
+	public async Task A_cancel_ends_the_wait_between_two_tries()
+	{
+		using CancellationTokenSource cancel = new();
+		int calls = 0;
+
+		await Assert.ThrowsAsync<OperationCanceledException>(async () => await WorkspaceStore.RetryAsync(() =>
+		{
+			calls++;
+			cancel.Cancel();
+			throw new IOException("held");
+		}, cancel.Token));
+
+		Assert.AreEqual(1, calls, "The wait after the first failure was cancelled, so there was no second try.");
+	}
+
+	[TestMethod]
 	public async Task On_Unix_the_file_the_backup_and_the_lock_are_private_to_the_user()
 	{
 		if (OperatingSystem.IsWindows())

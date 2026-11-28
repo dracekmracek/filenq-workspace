@@ -222,10 +222,19 @@ public sealed class WorkspaceFileTests
 			WorkspaceFileContent content = W.Parse(One(W.Entry(name: name)));
 
 			Assert.AreEqual(WorkspaceStoreStatus.Unreadable, content.Status, name);
-			Assert.IsFalse(string.IsNullOrWhiteSpace(content.Problem), name);
+			StringAssert.Contains(content.Problem, "no valid name", name);
 		}
 
 		Assert.AreEqual("\ud83d\ude00", W.Parse(One(W.Entry(name: "\"\\ud83d\\ude00\""))).Workspaces[0].Name, "A whole pair is a character.");
+	}
+
+	[TestMethod]
+	public void A_layout_nested_as_deep_as_the_layout_reader_reads_is_refused_in_the_words_of_the_layout_and_not_for_its_depth_in_the_file()
+	{
+		// The layout reader reads 32 levels; the file adds the object, the list and the workspace around them, and its own limit leaves room for that.
+		string nested = string.Concat(Enumerable.Repeat("{\"a\":", 31)) + "{}" + new string('}', 31);
+
+		AssertUnusable("nested", One(W.Entry(layout: nested)), WorkspaceStoreStatus.Unreadable, "layout of workspace 1 is not usable");
 	}
 
 	[TestMethod]

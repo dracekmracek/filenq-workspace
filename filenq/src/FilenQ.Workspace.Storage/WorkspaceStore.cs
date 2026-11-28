@@ -317,7 +317,7 @@ public sealed class WorkspaceStore : IDisposable
 		return result;
 	}
 
-	private static async Task RetryAsync(Action action, CancellationToken cancellationToken)
+	internal static async Task RetryAsync(Action action, CancellationToken cancellationToken)
 	{
 		// A virus scanner or an indexer can hold a file for a moment right after it was written; that is not an error worth reporting.
 		for (int attempt = 1; ; attempt++)
