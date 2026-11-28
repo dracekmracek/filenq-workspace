@@ -1,0 +1,20 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.Workspace.Binding</RootNamespace>
+		<IsAotCompatible>true</IsAotCompatible>
+	</PropertyGroup>
+
+	<!--
+		What the tiles of a layout work on: for each tile, which host and which endpoint of it (a login, a database, a desktop), or why there is none. It joins the layout of tiles
+		(FilenQ.Workspace) with the host profiles (FilenQ.Profiles) and is pure logic: no file, no connection, no window. Whether a session is open is not known here; what is known
+		is which sessions a change makes wrong.
+	-->
+
+	<ItemGroup>
+		<ProjectReference Include="..\FilenQ.Profiles\FilenQ.Profiles.csproj" />
+		<ProjectReference Include="..\FilenQ.Workspace\FilenQ.Workspace.csproj" />
+	</ItemGroup>
+
+</Project>

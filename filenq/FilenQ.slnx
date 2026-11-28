@@ -13,6 +13,7 @@
     <Project Path="src/FilenQ.Terminal/FilenQ.Terminal.csproj" />
     <Project Path="src/FilenQ.Terminal.Windows/FilenQ.Terminal.Windows.csproj" />
     <Project Path="src/FilenQ.Workspace/FilenQ.Workspace.csproj" />
+    <Project Path="src/FilenQ.Workspace.Binding/FilenQ.Workspace.Binding.csproj" />
   </Folder>
   <Folder Name="/spikes/">
     <Project Path="spikes/FilenQ.Databases.Throughput/FilenQ.Databases.Throughput.csproj" />
