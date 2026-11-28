@@ -511,6 +511,23 @@ public sealed class TileLayoutJsonTests
 	}
 
 	[TestMethod]
+	public void Text_with_half_of_a_surrogate_pair_written_as_an_escape_is_unreadable_and_never_throws()
+	{
+		string half = "\\ud800";
+		string other = "\\udc00";
+
+		// In the name of a member at the top, in a tile, and in a value that a layout keeps (the place of a tile).
+		AssertUnreadable(Document(Split(3, Tile(1), Tile(2)), extra: ",\"" + half + "\":1"));
+		AssertUnreadable("{\"" + other + "\":1,\"schemaVersion\":1}");
+		AssertUnreadable("{\"schemaVersion\":1,\"root\":{\"type\":\"tile\",\"id\":1,\"kind\":\"files\",\"" + half + "\":1}}");
+		AssertUnreadable(TileLayoutJson.Write(TilePresets.OneTile(L.Files("/srv/aaaa"))).Replace("aaaa", half, StringComparison.Ordinal));
+		AssertUnreadable(TileLayoutJson.Write(TilePresets.OneTile(L.Files("/srv/aaaa"))).Replace("aaaa", other + half, StringComparison.Ordinal));
+
+		// A whole pair is one character and is read.
+		Assert.AreEqual(LayoutReadStatus.Ok, Read(TileLayoutJson.Write(TilePresets.OneTile(L.Files("/srv/aaaa"))).Replace("aaaa", "\\ud83d\\ude00", StringComparison.Ordinal)).Status);
+	}
+
+	[TestMethod]
 	public void A_layout_with_the_most_tiles_is_read_and_one_with_one_more_is_not()
 	{
 		TileLayout sixteen = L.Parse($"C500({L.Balanced(1, 8, 'C')} {L.Balanced(9, 8, 'R')})");

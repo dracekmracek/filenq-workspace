@@ -80,8 +80,9 @@ public static class TileLayoutJson
 				? number
 				: null;
 		}
-		catch (JsonException)
+		catch (Exception ex) when (ex is JsonException or InvalidOperationException)
 		{
+			// The check for a property that is named twice reads every name, and a name that is written as half of a surrogate pair is no text: the reader reports that with an exception of its own.
 			return Unreadable("The text is not valid JSON, or is nested deeper than a layout is, or names a property twice.");
 		}
 

@@ -384,6 +384,11 @@ public sealed class ProfileStore : IDisposable
 		{
 			return Unusable(ProfileStoreStatus.Unreadable, $"The file is not valid JSON (line {(ex.LineNumber ?? 0) + 1}).");
 		}
+		catch (InvalidOperationException)
+		{
+			// A name that is written as half of a surrogate pair is no text; the reader reports that with an exception of its own, not a JSON one.
+			return Unusable(ProfileStoreStatus.Unreadable, "The file is not valid JSON (a name in it is not text).");
+		}
 
 		if (node is not JsonObject root)
 			return Unusable(ProfileStoreStatus.Unreadable, "The file does not contain a JSON object.");

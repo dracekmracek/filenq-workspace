@@ -47,6 +47,10 @@ public sealed class ProfileStoreFileSafetyTests
 	[DataRow("{ \"schemaVersion\": 1, \"profiles\": [], \"unexpected\": true }")]
 	[DataRow("{ \"schemaVersion\": 1, \"schemaVersion\": 1, \"profiles\": [] }")]
 	[DataRow("{ \"schemaVersion\": 1, \"profiles\": [], \"profiles\": [] }")]
+	[DataRow("{ \"schemaVersion\": 1, \"profiles\": [], \"\\ud800\": 1 }")]
+	[DataRow("{ \"\\udc00\": 1, \"schemaVersion\": 1, \"profiles\": [] }")]
+	[DataRow("{ \"schemaVersion\": 1, \"profiles\": [ { \"\\ud83d\": 1 } ] }")]
+	[DataRow("{ \"schemaVersion\": 1, \"profiles\": [ { \"name\": \"\\ud800\" } ] }")]
 	public async Task A_file_that_cannot_be_read_is_reported_protected_and_left_byte_for_byte(string content)
 	{
 		using StoreFixture fx = new();
