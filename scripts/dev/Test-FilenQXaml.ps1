@@ -12,7 +12,8 @@ does not exist, a resource key that does not exist. None of that is visible to t
 those mistakes earlier, on any machine, by reading the XAML as XML and the C# as text:
 
   * every .xaml file is well-formed XML and its x:Class is declared as a partial class in the code-behind file next to it;
-  * every event attribute that names a handler (Click="Handler") finds a method of that name in the code-behind;
+  * every event attribute that names a handler (Click="Handler") finds a method of that name in the code-behind (or in a file
+    that carries the page's name, such as WorkspacePage.Menus.cs, for a page split over several files);
   * every {x:Bind ...} path starts at a member that exists: in the page class, or, inside a DataTemplate with an x:DataType,
     in that type; later segments are followed through the declared member types as long as those types are FilenQ's own;
     a static path (prefix:Type.Member) names a public static member of a FilenQ type;
@@ -196,6 +197,11 @@ foreach ($xamlFile in (Get-ChildItem -LiteralPath $checkedRoot -Recurse -Filter 
         Add-Problem $codeBehindPath 1 "'$className' is not declared as a partial class."
     }
 
+    # A page can be split over files that carry its name (WorkspacePage.Menus.cs next to WorkspacePage.xaml.cs): its handlers are looked for in all of them.
+    $partialFiles = @(Get-ChildItem -LiteralPath ([System.IO.Path]::GetDirectoryName($path)) -File -Filter ([System.IO.Path]::GetFileNameWithoutExtension($path) + '.*.cs') | Where-Object { $_.FullName -ne $codeBehindPath })
+    $pageText = $codeBehind
+    foreach ($partialFile in $partialFiles) { $pageText += "`n" + [System.IO.File]::ReadAllText($partialFile.FullName) }
+
     foreach ($element in $document.Descendants()) {
         # The item type of the nearest DataTemplate above (or on) this element, if any.
         $itemType = ''
@@ -240,7 +246,7 @@ foreach ($xamlFile in (Get-ChildItem -LiteralPath $checkedRoot -Recurse -Filter 
 
             if ($eventAttributes -contains $name -and $value -match '^[A-Za-z_]\w*$') {
                 $handler = '\b(?:void|Task(?:<[^>]*>)?)\s+' + [regex]::Escape($value) + '\s*\('
-                if (-not [regex]::IsMatch($codeBehind, $handler)) {
+                if (-not [regex]::IsMatch($pageText, $handler)) {
                     Add-Problem $path $line "the handler '$value' of '$name' is not a method of $className."
                 }
             }
