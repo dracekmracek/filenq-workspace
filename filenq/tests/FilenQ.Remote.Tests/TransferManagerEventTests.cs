@@ -955,9 +955,17 @@ public sealed class TransferManagerEventTests
 		RemoteTarget login = ScriptedWorld.Login("a");
 		Guid slow = manager.Enqueue(world.Download(login, "slow.bin")).Id;
 		Guid[] quick = [.. Enumerable.Range(1, 3).Select(number => manager.Enqueue(world.Download(login, $"q{number}.bin")).Id)];
-		ScriptedTransfer slowTransfer = await world.WaitForTransferAsync(1, Token);
 
-		for (int number = 2; number <= 4; number++)
+		// Two lanes start at the same moment, so the slow transfer is not always the first to be counted: it is the one that asked for the slow file.
+		ScriptedTransfer first = await world.WaitForTransferAsync(1, Token);
+		ScriptedTransfer second = await world.WaitForTransferAsync(2, Token);
+		bool firstIsSlow = string.Equals(first.RemotePath, "/data/slow.bin", StringComparison.Ordinal);
+		ScriptedTransfer slowTransfer = firstIsSlow ? first : second;
+
+		Assert.AreEqual("/data/slow.bin", slowTransfer.RemotePath);
+		(firstIsSlow ? second : first).Complete();
+
+		for (int number = 3; number <= 4; number++)
 			(await world.WaitForTransferAsync(number, Token)).Complete();
 
 		await WaitUntilAsync(() => manager.Get(quick[2])?.State is TransferState.Completed, "the last quick transfer ended");
