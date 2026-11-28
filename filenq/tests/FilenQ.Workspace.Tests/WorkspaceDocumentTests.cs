@@ -67,6 +67,21 @@ public sealed class WorkspaceDocumentTests
 	}
 
 	[TestMethod]
+	public void A_name_that_is_half_of_a_surrogate_pair_is_not_text_and_cannot_be_kept()
+	{
+		// A text box that stops at a number of characters can cut a character that UTF-16 writes as two, and a file cannot hold half of one.
+		// The names are built in code: a string in the argument of an attribute is stored as UTF-8, which cannot hold half a pair, and the compiler replaces it.
+		string[] names = ["a\uD800b", "\uDC00", "cut \uD83D", "\uDE00\uD83D", "\uD83D\uD83D", "\uD83D\uD83D\uDE00", "\uD83D\uDE00\uDE00"];
+
+		foreach (string name in names)
+			Assert.AreEqual("The name of a workspace is not valid Unicode text.", W.Doc(1, name).FindProblem(), name.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+		Assert.IsNull(W.Doc(1, "a\U0001F600b").FindProblem());
+		Assert.IsNull(W.Doc(1, "\U0001F600\U0001F600").FindProblem());
+		Assert.IsNull(W.Doc(1, "\uFFFD").FindProblem(), "The replacement character is text like any other.");
+	}
+
+	[TestMethod]
 	[DataRow("a")]
 	[DataRow("Správa serverů")]
 	[DataRow("Prod / DB — Přehled")]

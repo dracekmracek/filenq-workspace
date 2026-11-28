@@ -34,6 +34,10 @@ public sealed record WorkspaceDocument(Guid Id, string Name, TileLayout Layout, 
 				return "The name of a workspace may not contain control characters.";
 		}
 
+		// A text box that stops at a number of characters can cut a character that UTF-16 writes as two; the JSON writer would replace the half with another character without a word.
+		if (!IsWellFormed(name))
+			return "The name of a workspace is not valid Unicode text.";
+
 		if (Layout is null)
 			return "A workspace needs a layout.";
 
@@ -41,6 +45,19 @@ public sealed record WorkspaceDocument(Guid Id, string Name, TileLayout Layout, 
 			return "The layout is not valid: " + problems[0].Message;
 
 		return null;
+	}
+
+	private static bool IsWellFormed(string text)
+	{
+		for (int index = 0; index < text.Length; index++)
+		{
+			if (char.IsHighSurrogate(text[index]) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1]))
+				index++;
+			else if (char.IsSurrogate(text[index]))
+				return false;
+		}
+
+		return true;
 	}
 
 	/// <summary>The same workspace with the name trimmed, which is how the store keeps it.</summary>

@@ -156,7 +156,7 @@ public sealed class WorkspaceStoreTests
 		using WorkspaceStore store = new(folder.File());
 		TileLayout broken = L.Squares() with { NextId = 0 };
 
-		foreach (WorkspaceDocument bad in new[] { new WorkspaceDocument(Guid.Empty, "Main", L.Squares()), W.Doc(1, ""), W.Doc(1, new string('x', 65)), W.Doc(1, layout: broken), new WorkspaceDocument(H.G(1), "Main", null!) })
+		foreach (WorkspaceDocument bad in new[] { new WorkspaceDocument(Guid.Empty, "Main", L.Squares()), W.Doc(1, ""), W.Doc(1, new string('x', 65)), W.Doc(1, "cut \uD83D"), W.Doc(1, layout: broken), new WorkspaceDocument(H.G(1), "Main", null!) })
 			await Assert.ThrowsExactlyAsync<ArgumentException>(async () => await store.SaveAsync(bad, Token));
 
 		await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await store.SaveAsync(null!, Token));
