@@ -1,0 +1,30 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.Workspace.Controller</RootNamespace>
+		<IsAotCompatible>true</IsAotCompatible>
+	</PropertyGroup>
+
+	<!--
+		What a window that shows one workspace needs to decide, without a window: which workspace a tab opens, what every tile works on, what a change does to the sessions that are open, and
+		when and whether the workspace is written. It joins the file of workspaces (FilenQ.Workspace.Storage), the layout (FilenQ.Workspace) and the binding of tiles to hosts
+		(FilenQ.Workspace.Binding). It holds no connection and no control: a tile's session belongs to the window.
+	-->
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\FilenQ.Profiles\FilenQ.Profiles.csproj" />
+		<ProjectReference Include="..\FilenQ.Workspace\FilenQ.Workspace.csproj" />
+		<ProjectReference Include="..\FilenQ.Workspace.Binding\FilenQ.Workspace.Binding.csproj" />
+		<ProjectReference Include="..\FilenQ.Workspace.Storage\FilenQ.Workspace.Storage.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="FilenQ.Workspace.Tests" />
+	</ItemGroup>
+
+</Project>

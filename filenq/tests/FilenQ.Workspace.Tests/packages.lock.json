@@ -105,6 +105,16 @@
           "FilenQ.Workspace": "[1.0.0, )"
         }
       },
+      "filenq.workspace.controller": {
+        "type": "Project",
+        "dependencies": {
+          "FilenQ.Profiles": "[1.0.0, )",
+          "FilenQ.Workspace": "[1.0.0, )",
+          "FilenQ.Workspace.Binding": "[1.0.0, )",
+          "FilenQ.Workspace.Storage": "[1.0.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )"
+        }
+      },
       "filenq.workspace.storage": {
         "type": "Project",
         "dependencies": {
