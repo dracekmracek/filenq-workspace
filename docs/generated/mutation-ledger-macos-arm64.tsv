@@ -627,6 +627,24 @@ DnsClient.cs	w3-dc-231-enum1	killed			=> new(response.IsTruncated ? DnsOutcome.T
 DnsClient.cs	w3-dc-231-enum2	killed			=> new(response.IsTruncated ? DnsOutcome.Truncated : DnsOutcome.Answered, response, transport); => => new(response.IsTruncated ? DnsOutcome.Answered : DnsOutcome.Answered, response, transport);
 DnsClient.cs	w3-dc-231-enum3	killed			=> new(response.IsTruncated ? DnsOutcome.Truncated : DnsOutcome.Answered, response, transport); => => new(response.IsTruncated ? DnsOutcome.Truncated : DnsOutcome.Failed, response, transport);
 DnsClient.cs	w3-dc-231-enum4	killed			=> new(response.IsTruncated ? DnsOutcome.Truncated : DnsOutcome.Answered, response, transport); => => new(response.IsTruncated ? DnsOutcome.Truncated : DnsOutcome.Truncated, response, transport);
+DnsForm.cs	w5-df01-an-empty-name-is-a-name	killed			if (name.Length == 0) => if (name.Length < 0)
+DnsForm.cs	w5-df02-a-name-is-not-trimmed	killed			string name = Name.Trim(); => string name = Name;
+DnsForm.cs	w5-df03-a-type-is-not-trimmed	killed			string typeText = Type.Trim(); => string typeText = Type;
+DnsForm.cs	w5-df04-a-name-is-asked-for-aaaa	killed			DnsRecordType type = DnsRecordType.A; => DnsRecordType type = DnsRecordType.AAAA;
+DnsForm.cs	w5-df05-an-empty-type-is-read	killed			if (typeText.Length > 0) { if (!DnsRecordTypes.TryParse => if (typeText.Length >= 0) { if (!DnsRecordTypes.TryParse
+DnsForm.cs	w5-df06-an-address-with-ptr-is-refused	killed			if (typeText.Length > 0 && type is not DnsRecordType.PTR) => if (typeText.Length > 0)
+DnsForm.cs	w5-df07-an-address-without-a-type-is-refused	killed			if (typeText.Length > 0 && type is not DnsRecordType.PTR) => if (type is not DnsRecordType.PTR)
+DnsForm.cs	w5-df08-an-address-with-any-type-but-ptr-is-accepted	killed			if (typeText.Length > 0 && type is not DnsRecordType.PTR) => if (typeText.Length > 0 && type is DnsRecordType.PTR)
+DnsForm.cs	w5-df09-every-text-is-an-address	killed			return address is not null; => address ??= IPAddress.None; return true;
+DnsForm.cs	w5-df10-an-empty-server-is-read	killed			if (trimmed.Length == 0) return true; if (!NetworkTarget.TryParse => if (!NetworkTarget.TryParse
+DnsForm.cs	w5-df11-a-server-name-is-accepted	killed			|| target.Address is null) => )
+DnsForm.cs	w5-df12-the-server-port-is-5353	killed			NetworkTarget.TryParse(trimmed, DnsQueryOptions.DefaultPort, out NetworkTarget? target) => NetworkTarget.TryParse(trimmed, 5353, out NetworkTarget? target)
+DnsForm.cs	w5-df13-a-server-is-not-checked	killed			if (!DnsQueryOptions.IsAcceptableServer(endpoint, out problem)) return false; server = endpoint; => server = endpoint;
+DnsForm.cs	w5-df14-a-mode-that-is-no-choice-is-taken	killed			if (!Enum.IsDefined(Mode)) => if (Mode < 0)
+DnsForm.cs	w5-df15-the-mode-is-always-udp-then-tcp	killed			Mode = Mode, => Mode = DnsTransportMode.UdpThenTcp,
+DnsForm.cs	w5-df16-recursion-is-always-desired	killed			RecursionDesired = RecursionDesired, => RecursionDesired = true,
+DnsForm.cs	w5-df17-dnssec-is-never-asked-for	killed			DnssecOk = DnssecOk, => DnssecOk = false,
+DnsForm.cs	w5-df18-the-server-is-lost	killed			Server = server, => Server = null,
 DnsModels.cs	w3-dm-013-int1	killed			public const ushort InternetClass = 1; => public const ushort InternetClass = 2;
 DnsModels.cs	w3-dm-013-int2	killed			public const ushort InternetClass = 1; => public const ushort InternetClass = 0;
 DnsModels.cs	w3-dm-018-drop1	killed			ArgumentNullException.ThrowIfNull(name); => (removed)
@@ -792,6 +810,16 @@ DnsModels.cs	w3-dm-375-cond3	killed			if (value <= TimeSpan.Zero || value > MaxT
 DnsModels.cs	w3-dm-375-logic1	killed			if (value <= TimeSpan.Zero || value > MaxTimeout) => if (value <= TimeSpan.Zero && value > MaxTimeout)
 DnsModels.cs	w3-dm-375-rel1	killed			if (value <= TimeSpan.Zero || value > MaxTimeout) => if (value < TimeSpan.Zero || value > MaxTimeout)
 DnsModels.cs	w3-dm-375-rel2	killed			if (value <= TimeSpan.Zero || value > MaxTimeout) => if (value <= TimeSpan.Zero || value >= MaxTimeout)
+DnsModels.cs	w5-dm01-port-zero-is-a-port	killed			if (server.Port is 0) => if (server.Port is < 0)
+DnsModels.cs	w5-dm02-the-unspecified-ipv4-address-is-a-server	killed			address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) => address.Equals(IPAddress.IPv6Any)
+DnsModels.cs	w5-dm03-the-unspecified-ipv6-address-is-a-server	killed			address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) => address.Equals(IPAddress.Any)
+DnsModels.cs	w5-dm04-the-broadcast-address-is-a-server	killed			bool broadcast = address.Equals(IPAddress.Broadcast); => bool broadcast = false;
+DnsModels.cs	w5-dm05-224-is-a-server	killed			is >= 224 and <= 239 => is > 224 and <= 239
+DnsModels.cs	w5-dm06-239-is-a-server	killed			is >= 224 and <= 239 => is >= 224 and < 239
+DnsModels.cs	w5-dm07-an-ipv6-multicast-address-is-a-server	killed			: address.IsIPv6Multicast; => : false;
+DnsModels.cs	w5-dm08-unspecified-is-the-only-refusal-left-out	killed			if (unspecified || broadcast || multicast) => if (broadcast || multicast)
+DnsModels.cs	w5-dm09-broadcast-is-left-out-of-the-refusal	killed			if (unspecified || broadcast || multicast) => if (unspecified || multicast)
+DnsModels.cs	w5-dm10-multicast-is-left-out-of-the-refusal	killed			if (unspecified || broadcast || multicast) => if (unspecified || broadcast)
 DnsName.cs	w3-dn-020-int1	killed			public const int MaxLabelLength = 63; => public const int MaxLabelLength = 64;
 DnsName.cs	w3-dn-020-int2	killed			public const int MaxLabelLength = 63; => public const int MaxLabelLength = 62;
 DnsName.cs	w3-dn-023-int1	killed			public const int MaxWireLength = 255; => public const int MaxWireLength = 256;
@@ -2132,6 +2160,13 @@ FileCertificateStore.cs	fc6-too-many-at-limit	killed			if (file.Certificates.Cou
 FileCertificateStore.cs	fc7-too-large-at-limit	killed			if (stream.Length > MaxFileBytes) => if (stream.Length >= MaxFileBytes)
 FileCertificateStore.cs	fc8-backup-never-overwritten	killed			File.Copy(FilePath, _backupPath, overwrite: true); => File.Copy(FilePath, _backupPath, overwrite: false);
 FileCertificateStore.cs	fc9-file-in-default-mode	killed			result.UnixCreateMode = PrivateFile; => result.UnixCreateMode = PrivateFile | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+FileCertificateStore.cs	z10-zc01-utf16-is-not-checked-in-the-certificate-store	killed			if (StoredFileBytes.IsUtf16(bytes)) throw Corrupt("it is saved as UTF-16 text and must be UTF-8"); => (removed)
+FileCertificateStore.cs	z10-zc02-utf16-message-names-no-encoding	killed			"it is saved as UTF-16 text and must be UTF-8" => "it cannot be read"
+FileCertificateStore.cs	z10-zc03-utf16-message-does-not-say-utf8	killed			"it is saved as UTF-16 text and must be UTF-8" => "it is saved as UTF-16 text"
+FileCertificateStore.cs	z10-zc04-utf16-message-does-not-say-utf16	killed			"it is saved as UTF-16 text and must be UTF-8" => "it must be UTF-8"
+FileCertificateStore.cs	z10-zc05-the-version-is-read-from-the-raw-bytes	killed			int version = ReadVersion(text); => int version = ReadVersion(bytes);
+FileCertificateStore.cs	z10-zc06-the-body-is-read-from-the-raw-bytes	killed			JsonSerializer.Deserialize(text.Span, => JsonSerializer.Deserialize(bytes,
+FileCertificateStore.cs	z10-zc07-the-mark-is-not-skipped-in-the-certificate-store	killed			ReadOnlyMemory<byte> text = StoredFileBytes.WithoutUtf8Mark(bytes); => ReadOnlyMemory<byte> text = bytes;
 FileHostKeyStore.cs	add-conflict-ignored	killed			if (sameType is not null) throw new HostKeyConflictException(key.Host, sameType.Key, key.Key); => (removed)
 FileHostKeyStore.cs	add-dedupe-ignored	killed			if (trusted.Exists(existing => existing.Key.Equals(key.Key))) return false; => (removed)
 FileHostKeyStore.cs	backup-not-kept	killed			KeepBackup(); => (removed)
@@ -2167,6 +2202,41 @@ FileHostKeyStore.cs	type-unchecked	killed			if (!string.Equals(stored.Type, key.
 FileHostKeyStore.cs	version-zero-allowed	killed			if (version < 1) throw Corrupt("the version is not valid"); => (removed)
 FileHostKeyStore.cs	write-no-host-order	killed			.OrderBy(entry => entry.Key.Host, StringComparer.Ordinal) .ThenBy(entry => entry.Key.Port) => (removed)
 FileHostKeyStore.cs	write-no-key-order	killed			.OrderBy(trusted => trusted.Key.KeyType, StringComparer.Ordinal) => (removed)
+FileHostKeyStore.cs	z10-zh01-utf16-is-not-checked-in-the-host-key-store	killed			if (StoredFileBytes.IsUtf16(bytes)) throw Corrupt("it is saved as UTF-16 text and must be UTF-8"); => (removed)
+FileHostKeyStore.cs	z10-zh02-utf16-message-names-no-encoding	killed			"it is saved as UTF-16 text and must be UTF-8" => "it cannot be read"
+FileHostKeyStore.cs	z10-zh03-utf16-message-does-not-say-utf8	killed			"it is saved as UTF-16 text and must be UTF-8" => "it is saved as UTF-16 text"
+FileHostKeyStore.cs	z10-zh04-utf16-message-does-not-say-utf16	killed			"it is saved as UTF-16 text and must be UTF-8" => "it must be UTF-8"
+FileHostKeyStore.cs	z10-zh05-the-version-is-read-from-the-raw-bytes	killed			int version = ReadVersion(text); => int version = ReadVersion(bytes);
+FileHostKeyStore.cs	z10-zh06-the-body-is-read-from-the-raw-bytes	killed			JsonSerializer.Deserialize(text.Span, => JsonSerializer.Deserialize(bytes,
+FileHostKeyStore.cs	z10-zh07-the-mark-is-not-skipped-in-the-host-key-store	killed			ReadOnlyMemory<byte> text = StoredFileBytes.WithoutUtf8Mark(bytes); => ReadOnlyMemory<byte> text = bytes;
+FormFields.cs	w5-ff01-a-number-is-not-trimmed	killed			value = fallback; problem = null; string trimmed = text?.Trim() ?? string.Empty; => value = fallback; problem = null; string trimmed = text ?? string.Empty;
+FormFields.cs	w5-ff02-a-target-is-not-trimmed	killed			target = null; problem = null; string trimmed = text?.Trim() ?? string.Empty; => target = null; problem = null; string trimmed = text ?? string.Empty;
+FormFields.cs	w5-ff03-an-empty-number-is-no-number	killed			if (trimmed.Length == 0) return true; if (!int.TryParse => if (!int.TryParse
+FormFields.cs	w5-ff04-a-number-has-a-sign	killed			NumberStyles.None => NumberStyles.Integer
+FormFields.cs	w5-ff05-the-minimum-is-refused	killed			|| parsed < minimum || => || parsed <= minimum ||
+FormFields.cs	w5-ff06-the-maximum-is-refused	killed			|| parsed > maximum) => || parsed >= maximum)
+FormFields.cs	w5-ff07-there-is-no-maximum	killed			|| parsed < minimum || parsed > maximum) => || parsed < minimum)
+FormFields.cs	w5-ff08-there-is-no-minimum	killed			|| parsed < minimum || parsed > maximum) => || parsed > maximum)
+FormFields.cs	w5-ff09-a-refused-number-is-zero	killed			value = fallback; problem = null; => value = 0; problem = null;
+FormFields.cs	w5-ff10-the-port-is-asked-for-when-it-is-not-needed	killed			{(defaultPort is null ? " and the port" : string.Empty)} => {(defaultPort is not null ? " and the port" : string.Empty)}
+FormFields.cs	w5-ff11-the-default-port-is-one	killed			NetworkTarget.TryParse(trimmed, port, out target) => NetworkTarget.TryParse(trimmed, 1, out target)
+FormFields.cs	w5-ff12-a-port-that-differs-is-its-own	killed			if (withOne.Port == withTwo.Port) => if (withOne.Port != withTwo.Port)
+FormFields.cs	w5-ff13-the-second-default-is-the-first	killed			NetworkTarget.TryParse(trimmed, 2, out NetworkTarget? withTwo) => NetworkTarget.TryParse(trimmed, 1, out NetworkTarget? withTwo)
+FormFields.cs	w5-ff14-an-echo-is-long	killed			private const int EchoLength = 60; => private const int EchoLength = 6000;
+FormFields.cs	w5-ff15-a-target-is-echoed-as-typed	killed			ToolText.Sanitize(trimmed, EchoLength) => trimmed
+FormFields.cs	w5-ff16-a-pin-is-echoed-as-typed	killed			ToolText.Sanitize(part, EchoLength) => part
+FormFields.cs	w5-ff17-nine-pins	killed			public const int MaxPins = 8; => public const int MaxPins = 9;
+FormFields.cs	w5-ff18-eight-pins-are-too-many	killed			if (parts.Length > MaxPins) => if (parts.Length >= MaxPins)
+FormFields.cs	w5-ff19-a-pin-is-not-checked	killed			if (!TlsCertificateFingerprint.IsValid(part)) => if (!TlsCertificateFingerprint.IsValid(part) && part.Length > 100)
+FormFields.cs	w5-ff20-a-pin-twice-is-two-pins	killed			[.. parts.Distinct(StringComparer.Ordinal)] => [.. parts]
+FormFields.cs	w5-ff21-pins-in-another-case-are-one	killed			parts.Distinct(StringComparer.Ordinal) => parts.Distinct(StringComparer.OrdinalIgnoreCase)
+FormFields.cs	w5-ff22-a-pin-is-not-split-at-a-space	killed			[' ', ',', ';', '\t', '\r', '\n'] => [',', ';', '\t', '\r', '\n']
+FormFields.cs	w5-ff23-a-pin-is-not-split-at-a-comma	killed			[' ', ',', ';', '\t', '\r', '\n'] => [' ', ';', '\t', '\r', '\n']
+FormFields.cs	w5-ff24-a-pin-is-not-split-at-a-semicolon	killed			[' ', ',', ';', '\t', '\r', '\n'] => [' ', ',', '\t', '\r', '\n']
+FormFields.cs	w5-ff25-a-pin-is-not-split-at-a-tab	killed			[' ', ',', ';', '\t', '\r', '\n'] => [' ', ',', ';', '\r', '\n']
+FormFields.cs	w5-ff26-a-pin-is-not-split-at-a-carriage-return	killed			[' ', ',', ';', '\t', '\r', '\n'] => [' ', ',', ';', '\t', '\n']
+FormFields.cs	w5-ff27-a-pin-is-not-split-at-a-line-feed	killed			[' ', ',', ';', '\t', '\r', '\n'] => [' ', ',', ';', '\t', '\r']
+FormFields.cs	w5-ff28-empty-pins-are-pins	killed			StringSplitOptions.RemoveEmptyEntries); if (parts.Length > MaxPins) => StringSplitOptions.None); if (parts.Length > MaxPins)
 FtpCertificate.cs	fp01	killed			return Prefix + Convert.ToBase64String(digest).TrimEnd('='); => return Prefix + Convert.ToBase64String(digest);
 FtpCertificate.cs	fp02	killed			public const string Prefix = "SHA256:"; => public const string Prefix = "sha256:";
 FtpCertificate.cs	fp03	killed			if (certificate.IsEmpty) throw new ArgumentException("The certificate has no data.", nameof(certificate)); Span<byte> digest = stackalloc b… => Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes]; SHA256.HashData(certificate, digest); return Prefix
@@ -2880,6 +2950,36 @@ HttpFields.cs	hf-token-without-tilde	killed			"!#$%&'*+-.^_`|~".Contains(c => "!
 HttpFields.cs	hf-token-without-underscore	killed			"!#$%&'*+-.^_`|~".Contains(c => "!#$%&'*+-.^`|~".Contains(c
 HttpFields.cs	hf-value-limit-minus	killed			public const int MaxValueLength = 8192; => public const int MaxValueLength = 8191;
 HttpFields.cs	hf-value-limit-plus	killed			public const int MaxValueLength = 8192; => public const int MaxValueLength = 8193;
+HttpForm.cs	w5-hf01-four-redirects-by-default	killed			public const int DefaultMaxRedirects = 5; => public const int DefaultMaxRedirects = 4;
+HttpForm.cs	w5-hf02-a-timeout-of-31-seconds-by-default	killed			public const int DefaultTimeoutSeconds = 30; => public const int DefaultTimeoutSeconds = 31;
+HttpForm.cs	w5-hf03-a-timeout-of-121-seconds	killed			public const int MaxTimeoutSeconds = 120; => public const int MaxTimeoutSeconds = 121;
+HttpForm.cs	w5-hf04-17-kib-by-default	killed			public const int DefaultBodyKiB = 16; => public const int DefaultBodyKiB = 17;
+HttpForm.cs	w5-hf05-257-kib	killed			public const int MaxBodyKiB = 256; => public const int MaxBodyKiB = 257;
+HttpForm.cs	w5-hf06-a-body-of-a-mebibyte-is-too-long	killed			Body.Length > HttpProbeRequest.MaxBodyBytes => Body.Length >= HttpProbeRequest.MaxBodyBytes
+HttpForm.cs	w5-hf07-no-redirects-is-refused	killed			"The number of redirects", 0, HttpProbeOptions.MaxRedirectsLimit => "The number of redirects", 1, HttpProbeOptions.MaxRedirectsLimit
+HttpForm.cs	w5-hf08-one-redirect-too-many	killed			0, HttpProbeOptions.MaxRedirectsLimit, DefaultMaxRedirects => 0, HttpProbeOptions.MaxRedirectsLimit + 1, DefaultMaxRedirects
+HttpForm.cs	w5-hf09-zero-seconds-for-the-request	killed			"The time for the request", 1, MaxTimeoutSeconds => "The time for the request", 0, MaxTimeoutSeconds
+HttpForm.cs	w5-hf10-zero-kib-of-body	killed			"The size of the body to show", 1, MaxBodyKiB => "The size of the body to show", 0, MaxBodyKiB
+HttpForm.cs	w5-hf11-the-body-keeps-its-line-breaks	killed			Encoding.UTF8.GetBytes(NormalizeLineBreaks(Body)) => Encoding.UTF8.GetBytes(Body)
+HttpForm.cs	w5-hf12-the-body-is-latin-1	killed			Encoding.UTF8.GetBytes(NormalizeLineBreaks(Body)) => Encoding.Latin1.GetBytes(NormalizeLineBreaks(Body))
+HttpForm.cs	w5-hf14-a-kib-is-a-thousand-bytes	killed			MaxResponseBodyBytes = kibibytes * 1024, => MaxResponseBodyBytes = kibibytes * 1000,
+HttpForm.cs	w5-hf15-the-timeout-is-in-milliseconds	killed			TotalTimeout = TimeSpan.FromSeconds(seconds), => TotalTimeout = TimeSpan.FromMilliseconds(seconds),
+HttpForm.cs	w5-hf16-a-redirect-to-the-local-network-is-never-allowed	killed			AllowRedirectsToLocalNetwork = AllowRedirectsToLocalNetwork, => AllowRedirectsToLocalNetwork = false,
+HttpForm.cs	w5-hf17-no-pin-is-an-empty-list	killed			PinnedFingerprints = pins.Count == 0 ? null : pins, => PinnedFingerprints = pins,
+HttpForm.cs	w5-hf18-a-pin-is-always-required	killed			RequirePinned = pins.Count > 0, => RequirePinned = true,
+HttpForm.cs	w5-hf19-a-pin-is-never-required	killed			RequirePinned = pins.Count > 0, => RequirePinned = false,
+HttpForm.cs	w5-hf20-the-redirects-are-the-default	killed			MaxRedirects = redirects, => MaxRedirects = DefaultMaxRedirects,
+HttpForm.cs	w5-hf21-a-lone-cr-is-no-line-break	killed			.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') => .Replace("\r\n", "\n", StringComparison.Ordinal)
+HttpForm.cs	w5-hf22-crlf-is-two-line-breaks	killed			.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') => .Replace('\r', '\n')
+HttpForm.cs	w5-hf23-a-blank-header-line-is-a-problem	killed			if (line.Length == 0) continue; int colon => int colon
+HttpForm.cs	w5-hf24-a-header-without-a-name-is-a-header	killed			if (colon <= 0) => if (colon < 0)
+HttpForm.cs	w5-hf25-a-header-name-is-not-trimmed	killed			new HttpHeader(line[..colon].Trim(), line[(colon + 1)..].Trim()) => new HttpHeader(line[..colon], line[(colon + 1)..].Trim())
+HttpForm.cs	w5-hf26-a-header-value-is-not-trimmed	killed			new HttpHeader(line[..colon].Trim(), line[(colon + 1)..].Trim()) => new HttpHeader(line[..colon].Trim(), line[(colon + 1)..])
+HttpForm.cs	w5-hf27-a-header-line-is-not-trimmed	killed			string line = lines[index].Trim(); => string line = lines[index];
+HttpForm.cs	w5-hf28-the-line-number-starts-at-zero	killed			(index + 1).ToString(CultureInfo.InvariantCulture)} of the headers => index.ToString(CultureInfo.InvariantCulture)} of the headers
+HttpForm.cs	w5-hf29-the-name-ends-at-the-last-colon	killed			line.IndexOf(':', StringComparison.Ordinal) => line.LastIndexOf(':')
+HttpForm.cs	w5-hf30-the-headers-are-split-at-line-feeds-only	killed			string[] lines = NormalizeLineBreaks(text).Split('\n'); => string[] lines = text.Split('\n');
+HttpForm.cs	w5-hf31-the-method-is-always-get	killed			HttpProbeRequest.TryCreate(Url, Method, headers, => HttpProbeRequest.TryCreate(Url, "GET", headers,
 HttpProbe.cs	pr-clock-swap-first-download	killed			=> new(Resolve, Connect, Handshake, Send, FirstByte, Download, total); => => new(Resolve, Connect, Handshake, Send, Download, FirstByte, total);
 HttpProbe.cs	pr-clock-swap-handshake-send	killed			=> new(Resolve, Connect, Handshake, Send, FirstByte, Download, total); => => new(Resolve, Connect, Send, Handshake, FirstByte, Download, total);
 HttpProbe.cs	pr-clock-swap-resolve-connect	killed			=> new(Resolve, Connect, Handshake, Send, FirstByte, Download, total); => => new(Connect, Resolve, Handshake, Send, FirstByte, Download, total);
@@ -4336,6 +4436,7 @@ LocalFileName.cs	unsafe-no-slash	survived	redundant	Map refuses a name that hold
 LocalFileName.cs	unsafe-no-star	killed			or '?' or '*' => or '?'
 LocalFileName.cs	unsafe-no-surrogate	killed			|| char.IsSurrogate(c) => (removed)
 LocalFileName.cs	lfn-L135-lt0	killed			=> !string.IsNullOrEmpty(name) && name is not ("." or "..") && name.AsSpan().IndexOfAny('/', '\0') < 0 && Enc… => => !string.IsNullOrEmpty(name) && name is not ("." or "..") && name.AsSpan().IndexOfAny('/', '\0') <= 0 && En…
+LocalTerminalTarget.cs	z10-zt02-a-shell-target-does-not-catch-a-name-that-is-no-text	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) => catch (Exception ex) when (ex is JsonException or FormatException)
 NamedPipeAgentTransport.cs	N01-default-pipe-message-for-every-pipe	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName.Length > 0 ? DefaultPipeNotFoundMessage :
 NamedPipeAgentTransport.cs	N02-default-pipe-message-never	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName.Length < 0 ? DefaultPipeNotFoundMessage :
 NamedPipeAgentTransport.cs	N03-default-pipe-message-for-the-other-pipes	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName != DefaultPipeName ? DefaultPipeNotFoundMessage :
@@ -4392,6 +4493,24 @@ NetworkTarget.cs	nt-v4-text-form	survived	equivalent	A text that was accepted ha
 NetworkTarget.cs	nt-v6-family-unchecked	killed			|| v6.AddressFamily is not AddressFamily.InterNetworkV6) => )
 NetworkTarget.cs	nt-v6-text-form	killed			return (v6.ToString(), v6); => return (value, v6);
 NetworkTarget.cs	nt-v6-zone-allowed	killed			if (value.Contains('%', StringComparison.Ordinal) || !IPAddress.TryParse => if (!IPAddress.TryParse
+NetworkToolbox.cs	w5-nb01-the-tcp-may-be-null	killed			ArgumentNullException.ThrowIfNull(tcp); => (removed)
+NetworkToolbox.cs	w5-nb02-the-tls-may-be-null	killed			ArgumentNullException.ThrowIfNull(tls); => (removed)
+NetworkToolbox.cs	w5-nb03-the-http-may-be-null	killed			ArgumentNullException.ThrowIfNull(http); => (removed)
+NetworkToolbox.cs	w5-nb04-the-dns-may-be-null	killed			ArgumentNullException.ThrowIfNull(dns); => (removed)
+NetworkToolbox.cs	w5-nb05-the-time-may-be-null	killed			ArgumentNullException.ThrowIfNull(time); => (removed)
+NetworkToolbox.cs	w5-nb06-a-tcp-request-may-be-null	killed			RunAsync(TcpToolRequest request, CancellationToken cancellationToken = default) { ArgumentNullException.Throw… => RunAsync(TcpToolRequest request, CancellationToken cancellationToken = default) {
+NetworkToolbox.cs	w5-nb07-a-tls-request-may-be-null	killed			RunAsync(TlsToolRequest request, CancellationToken cancellationToken = default) { ArgumentNullException.Throw… => RunAsync(TlsToolRequest request, CancellationToken cancellationToken = default) {
+NetworkToolbox.cs	w5-nb08-a-http-request-may-be-null	killed			RunAsync(HttpToolRequest request, CancellationToken cancellationToken = default) { ArgumentNullException.Thro… => RunAsync(HttpToolRequest request, CancellationToken cancellationToken = default) {
+NetworkToolbox.cs	w5-nb09-a-dns-request-may-be-null	killed			RunAsync(DnsToolRequest request, CancellationToken cancellationToken = default) { ArgumentNullException.Throw… => RunAsync(DnsToolRequest request, CancellationToken cancellationToken = default) {
+NetworkToolbox.cs	w5-nb10-the-time-is-the-time-of-the-system	killed			_time.GetUtcNow() => DateTimeOffset.UtcNow
+NetworkToolbox.cs	w5-nb11-the-tcp-options-are-lost	killed			_tcp.CheckAsync(request.Target, request.Options, cancellationToken) => _tcp.CheckAsync(request.Target, null, cancellationToken)
+NetworkToolbox.cs	w5-nb12-the-tls-options-are-lost	killed			_tls.InspectAsync(request.Target, request.Options, cancellationToken) => _tls.InspectAsync(request.Target, null, cancellationToken)
+NetworkToolbox.cs	w5-nb13-the-http-options-are-lost	killed			_http.ProbeAsync(request.Request, request.Options, cancellationToken) => _http.ProbeAsync(request.Request, null, cancellationToken)
+NetworkToolbox.cs	w5-nb14-the-dns-options-are-lost	killed			_dns.QueryAsync(request.Question, request.Options, cancellationToken) => _dns.QueryAsync(request.Question, null, cancellationToken)
+NetworkToolbox.cs	w5-nb15-the-tcp-check-cannot-be-cancelled	killed			_tcp.CheckAsync(request.Target, request.Options, cancellationToken) => _tcp.CheckAsync(request.Target, request.Options, CancellationToken.None)
+NetworkToolbox.cs	w5-nb16-the-tls-inspection-cannot-be-cancelled	killed			_tls.InspectAsync(request.Target, request.Options, cancellationToken) => _tls.InspectAsync(request.Target, request.Options, CancellationToken.None)
+NetworkToolbox.cs	w5-nb17-the-http-probe-cannot-be-cancelled	killed			_http.ProbeAsync(request.Request, request.Options, cancellationToken) => _http.ProbeAsync(request.Request, request.Options, CancellationToken.None)
+NetworkToolbox.cs	w5-nb18-the-dns-query-cannot-be-cancelled	killed			_dns.QueryAsync(request.Question, request.Options, cancellationToken) => _dns.QueryAsync(request.Question, request.Options, CancellationToken.None)
 ObjectExplorer.Rows.cs	o2-or001	killed			PostgreSqlRelationKind.Table or PostgreSqlRelationKind.PartitionedTable => ObjectGroup.Tables, => PostgreSqlRelationKind.Table => ObjectGroup.Tables,
 ObjectExplorer.Rows.cs	o2-or002	killed			PostgreSqlRelationKind.View => ObjectGroup.Views, => PostgreSqlRelationKind.View => ObjectGroup.Tables,
 ObjectExplorer.Rows.cs	o2-or003	killed			PostgreSqlRelationKind.MaterializedView => ObjectGroup.MaterializedViews, => PostgreSqlRelationKind.MaterializedView => ObjectGroup.Views,
@@ -5637,6 +5756,21 @@ ProfileStore.cs	ps-tunnel-references-endpoint	killed			TunnelEndpoint { Via: var
 ProfileStore.cs	ps-tunnel-references-never	killed			TunnelEndpoint { Via: var via } => via.ProfileId == profileId, => TunnelEndpoint { Via: var via } => false,
 ProfileStore.cs	ps-tunnel-references-other	killed			TunnelEndpoint { Via: var via } => via.ProfileId == profileId, => TunnelEndpoint { Via: var via } => via.ProfileId != profileId,
 ProfileStore.cs	h2b-r102-the-profile-store-lets-the-exception-through	killed			catch (InvalidOperationException) { // A name that is written as half of a surrogate pair is no text; the rea… => (removed)
+ProfileStore.cs	z10-zp01-utf16-is-not-checked	killed			if (bytes.AsSpan().StartsWith(Utf16LittleEndianMark) || bytes.AsSpan().StartsWith(Utf16BigEndianMark)) => if (bytes.Length < 0)
+ProfileStore.cs	z10-zp02-only-little-endian-utf16-is-seen	killed			|| bytes.AsSpan().StartsWith(Utf16BigEndianMark) => (removed)
+ProfileStore.cs	z10-zp03-only-big-endian-utf16-is-seen	killed			bytes.AsSpan().StartsWith(Utf16LittleEndianMark) || => (removed)
+ProfileStore.cs	z10-zp04-the-little-endian-mark-is-wrong	killed			Utf16LittleEndianMark => [0xFF, 0xFE]; => Utf16LittleEndianMark => [0xFE, 0xFE];
+ProfileStore.cs	z10-zp05-the-big-endian-mark-is-wrong	killed			Utf16BigEndianMark => [0xFE, 0xFF]; => Utf16BigEndianMark => [0xFF, 0xFF];
+ProfileStore.cs	z10-zp06-utf16-message-names-no-encoding	killed			"The file is saved as UTF-16 text; it must be UTF-8." => "The file is not valid JSON."
+ProfileStore.cs	z10-zp07-utf16-message-does-not-say-utf8	killed			"The file is saved as UTF-16 text; it must be UTF-8." => "The file is saved as UTF-16 text."
+ProfileStore.cs	z10-zp08-utf16-message-does-not-say-utf16	killed			"The file is saved as UTF-16 text; it must be UTF-8." => "The file must be UTF-8."
+ProfileStore.cs	z10-zp09-utf16-is-a-file-of-a-newer-version	killed			Unusable(ProfileStoreStatus.Unreadable, "The file is saved as UTF-16 => Unusable(ProfileStoreStatus.NewerVersion, "The file is saved as UTF-16
+ProfileStore.cs	z10-zp10-the-utf8-mark-is-never-skipped	killed			ReadOnlyMemory<byte> text = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? bytes.AsMemory(Encoding.UTF8.… => ReadOnlyMemory<byte> text = bytes;
+ProfileStore.cs	z10-zp11-the-start-is-always-cut	killed			Encoding.UTF8.Preamble.Length) : bytes; => Encoding.UTF8.Preamble.Length) : bytes.AsMemory(Encoding.UTF8.Preamble.Length);
+ProfileStore.cs	z10-zp12-two-bytes-are-cut	killed			bytes.AsMemory(Encoding.UTF8.Preamble.Length) : bytes; => bytes.AsMemory(Encoding.UTF8.Preamble.Length - 1) : bytes;
+ProfileStore.cs	z10-zp13-six-bytes-are-cut	killed			? bytes.AsMemory(Encoding.UTF8.Preamble.Length) => ? bytes.AsMemory(Encoding.UTF8.Preamble.Length * 2)
+ProfileStore.cs	z10-zp14-the-mark-of-utf16-is-skipped	killed			StartsWith(Encoding.UTF8.Preamble) => StartsWith(Encoding.Unicode.Preamble)
+ProfileStore.cs	z10-zp15-the-text-is-parsed-from-the-raw-bytes	killed			JsonNode.Parse(text.Span, => JsonNode.Parse(bytes,
 ProfileValidator.cs	V01-agent-may-not-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null)
 ProfileValidator.cs	V02-everyone-may-name-a-key	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent && ssh.Authentication == SshAuthMethod.Agent)
 ProfileValidator.cs	V03-key-file-allowed-for-password	killed			if (ssh.PrivateKeyPath is not null && ssh.Authentication != SshAuthMethod.Agent) => if (ssh.PrivateKeyPath is not null && ssh.Authentication == SshAuthMethod.KeyboardInteractive)
@@ -6801,6 +6935,68 @@ RemoteUrl.cs	u7-explicit-written-as-ftp	killed			RemoteUrlScheme.FtpExplicit => 
 RemoteUrl.cs	u7b-plain-written-as-ftp	killed			RemoteUrlScheme.FtpPlain => "ftp-insecure", => RemoteUrlScheme.FtpPlain => "ftp",
 RemoteUrl.cs	u8-protocol-swapped	killed			=> Scheme is RemoteUrlScheme.Sftp ? RemoteProtocol.Sftp : RemoteProtocol.Ftp; => => Scheme is RemoteUrlScheme.Sftp ? RemoteProtocol.Ftp : RemoteProtocol.Sftp;
 RemoteUrl.cs	u9-equals-ignores-scheme	killed			&& Scheme == other.Scheme => (removed)
+ReportFormat.cs	w5-rf01-under-a-millisecond-is-up-to-one	killed			if (milliseconds < 0.5) => if (milliseconds < 1)
+ReportFormat.cs	w5-rf02-half-a-millisecond-is-under-a-millisecond	killed			if (milliseconds < 0.5) => if (milliseconds <= 0.5)
+ReportFormat.cs	w5-rf03-milliseconds-round-to-even	killed			double whole = Math.Round(milliseconds, MidpointRounding.AwayFromZero); => double whole = Math.Round(milliseconds, MidpointRounding.ToEven);
+ReportFormat.cs	w5-rf04-a-second-is-written-in-milliseconds	killed			if (whole < 1000) => if (whole <= 1000)
+ReportFormat.cs	w5-rf05-milliseconds-have-a-decimal	killed			whole.ToString("0", CultureInfo.InvariantCulture) => whole.ToString("0.0", CultureInfo.InvariantCulture)
+ReportFormat.cs	w5-rf06-tenths-round-to-even	killed			double tenths = Math.Round(milliseconds / 100, MidpointRounding.AwayFromZero); => double tenths = Math.Round(milliseconds / 100, MidpointRounding.ToEven);
+ReportFormat.cs	w5-rf07-a-minute-is-written-in-seconds	killed			if (tenths < 600) => if (tenths <= 600)
+ReportFormat.cs	w5-rf08-seconds-are-not-rounded-first	killed			if (tenths < 600) => if (milliseconds < 60000)
+ReportFormat.cs	w5-rf09-seconds-have-no-decimal	killed			(tenths / 10).ToString("0.0", CultureInfo.InvariantCulture) => (tenths / 10).ToString("0", CultureInfo.InvariantCulture)
+ReportFormat.cs	w5-rf10-minutes-round-down	killed			int seconds = (int)Math.Round(milliseconds / 1000, MidpointRounding.AwayFromZero); => int seconds = (int)Math.Floor(milliseconds / 1000);
+ReportFormat.cs	w5-rf11-seconds-of-a-minute-have-one-digit	killed			(seconds % 60).ToString("00", CultureInfo.InvariantCulture) => (seconds % 60).ToString("0", CultureInfo.InvariantCulture)
+ReportFormat.cs	w5-rf12-zero-is-singular	killed			(count == 1 ? one : many) => (count <= 1 ? one : many)
+ReportFormat.cs	w5-rf13-one-is-plural	killed			(count == 1 ? one : many) => (count != 1 ? one : many)
+ReportFormat.cs	w5-rf14-moment-is-local-time	killed			moment.UtcDateTime.ToString( => moment.LocalDateTime.ToString(
+ReportFormat.cs	w5-rf15-moment-has-twelve-hours	killed			"yyyy-MM-dd HH:mm:ss" => "yyyy-MM-dd hh:mm:ss"
+ReportFormat.cs	w5-rf16-moment-does-not-say-utc	killed			+ " UTC" => + ""
+ReportFormat.cs	w5-rf17-zero-left-is-ago	killed			bool past = remaining < TimeSpan.Zero; => bool past = remaining <= TimeSpan.Zero;
+ReportFormat.cs	w5-rf18-exactly-a-day-is-hours	killed			string amount = span.TotalDays >= 1 => string amount = span.TotalDays > 1
+ReportFormat.cs	w5-rf19-exactly-an-hour-is-minutes	killed			: span.TotalHours >= 1 => : span.TotalHours > 1
+ReportFormat.cs	w5-rf20-days-round-up	killed			Count((int)Math.Floor(span.TotalDays), "day", "days") => Count((int)Math.Ceiling(span.TotalDays), "day", "days")
+ReportFormat.cs	w5-rf21-minutes-round-to-nearest	killed			Count((int)Math.Floor(span.TotalMinutes), "minute", "minutes") => Count((int)Math.Round(span.TotalMinutes), "minute", "minutes")
+ReportFormat.cs	w5-rf22-left-and-ago-are-swapped	killed			return past ? amount + " ago" : amount + " left"; => return past ? amount + " left" : amount + " ago";
+ReportFormat.cs	w5-rf23-the-past-is-not-made-positive	killed			TimeSpan span = past ? remaining.Negate() : remaining; => TimeSpan span = remaining;
+ReportFormat.cs	w5-rf24-no-address-is-just-resolved	killed			(addressCount < 0 ? "resolved" => (addressCount <= 0 ? "resolved"
+ReportFormat.cs	w5-rf25-the-lookup-time-is-never-shown	killed			+ (elapsed is { } time ? " in " + Duration(time) : string.Empty), => + string.Empty,
+ReportFormat.cs	w5-rf26-a-name-that-is-not-found-exists	killed			NameResolution.NotFound => "the name does not exist" => NameResolution.NotFound => "the name exists"
+ReportFormat.cs	w5-rf27-a-resolved-name-failed	killed			=> resolution is not (NameResolution.NotNeeded or NameResolution.Resolved); => => resolution is not NameResolution.NotNeeded;
+ReportFormat.cs	w5-rf28-an-address-target-failed	killed			=> resolution is not (NameResolution.NotNeeded or NameResolution.Resolved); => => resolution is not NameResolution.Resolved;
+ReportFormat.cs	w5-rf29-a-detail-has-no-parentheses	killed			" (" + attempt.Detail + ")" => " " + attempt.Detail
+ReportFormat.cs	w5-rf30-a-connection-is-only-info	killed			"connected in " + Duration(attempt.Elapsed), ReportSeverity.Good) => "connected in " + Duration(attempt.Elapsed), ReportSeverity.Info)
+ReportFormat.cs	w5-rf31-a-refusal-is-a-warning	killed			or a firewall rejects it", ReportSeverity.Bad) => or a firewall rejects it", ReportSeverity.Warning)
+ReportFormat.cs	w5-rf32-a-timeout-is-a-warning	killed			a firewall may drop the packets", ReportSeverity.Bad) => a firewall may drop the packets", ReportSeverity.Warning)
+ReportFormat.cs	w5-rf33-unreachable-has-no-detail	killed			from this computer" + detail, ReportSeverity.Bad) => from this computer", ReportSeverity.Bad)
+ReportFormat.cs	w5-rf34-failed-has-no-detail	killed			"failed after " + Duration(attempt.Elapsed) + detail, ReportSeverity.Bad) => "failed after " + Duration(attempt.Elapsed), ReportSeverity.Bad)
+ReportFormat.cs	w5-rf35-not-tried-is-bad	killed			"not tried" + detail, ReportSeverity.Info) => "not tried" + detail, ReportSeverity.Bad)
+ReportFormat.cs	w5-rf36-not-tried-has-no-detail	killed			"not tried" + detail, => "not tried",
+ReportFormat.cs	w5-rf37-an-unknown-outcome-has-no-detail	killed			attempt.Outcome.ToString() + detail, ReportSeverity.Info) => attempt.Outcome.ToString(), ReportSeverity.Info)
+ReportFormat.cs	w5-rf38-authorization-is-not-secret	killed			"authorization", => (removed)
+ReportFormat.cs	w5-rf39-proxy-authorization-is-not-secret	killed			"proxy-authorization", => (removed)
+ReportFormat.cs	w5-rf40-cookie-is-not-secret	killed			"cookie", => (removed)
+ReportFormat.cs	w5-rf41-set-cookie-is-not-secret	killed			"set-cookie", => (removed)
+ReportFormat.cs	w5-rf42-set-cookie2-is-not-secret	killed			"set-cookie2", => (removed)
+ReportFormat.cs	w5-rf43-authentication-info-is-not-secret	killed			"authentication-info", => (removed)
+ReportFormat.cs	w5-rf44-proxy-authentication-info-is-not-secret	killed			"proxy-authentication-info", => (removed)
+ReportFormat.cs	w5-rf45-secret-names-are-case-sensitive	killed			string.Equals(name, known, StringComparison.OrdinalIgnoreCase) => string.Equals(name, known, StringComparison.Ordinal)
+ReportFormat.cs	w5-rf46-secret-fragments-are-case-sensitive	killed			name.Contains(fragment, StringComparison.OrdinalIgnoreCase) => name.Contains(fragment, StringComparison.Ordinal)
+ReportFormat.cs	w5-rf47-token-is-not-a-secret-fragment	killed			["token", "secret", => ["secret",
+ReportFormat.cs	w5-rf48-secret-is-not-a-secret-fragment	killed			"secret", => (removed)
+ReportFormat.cs	w5-rf49-password-is-not-a-secret-fragment	killed			"password", => (removed)
+ReportFormat.cs	w5-rf50-passwd-is-not-a-secret-fragment	killed			"passwd", => (removed)
+ReportFormat.cs	w5-rf51-key-is-not-a-secret-fragment	killed			"key", => (removed)
+ReportFormat.cs	w5-rf52-session-is-not-a-secret-fragment	killed			"session", => (removed)
+ReportFormat.cs	w5-rf53-credential-is-not-a-secret-fragment	killed			"credential", => (removed)
+ReportFormat.cs	w5-rf54-signature-is-not-a-secret-fragment	killed			, "signature"] => ]
+ReportFormat.cs	w5-rf55-no-fragment-is-a-secret	killed			foreach (string fragment in SecretHeaderFragments) => foreach (string fragment in SecretHeaderFragments.Take(0))
+ReportFormat.cs	w5-rf56-a-masked-query-has-no-question-mark	killed			value[..question] + "?" + Mask => value[..question] + Mask
+ReportFormat.cs	w5-rf57-a-query-at-the-start-is-not-masked	killed			return question < 0 ? value : => return question <= 0 ? value :
+ReportFormat.cs	w5-rf58-the-last-question-mark-starts-the-query	killed			value.IndexOf('?', StringComparison.Ordinal) => value.LastIndexOf('?')
+ReportFormat.cs	w5-rf59-an-empty-text-has-a-line	killed			if (text.Length == 0) yield break; => (removed)
+ReportFormat.cs	w5-rf60-crlf-is-two-breaks	killed			.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') => .Replace('\r', '\n')
+ReportFormat.cs	w5-rf61-a-lone-cr-is-no-break	killed			.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') => .Replace("\r\n", "\n", StringComparison.Ordinal)
+ReportFormat.cs	w5-rf62-a-last-break-has-a-line	killed			foreach (string line in normalized.TrimEnd('\n').Split('\n')) => foreach (string line in normalized.Split('\n'))
 SftpFolderTransfer.cs	types-default-depth	withdrawn	withdrawn	The folder download and upload of the SFTP session were retired in slice F2: the neutral engine (RemoteFolderTransfer.cs and RemoteFolderPlanner.cs) does it for both protocols and has its own rows.	public int MaxDepth { get; init; } = 100; => public int MaxDepth { get; init; } = 99;
 SftpFolderTransfer.cs	types-default-policy	withdrawn	withdrawn	The folder download and upload of the SFTP session were retired in slice F2: the neutral engine (RemoteFolderTransfer.cs and RemoteFolderPlanner.cs) does it for both protocols and has its own rows.	public SftpExistingFilePolicy ExistingFiles { get; init; } = SftpExistingFilePolicy.Fail; => public SftpExistingFilePolicy ExistingFiles { get; init; } = SftpExistingFilePolicy.Skip;
 SftpFolderTransfer.cs	types-default-stop	withdrawn	withdrawn	The folder download and upload of the SFTP session were retired in slice F2: the neutral engine (RemoteFolderTransfer.cs and RemoteFolderPlanner.cs) does it for both protocols and has its own rows.	public bool StopOnError { get; init; } => public bool StopOnError { get; init; } = true;
@@ -7265,6 +7461,7 @@ SqlStatements.cs	st064	killed			sql.IndexOf(delimiter, position + delimiter.Leng
 SqlStatements.cs	st065	survived	equivalent	The characters of the closing delimiter that are then read as text can only add words that begin with the tag and end with a dollar sign, which no check of the words matches, and tokens after a string, which no statement the lexer cares about has.	position = end < 0 ? sql.Length : end + delimiter.Length; => position = end < 0 ? sql.Length : end + 1;
 SqlStatements.cs	st066	survived	equivalent	Only the first two words of a statement are ever read; a limit of three keeps one word more that nothing looks at.	private const int MaxWords = 2; => private const int MaxWords = 3;
 SqlStatements.cs	st067	killed			private const int MaxWords = 2; => private const int MaxWords = 1;
+SqlTabTarget.cs	z10-zt03-a-sql-target-does-not-catch-a-name-that-is-no-text	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) => catch (Exception ex) when (ex is JsonException or FormatException)
 SqlTargetLookup.cs	pl001	killed			problem = SqlTargetProblem.ProfileGone; HostProfile? profile => problem = SqlTargetProblem.EndpointGone; HostProfile? profile
 SqlTargetLookup.cs	pl002	killed			candidate.Id == target.ProfileId => candidate.Id == target.EndpointId
 SqlTargetLookup.cs	pl003	killed			candidate.Id == target.EndpointId); => candidate.Id == target.ProfileId);
@@ -8199,6 +8396,17 @@ SshWireWriter.cs	WW13-clear-keeps-bytes	survived	not-observable	Zeroing of memor
 SshWireWriter.cs	WW14-uint-little-endian	killed			WriteUInt32BigEndian(_buffer => WriteUInt32LittleEndian(_buffer
 SshWireWriter.cs	WW15-raw-without-advance	killed			value.CopyTo(_buffer.AsSpan(_length)); _length += value.Length; => value.CopyTo(_buffer.AsSpan(_length));
 SshWireWriter.cs	WW16-string-length-prefix-missing	killed			WriteUInt32((uint)value.Length); return WriteRaw(value); => return WriteRaw(value);
+StoredFileBytes.cs	z10-zb01-utf16-is-never-seen	killed			=> bytes.StartsWith(Utf16LittleEndianMark) || bytes.StartsWith(Utf16BigEndianMark); => => false;
+StoredFileBytes.cs	z10-zb02-only-little-endian-utf16-is-seen	killed			=> bytes.StartsWith(Utf16LittleEndianMark) || bytes.StartsWith(Utf16BigEndianMark); => => bytes.StartsWith(Utf16LittleEndianMark);
+StoredFileBytes.cs	z10-zb03-only-big-endian-utf16-is-seen	killed			=> bytes.StartsWith(Utf16LittleEndianMark) || bytes.StartsWith(Utf16BigEndianMark); => => bytes.StartsWith(Utf16BigEndianMark);
+StoredFileBytes.cs	z10-zb04-the-little-endian-mark-is-wrong	killed			Utf16LittleEndianMark => [0xFF, 0xFE]; => Utf16LittleEndianMark => [0xFE, 0xFE];
+StoredFileBytes.cs	z10-zb05-the-big-endian-mark-is-wrong	killed			Utf16BigEndianMark => [0xFE, 0xFF]; => Utf16BigEndianMark => [0xFF, 0xFF];
+StoredFileBytes.cs	z10-zb06-the-utf8-mark-is-never-skipped	killed			return bytes.AsSpan().StartsWith(mark) ? bytes.AsMemory(mark.Length) : bytes; => return bytes;
+StoredFileBytes.cs	z10-zb07-the-start-is-always-cut	killed			bytes.AsMemory(mark.Length) : bytes; => bytes.AsMemory(mark.Length) : bytes.AsMemory(mark.Length);
+StoredFileBytes.cs	z10-zb08-two-bytes-are-cut	killed			bytes.AsMemory(mark.Length) : bytes; => bytes.AsMemory(mark.Length - 1) : bytes;
+StoredFileBytes.cs	z10-zb09-six-bytes-are-cut	killed			? bytes.AsMemory(mark.Length) => ? bytes.AsMemory(mark.Length * 2)
+StoredFileBytes.cs	z10-zb10-the-mark-of-utf16-is-skipped	killed			ReadOnlySpan<byte> mark = Encoding.UTF8.Preamble; => ReadOnlySpan<byte> mark = Encoding.Unicode.Preamble;
+StoredFileBytes.cs	z10-zb11-the-mark-is-looked-for-at-the-end	killed			bytes.AsSpan().StartsWith(mark) => bytes.AsSpan().EndsWith(mark)
 SyncDecision.cs	md-both-conflict	killed			return new SyncDecisionResult(SyncVerdict.Conflict, SyncReason.Missing, timesNotCompared); => return new SyncDecisionResult(SyncVerdict.SendLocal, SyncReason.Missing, timesNotCompared);
 SyncDecision.cs	md-both-local	killed			if (order > 0) return new SyncDecisionResult(SyncVerdict.SendLocal, SyncReason.Newer, timesNotCompared); => if (order >= 0) return new SyncDecisionResult(SyncVerdict.SendLocal, SyncReason.Newer, timesNotCompared);
 SyncDecision.cs	md-both-local-verdict	killed			if (order > 0) return new SyncDecisionResult(SyncVerdict.SendLocal, SyncReason.Newer, timesNotCompared); => if (order > 0) return new SyncDecisionResult(SyncVerdict.SendRemote, SyncReason.Newer, timesNotCompared);
@@ -8747,6 +8955,18 @@ TcpConnector.cs	co-nodelay-removed	survived	not-observable	The option only decid
 TcpConnector.cs	co-owns-socket-false	killed			new NetworkStream(socket, ownsSocket: true) => new NetworkStream(socket, ownsSocket: false)
 TcpConnector.cs	co-refused-failed	killed			SocketError.ConnectionRefused => TcpAttemptOutcome.Refused, => SocketError.ConnectionRefused => TcpAttemptOutcome.Failed,
 TcpConnector.cs	co-timedout-failed	killed			SocketError.TimedOut => TcpAttemptOutcome.TimedOut, => SocketError.TimedOut => TcpAttemptOutcome.Failed,
+TcpForm.cs	w5-tf01-the-default-connect-time-is-six	killed			public const int DefaultConnectSeconds = 5; => public const int DefaultConnectSeconds = 6;
+TcpForm.cs	w5-tf02-a-minute-and-a-second-to-connect	killed			public const int MaxConnectSeconds = 60; => public const int MaxConnectSeconds = 61;
+TcpForm.cs	w5-tf03-the-check-may-take-a-second-more	killed			public const int MaxTotalSeconds = 120; => public const int MaxTotalSeconds = 121;
+TcpForm.cs	w5-tf04-zero-seconds-to-connect	killed			"The time to connect", 1, MaxConnectSeconds => "The time to connect", 0, MaxConnectSeconds
+TcpForm.cs	w5-tf05-the-total-time-is-four-times-with-no-floor	killed			Math.Min(MaxTotalSeconds, Math.Max(30, seconds * 4)) => Math.Min(MaxTotalSeconds, seconds * 4)
+TcpForm.cs	w5-tf06-the-total-time-is-twice	killed			Math.Min(MaxTotalSeconds, Math.Max(30, seconds * 4)) => Math.Min(MaxTotalSeconds, Math.Max(30, seconds * 2))
+TcpForm.cs	w5-tf07-the-total-time-has-no-ceiling	killed			Math.Min(MaxTotalSeconds, Math.Max(30, seconds * 4)) => Math.Max(30, seconds * 4)
+TcpForm.cs	w5-tf08-the-total-time-floor-is-twenty	killed			Math.Min(MaxTotalSeconds, Math.Max(30, seconds * 4)) => Math.Min(MaxTotalSeconds, Math.Max(20, seconds * 4))
+TcpForm.cs	w5-tf09-the-connect-time-is-in-milliseconds	killed			ConnectTimeout = TimeSpan.FromSeconds(seconds), => ConnectTimeout = TimeSpan.FromMilliseconds(seconds),
+TcpForm.cs	w5-tf10-the-banner-is-never-read	killed			ReadBanner = ReadBanner, => ReadBanner = false,
+TcpForm.cs	w5-tf11-a-tcp-target-has-a-default-port	killed			FormFields.TryTarget(Target, null, "example.com:22" => FormFields.TryTarget(Target, 22, "example.com:22"
+TerminalTarget.cs	z10-zt01-a-login-target-does-not-catch-a-name-that-is-no-text	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) => catch (Exception ex) when (ex is JsonException or FormatException)
 TileArranger.cs	h1-a01-zoom-without-looking-whether-the-tile-is-there	killed			if (layout.Zoomed is { } zoomed && layout.Contains(zoomed)) => if (layout.Zoomed is { } zoomed)
 TileArranger.cs	h1-a02-zoom-shows-the-wrong-tiles	killed			tile.Id == zoomed ? new TilePlacement(tile.Id, bounds, true) => tile.Id != zoomed ? new TilePlacement(tile.Id, bounds, true)
 TileArranger.cs	h1-a03-divider-wider-than-the-space	killed			int thickness = Math.Min(options.DividerThickness, length); => int thickness = options.DividerThickness;
@@ -9304,6 +9524,29 @@ TlsCertificateValidator.cs	cv-roots-empty-means-custom	killed			_roots = rootCer
 TlsCertificateValidator.cs	cv-server-name-normalized	withdrawn	withdrawn	The line was removed after the first round showed that it did nothing (the mutant survived with 56 tests passing): TlsServerName.Matches normalizes the name it is given, so normalizing it first in the constructor changed no answer. The definition no longer applies to any code.	_serverName = TlsServerName.Normalize(serverName); => _serverName = serverName;
 TlsCertificateValidator.cs	cv-server-name-validated	killed			ArgumentException.ThrowIfNullOrWhiteSpace(serverName); => ArgumentNullException.ThrowIfNull(serverName);
 TlsCertificateValidator.cs	cv-time-system	killed			policy.VerificationTime = _time.GetUtcNow().UtcDateTime; => policy.VerificationTime = DateTime.UtcNow;
+TlsForm.cs	w5-lf01-the-default-port-is-444	killed			public const int DefaultPort = 443; => public const int DefaultPort = 444;
+TlsForm.cs	w5-lf02-only-a-wrong-server-name-is-accepted	killed			if (serverName.Length > 0 && !IsServerName(serverName)) => if (serverName.Length > 0 && IsServerName(serverName))
+TlsForm.cs	w5-lf03-a-server-name-is-not-checked	killed			if (serverName.Length > 0 && !IsServerName(serverName)) => if (serverName.Length > 100 && !IsServerName(serverName))
+TlsForm.cs	w5-lf04-a-server-name-is-not-trimmed	killed			string serverName = ServerName.Trim(); => string serverName = ServerName;
+TlsForm.cs	w5-lf05-no-server-name-is-an-empty-name	killed			ServerName = serverName.Length == 0 ? null : serverName, => ServerName = serverName,
+TlsForm.cs	w5-lf06-a-version-that-is-no-choice-is-taken	killed			if (!Enum.IsDefined(Protocols)) => if (Protocols < 0)
+TlsForm.cs	w5-lf07-the-versions-are-always-modern	killed			Protocols = Protocols, => Protocols = TlsProtocolSelection.Modern,
+TlsForm.cs	w5-lf08-no-application-protocol-is-offered	killed			ApplicationProtocols = protocols, => ApplicationProtocols = [],
+TlsForm.cs	w5-lf09-no-pin-is-an-empty-list	killed			PinnedFingerprints = pins.Count == 0 ? null : pins, => PinnedFingerprints = pins,
+TlsForm.cs	w5-lf10-a-pin-is-always-required	killed			RequirePinned = pins.Count > 0, => RequirePinned = true,
+TlsForm.cs	w5-lf11-a-pin-is-never-required	killed			RequirePinned = pins.Count > 0, => RequirePinned = false,
+TlsForm.cs	w5-lf12-a-protocol-is-not-split-at-a-space	killed			[' ', ',', ';', '\t']; => [',', ';', '\t'];
+TlsForm.cs	w5-lf13-a-protocol-is-not-split-at-a-comma	killed			[' ', ',', ';', '\t']; => [' ', ';', '\t'];
+TlsForm.cs	w5-lf14-a-protocol-is-not-split-at-a-semicolon	killed			[' ', ',', ';', '\t']; => [' ', ',', '\t'];
+TlsForm.cs	w5-lf15-a-protocol-is-not-split-at-a-tab	killed			[' ', ',', ';', '\t']; => [' ', ',', ';'];
+TlsForm.cs	w5-lf16-a-protocol-twice-is-two	killed			.Distinct(StringComparer.Ordinal)] => ]
+TlsForm.cs	w5-lf17-protocols-in-another-case-are-one	killed			.Distinct(StringComparer.Ordinal)] => .Distinct(StringComparer.OrdinalIgnoreCase)]
+TlsForm.cs	w5-lf18-the-last-protocol-is-too-many	killed			protocols.Length > TlsInspectionOptions.MaxApplicationProtocols => protocols.Length >= TlsInspectionOptions.MaxApplicationProtocols
+TlsForm.cs	w5-lf19-a-protocol-of-255-is-too-long	killed			protocol.Length > 255 => protocol.Length >= 255
+TlsForm.cs	w5-lf20-a-protocol-of-256-is-fine	killed			protocol.Length > 255 => protocol.Length > 256
+TlsForm.cs	w5-lf21-a-tilde-is-not-printable	killed			c is < ' ' or > '~' => c is < ' ' or >= '~'
+TlsForm.cs	w5-lf22-every-server-name-is-refused	killed			_ = new NetworkTarget(name, DefaultPort); => _ = new NetworkTarget(name, 0);
+TlsForm.cs	w5-lf23-every-server-name-is-accepted	killed			catch (ArgumentException) { return false; } } private static bool TryProtocols => catch (ArgumentException) { return true; } } private static bool TryProtocols
 TlsInspection.cs	io-addresses-limit-excluded	killed			if (MaxAddresses is < 1 or > TcpCheckOptions.MaxAddressesLimit) => if (MaxAddresses is < 1 or >= TcpCheckOptions.MaxAddressesLimit)
 TlsInspection.cs	io-addresses-over-limit	killed			if (MaxAddresses is < 1 or > TcpCheckOptions.MaxAddressesLimit) => if (MaxAddresses is < 1 or > TcpCheckOptions.MaxAddressesLimit + 1)
 TlsInspection.cs	io-addresses-zero-allowed	killed			if (MaxAddresses is < 1 or > TcpCheckOptions.MaxAddressesLimit) => if (MaxAddresses is < 0 or > TcpCheckOptions.MaxAddressesLimit)
@@ -9444,6 +9687,274 @@ TlsServerName.cs	sn-pattern-wild-needs-four	killed			if (i != 0 || label != "*" 
 TlsServerName.cs	sn-pattern-wild-not-first	killed			if (i != 0 || label != "*" || patternLabels.Length < 3) => if (label != "*" || patternLabels.Length < 3)
 TlsServerName.cs	sn-pattern-wild-partial	killed			if (i != 0 || label != "*" || patternLabels.Length < 3) => if (i != 0 || patternLabels.Length < 3)
 TlsServerName.cs	sn-pattern-wild-tld	killed			if (i != 0 || label != "*" || patternLabels.Length < 3) => if (i != 0 || label != "*" || patternLabels.Length < 2)
+ToolReport.cs	w5-tr01-the-note-says-nothing	killed			NotCopiedNote = "Not copied: it may hold secrets. Select the text in the window to copy it." => NotCopiedNote = "Not copied."
+ToolReport.cs	w5-tr02-the-screen-hides-a-section-too	killed			if (copy && section.NotCopied) => if (section.NotCopied)
+ToolReport.cs	w5-tr03-the-copy-hides-every-section	killed			if (copy && section.NotCopied) => if (copy)
+ToolReport.cs	w5-tr04-a-section-that-is-not-copied-is-copied-too	killed			.Append(NotCopiedNote).Append('\n'); continue; => .Append(NotCopiedNote).Append('\n');
+ToolReport.cs	w5-tr05-the-copy-is-the-text	killed			string value = copy ? line.CopyText ?? line.Text : line.Text; => string value = line.Text;
+ToolReport.cs	w5-tr06-the-screen-shows-the-copy	killed			string value = copy ? line.CopyText ?? line.Text : line.Text; => string value = line.CopyText ?? line.Text;
+ToolReport.cs	w5-tr07-the-screen-leaves-out-a-line	killed			if (copy && line.CopyText is { Length: 0 }) => if (line.CopyText is { Length: 0 })
+ToolReport.cs	w5-tr08-every-replaced-line-is-left-out	killed			if (copy && line.CopyText is { Length: 0 }) => if (copy && line.CopyText is not null)
+ToolReport.cs	w5-tr09-an-empty-label-has-a-colon	killed			if (line.Label.Length > 0) => if (line.Label.Length >= 0)
+ToolReport.cs	w5-tr10-a-label-has-no-space	killed			.Append(line.Label).Append(": ") => .Append(line.Label).Append(':')
+ToolReport.cs	w5-tr11-a-line-is-indented-by-one	killed			_ = text.Append(" "); => _ = text.Append(' ');
+ToolReport.cs	w5-tr12-a-section-follows-without-a-gap	killed			_ = text.Append('\n').Append(section.Title).Append('\n'); => _ = text.Append(section.Title).Append('\n');
+ToolReport.cs	w5-tr13-the-text-is-the-copy	killed			=> Write(copy: false); => => Write(copy: true);
+ToolReport.cs	w5-tr14-the-copy-is-the-text	killed			=> Write(copy: true); => => Write(copy: false);
+ToolReport.cs	w5-tr15-the-headline-has-no-break	killed			_ = text.Append(Headline).Append('\n'); => _ = text.Append(Headline);
+ToolReport.cs	w5-tr16-the-note-is-not-indented	killed			text.Append(" ").Append(NotCopiedNote) => text.Append(NotCopiedNote)
+ToolReports.Dns.cs	w5-rd01-the-answer-is-not-listed	killed			AddRecords(sections, "Answer", response.Answers); => (removed)
+ToolReports.Dns.cs	w5-rd02-the-authority-is-not-listed	killed			AddRecords(sections, "Authority", response.Authority); => (removed)
+ToolReports.Dns.cs	w5-rd03-the-additional-records-are-not-listed	killed			AddRecords(sections, "Additional", response.Additional); => (removed)
+ToolReports.Dns.cs	w5-rd04-no-exchange-has-a-section	killed			if (result.Attempts.Count > 0) => if (result.Attempts.Count >= 0)
+ToolReports.Dns.cs	w5-rd05-the-server-is-always-the-server	killed			string server = result.Server is null ? "the server" : result.Server.ToString(); => string server = "the server";
+ToolReports.Dns.cs	w5-rd06-the-transport-is-not-said	killed			string via = result.Transport is { } transport ? $" over {TransportName(transport)}" : string.Empty; => string via = string.Empty;
+ToolReports.Dns.cs	w5-rd07-an-empty-answer-is-an-answer	killed			DnsResponseCode.NoError when response.Answers.Count > 0 => DnsResponseCode.NoError when response.Answers.Count >= 0
+ToolReports.Dns.cs	w5-rd08-an-answer-is-a-warning	killed			=> (ReportSeverity.Good, $"{question}: {ReportFormat.Count( => => (ReportSeverity.Warning, $"{question}: {ReportFormat.Count(
+ToolReports.Dns.cs	w5-rd09-an-empty-answer-is-good	killed			=> (ReportSeverity.Warning, $"{question}: the name exists but holds => => (ReportSeverity.Good, $"{question}: the name exists but holds
+ToolReports.Dns.cs	w5-rd10-nxdomain-is-bad	killed			=> (ReportSeverity.Warning, $"{question}: the name does not exist (NXDOMAIN) => => (ReportSeverity.Bad, $"{question}: the name does not exist (NXDOMAIN)
+ToolReports.Dns.cs	w5-rd11-servfail-is-a-warning	killed			=> (ReportSeverity.Bad, $"{server} could not answer {question} (SERVFAIL) => => (ReportSeverity.Warning, $"{server} could not answer {question} (SERVFAIL)
+ToolReports.Dns.cs	w5-rd12-refused-is-a-warning	killed			=> (ReportSeverity.Bad, $"{server} refused to answer {question} (REFUSED) => => (ReportSeverity.Warning, $"{server} refused to answer {question} (REFUSED)
+ToolReports.Dns.cs	w5-rd13-another-code-is-a-warning	killed			_ => (ReportSeverity.Bad, $"{server} answered {question} with => _ => (ReportSeverity.Warning, $"{server} answered {question} with
+ToolReports.Dns.cs	w5-rd14-a-cut-answer-is-bad	killed			case DnsOutcome.Truncated: return (ReportSeverity.Warning, => case DnsOutcome.Truncated: return (ReportSeverity.Bad,
+ToolReports.Dns.cs	w5-rd15-a-server-that-is-not-known-is-listed	killed			if (result.Server is not null) lines.Add(new ReportLine("Server" => if (result.Server is null) lines.Add(new ReportLine("Server"
+ToolReports.Dns.cs	w5-rd16-the-transport-line-is-left-out	killed			if (result.Transport is { } transport) lines.Add(new ReportLine("Transport", TransportName(transport))); => (removed)
+ToolReports.Dns.cs	w5-rd17-an-error-code-is-good	killed			response.Code is DnsResponseCode.NoError ? ReportSeverity.Good : ReportSeverity.Warning => response.Code is DnsResponseCode.NoError ? ReportSeverity.Warning : ReportSeverity.Good
+ToolReports.Dns.cs	w5-rd18-a-cut-answer-is-info	killed			response.IsTruncated ? ReportSeverity.Warning : ReportSeverity.Info => response.IsTruncated ? ReportSeverity.Info : ReportSeverity.Warning
+ToolReports.Dns.cs	w5-rd19-dnssec-is-not-said	killed			string security = edns.DnssecOk ? ", DNSSEC records requested" : string.Empty; => string security = string.Empty;
+ToolReports.Dns.cs	w5-rd20-signatures-are-checked-when-not-claimed	killed			if (response.Flags.HasFlag(DnsHeaderBits.AuthenticData)) => if (!response.Flags.HasFlag(DnsHeaderBits.AuthenticData))
+ToolReports.Dns.cs	w5-rd21-no-record-has-a-section	killed			if (records.Count > 0) => if (records.Count >= 0)
+ToolReports.Dns.cs	w5-rd22-edns-is-never-said	killed			string how = TransportName(attempt.Transport) + (attempt.Edns ? " with EDNS" : string.Empty); => string how = TransportName(attempt.Transport);
+ToolReports.Dns.cs	w5-rd23-no-datagram-is-thrown-away	killed			attempt.IgnoredPackets > 0 ? => attempt.IgnoredPackets >= 0 ?
+ToolReports.Dns.cs	w5-rd24-one-datagram-were-thrown-away	killed			(attempt.IgnoredPackets == 1 ? "was" : "were") => (attempt.IgnoredPackets != 1 ? "was" : "were")
+ToolReports.Dns.cs	w5-rd25-an-answered-exchange-is-info	killed			answered in {time}{ignored}", ReportSeverity.Good) => answered in {time}{ignored}", ReportSeverity.Info)
+ToolReports.Dns.cs	w5-rd26-a-timed-out-exchange-is-a-warning	killed			no answer after {time}", ReportSeverity.Bad) => no answer after {time}", ReportSeverity.Warning)
+ToolReports.Dns.cs	w5-rd27-an-unreachable-exchange-has-no-detail	killed			unreachable after {time}{detail}" => unreachable after {time}"
+ToolReports.Dns.cs	w5-rd28-a-malformed-exchange-has-no-detail	killed			that cannot be used came after {time}{detail}" => that cannot be used came after {time}"
+ToolReports.Dns.cs	w5-rd29-another-exchange-has-no-detail	killed			failed after {time}{detail}" => failed after {time}"
+ToolReports.Dns.cs	w5-rd30-tcp-is-udp	killed			transport is DnsTransportKind.Tcp ? "TCP" : "UDP" => transport is DnsTransportKind.Tcp ? "UDP" : "TCP"
+ToolReports.Dns.cs	w5-rd31-the-flag-qr-has-another-name	killed			names.Add("qr"); => names.Add("xx");
+ToolReports.Dns.cs	w5-rd32-the-flag-aa-has-another-name	killed			names.Add("aa"); => names.Add("xx");
+ToolReports.Dns.cs	w5-rd33-the-flag-tc-has-another-name	killed			names.Add("tc"); => names.Add("xx");
+ToolReports.Dns.cs	w5-rd34-the-flag-rd-has-another-name	killed			names.Add("rd"); => names.Add("xx");
+ToolReports.Dns.cs	w5-rd35-the-flag-ra-has-another-name	killed			names.Add("ra"); => names.Add("xx");
+ToolReports.Dns.cs	w5-rd36-the-flag-ad-has-another-name	killed			names.Add("ad"); => names.Add("xx");
+ToolReports.Dns.cs	w5-rd37-the-flag-cd-has-another-name	killed			names.Add("cd"); => names.Add("xx");
+ToolReports.Dns.cs	w5-rd38-flags-are-joined-by-commas	killed			string.Join(' ', names) => string.Join(", ", names)
+ToolReports.Dns.cs	w5-rd39-no-flag-is-nothing	killed			names.Count == 0 ? "none" => names.Count == 0 ? ""
+ToolReports.Http.cs	w5-rh01-one-request-is-numbered	killed			result.Hops.Count == 1 ? string.Empty => result.Hops.Count != 1 ? string.Empty
+ToolReports.Http.cs	w5-rh02-requests-are-numbered-from-zero	killed			$" {(index + 1).ToString(CultureInfo.InvariantCulture)} of => $" {index.ToString(CultureInfo.InvariantCulture)} of
+ToolReports.Http.cs	w5-rh03-every-request-is-the-first	killed			first: index == 0, at) => first: true, at)
+ToolReports.Http.cs	w5-rh04-the-second-request-is-the-first	killed			first: index == 0, at) => first: index == 1, at)
+ToolReports.Http.cs	w5-rh05-every-last-request-has-a-total	killed			if (index == result.Hops.Count - 1 && result.Hops.Count > 1) => if (index == result.Hops.Count - 1 || result.Hops.Count > 1)
+ToolReports.Http.cs	w5-rh06-a-single-request-has-a-total	killed			if (index == result.Hops.Count - 1 && result.Hops.Count > 1) => if (index == result.Hops.Count - 1)
+ToolReports.Http.cs	w5-rh07-an-empty-body-has-a-section	killed			HttpBodyLines(body) is { Count: > 0 } bodyLines => HttpBodyLines(body) is { Count: >= 0 } bodyLines
+ToolReports.Http.cs	w5-rh08-the-body-is-copied	killed			new ReportSection("Body", bodyLines, NotCopied: true) => new ReportSection("Body", bodyLines, NotCopied: false)
+ToolReports.Http.cs	w5-rh09-the-host-is-never-known	killed			string host = HttpUrl.TryParse(hop.Url, out HttpUrl? parsed, out _) ? parsed.Target.Host : "The server"; => string host = "The server";
+ToolReports.Http.cs	w5-rh10-a-tls-failure-sent-something	killed			Nothing was sent. => (removed)
+ToolReports.Http.cs	w5-rh11-the-reason-is-always-followed-by-a-space	killed			(response.ReasonPhrase.Length > 0 ? " " + response.ReasonPhrase : string.Empty); string redirects => (response.ReasonPhrase.Length >= 0 ? " " + response.ReasonPhrase : string.Empty); string redirects
+ToolReports.Http.cs	w5-rh12-the-answer-is-always-after-redirects	killed			result.Hops.Count > 1 ? $", after {ReportFormat.Count(result.Hops.Count - 1, => result.Hops.Count >= 1 ? $", after {ReportFormat.Count(result.Hops.Count - 1,
+ToolReports.Http.cs	w5-rh13-the-redirects-are-all-the-requests	killed			ReportFormat.Count(result.Hops.Count - 1, "redirect", "redirects") => ReportFormat.Count(result.Hops.Count, "redirect", "redirects")
+ToolReports.Http.cs	w5-rh14-200-is-info	killed			< 200 => (ReportSeverity.Info, => <= 200 => (ReportSeverity.Info,
+ToolReports.Http.cs	w5-rh15-300-is-good	killed			< 300 => (ReportSeverity.Good, => <= 300 => (ReportSeverity.Good,
+ToolReports.Http.cs	w5-rh16-400-is-a-redirect	killed			< 400 => (ReportSeverity.Warning, => <= 400 => (ReportSeverity.Warning,
+ToolReports.Http.cs	w5-rh17-500-is-a-client-error	killed			< 500 => (ReportSeverity.Warning, => <= 500 => (ReportSeverity.Warning,
+ToolReports.Http.cs	w5-rh18-a-handshake-without-problems-is-refused	killed			{ Accepted: false, Problems: not TlsCertificateProblems.None } tls => { Accepted: false } tls
+ToolReports.Http.cs	w5-rh19-an-accepted-certificate-is-refused	killed			{ Accepted: false, Problems: not TlsCertificateProblems.None } tls => { Problems: not TlsCertificateProblems.None } tls
+ToolReports.Http.cs	w5-rh20-a-detail-is-ignored	killed			string.IsNullOrEmpty(hop.FailureDetail) ? "the handshake did not complete" : hop.FailureDetail => string.IsNullOrEmpty(hop.FailureDetail) ? hop.FailureDetail! : "the handshake did not complete"
+ToolReports.Http.cs	w5-rh21-no-detail-has-a-colon	killed			string.IsNullOrEmpty(detail) ? string.Empty : ": " + detail => !string.IsNullOrEmpty(detail) ? string.Empty : ": " + detail
+ToolReports.Http.cs	w5-rh22-resolving-is-connecting	killed			HttpPhase.Resolve => "finding the address", => HttpPhase.Resolve => "connecting",
+ToolReports.Http.cs	w5-rh23-the-body-is-the-headers	killed			HttpPhase.ResponseBody => "reading the body", => HttpPhase.ResponseBody => "waiting for the answer",
+ToolReports.Http.cs	w5-rh24-the-handshake-is-the-request	killed			HttpPhase.Handshake => "making the TLS handshake", => HttpPhase.Handshake => "sending the request",
+ToolReports.Http.cs	w5-rh25-the-decision-followed-says-another-thing	killed			HttpRedirectDecision.Followed => "it was followed", => HttpRedirectDecision.Followed => "the rules of the probe do not allow it",
+ToolReports.Http.cs	w5-rh26-the-decision-notfollowed-says-another-thing	killed			HttpRedirectDecision.NotFollowed => "following redirects is switched off", => HttpRedirectDecision.NotFollowed => "the rules of the probe do not allow it",
+ToolReports.Http.cs	w5-rh27-the-decision-toomany-says-another-thing	killed			HttpRedirectDecision.TooMany => "the limit of redirects was reached", => HttpRedirectDecision.TooMany => "the rules of the probe do not allow it",
+ToolReports.Http.cs	w5-rh28-the-decision-refusedlocation-says-another-thing	killed			HttpRedirectDecision.RefusedLocation => "the Location is missing or is not an address that the probe accepts", => HttpRedirectDecision.RefusedLocation => "the rules of the probe do not allow it",
+ToolReports.Http.cs	w5-rh29-the-decision-refusedscheme-says-another-thing	killed			HttpRedirectDecision.RefusedScheme => "the address has a scheme other than http and https", => HttpRedirectDecision.RefusedScheme => "the rules of the probe do not allow it",
+ToolReports.Http.cs	w5-rh30-the-decision-refuseddowngrade-says-another-thing	killed			HttpRedirectDecision.RefusedDowngrade => "it leads from https to http", => HttpRedirectDecision.RefusedDowngrade => "the rules of the probe do not allow it",
+ToolReports.Http.cs	w5-rh31-the-decision-refusedloop-says-another-thing	killed			HttpRedirectDecision.RefusedLoop => "the same method and address were requested before", => HttpRedirectDecision.RefusedLoop => "the rules of the probe do not allow it",
+ToolReports.Http.cs	w5-rh32-the-decision-refusedlocalnetwork-says-another-thing	killed			HttpRedirectDecision.RefusedLocalNetwork => "it leads from the internet into this computer or its local netwo… => HttpRedirectDecision.RefusedLocalNetwork => "the rules of the probe do not allow it",
+ToolReports.Http.cs	w5-rh33-the-copy-of-the-request-line-is-not-redacted	killed			hop.Method + " " + HttpProbeRedactor.RedactUrl(hop.Url) => hop.Method + " " + hop.Url
+ToolReports.Http.cs	w5-rh34-later-requests-list-the-headers	killed			if (first) { lines.Add(new ReportLine("Headers sent" => if (!first) { lines.Add(new ReportLine("Headers sent"
+ToolReports.Http.cs	w5-rh35-no-header-is-a-list-of-headers	killed			request.Headers.Count == 0 ? "none besides those the probe writes itself" => request.Headers.Count != 0 ? "none besides those the probe writes itself"
+ToolReports.Http.cs	w5-rh36-no-body-is-a-body-sent	killed			if (request.Body.Length > 0) => if (request.Body.Length >= 0)
+ToolReports.Http.cs	w5-rh37-no-header-was-withheld-and-it-is-said	killed			if (hop.WithheldHeaders.Count > 0) => if (hop.WithheldHeaders.Count >= 0)
+ToolReports.Http.cs	w5-rh38-an-address-target-has-a-lookup	killed			if (hop.Resolution is not NameResolution.NotNeeded) => if (hop.Resolution is NameResolution.NotNeeded)
+ToolReports.Http.cs	w5-rh39-a-zero-lookup-time-is-shown	killed			hop.Timings.Resolve > TimeSpan.Zero ? hop.Timings.Resolve : null => hop.Timings.Resolve >= TimeSpan.Zero ? hop.Timings.Resolve : null
+ToolReports.Http.cs	w5-rh40-a-failed-lookup-is-info	killed			ReportFormat.ResolutionFailed(hop.Resolution) ? ReportSeverity.Bad : ReportSeverity.Info)); => ReportFormat.ResolutionFailed(hop.Resolution) ? ReportSeverity.Info : ReportSeverity.Bad));
+ToolReports.Http.cs	w5-rh41-a-request-without-an-address-has-one	killed			if (hop.Address is not null) lines.Add(new ReportLine("Address", ReportFormat.Address(hop.Address))); => lines.Add(new ReportLine("Address", ReportFormat.Address(hop.Address!)));
+ToolReports.Http.cs	w5-rh42-connections-are-shown-after-a-completed-request	killed			if (hop.Outcome is HttpProbeOutcome.ConnectFailed) => if (hop.Outcome is HttpProbeOutcome.TlsFailed)
+ToolReports.Http.cs	w5-rh43-a-connection-has-no-address-label	killed			ReportFormat.Attempt(attempt) with { Label = "Connection " + ReportFormat.Address(attempt.Address) } => ReportFormat.Attempt(attempt)
+ToolReports.Http.cs	w5-rh44-the-tls-lines-are-left-out	killed			if (hop.Tls is { } tls) lines.AddRange(HttpTlsLines(hop, tls, at)); => (removed)
+ToolReports.Http.cs	w5-rh45-a-completed-request-stopped	killed			if (hop.Outcome is not HttpProbeOutcome.Completed) => if (hop.Outcome is HttpProbeOutcome.Completed)
+ToolReports.Http.cs	w5-rh46-a-stopped-request-has-no-detail	killed			"while " + PhaseClause(phase) + DetailClause(hop.FailureDetail) : => "while " + PhaseClause(phase) :
+ToolReports.Http.cs	w5-rh47-a-stopped-request-without-phase-has-no-detail	killed			hop.Outcome.ToString() + DetailClause(hop.FailureDetail); => hop.Outcome.ToString();
+ToolReports.Http.cs	w5-rh48-a-stop-is-a-warning	killed			new ReportLine("Stopped", stopped, ReportSeverity.Bad) => new ReportLine("Stopped", stopped, ReportSeverity.Warning)
+ToolReports.Http.cs	w5-rh49-nothing-received-is-shown	killed			if (!string.IsNullOrEmpty(hop.Received)) => if (string.IsNullOrEmpty(hop.Received))
+ToolReports.Http.cs	w5-rh50-the-copy-of-a-redirect-is-not-redacted	killed			string copy = redirect.Target is null ? target : HttpProbeRedactor.RedactUrl(redirect.Target); => string copy = target;
+ToolReports.Http.cs	w5-rh51-a-followed-redirect-is-a-warning	killed			redirect.Decision is HttpRedirectDecision.Followed ? ReportSeverity.Info : ReportSeverity.Warning => redirect.Decision is HttpRedirectDecision.Followed ? ReportSeverity.Warning : ReportSeverity.Info
+ToolReports.Http.cs	w5-rh52-no-timing-has-a-line	killed			if (timing.Length > 0) => if (timing.Length >= 0)
+ToolReports.Http.cs	w5-rh53-an-unknown-version-has-a-line	killed			if (tls.Protocol is not TlsProtocolVersion.Unknown) => if (tls.Protocol is TlsProtocolVersion.Unknown)
+ToolReports.Http.cs	w5-rh54-a-cipher-without-name-has-a-comma	killed			string.IsNullOrEmpty(tls.CipherSuite) ? string.Empty : ", " + tls.CipherSuite => !string.IsNullOrEmpty(tls.CipherSuite) ? string.Empty : ", " + tls.CipherSuite
+ToolReports.Http.cs	w5-rh55-an-application-protocol-without-name-is-said	killed			string.IsNullOrEmpty(tls.ApplicationProtocol) ? string.Empty : ", application protocol " + tls.ApplicationPro… => !string.IsNullOrEmpty(tls.ApplicationProtocol) ? string.Empty : ", application protocol " + tls.ApplicationPr…
+ToolReports.Http.cs	w5-rh56-no-chain-has-a-certificate	killed			if (tls.Chain.Count > 0) { TlsCertificateInfo leaf => if (tls.Chain.Count >= 0) { TlsCertificateInfo leaf
+ToolReports.Http.cs	w5-rh57-the-fingerprint-is-left-out	killed			lines.Add(new ReportLine("Fingerprint (pin)", leaf.FingerprintSha256)); => (removed)
+ToolReports.Http.cs	w5-rh58-the-certificate-does-not-warn	killed			CertificateLines(leaf, at, checkExpiry: true).First => CertificateLines(leaf, at, checkExpiry: false).First
+ToolReports.Http.cs	w5-rh59-the-problems-have-no-server-name	killed			lines.AddRange(ProblemLines(tls.Problems, server, => lines.AddRange(ProblemLines(tls.Problems, string.Empty,
+ToolReports.Http.cs	w5-rh60-a-zero-total-is-shown	killed			if (timings.Total > TimeSpan.Zero) => if (timings.Total >= TimeSpan.Zero)
+ToolReports.Http.cs	w5-rh61-a-zero-phase-is-shown	killed			if (time > TimeSpan.Zero) => if (time >= TimeSpan.Zero)
+ToolReports.Http.cs	w5-rh62-timings-are-joined-without-a-space	killed			return string.Join(", ", parts); => return string.Join(",", parts);
+ToolReports.Http.cs	w5-rh63-a-reason-is-always-followed-by-a-space-in-the-status	killed			string reason = response.ReasonPhrase.Length > 0 => string reason = response.ReasonPhrase.Length >= 0
+ToolReports.Http.cs	w5-rh64-500-is-a-warning-in-the-status-line	killed			< 500 => ReportSeverity.Warning, => <= 500 => ReportSeverity.Warning,
+ToolReports.Http.cs	w5-rh65-300-is-good-in-the-status-line	killed			< 300 => ReportSeverity.Good, => <= 300 => ReportSeverity.Good,
+ToolReports.Http.cs	w5-rh66-200-is-info-in-the-status-line	killed			< 200 => ReportSeverity.Info, => <= 200 => ReportSeverity.Info,
+ToolReports.Http.cs	w5-rh67-the-version-is-not-said	killed			new("Status", response.Version + " " + response.StatusCode.ToString(CultureInfo.InvariantCulture) + reason, s… => new("Status", response.StatusCode.ToString(CultureInfo.InvariantCulture) + reason, severity)
+ToolReports.Http.cs	w5-rh68-a-header-is-copied-as-it-is	killed			lines.Add(new ReportLine(header.Name, header.Value, ReportSeverity.Info, HeaderCopy(header))); => lines.Add(new ReportLine(header.Name, header.Value, ReportSeverity.Info));
+ToolReports.Http.cs	w5-rh69-cut-headers-are-said-when-none-were-cut	killed			if (response.HeadersCut) => if (!response.HeadersCut)
+ToolReports.Http.cs	w5-rh70-the-body-summary-is-left-out	killed			lines.Add(BodySummary(response.Body)); => (removed)
+ToolReports.Http.cs	w5-rh71-a-secret-header-is-not-masked	killed			if (ReportFormat.IsSecretHeader(header.Name)) return ReportFormat.Mask; => if (ReportFormat.IsSecretHeader(header.Name)) return null;
+ToolReports.Http.cs	w5-rh72-location-is-not-cut-at-its-query	killed			header.Name.Equals("location", StringComparison.OrdinalIgnoreCase) || => header.Name.Equals("locationx", StringComparison.OrdinalIgnoreCase) ||
+ToolReports.Http.cs	w5-rh73-content-location-is-not-cut-at-its-query	killed			header.Name.Equals("content-location", StringComparison.OrdinalIgnoreCase) => header.Name.Equals("content-locationx", StringComparison.OrdinalIgnoreCase)
+ToolReports.Http.cs	w5-rh74-location-is-compared-with-case	killed			header.Name.Equals("location", StringComparison.OrdinalIgnoreCase) => header.Name.Equals("location", StringComparison.Ordinal)
+ToolReports.Http.cs	w5-rh75-a-location-keeps-its-query-in-the-copy	killed			return ReportFormat.WithoutQuery(header.Value); => return null;
+ToolReports.Http.cs	w5-rh76-the-length-of-the-body-is-not-said	killed			body.Length is { } length ? " of " + length.ToString(CultureInfo.InvariantCulture) : string.Empty => string.Empty
+ToolReports.Http.cs	w5-rh77-a-length-framing-says-chunks	killed			HttpBodyFraming.ContentLength => "the headers gave the length", => HttpBodyFraming.ContentLength => "in chunks",
+ToolReports.Http.cs	w5-rh78-chunks-say-until-close	killed			HttpBodyFraming.Chunked => "in chunks", => HttpBodyFraming.Chunked => "until the server closed the connection",
+ToolReports.Http.cs	w5-rh79-until-close-says-length	killed			HttpBodyFraming.UntilClose => "until the server closed the connection", => HttpBodyFraming.UntilClose => "the headers gave the length",
+ToolReports.Http.cs	w5-rh80-a-complete-body-is-good	killed			HttpBodyEnd.Complete => ("complete", ReportSeverity.Info) => HttpBodyEnd.Complete => ("complete", ReportSeverity.Good)
+ToolReports.Http.cs	w5-rh81-a-body-at-the-limit-is-info	killed			the rest was not read", ReportSeverity.Warning) => the rest was not read", ReportSeverity.Info)
+ToolReports.Http.cs	w5-rh82-a-lost-connection-is-a-warning	killed			"the connection was lost before the end", ReportSeverity.Bad) => "the connection was lost before the end", ReportSeverity.Warning)
+ToolReports.Http.cs	w5-rh83-a-body-timeout-is-a-warning	killed			"timed out before the end", ReportSeverity.Bad) => "timed out before the end", ReportSeverity.Warning)
+ToolReports.Http.cs	w5-rh84-a-malformed-body-is-a-warning	killed			is not valid", ReportSeverity.Bad) => is not valid", ReportSeverity.Warning)
+ToolReports.Http.cs	w5-rh85-a-body-without-framing-has-a-summary	killed			return body.Framing is HttpBodyFraming.None => return body.Framing is not HttpBodyFraming.None
+ToolReports.Http.cs	w5-rh86-an-empty-text-is-a-text	killed			if (body.IsText && !string.IsNullOrEmpty(body.Text)) => if (body.IsText || !string.IsNullOrEmpty(body.Text))
+ToolReports.Http.cs	w5-rh87-no-first-bytes-are-first-bytes	killed			if (!string.IsNullOrEmpty(body.FirstBytes)) => if (string.IsNullOrEmpty(body.FirstBytes))
+ToolReports.Shared.cs	w5-rs01-31-days-is-soon	killed			ExpiryWarning = TimeSpan.FromDays(30); => ExpiryWarning = TimeSpan.FromDays(31);
+ToolReports.Shared.cs	w5-rs02-29-days-is-soon	killed			ExpiryWarning = TimeSpan.FromDays(30); => ExpiryWarning = TimeSpan.FromDays(29);
+ToolReports.Shared.cs	w5-rs03-thirteen-names-are-listed	killed			internal const int ListedNames = 12; => internal const int ListedNames = 13;
+ToolReports.Shared.cs	w5-rs04-no-attempt-is-one-attempt	killed			if (attempts.Count == 0) => if (attempts.Count == 1)
+ToolReports.Shared.cs	w5-rs05-only-attempts-not-made-count	killed			attempt.Outcome is not TcpAttemptOutcome.NotTried => attempt.Outcome is TcpAttemptOutcome.NotTried
+ToolReports.Shared.cs	w5-rs06-two-refusals-are-two-outcomes	killed			.Select(static attempt => attempt.Outcome).Distinct()] => .Select(static attempt => attempt.Outcome)]
+ToolReports.Shared.cs	w5-rs07-a-refusal-is-a-timeout	killed			[TcpAttemptOutcome.Refused] => "the connection was refused: nothing listens on the port, or a firewall reject… => [TcpAttemptOutcome.Refused] => "nothing answered: a firewall may drop the packets, or the host is down",
+ToolReports.Shared.cs	w5-rs08-a-timeout-is-unreachable	killed			[TcpAttemptOutcome.TimedOut] => "nothing answered: a firewall may drop the packets, or the host is down", => [TcpAttemptOutcome.TimedOut] => "there is no route to it from this computer",
+ToolReports.Shared.cs	w5-rs09-unreachable-is-the-default	killed			[TcpAttemptOutcome.Unreachable] => "there is no route to it from this computer", => [TcpAttemptOutcome.Unreachable] => "no address accepted a connection",
+ToolReports.Shared.cs	w5-rs10-tls-12-is-13	killed			TlsProtocolVersion.Tls12 => "TLS 1.2", => TlsProtocolVersion.Tls12 => "TLS 1.3",
+ToolReports.Shared.cs	w5-rs11-tls-13-is-12	killed			TlsProtocolVersion.Tls13 => "TLS 1.3", => TlsProtocolVersion.Tls13 => "TLS 1.2",
+ToolReports.Shared.cs	w5-rs12-another-version-is-not-negotiated	killed			TlsProtocolVersion.Other => "a version of TLS that FilenQ does not offer", => TlsProtocolVersion.Other => "not negotiated",
+ToolReports.Shared.cs	w5-rs13-notpresented-has-no-line	killed			if (problems.HasFlag(TlsCertificateProblems.NotPresented)) => if (problems.HasFlag(TlsCertificateProblems.NotPresented) && lines.Count > 100)
+ToolReports.Shared.cs	w5-rs14-unknownauthority-has-no-line	killed			if (problems.HasFlag(TlsCertificateProblems.UnknownAuthority)) => if (problems.HasFlag(TlsCertificateProblems.UnknownAuthority) && lines.Count > 100)
+ToolReports.Shared.cs	w5-rs15-namemismatch-has-no-line	killed			if (problems.HasFlag(TlsCertificateProblems.NameMismatch)) => if (problems.HasFlag(TlsCertificateProblems.NameMismatch) && lines.Count > 100)
+ToolReports.Shared.cs	w5-rs16-outsidevalidity-has-no-line	killed			if (problems.HasFlag(TlsCertificateProblems.OutsideValidity)) => if (problems.HasFlag(TlsCertificateProblems.OutsideValidity) && lines.Count > 100)
+ToolReports.Shared.cs	w5-rs17-untrustworthy-has-no-line	killed			if (problems.HasFlag(TlsCertificateProblems.Untrustworthy)) => if (problems.HasFlag(TlsCertificateProblems.Untrustworthy) && lines.Count > 100)
+ToolReports.Shared.cs	w5-rs18-notpinned-has-no-line	killed			if (problems.HasFlag(TlsCertificateProblems.NotPinned)) => if (problems.HasFlag(TlsCertificateProblems.NotPinned) && lines.Count > 100)
+ToolReports.Shared.cs	w5-rs19-an-expired-certificate-is-not-valid-yet	killed			string when = leaf is null => string when = leaf is not null
+ToolReports.Shared.cs	w5-rs20-a-certificate-before-its-end-is-expired	killed			: leaf.NotAfter < inspectedAt => : leaf.NotAfter > inspectedAt
+ToolReports.Shared.cs	w5-rs21-a-name-mismatch-is-a-warning	killed			not its common name", ReportSeverity.Bad) => not its common name", ReportSeverity.Warning)
+ToolReports.Shared.cs	w5-rs22-no-name-is-a-name	killed			if (certificate.Names.Count > 0) => if (certificate.Names.Count >= 0)
+ToolReports.Shared.cs	w5-rs23-one-name-more-is-listed	killed			certificate.Names.Take(ListedNames) => certificate.Names.Take(ListedNames + 1)
+ToolReports.Shared.cs	w5-rs24-no-name-more-is-more	killed			(more > 0 ? => (more >= 0 ?
+ToolReports.Shared.cs	w5-rs25-no-name-is-only-info	killed			"the certificate lists none", ReportSeverity.Warning => "the certificate lists none", ReportSeverity.Info
+ToolReports.Shared.cs	w5-rs26-no-key-usage-is-a-line	killed			if (certificate.KeyUsages.Count > 0) => if (certificate.KeyUsages.Count >= 0)
+ToolReports.Shared.cs	w5-rs27-no-extended-key-usage-is-a-line	killed			if (certificate.ExtendedKeyUsages.Count > 0) => if (certificate.ExtendedKeyUsages.Count >= 0)
+ToolReports.Shared.cs	w5-rs28-the-server-certificate-does-not-warn	killed			ValidityLine(certificate, inspectedAt, checkExpiry), => ValidityLine(certificate, inspectedAt, false),
+ToolReports.Shared.cs	w5-rs29-an-issuer-warns	killed			ValidityLine(certificate, inspectedAt, checkExpiry: false), => ValidityLine(certificate, inspectedAt, checkExpiry: true),
+ToolReports.Shared.cs	w5-rs30-the-first-moment-is-valid	killed			if (inspectedAt < certificate.NotBefore) => if (inspectedAt <= certificate.NotBefore)
+ToolReports.Shared.cs	w5-rs31-the-last-moment-is-expired	killed			if (remaining < TimeSpan.Zero) => if (remaining <= TimeSpan.Zero)
+ToolReports.Shared.cs	w5-rs32-an-issuer-expiring-soon-warns	killed			if (checkExpiry && remaining < ExpiryWarning) => if (remaining < ExpiryWarning)
+ToolReports.Shared.cs	w5-rs33-thirty-days-left-is-soon	killed			if (checkExpiry && remaining < ExpiryWarning) => if (checkExpiry && remaining <= ExpiryWarning)
+ToolReports.Shared.cs	w5-rs34-not-valid-yet-is-a-warning	killed			" (not valid yet)", ReportSeverity.Bad) => " (not valid yet)", ReportSeverity.Warning)
+ToolReports.Shared.cs	w5-rs35-expiring-soon-is-only-info	killed			it expires soon)", ReportSeverity.Warning) => it expires soon)", ReportSeverity.Info)
+ToolReports.Shared.cs	w5-rs36-a-key-has-no-size	killed			string size = certificate.PublicKeyBits is { } bits ? " " + bits.ToString(CultureInfo.InvariantCulture) + " b… => string size = string.Empty;
+ToolReports.Shared.cs	w5-rs37-a-key-has-no-curve	killed			string curve = certificate.Curve is { Length: > 0 } name ? " " + name : string.Empty; => string curve = string.Empty;
+ToolReports.Shared.cs	w5-rs38-an-empty-curve-is-a-curve	killed			certificate.Curve is { Length: > 0 } name => certificate.Curve is { Length: >= 0 } name
+ToolReports.Shared.cs	w5-rs39-an-authority-is-not-one	killed			certificate.IsCertificateAuthority ? "certificate authority" : "not an authority" => certificate.IsCertificateAuthority ? "not an authority" : "certificate authority"
+ToolReports.Shared.cs	w5-rs40-a-certificate-is-self-issued-when-it-is-not	killed			return certificate.IsSelfIssued ? => return !certificate.IsSelfIssued ?
+ToolReports.Tcp.cs	w5-rt01-no-attempt-has-a-section	killed			if (result.Attempts.Count > 0) => if (result.Attempts.Count >= 0)
+ToolReports.Tcp.cs	w5-rt02-a-banner-is-reported-when-it-was-not-asked-for	killed			if (result.Banner.Outcome is not TcpBannerOutcome.NotRequested) => if (result.Banner.Outcome is TcpBannerOutcome.NotRequested)
+ToolReports.Tcp.cs	w5-rt03-a-name-that-resolved-is-a-failure	killed			if (ReportFormat.ResolutionFailed(result.Resolution)) return (ReportSeverity.Bad => if (!ReportFormat.ResolutionFailed(result.Resolution)) return (ReportSeverity.Bad
+ToolReports.Tcp.cs	w5-rt04-a-name-that-failed-is-a-warning	killed			return (ReportSeverity.Bad, $"{target} cannot be reached: the name was not resolved ( => return (ReportSeverity.Warning, $"{target} cannot be reached: the name was not resolved (
+ToolReports.Tcp.cs	w5-rt05-a-refused-attempt-is-a-connection	killed			int connected = result.Attempts.Count(static attempt => attempt.Outcome is TcpAttemptOutcome.Connected); => int connected = result.Attempts.Count(static attempt => attempt.Outcome is not TcpAttemptOutcome.Connected);
+ToolReports.Tcp.cs	w5-rt06-no-connection-is-a-connection	killed			if (connected > 0) => if (connected >= 0)
+ToolReports.Tcp.cs	w5-rt07-one-connection-is-all-of-them	killed			if (connected == result.Attempts.Count) => if (connected >= 1)
+ToolReports.Tcp.cs	w5-rt08-one-address-is-many	killed			result.Attempts.Count == 1 => result.Attempts.Count != 1
+ToolReports.Tcp.cs	w5-rt09-some-connections-are-good	killed			return (ReportSeverity.Warning, $"{target} accepted a connection at => return (ReportSeverity.Good, $"{target} accepted a connection at
+ToolReports.Tcp.cs	w5-rt10-no-connection-is-a-warning	killed			return (ReportSeverity.Bad, $"{target} cannot be reached: {ConnectFailureClause(result.Attempts)}."); => return (ReportSeverity.Warning, $"{target} cannot be reached: {ConnectFailureClause(result.Attempts)}.");
+ToolReports.Tcp.cs	w5-rt11-the-lookup-time-is-never-given	killed			ReportFormat.Resolution(result.Resolution, result.Addresses.Count, result.ResolveElapsed) => ReportFormat.Resolution(result.Resolution, result.Addresses.Count, null)
+ToolReports.Tcp.cs	w5-rt12-a-failed-lookup-is-info	killed			ReportFormat.ResolutionFailed(result.Resolution) ? ReportSeverity.Bad : ReportSeverity.Info => ReportFormat.ResolutionFailed(result.Resolution) ? ReportSeverity.Info : ReportSeverity.Bad
+ToolReports.Tcp.cs	w5-rt13-the-addresses-are-not-counted	killed			ReportFormat.Resolution(result.Resolution, result.Addresses.Count, result.ResolveElapsed) => ReportFormat.Resolution(result.Resolution, -1, result.ResolveElapsed)
+ToolReports.Tcp.cs	w5-rt14-a-banner-has-no-origin	killed			string from = banner.Address is null ? string.Empty : " from " + ReportFormat.Address(banner.Address); => string from = string.Empty;
+ToolReports.Tcp.cs	w5-rt15-banner-lines-start-at-zero	killed			"Line " + (index + 1).ToString(CultureInfo.InvariantCulture) => "Line " + index.ToString(CultureInfo.InvariantCulture)
+ToolReports.Tcp.cs	w5-rt16-a-short-banner-is-cut	killed			if (banner.Truncated) => if (!banner.Truncated)
+ToolReports.Tcp.cs	w5-rt17-a-closed-connection-is-info	killed			without sending anything", ReportSeverity.Warning) => without sending anything", ReportSeverity.Info)
+ToolReports.Tcp.cs	w5-rt18-no-banner-says-closed	killed			case TcpBannerOutcome.NotSent: return [new ReportLine("Received", "nothing in the time that was given => case TcpBannerOutcome.NotSent: return [new ReportLine("Received", "nothing: the server closed the connection …
+ToolReports.Tls.cs	w5-rl01-no-attempt-has-a-section	killed			inspection.Attempts.Count > 0) => inspection.Attempts.Count >= 0)
+ToolReports.Tls.cs	w5-rl02-a-resolve-failure-has-connections	killed			inspection.Outcome is TlsInspectionOutcome.ConnectFailed && inspection.Attempts => inspection.Outcome is TlsInspectionOutcome.ResolveFailed && inspection.Attempts
+ToolReports.Tls.cs	w5-rl03-a-timed-out-handshake-has-no-connection	killed			TlsInspectionOutcome.HandshakeFailed or TlsInspectionOutcome.TimedOut) => TlsInspectionOutcome.HandshakeFailed)
+ToolReports.Tls.cs	w5-rl04-a-failed-handshake-has-no-connection	killed			TlsInspectionOutcome.Completed or TlsInspectionOutcome.HandshakeFailed or => TlsInspectionOutcome.Completed or
+ToolReports.Tls.cs	w5-rl05-a-completed-handshake-has-no-connection	killed			is TlsInspectionOutcome.Completed or TlsInspectionOutcome.HandshakeFailed or TlsInspectionOutcome.TimedOut) => is TlsInspectionOutcome.HandshakeFailed or TlsInspectionOutcome.TimedOut)
+ToolReports.Tls.cs	w5-rl06-the-verdict-colours-are-swapped	killed			inspection.Accepted ? "the certificate is accepted" : "the certificate is not accepted", inspection.Accepted … => inspection.Accepted ? "the certificate is accepted" : "the certificate is not accepted", inspection.Accepted …
+ToolReports.Tls.cs	w5-rl07-the-verdict-has-no-certificate	killed			verdict.AddRange(ProblemLines(inspection.Problems, inspection.ServerName, inspection.Chain.Count > 0 ? inspec… => verdict.AddRange(ProblemLines(inspection.Problems, inspection.ServerName, null, inspection.InspectedAt));
+ToolReports.Tls.cs	w5-rl08-the-second-certificate-is-the-server-s	killed			sections.Add(index == 0 => sections.Add(index == 1
+ToolReports.Tls.cs	w5-rl09-chain-certificates-start-at-one	killed			"Chain, certificate " + (index + 1).ToString(CultureInfo.InvariantCulture) => "Chain, certificate " + index.ToString(CultureInfo.InvariantCulture)
+ToolReports.Tls.cs	w5-rl10-the-server-certificate-does-not-warn	killed			CertificateLines(inspection.Chain[0], inspection.InspectedAt, checkExpiry: true) => CertificateLines(inspection.Chain[0], inspection.InspectedAt, checkExpiry: false)
+ToolReports.Tls.cs	w5-rl11-a-handshake-detail-is-ignored	killed			string.IsNullOrEmpty(inspection.FailureDetail) ? "the server does not speak TLS => !string.IsNullOrEmpty(inspection.FailureDetail) ? "the server does not speak TLS
+ToolReports.Tls.cs	w5-rl12-an-accepted-certificate-is-not-accepted	killed			if (!inspection.Accepted) { string why => if (inspection.Accepted) { string why
+ToolReports.Tls.cs	w5-rl13-no-certificate-is-a-list-of-problems	killed			inspection.Problems.HasFlag(TlsCertificateProblems.NotPresented) ? "the server presented no certificate" => false ? "the server presented no certificate"
+ToolReports.Tls.cs	w5-rl14-thirty-days-left-is-soon	killed			remaining < ExpiryWarning) return (ReportSeverity.Warning => remaining <= ExpiryWarning) return (ReportSeverity.Warning
+ToolReports.Tls.cs	w5-rl15-expiring-soon-is-good	killed			return (ReportSeverity.Warning, $"{target} is accepted over {protocol}, but its certificate expires soon => return (ReportSeverity.Good, $"{target} is accepted over {protocol}, but its certificate expires soon
+ToolReports.Tls.cs	w5-rl16-the-remaining-time-is-never-said	killed			string valid = inspection.RemainingValidity is { } left ? $"; the certificate has {ReportFormat.Remaining(lef… => string valid = string.Empty;
+ToolReports.Tls.cs	w5-rl17-an-accepted-certificate-is-info	killed			return (ReportSeverity.Good, $"{target} is accepted over {protocol}{valid}."); => return (ReportSeverity.Info, $"{target} is accepted over {protocol}{valid}.");
+ToolReports.Tls.cs	w5-rl18-an-address-target-has-a-lookup	killed			if (inspection.Resolution is not NameResolution.NotNeeded) => if (inspection.Resolution is NameResolution.NotNeeded)
+ToolReports.Tls.cs	w5-rl19-a-failed-lookup-is-info	killed			ReportFormat.ResolutionFailed(inspection.Resolution) ? ReportSeverity.Bad : ReportSeverity.Info)); => ReportFormat.ResolutionFailed(inspection.Resolution) ? ReportSeverity.Info : ReportSeverity.Bad));
+ToolReports.Tls.cs	w5-rl20-a-server-without-an-address-has-one	killed			if (inspection.Address is not null) lines.Add(new ReportLine("Address", ReportFormat.Address(inspection.Addre… => lines.Add(new ReportLine("Address", ReportFormat.Address(inspection.Address!)));
+ToolReports.Tls.cs	w5-rl21-the-connect-time-is-the-handshake-time	killed			new ReportLine("Connect", ReportFormat.Duration(inspection.ConnectElapsed)) => new ReportLine("Connect", ReportFormat.Duration(inspection.HandshakeElapsed))
+ToolReports.Tls.cs	w5-rl22-the-handshake-time-is-the-connect-time	killed			new ReportLine("Handshake", ReportFormat.Duration(inspection.HandshakeElapsed)) => new ReportLine("Handshake", ReportFormat.Duration(inspection.ConnectElapsed))
+ToolReports.Tls.cs	w5-rl23-no-cipher-suite-is-empty	killed			inspection.CipherSuite ?? "not reported" => inspection.CipherSuite ?? string.Empty
+ToolReports.Tls.cs	w5-rl24-no-application-protocol-is-empty	killed			inspection.ApplicationProtocol ?? "none chosen" => inspection.ApplicationProtocol ?? string.Empty
+ToolReports.Tls.cs	w5-rl25-a-failure-is-shown-when-there-is-none	killed			else if (!string.IsNullOrEmpty(inspection.FailureDetail)) => else if (string.IsNullOrEmpty(inspection.FailureDetail))
+ToolReports.Tls.cs	w5-rl26-a-failure-is-a-warning	killed			new ReportLine("Failure", inspection.FailureDetail, ReportSeverity.Bad) => new ReportLine("Failure", inspection.FailureDetail, ReportSeverity.Warning)
+ToolSlot.cs	w5-ts01-an-empty-problem-is-set	killed			ArgumentException.ThrowIfNullOrEmpty(problem); => (removed)
+ToolSlot.cs	w5-ts02-a-problem-is-set-during-a-run	killed			if (IsRunning || _disposed) return; => if (_disposed) return;
+ToolSlot.cs	w5-ts03-a-problem-is-set-after-dispose	killed			if (IsRunning || _disposed) return; => if (IsRunning) return;
+ToolSlot.cs	w5-ts04-a-second-run-starts-during-a-run	killed			if (IsRunning || _disposed) return false; => if (_disposed) return false;
+ToolSlot.cs	w5-ts05-a-run-starts-after-dispose	killed			if (IsRunning || _disposed) return false; => if (IsRunning) return false;
+ToolSlot.cs	w5-ts06-a-problem-keeps-the-report	killed			Report = null; Problem = problem; => Problem = problem;
+ToolSlot.cs	w5-ts07-a-problem-is-no-change	killed			Problem = problem; Revision++; => Problem = problem;
+ToolSlot.cs	w5-ts08-a-problem-raises-no-event	killed			Changed?.Invoke(this, EventArgs.Empty); } /// <summary> /// Starts a run => } /// <summary> /// Starts a run
+ToolSlot.cs	w5-ts09-a-run-needs-no-work	killed			ArgumentNullException.ThrowIfNull(run); => (removed)
+ToolSlot.cs	w5-ts10-a-run-cannot-be-stopped	killed			_running = source; => (removed)
+ToolSlot.cs	w5-ts12-a-run-is-not-running	killed			IsRunning = true; => (removed)
+ToolSlot.cs	w5-ts13-a-run-keeps-the-old-report	killed			Report = null; Problem = null; Revision++; } Changed? => Problem = null; Revision++; } Changed?
+ToolSlot.cs	w5-ts14-a-run-keeps-the-old-problem	killed			Report = null; Problem = null; Revision++; } Changed? => Report = null; Revision++; } Changed?
+ToolSlot.cs	w5-ts15-a-start-is-no-change	killed			Problem = null; Revision++; } Changed? => Problem = null; } Changed?
+ToolSlot.cs	w5-ts16-a-start-raises-no-event	killed			} Changed?.Invoke(this, EventArgs.Empty); ToolReport? report = null; => } ToolReport? report = null;
+ToolSlot.cs	w5-ts17-the-run-continues-anywhere	killed			await run(source.Token).ConfigureAwait(true) => await run(source.Token).ConfigureAwait(false)
+ToolSlot.cs	w5-ts18-a-stopped-run-says-something-else	killed			problem = "The check was stopped."; => problem = "Stopped.";
+ToolSlot.cs	w5-ts19-a-failure-has-no-introduction	killed			problem = "The check failed: " + ToolText.Sanitize( => problem = ToolText.Sanitize(
+ToolSlot.cs	w5-ts20-a-failure-names-the-full-type	killed			ex.GetType().Name + ( => ex.GetType().FullName + (
+ToolSlot.cs	w5-ts21-a-failure-has-no-message	killed			ex.GetType().Name + (string.IsNullOrEmpty(ex.Message) ? string.Empty : " - " + ex.Message) => ex.GetType().Name
+ToolSlot.cs	w5-ts22-a-failure-is-not-cut	killed			" - " + ex.Message), 300) => " - " + ex.Message), 30000)
+ToolSlot.cs	w5-ts23-a-failure-is-cut-short	killed			" - " + ex.Message), 300) => " - " + ex.Message), 100)
+ToolSlot.cs	w5-ts26-every-end-changes-the-state	killed			if (ReferenceEquals(_running, source)) => if (true)
+ToolSlot.cs	w5-ts27-an-end-leaves-the-run-running	killed			IsRunning = false; Report = report; => Report = report;
+ToolSlot.cs	w5-ts28-an-end-drops-the-report	killed			Report = report; => Report = null;
+ToolSlot.cs	w5-ts29-an-end-has-the-problem-of-the-run	killed			Problem = report is null ? problem ?? "The check ended without a report." : null; => Problem = problem;
+ToolSlot.cs	w5-ts30-an-end-always-has-a-problem	killed			report is null ? problem ?? "The check ended without a report." : null => problem ?? "The check ended without a report."
+ToolSlot.cs	w5-ts31-an-end-is-no-change	killed			Revision++; changed = true; => changed = true;
+ToolSlot.cs	w5-ts32-an-end-raises-no-event	killed			changed = true; => (removed)
+ToolSlot.cs	w5-ts33-an-end-raises-the-event-when-it-changed-nothing	killed			if (changed) Changed?.Invoke => if (!changed) Changed?.Invoke
+ToolSlot.cs	w5-ts34-an-end-says-nothing-started	killed			Changed?.Invoke(this, EventArgs.Empty); return true; => Changed?.Invoke(this, EventArgs.Empty); return false;
+ToolSlot.cs	w5-ts35-cancel-of-nothing-is-a-stop	killed			if (source is null) return; _running = null; => _running = null;
+ToolSlot.cs	w5-ts36-cancel-leaves-the-run-in-the-slot	killed			_running = null; IsRunning = false; Problem = "The check was stopped."; => IsRunning = false; Problem = "The check was stopped.";
+ToolSlot.cs	w5-ts37-cancel-leaves-the-slot-running	killed			IsRunning = false; Problem = "The check was stopped."; => Problem = "The check was stopped.";
+ToolSlot.cs	w5-ts39-cancel-says-nothing	killed			Problem = "The check was stopped."; => Problem = null;
+ToolSlot.cs	w5-ts40-cancel-is-no-change	killed			Problem = "The check was stopped."; Revision++; => Problem = "The check was stopped.";
+ToolSlot.cs	w5-ts41-cancel-does-not-stop-the-token	killed			CancelQuietly(source); Changed?.Invoke(this, EventArgs.Empty); => Changed?.Invoke(this, EventArgs.Empty);
+ToolSlot.cs	w5-ts42-cancel-raises-no-event	killed			CancelQuietly(source); Changed?.Invoke(this, EventArgs.Empty); => CancelQuietly(source);
+ToolSlot.cs	w5-ts43-dispose-does-not-refuse-new-runs	killed			_disposed = true; => _disposed = false;
+ToolSlot.cs	w5-ts44-dispose-leaves-the-slot-running	killed			_running = null; IsRunning = false; } if (source is not null) => _running = null; } if (source is not null)
+ToolSlot.cs	w5-ts45-dispose-does-not-stop-the-run	killed			if (source is not null) CancelQuietly(source); => (removed)
+ToolSlot.cs	w5-ts47-dispose-leaves-the-run-in-the-slot	killed			source = _running; _running = null; IsRunning = false; => source = _running; IsRunning = false;
 ToolText.cs	tt-cut-length	killed			int length = maxLength - 1; => int length = maxLength;
 ToolText.cs	tt-cut-no-ellipsis	killed			return builder.Append(Ellipsis).ToString(); => return builder.ToString();
 ToolText.cs	tt-cut-surrogate	killed			if (char.IsHighSurrogate(builder[length - 1])) length--; => (removed)
@@ -10494,46 +11005,3 @@ WorkspaceTabTarget.cs	h3a-wt25-an-empty-guid-is-read	killed			&& Guid.TryParseEx
 WorkspaceTabTarget.cs	h3a-wt26-a-missing-guid-is-refused	killed			value = Guid.Empty; if (node is null) return true; => value = Guid.Empty; if (node is null) return false;
 WorkspaceTabTarget.cs	h3a-wt27-a-missing-title-is-refused	killed			value = null; if (node is null) return true; => value = null; if (node is null) return false;
 WorkspaceTabTarget.cs	h3a-wt28-a-text-of-blanks-is-not-short-circuited	survived	equivalent	A text of white space is refused by JsonNode.Parse as well (a JsonException that the catch turns into a refusal), so the check before it makes no difference to the answer.	if (string.IsNullOrWhiteSpace(text) || text.Length > MaxTextChars) => if (text is null || text.Length > MaxTextChars)
-StoredFileBytes.cs	z10-zb01-utf16-is-never-seen	killed			=> bytes.StartsWith(Utf16LittleEndianMark) || bytes.StartsWith(Utf16BigEndianMark); => => false;
-StoredFileBytes.cs	z10-zb02-only-little-endian-utf16-is-seen	killed			=> bytes.StartsWith(Utf16LittleEndianMark) || bytes.StartsWith(Utf16BigEndianMark); => => bytes.StartsWith(Utf16LittleEndianMark);
-StoredFileBytes.cs	z10-zb03-only-big-endian-utf16-is-seen	killed			=> bytes.StartsWith(Utf16LittleEndianMark) || bytes.StartsWith(Utf16BigEndianMark); => => bytes.StartsWith(Utf16BigEndianMark);
-StoredFileBytes.cs	z10-zb04-the-little-endian-mark-is-wrong	killed			Utf16LittleEndianMark => [0xFF, 0xFE]; => Utf16LittleEndianMark => [0xFE, 0xFE];
-StoredFileBytes.cs	z10-zb05-the-big-endian-mark-is-wrong	killed			Utf16BigEndianMark => [0xFE, 0xFF]; => Utf16BigEndianMark => [0xFF, 0xFF];
-StoredFileBytes.cs	z10-zb06-the-utf8-mark-is-never-skipped	killed			return bytes.AsSpan().StartsWith(mark) ? bytes.AsMemory(mark.Length) : bytes; => return bytes;
-StoredFileBytes.cs	z10-zb07-the-start-is-always-cut	killed			bytes.AsMemory(mark.Length) : bytes; => bytes.AsMemory(mark.Length) : bytes.AsMemory(mark.Length);
-StoredFileBytes.cs	z10-zb08-two-bytes-are-cut	killed			bytes.AsMemory(mark.Length) : bytes; => bytes.AsMemory(mark.Length - 1) : bytes;
-StoredFileBytes.cs	z10-zb09-six-bytes-are-cut	killed			? bytes.AsMemory(mark.Length) => ? bytes.AsMemory(mark.Length * 2)
-StoredFileBytes.cs	z10-zb10-the-mark-of-utf16-is-skipped	killed			ReadOnlySpan<byte> mark = Encoding.UTF8.Preamble; => ReadOnlySpan<byte> mark = Encoding.Unicode.Preamble;
-StoredFileBytes.cs	z10-zb11-the-mark-is-looked-for-at-the-end	killed			bytes.AsSpan().StartsWith(mark) => bytes.AsSpan().EndsWith(mark)
-FileHostKeyStore.cs	z10-zh01-utf16-is-not-checked-in-the-host-key-store	killed			if (StoredFileBytes.IsUtf16(bytes)) throw Corrupt("it is saved as UTF-16 text and must be UTF-8"); => (removed)
-FileHostKeyStore.cs	z10-zh02-utf16-message-names-no-encoding	killed			"it is saved as UTF-16 text and must be UTF-8" => "it cannot be read"
-FileHostKeyStore.cs	z10-zh03-utf16-message-does-not-say-utf8	killed			"it is saved as UTF-16 text and must be UTF-8" => "it is saved as UTF-16 text"
-FileHostKeyStore.cs	z10-zh04-utf16-message-does-not-say-utf16	killed			"it is saved as UTF-16 text and must be UTF-8" => "it must be UTF-8"
-FileHostKeyStore.cs	z10-zh05-the-version-is-read-from-the-raw-bytes	killed			int version = ReadVersion(text); => int version = ReadVersion(bytes);
-FileHostKeyStore.cs	z10-zh06-the-body-is-read-from-the-raw-bytes	killed			JsonSerializer.Deserialize(text.Span, => JsonSerializer.Deserialize(bytes,
-FileHostKeyStore.cs	z10-zh07-the-mark-is-not-skipped-in-the-host-key-store	killed			ReadOnlyMemory<byte> text = StoredFileBytes.WithoutUtf8Mark(bytes); => ReadOnlyMemory<byte> text = bytes;
-FileCertificateStore.cs	z10-zc01-utf16-is-not-checked-in-the-certificate-store	killed			if (StoredFileBytes.IsUtf16(bytes)) throw Corrupt("it is saved as UTF-16 text and must be UTF-8"); => (removed)
-FileCertificateStore.cs	z10-zc02-utf16-message-names-no-encoding	killed			"it is saved as UTF-16 text and must be UTF-8" => "it cannot be read"
-FileCertificateStore.cs	z10-zc03-utf16-message-does-not-say-utf8	killed			"it is saved as UTF-16 text and must be UTF-8" => "it is saved as UTF-16 text"
-FileCertificateStore.cs	z10-zc04-utf16-message-does-not-say-utf16	killed			"it is saved as UTF-16 text and must be UTF-8" => "it must be UTF-8"
-FileCertificateStore.cs	z10-zc05-the-version-is-read-from-the-raw-bytes	killed			int version = ReadVersion(text); => int version = ReadVersion(bytes);
-FileCertificateStore.cs	z10-zc06-the-body-is-read-from-the-raw-bytes	killed			JsonSerializer.Deserialize(text.Span, => JsonSerializer.Deserialize(bytes,
-FileCertificateStore.cs	z10-zc07-the-mark-is-not-skipped-in-the-certificate-store	killed			ReadOnlyMemory<byte> text = StoredFileBytes.WithoutUtf8Mark(bytes); => ReadOnlyMemory<byte> text = bytes;
-ProfileStore.cs	z10-zp01-utf16-is-not-checked	killed			if (bytes.AsSpan().StartsWith(Utf16LittleEndianMark) || bytes.AsSpan().StartsWith(Utf16BigEndianMark)) => if (bytes.Length < 0)
-ProfileStore.cs	z10-zp02-only-little-endian-utf16-is-seen	killed			|| bytes.AsSpan().StartsWith(Utf16BigEndianMark) => (removed)
-ProfileStore.cs	z10-zp03-only-big-endian-utf16-is-seen	killed			bytes.AsSpan().StartsWith(Utf16LittleEndianMark) || => (removed)
-ProfileStore.cs	z10-zp04-the-little-endian-mark-is-wrong	killed			Utf16LittleEndianMark => [0xFF, 0xFE]; => Utf16LittleEndianMark => [0xFE, 0xFE];
-ProfileStore.cs	z10-zp05-the-big-endian-mark-is-wrong	killed			Utf16BigEndianMark => [0xFE, 0xFF]; => Utf16BigEndianMark => [0xFF, 0xFF];
-ProfileStore.cs	z10-zp06-utf16-message-names-no-encoding	killed			"The file is saved as UTF-16 text; it must be UTF-8." => "The file is not valid JSON."
-ProfileStore.cs	z10-zp07-utf16-message-does-not-say-utf8	killed			"The file is saved as UTF-16 text; it must be UTF-8." => "The file is saved as UTF-16 text."
-ProfileStore.cs	z10-zp08-utf16-message-does-not-say-utf16	killed			"The file is saved as UTF-16 text; it must be UTF-8." => "The file must be UTF-8."
-ProfileStore.cs	z10-zp09-utf16-is-a-file-of-a-newer-version	killed			Unusable(ProfileStoreStatus.Unreadable, "The file is saved as UTF-16 => Unusable(ProfileStoreStatus.NewerVersion, "The file is saved as UTF-16
-ProfileStore.cs	z10-zp10-the-utf8-mark-is-never-skipped	killed			ReadOnlyMemory<byte> text = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? bytes.AsMemory(Encoding.UTF8.… => ReadOnlyMemory<byte> text = bytes;
-ProfileStore.cs	z10-zp11-the-start-is-always-cut	killed			Encoding.UTF8.Preamble.Length) : bytes; => Encoding.UTF8.Preamble.Length) : bytes.AsMemory(Encoding.UTF8.Preamble.Length);
-ProfileStore.cs	z10-zp12-two-bytes-are-cut	killed			bytes.AsMemory(Encoding.UTF8.Preamble.Length) : bytes; => bytes.AsMemory(Encoding.UTF8.Preamble.Length - 1) : bytes;
-ProfileStore.cs	z10-zp13-six-bytes-are-cut	killed			? bytes.AsMemory(Encoding.UTF8.Preamble.Length) => ? bytes.AsMemory(Encoding.UTF8.Preamble.Length * 2)
-ProfileStore.cs	z10-zp14-the-mark-of-utf16-is-skipped	killed			StartsWith(Encoding.UTF8.Preamble) => StartsWith(Encoding.Unicode.Preamble)
-ProfileStore.cs	z10-zp15-the-text-is-parsed-from-the-raw-bytes	killed			JsonNode.Parse(text.Span, => JsonNode.Parse(bytes,
-TerminalTarget.cs	z10-zt01-a-login-target-does-not-catch-a-name-that-is-no-text	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) => catch (Exception ex) when (ex is JsonException or FormatException)
-LocalTerminalTarget.cs	z10-zt02-a-shell-target-does-not-catch-a-name-that-is-no-text	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) => catch (Exception ex) when (ex is JsonException or FormatException)
-SqlTabTarget.cs	z10-zt03-a-sql-target-does-not-catch-a-name-that-is-no-text	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) => catch (Exception ex) when (ex is JsonException or FormatException)
