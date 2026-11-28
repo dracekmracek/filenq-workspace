@@ -105,6 +105,13 @@
           "FilenQ.Workspace": "[1.0.0, )"
         }
       },
+      "filenq.workspace.storage": {
+        "type": "Project",
+        "dependencies": {
+          "FilenQ.Workspace": "[1.0.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[11.0.0, )"
+        }
+      },
       "Microsoft.Extensions.Logging.Abstractions": {
         "type": "CentralTransitive",
         "requested": "[11.0.0, )",
