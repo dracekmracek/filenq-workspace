@@ -206,6 +206,16 @@ public sealed class HttpReportTests
 	}
 
 	[TestMethod]
+	public void A_body_that_is_not_text_is_shown_as_bytes_whatever_text_it_carries()
+	{
+		HttpBody body = new(HttpBodyFraming.ContentLength, 4, 4, HttpBodyEnd.Complete, false, "a text that is not shown", "89 50 4E 47");
+
+		ReportSection section = Describe(Completed(ReportSamples.Response(body: body))).Section("Body");
+
+		Assert.AreEqual(new ReportLine("First bytes (hex)", "89 50 4E 47"), section.Lines.Single());
+	}
+
+	[TestMethod]
 	public void An_answer_without_a_body_has_no_body_section_and_says_so_in_the_response()
 	{
 		ToolReport report = Describe(Completed(ReportSamples.Response(204, "No Content", body: ReportSamples.EmptyBody())));
