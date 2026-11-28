@@ -9024,6 +9024,79 @@ TileLimits.cs	h1-k22-location-limit-is-lower	killed			public const int MaxLocati
 TileLimits.cs	h1-k23-location-limit-is-higher	killed			public const int MaxLocationLength = 4096; => public const int MaxLocationLength = 4097;
 TileLimits.cs	h1-k24-text-limit-is-lower	killed			public const int MaxJsonLength = 1024 * 1024; => public const int MaxJsonLength = 1024 * 1024 - 1;
 TileLimits.cs	h1-k25-share-scale-is-not-a-thousand	killed			public const int ShareScale = 1000; => public const int ShareScale = 1024;
+TilePlan.cs	h3b-ml01-the-chooser-has-the-key-of-a-card	killed			new("chooser", TilePage.None, null, TileCard.None, TileCardAction.None, true) => new("card|UnknownTool", TilePage.None, null, TileCard.None, TileCardAction.None, true)
+TilePlan.cs	h3b-ml02-the-chooser-is-not-a-chooser	killed			new("chooser", TilePage.None, null, TileCard.None, TileCardAction.None, true) => new("chooser", TilePage.None, null, TileCard.None, TileCardAction.None, false)
+TilePlan.cs	h3b-ml03-a-page-is-a-chooser	killed			=> new(key, page, parameter, TileCard.None, TileCardAction.None, false); => => new(key, page, parameter, TileCard.None, TileCardAction.None, true);
+TilePlan.cs	h3b-ml04-a-card-is-a-chooser	killed			=> new("card|" + card, TilePage.None, null, card, action, false); => => new("card|" + card, TilePage.None, null, card, action, true);
+TilePlan.cs	h3b-ml05-all-cards-have-the-same-key	killed			"card|" + card => "card"
+TilePlan.cs	h3b-ml06-a-card-has-a-button-by-default	killed			TileCard card, TileCardAction action = TileCardAction.None) => TileCard card, TileCardAction action = TileCardAction.ChooseHost)
+TilePlan.cs	h3b-ml07-this-computer-is-a-host	killed			new(TilePlaceKind.ThisComputer, string.Empty) => new(TilePlaceKind.Host, string.Empty)
+TilePlan.cs	h3b-ml08-a-missing-host-is-not-yet-chosen	killed			new(TilePlaceKind.MissingHost, string.Empty) => new(TilePlaceKind.NoHostYet, string.Empty)
+TilePlan.cs	h3b-ml09-no-host-yet-is-a-missing-host	killed			new(TilePlaceKind.NoHostYet, string.Empty) => new(TilePlaceKind.MissingHost, string.Empty)
+TilePlan.cs	h3b-ml10-a-host-has-no-name	killed			new(TilePlaceKind.Host, name) => new(TilePlaceKind.Host, string.Empty)
+TilePlan.cs	h3b-ml11-a-host-is-a-missing-host	killed			new(TilePlaceKind.Host, name) => new(TilePlaceKind.MissingHost, name)
+TilePlan.cs	h3b-ml12-no-place-is-this-computer	killed			public static TilePlace None { get; } = new(TilePlaceKind.None, string.Empty); => public static TilePlace None { get; } = new(TilePlaceKind.ThisComputer, string.Empty);
+TilePlans.cs	h3b-pl01-a-target-of-another-tool-is-used	killed			TileTarget? own = target is not null && target.Kind == content.Kind ? target : null; => TileTarget? own = target;
+TilePlans.cs	h3b-pl02-only-a-target-of-another-tool-is-used	killed			target.Kind == content.Kind ? target : null; => target.Kind != content.Kind ? target : null;
+TilePlans.cs	h3b-pl03-an-empty-tile-shows-an-unknown-card	killed			TileKind.Empty => TilePlan.Chooser, => TileKind.Empty => TilePlan.OfCard(TileCard.UnknownTool),
+TilePlans.cs	h3b-pl04-the-key-of-hosts-is-the-key-of-transfers	killed			TilePlan.OfPage("hosts", TilePage.Hosts, null) => TilePlan.OfPage("transfers", TilePage.Hosts, null)
+TilePlans.cs	h3b-pl05-the-hosts-tool-shows-the-transfers-page	killed			TilePlan.OfPage("hosts", TilePage.Hosts, null) => TilePlan.OfPage("hosts", TilePage.Transfers, null)
+TilePlans.cs	h3b-pl06-the-transfers-tool-shows-the-hosts-page	killed			TilePlan.OfPage("transfers", TilePage.Transfers, null) => TilePlan.OfPage("transfers", TilePage.Hosts, null)
+TilePlans.cs	h3b-pl07-the-key-of-transfers-is-the-key-of-hosts	killed			TilePlan.OfPage("transfers", TilePage.Transfers, null) => TilePlan.OfPage("hosts", TilePage.Transfers, null)
+TilePlans.cs	h3b-pl08-the-hosts-page-has-a-parameter	killed			TilePlan.OfPage("hosts", TilePage.Hosts, null) => TilePlan.OfPage("hosts", TilePage.Hosts, "")
+TilePlans.cs	h3b-pl09-the-files-card-has-no-button	killed			TilePlan.OfCard(TileCard.FilesInTab, TileCardAction.OpenExplorerTab) => TilePlan.OfCard(TileCard.FilesInTab)
+TilePlans.cs	h3b-pl10-the-files-card-is-another-card	killed			TileCard.FilesInTab, TileCardAction.OpenExplorerTab => TileCard.UnknownTool, TileCardAction.OpenExplorerTab
+TilePlans.cs	h3b-pl11-the-terminal-gets-the-target-of-any-tool	killed			TileKind.Terminal => ForTerminal(own, hosts, shells), => TileKind.Terminal => ForTerminal(target, hosts, shells),
+TilePlans.cs	h3b-pl12-sql-gets-the-target-of-any-tool	killed			TileKind.Sql => ForSql(own, hosts), => TileKind.Sql => ForSql(target, hosts),
+TilePlans.cs	h3b-pl13-the-desktop-gets-the-target-of-any-tool	killed			TileKind.RemoteDesktop => ForRemoteDesktop(own), => TileKind.RemoteDesktop => ForRemoteDesktop(target),
+TilePlans.cs	h3b-pl14-a-tool-that-is-not-known-shows-the-chooser	killed			ForRemoteDesktop(own), _ => TilePlan.OfCard(TileCard.UnknownTool), => ForRemoteDesktop(own), _ => TilePlan.Chooser,
+TilePlans.cs	h3b-pl15-a-content-that-is-null-is-accepted	killed			ArgumentNullException.ThrowIfNull(content); => (removed)
+TilePlans.cs	h3b-pl16-hosts-that-are-null-are-accepted-for-a-plan	killed			ArgumentNullException.ThrowIfNull(hosts); TileTarget? own = => TileTarget? own =
+TilePlans.cs	h3b-pl17-hosts-that-are-null-are-accepted-for-a-place	killed			ArgumentNullException.ThrowIfNull(hosts); if (target is null) return TilePlace.None; => if (target is null) return TilePlace.None;
+TilePlans.cs	h3b-pl18-no-target-is-this-computer	killed			return TilePlace.None; => return TilePlace.ThisComputer;
+TilePlans.cs	h3b-pl19-local-is-no-place	killed			TargetState.Local => TilePlace.ThisComputer, => TargetState.Local => TilePlace.None,
+TilePlans.cs	h3b-pl20-an-endpoint-that-is-missing-has-no-place	killed			TargetState.Ready or TargetState.NoEndpoint or TargetState.EndpointMissing => hosts.TryGet => TargetState.Ready or TargetState.NoEndpoint => hosts.TryGet
+TilePlans.cs	h3b-pl21-a-host-without-the-tool-has-no-place	killed			TargetState.Ready or TargetState.NoEndpoint or TargetState.EndpointMissing => hosts.TryGet => TargetState.Ready or TargetState.EndpointMissing => hosts.TryGet
+TilePlans.cs	h3b-pl22-a-host-that-is-gone-is-not-yet-chosen	killed			: TilePlace.MissingHost, => : TilePlace.NoHostYet,
+TilePlans.cs	h3b-pl23-a-host-that-exists-is-missing	killed			hosts.TryGet(target.Profile, out HostProfile? profile) ? TilePlace.OnHost(profile.Name) : TilePlace.MissingHo… => TilePlace.MissingHost,
+TilePlans.cs	h3b-pl24-a-missing-host-is-not-yet-chosen	killed			TargetState.HostMissing => TilePlace.MissingHost, => TargetState.HostMissing => TilePlace.NoHostYet,
+TilePlans.cs	h3b-pl25-a-tile-that-needs-a-host-has-a-missing-one	killed			TargetState.NeedsHost => TilePlace.NoHostYet, => TargetState.NeedsHost => TilePlace.MissingHost,
+TilePlans.cs	h3b-pl26-other-states-are-this-computer	killed			_ => TilePlace.None, => _ => TilePlace.ThisComputer,
+TilePlans.cs	h3b-pl27-an-unknown-terminal-has-no-shell	killed			return TilePlan.OfCard(TileCard.UnknownTool); switch (target.State) => return TilePlan.OfCard(TileCard.NoShell); switch (target.State)
+TilePlans.cs	h3b-pl28-shells-that-exist-are-no-shell	killed			if (shells.IsDefaultOrEmpty) => if (!shells.IsDefaultOrEmpty)
+TilePlans.cs	h3b-pl29-no-shell-is-an-unknown-tool	killed			return TilePlan.OfCard(TileCard.NoShell); => return TilePlan.OfCard(TileCard.UnknownTool);
+TilePlans.cs	h3b-pl30-the-last-shell-is-used	killed			LocalShell shell = shells[0]; => LocalShell shell = shells[^1];
+TilePlans.cs	h3b-pl31-the-key-of-a-local-terminal-has-no-shell	killed			"terminal|local|" + shell.Id => "terminal|local"
+TilePlans.cs	h3b-pl32-the-key-of-a-local-terminal-is-the-key-of-a-host	killed			"terminal|local|" + shell.Id => "terminal|" + shell.Id
+TilePlans.cs	h3b-pl33-the-name-of-a-local-shell-is-its-id	killed			new LocalTerminalTarget(shell.Id, shell.Name) => new LocalTerminalTarget(shell.Id, shell.Id)
+TilePlans.cs	h3b-pl34-a-login-that-is-missing-is-no-login	killed			is not { } ssh) return TilePlan.OfCard(TileCard.EndpointMissing, TileCardAction.ShowHosts); => is not { } ssh) return TilePlan.OfCard(TileCard.NoLogin, TileCardAction.ShowHosts);
+TilePlans.cs	h3b-pl35-a-login-that-is-missing-has-no-button	killed			is not { } ssh) return TilePlan.OfCard(TileCard.EndpointMissing, TileCardAction.ShowHosts); => is not { } ssh) return TilePlan.OfCard(TileCard.EndpointMissing);
+TilePlans.cs	h3b-pl36-the-key-of-a-terminal-has-no-login	killed			$"terminal|{profile.Id:N}|{ssh.Id:N}" => $"terminal|{profile.Id:N}"
+TilePlans.cs	h3b-pl37-the-key-of-a-terminal-is-the-key-of-sql	killed			$"terminal|{profile.Id:N}|{ssh.Id:N}" => $"sql|{profile.Id:N}|{ssh.Id:N}"
+TilePlans.cs	h3b-pl38-the-title-of-a-terminal-is-the-host	killed			SshLogins.Label(profile, ssh) => profile.Name
+TilePlans.cs	h3b-pl39-a-terminal-that-is-not-ready-says-no-database	killed			return NotReady(target, TileCard.NoLogin); => return NotReady(target, TileCard.NoDatabase);
+TilePlans.cs	h3b-pl40-a-login-is-looked-up-by-the-host	killed			login => login.Id == target.Endpoint => login => login.Id == target.Profile
+TilePlans.cs	h3b-pl41-an-unknown-sql-tile-is-a-chooser	killed			return TilePlan.OfCard(TileCard.UnknownTool); if (target.State != TargetState.Ready) return NotReady(target, … => return TilePlan.Chooser; if (target.State != TargetState.Ready) return NotReady(target, TileCard.NoDatabase);
+TilePlans.cs	h3b-pl42-sql-starts-on-a-target-that-is-not-ready	killed			if (target.State != TargetState.Ready) return NotReady(target, TileCard.NoDatabase); => if (target.State == TargetState.Ready) return NotReady(target, TileCard.NoDatabase);
+TilePlans.cs	h3b-pl43-sql-says-no-login	killed			return NotReady(target, TileCard.NoDatabase); => return NotReady(target, TileCard.NoLogin);
+TilePlans.cs	h3b-pl44-a-database-that-is-missing-is-no-database	killed			is not { } endpoint) return TilePlan.OfCard(TileCard.EndpointMissing, TileCardAction.ShowHosts); => is not { } endpoint) return TilePlan.OfCard(TileCard.NoDatabase, TileCardAction.ShowHosts);
+TilePlans.cs	h3b-pl45-a-database-that-is-missing-has-no-button	killed			is not { } endpoint) return TilePlan.OfCard(TileCard.EndpointMissing, TileCardAction.ShowHosts); => is not { } endpoint) return TilePlan.OfCard(TileCard.EndpointMissing);
+TilePlans.cs	h3b-pl46-the-key-of-sql-has-no-database	killed			$"sql|{profile.Id:N}|{endpoint.Id:N}" => $"sql|{profile.Id:N}"
+TilePlans.cs	h3b-pl47-the-title-of-sql-is-the-host	killed			PostgreSqlEndpoints.TabTitle(profile, endpoint) => profile.Name
+TilePlans.cs	h3b-pl48-a-database-is-looked-up-by-the-host	killed			database => database.Id == target.Endpoint => database => database.Id == target.Profile
+TilePlans.cs	h3b-pl49-an-unknown-desktop-says-no-desktop	killed			return TilePlan.OfCard(TileCard.UnknownTool); if (target.State != TargetState.Ready) return NotReady(target, … => return TilePlan.OfCard(TileCard.NoDesktop); if (target.State != TargetState.Ready) return NotReady(target, Ti…
+TilePlans.cs	h3b-pl50-a-desktop-starts-on-a-target-that-is-not-ready	killed			if (target.State != TargetState.Ready) return NotReady(target, TileCard.NoDesktop); => if (target.State == TargetState.Ready) return NotReady(target, TileCard.NoDesktop);
+TilePlans.cs	h3b-pl51-a-desktop-says-no-login	killed			return NotReady(target, TileCard.NoDesktop); => return NotReady(target, TileCard.NoLogin);
+TilePlans.cs	h3b-pl52-a-desktop-that-is-ready-has-no-desktop	killed			return TilePlan.OfCard(TileCard.RemoteDesktopNotBuilt); => return TilePlan.OfCard(TileCard.NoDesktop);
+TilePlans.cs	h3b-pl53-a-tile-that-needs-a-host-shows-the-hosts	killed			TargetState.NeedsHost => TilePlan.OfCard(TileCard.NeedsHost, TileCardAction.ChooseHost), => TargetState.NeedsHost => TilePlan.OfCard(TileCard.NeedsHost, TileCardAction.ShowHosts),
+TilePlans.cs	h3b-pl54-a-tile-that-needs-a-host-says-the-host-is-missing	killed			TileCard.NeedsHost, TileCardAction.ChooseHost => TileCard.HostMissing, TileCardAction.ChooseHost
+TilePlans.cs	h3b-pl55-a-host-that-is-missing-shows-the-hosts	killed			TargetState.HostMissing => TilePlan.OfCard(TileCard.HostMissing, TileCardAction.ChooseHost), => TargetState.HostMissing => TilePlan.OfCard(TileCard.HostMissing, TileCardAction.ShowHosts),
+TilePlans.cs	h3b-pl56-a-host-that-is-missing-says-a-host-is-needed	killed			TileCard.HostMissing, TileCardAction.ChooseHost => TileCard.NeedsHost, TileCardAction.ChooseHost
+TilePlans.cs	h3b-pl57-a-host-without-the-tool-offers-to-choose-a-host	killed			TargetState.NoEndpoint => TilePlan.OfCard(noEndpoint, TileCardAction.ShowHosts), => TargetState.NoEndpoint => TilePlan.OfCard(noEndpoint, TileCardAction.ChooseHost),
+TilePlans.cs	h3b-pl58-a-host-without-the-tool-says-an-unknown-tool	killed			TilePlan.OfCard(noEndpoint, TileCardAction.ShowHosts) => TilePlan.OfCard(TileCard.UnknownTool, TileCardAction.ShowHosts)
+TilePlans.cs	h3b-pl59-an-endpoint-that-is-missing-offers-to-choose-a-host	killed			TargetState.EndpointMissing => TilePlan.OfCard(TileCard.EndpointMissing, TileCardAction.ShowHosts), => TargetState.EndpointMissing => TilePlan.OfCard(TileCard.EndpointMissing, TileCardAction.ChooseHost),
+TilePlans.cs	h3b-pl60-an-endpoint-that-is-missing-is-the-card-of-the-tool	killed			TargetState.EndpointMissing => TilePlan.OfCard(TileCard.EndpointMissing, TileCardAction.ShowHosts), => TargetState.EndpointMissing => TilePlan.OfCard(noEndpoint, TileCardAction.ShowHosts),
+TilePlans.cs	h3b-pl61-a-state-that-is-not-known-has-the-card-of-the-tool	killed			TileCardAction.ShowHosts), _ => TilePlan.OfCard(TileCard.UnknownTool), => TileCardAction.ShowHosts), _ => TilePlan.OfCard(noEndpoint),
 TilePresets.cs	h1-p01-chain-share-is-not-rounded	killed			Math.Clamp((TileLimits.ShareScale + parts.Length / 2) / parts.Length, => Math.Clamp((TileLimits.ShareScale) / parts.Length,
 TilePresets.cs	h1-p02-grid-allows-one-tile-too-many	killed			if (count > TileLimits.MaxTiles) => if (count > TileLimits.MaxTiles + 1)
 TilePresets.cs	h1-p03-grid-refuses-the-most-tiles	killed			if (count > TileLimits.MaxTiles) => if (count >= TileLimits.MaxTiles)
@@ -9110,6 +9183,17 @@ TileTargets.cs	h2-r37-ready-forgets-the-candidates	killed			TargetState.Ready, p
 TileTargets.cs	h2-r38-the-endpoints-of-the-host-are-looked-at-in-its-order-first	killed			foreach (string kind in kinds) { foreach (ProfileEndpoint endpoint in host.Endpoints) { if (string.Equals(end… => foreach (ProfileEndpoint endpoint in host.Endpoints) { foreach (string kind in kinds) { if (string.Equals(end…
 TileTargets.cs	h2-r39-the-first-endpoint-of-another-kind-is-chosen	killed			if (string.Equals(endpoint.Kind, kind, StringComparison.Ordinal)) return endpoint; => if (!string.Equals(endpoint.Kind, kind, StringComparison.Ordinal)) return endpoint;
 TileTargets.cs	h2-r40-no-host-has-a-state-of-local	killed			TargetState.NoHost, Guid.Empty => TargetState.Local, Guid.Empty
+TileTools.cs	h3b-tt01-the-desktop-is-not-offered	killed			, TileKind.Transfers, TileKind.RemoteDesktop] => , TileKind.Transfers]
+TileTools.cs	h3b-tt02-transfers-are-not-offered	killed			TileKind.Sql, TileKind.Transfers, TileKind.RemoteDesktop] => TileKind.Sql, TileKind.RemoteDesktop]
+TileTools.cs	h3b-tt03-files-are-not-offered	killed			[TileKind.Files, TileKind.Terminal, => [TileKind.Terminal,
+TileTools.cs	h3b-tt04-the-first-two-are-swapped	killed			[TileKind.Files, TileKind.Terminal, => [TileKind.Terminal, TileKind.Files,
+TileTools.cs	h3b-tt05-an-empty-tile-is-offered	killed			[TileKind.Files, => [TileKind.Empty, TileKind.Files,
+TileTools.cs	h3b-tt06-sql-is-not-offered	killed			TileKind.Hosts, TileKind.Sql, TileKind.Transfers => TileKind.Hosts, TileKind.Transfers
+TileTools.cs	h3b-tt07-the-hosts-page-is-not-offered	killed			TileKind.Terminal, TileKind.Hosts, TileKind.Sql => TileKind.Terminal, TileKind.Sql
+TileTools.cs	h3b-tt08-the-terminal-is-not-offered	killed			TileKind.Files, TileKind.Terminal, TileKind.Hosts => TileKind.Files, TileKind.Hosts
+TileTools.cs	h3b-tt09-a-tool-without-a-host-follows-the-host	killed			TileKinds.Of(kind).Host == HostUse.Never ? => TileKinds.Of(kind).Host != HostUse.Never ?
+TileTools.cs	h3b-tt10-no-tool-follows-the-host	killed			TileKinds.Of(kind).Host == HostUse.Never ? HostBinding.None : HostBinding.Linked => HostBinding.None
+TileTools.cs	h3b-tt11-every-tool-follows-the-host	killed			TileKinds.Of(kind).Host == HostUse.Never ? HostBinding.None : HostBinding.Linked => HostBinding.Linked
 TlsCertificateInfo.cs	ci-authority-catch	survived	unreachable	The reader of basic constraints on this platform gives a malformed extension as a CryptographicException, with the AsnContentException only inside it (scratch experiment 1; the garbage extension of the tests behaves so), so a filter without the second type catches the same; the type stays for a reader that lets it through, and none was seen.	catch (Exception ex) when (ex is CryptographicException or AsnContentException) { // An extension that cannot… => catch (Exception ex) when (ex is CryptographicException) { // An extension that cannot be read does not make …
 TlsCertificateInfo.cs	ci-authority-flag	killed			).CertificateAuthority; => ).HasPathLengthConstraint;
 TlsCertificateInfo.cs	ci-authority-oid	killed			if (extension.Oid?.Value is "2.5.29.19") => if (extension.Oid?.Value is "2.5.29.18")
@@ -9958,6 +10042,57 @@ WorkArea.cs	folder-not-private	killed			_ = Directory.CreateDirectory(path, Unix
 WorkArea.cs	sweep-any-name	killed			if (!IsWorkFolderName(Path.GetFileName(folder)) || new DirectoryInfo(folder).LinkTarget is not null) => if (new DirectoryInfo(folder).LinkTarget is not null)
 WorkArea.cs	sweep-folder-time-only	killed			if (NewestWrite(folder) >= limit) => if (Directory.GetLastWriteTimeUtc(folder) >= limit)
 WorkArea.cs	sweep-follows-links	killed			if (!IsWorkFolderName(Path.GetFileName(folder)) || new DirectoryInfo(folder).LinkTarget is not null) => if (!IsWorkFolderName(Path.GetFileName(folder)))
+WorkspaceBanners.cs	h3b-wb01-a-damaged-file-has-no-buttons	killed			WorkspaceBannerActions fileActions = backupAvailable ? WorkspaceBannerActions.StartFresh | WorkspaceBannerAct… => WorkspaceBannerActions fileActions = WorkspaceBannerActions.None;
+WorkspaceBanners.cs	h3b-wb02-a-backup-is-never-offered	killed			WorkspaceBannerActions fileActions = backupAvailable ? WorkspaceBannerActions.StartFresh | WorkspaceBannerAct… => WorkspaceBannerActions fileActions = WorkspaceBannerActions.StartFresh;
+WorkspaceBanners.cs	h3b-wb03-a-backup-is-offered-when-there-is-none	killed			= backupAvailable ? WorkspaceBannerActions.StartFresh | => = !backupAvailable ? WorkspaceBannerActions.StartFresh |
+WorkspaceBanners.cs	h3b-wb04-a-backup-is-always-offered	killed			WorkspaceBannerActions fileActions = backupAvailable ? WorkspaceBannerActions.StartFresh | WorkspaceBannerAct… => WorkspaceBannerActions fileActions = WorkspaceBannerActions.StartFresh | WorkspaceBannerActions.RestoreBackup;
+WorkspaceBanners.cs	h3b-wb05-start-fresh-is-not-offered-with-a-backup	killed			backupAvailable ? WorkspaceBannerActions.StartFresh | WorkspaceBannerActions.RestoreBackup : => backupAvailable ? WorkspaceBannerActions.RestoreBackup :
+WorkspaceBanners.cs	h3b-wb06-an-empty-problem-is-kept	killed			string.IsNullOrWhiteSpace(problem) ? null : problem => problem
+WorkspaceBanners.cs	h3b-wb07-a-problem-is-never-kept	killed			string.IsNullOrWhiteSpace(problem) ? null : problem => null
+WorkspaceBanners.cs	h3b-wb08-a-problem-of-spaces-is-kept	killed			string.IsNullOrWhiteSpace(problem) => string.IsNullOrEmpty(problem)
+WorkspaceBanners.cs	h3b-wb09-a-damaged-file-can-be-closed	killed			string.IsNullOrWhiteSpace(problem) ? null : problem, fileActions, false) => string.IsNullOrWhiteSpace(problem) ? null : problem, fileActions, true)
+WorkspaceBanners.cs	h3b-wb10-a-newer-file-can-be-closed	killed			new(NewerKey, WorkspaceBannerKind.FileNewer, null, fileActions, false) => new(NewerKey, WorkspaceBannerKind.FileNewer, null, fileActions, true)
+WorkspaceBanners.cs	h3b-wb11-a-newer-file-has-a-problem	killed			new(NewerKey, WorkspaceBannerKind.FileNewer, null, fileActions, false) => new(NewerKey, WorkspaceBannerKind.FileNewer, problem, fileActions, false)
+WorkspaceBanners.cs	h3b-wb12-a-newer-file-can-only-be-read-again	killed			new(NewerKey, WorkspaceBannerKind.FileNewer, null, fileActions, false) => new(NewerKey, WorkspaceBannerKind.FileNewer, null, WorkspaceBannerActions.TryAgain, false)
+WorkspaceBanners.cs	h3b-wb13-a-damaged-file-is-a-newer-one	killed			new(UnreadableKey, WorkspaceBannerKind.FileUnreadable, => new(UnreadableKey, WorkspaceBannerKind.FileNewer,
+WorkspaceBanners.cs	h3b-wb14-a-damaged-file-has-the-key-of-a-newer-one	killed			new(UnreadableKey, WorkspaceBannerKind.FileUnreadable, => new(NewerKey, WorkspaceBannerKind.FileUnreadable,
+WorkspaceBanners.cs	h3b-wb15-a-newer-file-has-the-key-of-a-damaged-one	killed			new(NewerKey, WorkspaceBannerKind.FileNewer, => new(UnreadableKey, WorkspaceBannerKind.FileNewer,
+WorkspaceBanners.cs	h3b-wb16-a-file-that-is-not-read-cannot-be-read-again	killed			new(NotReadKey, WorkspaceBannerKind.FileNotRead, null, WorkspaceBannerActions.TryAgain, false) => new(NotReadKey, WorkspaceBannerKind.FileNotRead, null, WorkspaceBannerActions.StartFresh, false)
+WorkspaceBanners.cs	h3b-wb17-a-file-that-is-not-read-can-be-replaced	killed			new(NotReadKey, WorkspaceBannerKind.FileNotRead, null, WorkspaceBannerActions.TryAgain, false) => new(NotReadKey, WorkspaceBannerKind.FileNotRead, null, fileActions, false)
+WorkspaceBanners.cs	h3b-wb18-a-file-that-is-not-read-can-be-closed	killed			new(NotReadKey, WorkspaceBannerKind.FileNotRead, null, WorkspaceBannerActions.TryAgain, false) => new(NotReadKey, WorkspaceBannerKind.FileNotRead, null, WorkspaceBannerActions.TryAgain, true)
+WorkspaceBanners.cs	h3b-wb19-a-file-that-is-not-read-has-no-button	killed			new(NotReadKey, WorkspaceBannerKind.FileNotRead, null, WorkspaceBannerActions.TryAgain, false) => new(NotReadKey, WorkspaceBannerKind.FileNotRead, null, WorkspaceBannerActions.None, false)
+WorkspaceBanners.cs	h3b-wb20-a-file-that-is-not-read-says-the-limit	killed			new(NotReadKey, WorkspaceBannerKind.FileNotRead, => new(NotReadKey, WorkspaceBannerKind.LimitReached,
+WorkspaceBanners.cs	h3b-wb21-a-failed-save-is-a-file-that-is-not-read	killed			if (saveProblem == WorkspaceSaveProblem.FileNotRead) => if (saveProblem == WorkspaceSaveProblem.Failed)
+WorkspaceBanners.cs	h3b-wb22-a-protected-file-is-a-file-that-is-not-read	killed			if (saveProblem == WorkspaceSaveProblem.FileNotRead) => if (saveProblem is WorkspaceSaveProblem.FileNotRead or WorkspaceSaveProblem.FileProtected)
+WorkspaceBanners.cs	h3b-wb23-a-busy-save-is-the-limit	killed			if (saveProblem == WorkspaceSaveProblem.Limit) => if (saveProblem is WorkspaceSaveProblem.Limit or WorkspaceSaveProblem.Busy)
+WorkspaceBanners.cs	h3b-wb24-a-failed-save-is-the-limit	killed			if (saveProblem == WorkspaceSaveProblem.Limit) => if (saveProblem == WorkspaceSaveProblem.Failed)
+WorkspaceBanners.cs	h3b-wb25-the-limit-has-a-button	killed			new(LimitKey, WorkspaceBannerKind.LimitReached, null, WorkspaceBannerActions.None, false) => new(LimitKey, WorkspaceBannerKind.LimitReached, null, WorkspaceBannerActions.TryAgain, false)
+WorkspaceBanners.cs	h3b-wb26-the-limit-can-be-closed	killed			new(LimitKey, WorkspaceBannerKind.LimitReached, null, WorkspaceBannerActions.None, false) => new(LimitKey, WorkspaceBannerKind.LimitReached, null, WorkspaceBannerActions.None, true)
+WorkspaceBanners.cs	h3b-wb27-the-limit-has-the-key-of-a-file-that-is-not-read	killed			new(LimitKey, WorkspaceBannerKind.LimitReached, => new(NotReadKey, WorkspaceBannerKind.LimitReached,
+WorkspaceBanners.cs	h3b-wb28-a-notice-that-was-closed-is-shown	killed			if (notices.HasFlag(notice) && !dismissed.Contains(key)) => if (notices.HasFlag(notice))
+WorkspaceBanners.cs	h3b-wb29-a-notice-that-was-not-asked-for-is-shown	killed			if (notices.HasFlag(notice) && !dismissed.Contains(key)) => if (!dismissed.Contains(key))
+WorkspaceBanners.cs	h3b-wb30-a-notice-is-shown-when-either-holds	killed			if (notices.HasFlag(notice) && !dismissed.Contains(key)) => if (notices.HasFlag(notice) || !dismissed.Contains(key))
+WorkspaceBanners.cs	h3b-wb31-a-notice-is-shown-only-when-it-was-closed	killed			if (notices.HasFlag(notice) && !dismissed.Contains(key)) => if (notices.HasFlag(notice) && dismissed.Contains(key))
+WorkspaceBanners.cs	h3b-wb32-a-notice-cannot-be-closed	killed			banners.Add(new(key, kind, null, WorkspaceBannerActions.None, true)); => banners.Add(new(key, kind, null, WorkspaceBannerActions.None, false));
+WorkspaceBanners.cs	h3b-wb33-a-notice-has-a-button	killed			banners.Add(new(key, kind, null, WorkspaceBannerActions.None, true)); => banners.Add(new(key, kind, null, WorkspaceBannerActions.TryAgain, true));
+WorkspaceBanners.cs	h3b-wb34-a-notice-has-a-problem	killed			banners.Add(new(key, kind, null, WorkspaceBannerActions.None, true)); => banners.Add(new(key, kind, "problem", WorkspaceBannerActions.None, true));
+WorkspaceBanners.cs	h3b-wb35-the-workspace-notice-follows-the-host-notice	killed			AddNotice(banners, notices, WorkspaceNotices.WorkspaceNotFound, WorkspaceNotFoundKey, => AddNotice(banners, notices, WorkspaceNotices.HostNotFound, WorkspaceNotFoundKey,
+WorkspaceBanners.cs	h3b-wb36-the-host-notice-has-the-key-of-the-workspace-notice	killed			HostNotFoundKey, WorkspaceBannerKind.HostNotFound => WorkspaceNotFoundKey, WorkspaceBannerKind.HostNotFound
+WorkspaceBanners.cs	h3b-wb37-the-layout-notice-says-the-host-is-not-found	killed			UnknownLayoutKey, WorkspaceBannerKind.UnknownLayout, dismissed => UnknownLayoutKey, WorkspaceBannerKind.HostNotFound, dismissed
+WorkspaceBanners.cs	h3b-wb38-the-notices-come-in-another-order	killed			AddNotice(banners, notices, WorkspaceNotices.WorkspaceNotFound, WorkspaceNotFoundKey, WorkspaceBannerKind.Wor… => AddNotice(banners, notices, WorkspaceNotices.HostNotFound, HostNotFoundKey, WorkspaceBannerKind.HostNotFound,…
+WorkspaceBanners.cs	h3b-wb39-a-snapshot-that-is-null-is-accepted	killed			ArgumentNullException.ThrowIfNull(snapshot); return Of( => return Of(
+WorkspaceBanners.cs	h3b-wb40-dismissed-notices-that-are-null-are-accepted	killed			ArgumentNullException.ThrowIfNull(dismissed); ImmutableArray => ImmutableArray
+WorkspaceBanners.cs	h3b-wb41-the-backup-of-a-snapshot-is-ignored	killed			snapshot.BackupAvailable => false
+WorkspaceBanners.cs	h3b-wb42-the-save-problem-of-a-snapshot-is-ignored	killed			snapshot.SaveProblem => WorkspaceSaveProblem.None
+WorkspaceBanners.cs	h3b-wb43-the-notices-of-a-snapshot-are-ignored	killed			snapshot.Notices => WorkspaceNotices.None
+WorkspaceBanners.cs	h3b-wb44-the-problem-of-a-snapshot-is-ignored	killed			snapshot.StoreProblem => null
+WorkspaceBanners.cs	h3b-wb45-a-missing-file-is-a-damaged-one	killed			case WorkspaceStoreStatus.Unreadable: => case WorkspaceStoreStatus.Missing:
+WorkspaceBanners.cs	h3b-wb46-an-ok-file-is-a-newer-one	killed			case WorkspaceStoreStatus.NewerVersion: => case WorkspaceStoreStatus.Ok:
+WorkspaceBanners.cs	h3b-wb47-the-key-of-a-file-that-is-not-read-is-the-key-of-a-damaged-one	killed			public const string NotReadKey = "not-read"; => public const string NotReadKey = "unreadable";
+WorkspaceBanners.cs	h3b-wb48-the-key-of-the-limit-is-the-key-of-a-newer-file	killed			public const string LimitKey = "limit"; => public const string LimitKey = "newer";
+WorkspaceBanners.cs	h3b-wb49-the-key-of-the-layout-notice-is-the-key-of-the-host-notice	killed			public const string UnknownLayoutKey = "notice-layout"; => public const string UnknownLayoutKey = "notice-host";
+WorkspaceBanners.cs	h3b-wb50-the-key-of-the-host-notice-is-the-key-of-the-workspace-notice	killed			public const string HostNotFoundKey = "notice-host"; => public const string HostNotFoundKey = "notice-workspace";
+WorkspaceBanners.cs	h3b-wb51-the-key-of-a-newer-file-is-the-key-of-a-damaged-one	killed			public const string NewerKey = "newer"; => public const string NewerKey = "unreadable";
 WorkspaceChooser.cs	h3a-wh01-a-default-array-is-used-as-it-is	killed			ImmutableArray<WorkspaceDocument> known = existing is { IsDefault: false } list ? list : []; => ImmutableArray<WorkspaceDocument> known = existing ?? [];
 WorkspaceChooser.cs	h3a-wh02-a-workspace-is-missing-from-a-file-that-is-not-known	killed			if (found is null && existing is not null) notices |= WorkspaceNotices.WorkspaceNotFound; => if (found is null) notices |= WorkspaceNotices.WorkspaceNotFound;
 WorkspaceChooser.cs	h3a-wh03-a-workspace-that-is-found-is-not-said-to-be-missing-from-a-file	killed			if (found is null && existing is not null) notices |= WorkspaceNotices.WorkspaceNotFound; => if (found is null && existing is not null) notices |= WorkspaceNotices.None;
