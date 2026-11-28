@@ -31,7 +31,7 @@ namespace Files.App.Workspace.Sql
 	/// A connection is made once and kept while the tab is switched away from; closing the tab ends it. Every connection starts read-only: changes are allowed per connection,
 	/// after a question, and are forgotten with the connection (<see cref="SqlWritePolicy"/>).
 	/// </remarks>
-	public sealed partial class SqlPage : Page, ITabBarItemContent
+	public sealed partial class SqlPage : Page, ITabBarItemContent, IHoldsSession
 	{
 		private readonly SqlWorkbenchOptions _options = new();
 		private readonly CancellationTokenSource _lifetime = new();
@@ -99,6 +99,11 @@ namespace Files.App.Workspace.Sql
 		/// <inheritdoc/>
 		public Task TabItemDrop(object sender, DragEventArgs e)
 			=> Task.CompletedTask;
+
+		/// <inheritdoc/>
+		/// <remarks>A connection that is being made counts, because closing the page then stops it.</remarks>
+		bool IHoldsSession.HasSession
+			=> !_disposed && (_workbench is not null || _connecting);
 
 		/// <summary>Called when the tab is closed (and by nothing else: switching tabs does not end a connection).</summary>
 		public void Dispose()

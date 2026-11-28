@@ -29,7 +29,7 @@ namespace Files.App.Workspace.Terminal
 	/// A connection is made once and kept while the tab is switched away from; the tab closing is the only thing that ends it besides the program or the network.
 	/// A terminal that ended or failed is connected or started again as a new run, never reused.
 	/// </remarks>
-	public sealed partial class TerminalPage : Page, ITabBarItemContent
+	public sealed partial class TerminalPage : Page, ITabBarItemContent, IHoldsSession
 	{
 		private TerminalTarget? _target;
 		private LocalTerminalTarget? _local;
@@ -72,6 +72,11 @@ namespace Files.App.Workspace.Terminal
 		/// <inheritdoc/>
 		public Task TabItemDrop(object sender, DragEventArgs e)
 			=> Task.CompletedTask;
+
+		/// <inheritdoc/>
+		/// <remarks>A terminal that ended or failed has none; one that is being connected has, because closing the page then stops the connection.</remarks>
+		bool IHoldsSession.HasSession
+			=> !_disposed && (_run is not null || _connecting);
 
 		/// <summary>Called when the tab is closed (and by nothing else: switching tabs does not end a terminal).</summary>
 		public void Dispose()

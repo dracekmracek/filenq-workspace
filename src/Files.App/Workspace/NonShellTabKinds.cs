@@ -3,6 +3,7 @@
 using Files.App.Workspace.Hosts;
 using Files.App.Workspace.Sql;
 using Files.App.Workspace.Terminal;
+using Files.App.Workspace.Tiles;
 using Files.App.Workspace.Transfers;
 using Microsoft.UI.Xaml.Controls;
 using System.Diagnostics.CodeAnalysis;
@@ -36,6 +37,7 @@ namespace Files.App.Workspace
 			new(typeof(TerminalPage), TerminalTabText.TabHeader, "\uE756", TerminalTabs.HeaderOf),
 			new(typeof(SqlPage), SqlTabText.TabHeader, "\uE943", SqlTabs.HeaderOf),
 			new(typeof(TransfersPage), TransfersText.TabHeader, "\uE8AB"),
+			new(typeof(WorkspacePage), WorkspaceText.TabHeader, "\uE80A", WorkspaceTabs.HeaderOf),
 		];
 
 		/// <summary>Finds the kind whose content page is <paramref name="pageType"/>.</summary>

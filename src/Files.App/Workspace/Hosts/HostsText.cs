@@ -327,6 +327,10 @@ namespace Files.App.Workspace.Hosts
 
 		public static string OpenSqlTip => "Open a SQL window on a PostgreSQL database of this host";
 
+		public static string OpenWorkspace => "Workspace";
+
+		public static string OpenWorkspaceTip => "Open a workspace on this host: files, a terminal, the hosts and a database on one screen";
+
 		public static string Databases => "Databases";
 
 		public static string AddDatabase => "Add PostgreSQL database...";

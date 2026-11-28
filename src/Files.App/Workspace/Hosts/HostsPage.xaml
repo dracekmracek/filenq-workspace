@@ -227,6 +227,13 @@
 								</StackPanel>
 							</Button>
 							<Button
+								AutomationProperties.Name="{x:Bind local:HostsText.OpenWorkspace}"
+								Click="OpenWorkspace_Click"
+								Tag="{x:Bind Profile}"
+								ToolTipService.ToolTip="{x:Bind local:HostsText.OpenWorkspaceTip}">
+								<FontIcon FontSize="16" Glyph="&#xE80A;" />
+							</Button>
+							<Button
 								AutomationProperties.Name="{x:Bind local:HostsText.Logins}"
 								Click="Logins_Click"
 								Tag="{x:Bind Profile}"

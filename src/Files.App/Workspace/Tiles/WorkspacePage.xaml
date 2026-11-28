@@ -1,0 +1,87 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Page
+	x:Class="Files.App.Workspace.Tiles.WorkspacePage"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	Loaded="Page_Loaded">
+
+	<Page.Resources>
+		<!--  The divider between two tiles: it is drawn here, in the style of the theme, and positioned and given its events in code, because there are as many as the layout has splits  -->
+		<Style x:Key="TileDividerStyle" TargetType="Border">
+			<Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+			<Setter Property="CornerRadius" Value="3" />
+			<Setter Property="Opacity" Value="0.35" />
+		</Style>
+	</Page.Resources>
+
+	<Grid>
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="*" />
+		</Grid.RowDefinitions>
+
+		<!--  The bar of the workspace: which workspace, how its tiles are laid out, which host it is on, and whether it is saved  -->
+		<Grid
+			Grid.Row="0"
+			Padding="12,8"
+			ColumnSpacing="8">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="Auto" />
+				<ColumnDefinition Width="*" />
+				<ColumnDefinition Width="Auto" />
+				<ColumnDefinition Width="Auto" />
+				<ColumnDefinition Width="Auto" />
+			</Grid.ColumnDefinitions>
+
+			<Button
+				x:Name="WorkspaceButton"
+				Grid.Column="0"
+				Click="Workspace_Click" />
+
+			<TextBlock
+				x:Name="SaveStatus"
+				Grid.Column="1"
+				VerticalAlignment="Center"
+				Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+				TextTrimming="CharacterEllipsis" />
+
+			<Button
+				x:Name="LayoutButton"
+				Grid.Column="2"
+				Click="Layout_Click" />
+
+			<Button
+				x:Name="HostButton"
+				Grid.Column="3"
+				Click="Host_Click" />
+
+			<Button
+				x:Name="SaveButton"
+				Grid.Column="4"
+				Click="Save_Click"
+				Visibility="Collapsed" />
+		</Grid>
+
+		<!--  What is wrong, or what the person should know: a file that is damaged, a write that did not succeed, a workspace that was not found, what the last action did  -->
+		<StackPanel
+			x:Name="Banners"
+			Grid.Row="1"
+			Margin="12,0,12,8"
+			Spacing="8" />
+
+		<!--  The tiles are placed by code from the layout and the size of this area; the dividers are drawn between them  -->
+		<Grid Grid.Row="2" Margin="12,0,12,12">
+			<Canvas x:Name="Area" SizeChanged="Area_SizeChanged" />
+
+			<ProgressRing
+				x:Name="OpeningRing"
+				Width="32"
+				Height="32"
+				HorizontalAlignment="Center"
+				VerticalAlignment="Center"
+				IsActive="False"
+				Visibility="Collapsed" />
+		</Grid>
+	</Grid>
+</Page>

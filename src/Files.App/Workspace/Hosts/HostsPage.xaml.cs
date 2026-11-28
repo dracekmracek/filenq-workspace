@@ -5,8 +5,10 @@ using FilenQ.Profiles;
 using FilenQ.Profiles.Endpoints;
 using FilenQ.Remote;
 using FilenQ.Terminal;
+using FilenQ.Workspace.Controller;
 using Files.App.Workspace.Sql;
 using Files.App.Workspace.Terminal;
+using Files.App.Workspace.Tiles;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System.Globalization;
@@ -159,6 +161,12 @@ namespace Files.App.Workspace.Hosts
 		{
 			if (sender is FrameworkElement { Tag: HostProfile profile } anchor)
 				await SafetyExtensions.IgnoreExceptions(() => ChooseDatabaseAsync(profile, anchor, OpenSql), App.Logger);
+		}
+
+		private void OpenWorkspace_Click(object sender, RoutedEventArgs e)
+		{
+			if (sender is FrameworkElement { Tag: HostProfile profile })
+				WorkspaceTabs.Open(new WorkspaceTabTarget(host: profile.Id, title: profile.Name));
 		}
 
 		private void Logins_Click(object sender, RoutedEventArgs e)

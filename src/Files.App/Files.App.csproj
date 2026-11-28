@@ -187,6 +187,9 @@
         <ProjectReference Include="..\..\filenq\src\FilenQ.Terminal.Windows\FilenQ.Terminal.Windows.csproj" />
         <!-- FilenQ: the SQL tab: PostgreSQL over a verified TLS connection, optionally forwarded through an SSH login of a host -->
         <ProjectReference Include="..\..\filenq\src\FilenQ.Databases\FilenQ.Databases.csproj" />
+        <!-- FilenQ: the workspace tab: tiles of tools on one screen, linked to a host and saved per workspace (the controller keeps and saves it, the plans say what each tile shows) -->
+        <ProjectReference Include="..\..\filenq\src\FilenQ.Workspace.Controller\FilenQ.Workspace.Controller.csproj" />
+        <ProjectReference Include="..\..\filenq\src\FilenQ.Workspace.Plans\FilenQ.Workspace.Plans.csproj" />
         <ProjectReference Include="..\Files.SourceGenerators\Files.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 
