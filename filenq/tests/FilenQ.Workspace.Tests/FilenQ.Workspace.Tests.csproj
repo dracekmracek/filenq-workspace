@@ -9,6 +9,7 @@
 		<ProjectReference Include="..\..\src\FilenQ.Workspace\FilenQ.Workspace.csproj" />
 		<ProjectReference Include="..\..\src\FilenQ.Workspace.Binding\FilenQ.Workspace.Binding.csproj" />
 		<ProjectReference Include="..\..\src\FilenQ.Workspace.Controller\FilenQ.Workspace.Controller.csproj" />
+		<ProjectReference Include="..\..\src\FilenQ.Workspace.Plans\FilenQ.Workspace.Plans.csproj" />
 		<ProjectReference Include="..\..\src\FilenQ.Workspace.Storage\FilenQ.Workspace.Storage.csproj" />
 	</ItemGroup>
 

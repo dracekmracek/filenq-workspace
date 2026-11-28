@@ -17,10 +17,10 @@ public sealed class TileTargetsRandomTests
 {
 	private const int Runs = 1500;
 	private static readonly Guid None = Guid.Empty;
-	private static readonly Guid MissingHost = H.G(9000);
-	private static readonly Guid MissingEndpoint = H.G(9001);
+	internal static readonly Guid MissingHost = H.G(9000);
+	internal static readonly Guid MissingEndpoint = H.G(9001);
 
-	private static HostProfile RandomHost(Random random, int number)
+	internal static HostProfile RandomHost(Random random, int number)
 	{
 		HostEnvironment[] environments = [HostEnvironment.Unspecified, HostEnvironment.Development, HostEnvironment.Test, HostEnvironment.Production];
 		bool full = random.Next(5) < 2;
@@ -61,7 +61,7 @@ public sealed class TileTargetsRandomTests
 		}
 	}
 
-	private static TileContent RandomContent(Random random, IReadOnlyList<HostProfile> hosts)
+	internal static TileContent RandomContent(Random random, IReadOnlyList<HostProfile> hosts)
 	{
 		TileKind kind = (TileKind)random.Next(7);
 
@@ -98,7 +98,7 @@ public sealed class TileTargetsRandomTests
 		}
 	}
 
-	private static TileLayout RandomLayout(Random random, IReadOnlyList<HostProfile> hosts)
+	internal static TileLayout RandomLayout(Random random, IReadOnlyList<HostProfile> hosts)
 	{
 		int rows = random.Next(1, 4);
 		int columns = random.Next(1, 4);
@@ -110,7 +110,7 @@ public sealed class TileTargetsRandomTests
 		return TilePresets.Grid(rows, columns, contents);
 	}
 
-	private static Guid RandomLinked(Random random, List<HostProfile> hosts)
+	internal static Guid RandomLinked(Random random, List<HostProfile> hosts)
 		=> random.Next(5) switch
 		{
 			0 => None,

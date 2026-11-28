@@ -1,0 +1,30 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>FilenQ.Workspace.Plans</RootNamespace>
+		<IsAotCompatible>true</IsAotCompatible>
+	</PropertyGroup>
+
+	<!--
+		What a window that shows a workspace puts on the screen, worked out without a window: the page, or the card, that a tile shows for what it works on; where it works, for its title bar; what
+		the workspace owes the person to say about its file; the content that a tile gets when it is given a tool. It reads the targets of the binding and what the controller reports, and starts
+		nothing: a plan names a page and the text of its target, and the window decides what to do with it.
+	-->
+
+	<ItemGroup>
+		<ProjectReference Include="..\FilenQ.Databases\FilenQ.Databases.csproj" />
+		<ProjectReference Include="..\FilenQ.Profiles\FilenQ.Profiles.csproj" />
+		<ProjectReference Include="..\FilenQ.Remote\FilenQ.Remote.csproj" />
+		<ProjectReference Include="..\FilenQ.Terminal\FilenQ.Terminal.csproj" />
+		<ProjectReference Include="..\FilenQ.Workspace\FilenQ.Workspace.csproj" />
+		<ProjectReference Include="..\FilenQ.Workspace.Binding\FilenQ.Workspace.Binding.csproj" />
+		<ProjectReference Include="..\FilenQ.Workspace.Controller\FilenQ.Workspace.Controller.csproj" />
+		<ProjectReference Include="..\FilenQ.Workspace.Storage\FilenQ.Workspace.Storage.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="FilenQ.Workspace.Tests" />
+	</ItemGroup>
+
+</Project>
