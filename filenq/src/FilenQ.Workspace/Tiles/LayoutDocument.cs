@@ -49,7 +49,7 @@ internal sealed record LayoutNodeDocument
 	public LayoutNodeDocument? Second { get; init; }
 }
 
-/// <summary>The host of a tile: <c>linked</c> with no profile, or <c>pinned</c> with the identity of one. A tile without a host has no such property.</summary>
+/// <summary>The host of a tile: <c>linked</c> with no profile, or <c>pinned</c> with the identity of one and, when the person chose it, of one endpoint of it. A tile without a host has no such property.</summary>
 internal sealed record HostDocument
 {
 	public const string LinkedMode = "linked";
@@ -58,6 +58,8 @@ internal sealed record HostDocument
 	public string? Mode { get; init; }
 
 	public Guid? Profile { get; init; }
+
+	public Guid? Endpoint { get; init; }
 }
 
 [JsonSourceGenerationOptions(

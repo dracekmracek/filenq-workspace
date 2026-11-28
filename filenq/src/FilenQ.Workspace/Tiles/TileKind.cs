@@ -46,7 +46,7 @@ public enum HostUse
 /// <param name="Kind">The kind.</param>
 /// <param name="Name">How the kind is named in a file. It does not change with the language or with the name of the enumeration member.</param>
 /// <param name="Host">Whether a tile of this kind works on a host.</param>
-/// <param name="UsesLocation">Whether a tile of this kind has a <see cref="TileContent.Location"/>: a folder, a start folder, a database.</param>
+/// <param name="UsesLocation">Whether a tile of this kind has a <see cref="TileContent.Location"/>: a folder, a start folder, a schema or table.</param>
 public sealed record TileKindInfo(TileKind Kind, string Name, HostUse Host, bool UsesLocation);
 
 /// <summary>The kinds of tile and the rules that go with each.</summary>

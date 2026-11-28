@@ -318,6 +318,35 @@ public sealed class TileLayoutJsonTests
 	}
 
 	[TestMethod]
+	public void A_pinned_host_with_an_endpoint_is_written_with_it_and_read_back()
+	{
+		TileLayout layout = TilePresets.TwoColumns(L.Sql(HostBinding.Pinned(L.HostA, L.EndpointA), "public.orders"), L.Terminal(HostBinding.Pinned(L.HostA)));
+
+		string text = TileLayoutJson.Write(layout).Replace("\r\n", "\n", StringComparison.Ordinal);
+
+		StringAssert.Contains(text, "\"host\": {\n        \"mode\": \"pinned\",\n        \"profile\": \"11111111-1111-1111-1111-111111111111\",\n        \"endpoint\": \"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"\n      }", StringComparison.Ordinal);
+		Assert.AreEqual(1, text.Split("\"endpoint\"").Length - 1, "A pinned host that names no endpoint has no such property.");
+
+		LayoutReadResult result = TileLayoutJson.Read(text);
+
+		Assert.AreEqual(LayoutReadStatus.Ok, result.Status);
+		Assert.AreEqual(layout, result.Layout);
+		Assert.AreEqual(L.EndpointA, ((TileNode)result.Layout!.Tiles[0]).Content.Host.Endpoint);
+		Assert.AreEqual(Guid.Empty, ((TileNode)result.Layout.Tiles[1]).Content.Host.Endpoint);
+	}
+
+	[TestMethod]
+	public void An_endpoint_where_it_does_not_belong_or_that_says_nothing_is_unreadable()
+	{
+		AssertUnreadable(Document(Tile(1, "terminal", ",\"host\":{\"mode\":\"linked\",\"endpoint\":\"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"}")), "a linked host with an endpoint");
+		AssertUnreadable(Document(Tile(1, "terminal", ",\"host\":{\"mode\":\"pinned\",\"endpoint\":\"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"}")), "an endpoint without a profile");
+		AssertUnreadable(Document(Tile(1, "terminal", ",\"host\":{\"mode\":\"pinned\",\"profile\":\"11111111-1111-1111-1111-111111111111\",\"endpoint\":\"00000000-0000-0000-0000-000000000000\"}")), "an endpoint that is the empty identity, which a writer never writes");
+		AssertUnreadable(Document(Tile(1, "terminal", ",\"host\":{\"mode\":\"pinned\",\"profile\":\"11111111-1111-1111-1111-111111111111\",\"endpoint\":\"nope\"}")), "an endpoint that is not an identity");
+		AssertUnreadable(Document(Tile(1, "terminal", ",\"host\":{\"mode\":\"pinned\",\"profile\":\"11111111-1111-1111-1111-111111111111\",\"endpoint\":7}")), "an endpoint that is a number");
+		AssertUnreadable(Document(Tile(1, "hosts", ",\"host\":{\"mode\":\"pinned\",\"profile\":\"11111111-1111-1111-1111-111111111111\",\"endpoint\":\"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"}")), "an endpoint of a tool that has no host");
+	}
+
+	[TestMethod]
 	public void A_tool_a_direction_or_a_host_that_is_not_one_of_the_known_is_unreadable()
 	{
 		AssertUnreadable(Document(Tile(1, "browser")), "an unknown tool");

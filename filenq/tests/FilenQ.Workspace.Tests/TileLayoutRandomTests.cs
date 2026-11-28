@@ -26,7 +26,7 @@ public sealed class TileLayoutRandomTests
 		L.Terminal(HostBinding.Linked, "/home"),
 		L.Terminal(HostBinding.Pinned(L.HostA)),
 		L.Sql(HostBinding.Linked),
-		L.Sql(HostBinding.Pinned(L.HostB), "orders"),
+		L.Sql(HostBinding.Pinned(L.HostB, L.EndpointA), "orders"),
 		TileContent.Of(TileKind.Transfers),
 		TileContent.Of(TileKind.RemoteDesktop, HostBinding.Linked),
 	];
@@ -37,6 +37,7 @@ public sealed class TileLayoutRandomTests
 		TileContent.Of(TileKind.Files, HostBinding.Pinned(Guid.Empty)),
 		TileContent.Of(TileKind.Files, HostBinding.None, string.Empty),
 		TileContent.Of((TileKind)99),
+		L.Terminal(new HostBinding(HostBindingMode.Linked, Guid.Empty, L.EndpointB)),
 	];
 
 	private static readonly int[] Sizes = [0, 1, 7, 50, 333, 806, 1920];

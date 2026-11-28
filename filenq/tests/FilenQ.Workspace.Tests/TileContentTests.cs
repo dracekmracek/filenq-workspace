@@ -49,6 +49,20 @@ public sealed class TileContentTests
 		Assert.AreEqual(default, HostBinding.None);
 	}
 
+	[TestMethod]
+	public void A_pinned_host_binding_can_name_one_endpoint_of_its_profile_and_no_other_binding_can()
+	{
+		Assert.AreEqual(L.EndpointA, HostBinding.Pinned(L.HostA, L.EndpointA).Endpoint);
+		Assert.AreEqual(L.HostA, HostBinding.Pinned(L.HostA, L.EndpointA).Profile);
+		Assert.AreEqual(Guid.Empty, HostBinding.Pinned(L.HostA).Endpoint, "No endpoint named: the host decides.");
+		Assert.AreEqual(Guid.Empty, HostBinding.Linked.Endpoint);
+		Assert.AreEqual(Guid.Empty, HostBinding.None.Endpoint);
+		Assert.AreNotEqual(HostBinding.Pinned(L.HostA, L.EndpointA), HostBinding.Pinned(L.HostA, L.EndpointB));
+		Assert.AreNotEqual(HostBinding.Pinned(L.HostA, L.EndpointA), HostBinding.Pinned(L.HostA));
+		Assert.AreEqual(HostBinding.Pinned(L.HostA, L.EndpointA), HostBinding.Pinned(L.HostA, L.EndpointA));
+		Assert.AreNotEqual(L.Sql(HostBinding.Pinned(L.HostA, L.EndpointA)), L.Sql(HostBinding.Pinned(L.HostA, L.EndpointB)));
+	}
+
 	public static IEnumerable<object?[]> ValidContents()
 	{
 		yield return [TileContent.Empty];
@@ -56,6 +70,8 @@ public sealed class TileContentTests
 		yield return [L.Files(@"C:\Users\Žluťoučký\Dokumenty")];
 		yield return [TileContent.Of(TileKind.Files, HostBinding.Linked, "/srv")];
 		yield return [TileContent.Of(TileKind.Files, HostBinding.Pinned(L.HostA), "/srv")];
+		yield return [TileContent.Of(TileKind.Sql, HostBinding.Pinned(L.HostA, L.EndpointA), "public.orders")];
+		yield return [TileContent.Of(TileKind.RemoteDesktop, HostBinding.Pinned(L.HostA, L.EndpointB))];
 		yield return [L.Hosts()];
 		yield return [L.Terminal()];
 		yield return [L.Terminal(HostBinding.Linked)];
@@ -113,6 +129,9 @@ public sealed class TileContentTests
 		yield return [TileContent.Of(TileKind.Empty, HostBinding.Pinned(Guid.Empty)), "identity of the host"];
 		yield return [L.Terminal(new HostBinding(HostBindingMode.Linked, L.HostA)), "Only a tile that stays"];
 		yield return [L.Terminal(new HostBinding(HostBindingMode.None, L.HostA)), "Only a tile that stays"];
+		yield return [L.Terminal(new HostBinding(HostBindingMode.Linked, Guid.Empty, L.EndpointA)), "identity of an endpoint"];
+		yield return [L.Terminal(new HostBinding(HostBindingMode.None, Guid.Empty, L.EndpointA)), "identity of an endpoint"];
+		yield return [TileContent.Of(TileKind.Hosts, HostBinding.Pinned(L.HostA, L.EndpointA)), "does not work on a host"];
 		yield return [TileContent.Of(TileKind.Hosts, HostBinding.Linked), "does not work on a host"];
 		yield return [TileContent.Of(TileKind.Empty, HostBinding.Pinned(L.HostA)), "does not work on a host"];
 		yield return [TileContent.Of(TileKind.Transfers, HostBinding.Linked), "does not work on a host"];
@@ -202,6 +221,20 @@ public sealed class TileContentTests
 		Assert.AreEqual(to, changed.Kind);
 		Assert.AreEqual(hostKept ? HostBinding.Pinned(L.HostA) : HostBinding.None, changed.Host);
 		Assert.IsNull(changed.Location, "A folder is not a database.");
+		Assert.IsNull(changed.FindProblem());
+	}
+
+	[TestMethod]
+	[DataRow(TileKind.Sql, TileKind.Terminal)]
+	[DataRow(TileKind.Terminal, TileKind.Files)]
+	[DataRow(TileKind.RemoteDesktop, TileKind.Sql)]
+	public void Another_tool_keeps_the_profile_of_a_pinned_host_and_never_the_endpoint(TileKind from, TileKind to)
+	{
+		TileContent content = TileContent.Of(from, HostBinding.Pinned(L.HostA, L.EndpointA));
+
+		TileContent changed = content.WithKind(to);
+
+		Assert.AreEqual(HostBinding.Pinned(L.HostA), changed.Host, "An endpoint serves one tool.");
 		Assert.IsNull(changed.FindProblem());
 	}
 

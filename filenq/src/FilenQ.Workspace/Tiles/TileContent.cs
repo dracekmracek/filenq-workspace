@@ -24,7 +24,7 @@ public sealed record TileContent
 
 	/// <summary>
 	/// Where the tool starts, for a tool that has a place (<see cref="TileKindInfo.UsesLocation"/>): the folder of the files, the folder the terminal starts in, the
-	/// database of the SQL window. Null is the tool's own default. The text is the tool's to read; it is not a command and nothing runs it. It is saved as it is, so an address that has
+	/// schema or table that the SQL window opens first (the database itself is the endpoint's). Null is the tool's own default. The text is the tool's to read; it is not a command and nothing runs it. It is saved as it is, so an address that has
 	/// a password written in it is refused (<see cref="FindProblem"/>).
 	/// </summary>
 	public string? Location { get; init; }
@@ -34,14 +34,14 @@ public sealed record TileContent
 		=> new() { Kind = kind, Host = host, Location = location };
 
 	/// <summary>
-	/// The same tile with another tool. The host stays when the new tool can use one, and the place never does: a folder is not a database. The result may still
-	/// be one that <see cref="FindProblem"/> refuses, for a kind that is not one of the kinds.
+	/// The same tile with another tool. The host stays when the new tool can use one, and the place and the endpoint never do: a folder is not a database, and an endpoint serves
+	/// one tool. The result may still be one that <see cref="FindProblem"/> refuses, for a kind that is not one of the kinds.
 	/// </summary>
 	public TileContent WithKind(TileKind kind)
 	{
 		bool usesHost = TileKinds.IsDefined(kind) && TileKinds.Of(kind).Host != HostUse.Never;
 
-		return new TileContent { Kind = kind, Host = usesHost ? Host : HostBinding.None };
+		return new TileContent { Kind = kind, Host = usesHost ? Host with { Endpoint = Guid.Empty } : HostBinding.None };
 	}
 
 	/// <summary>The first thing that makes this content one that a layout cannot hold, or null when it is fine.</summary>
@@ -60,6 +60,9 @@ public sealed record TileContent
 
 		if (Host.Mode != HostBindingMode.Pinned && Host.Profile != Guid.Empty)
 			return "Only a tile that stays on a host holds the identity of a profile.";
+
+		if (Host.Mode != HostBindingMode.Pinned && Host.Endpoint != Guid.Empty)
+			return "Only a tile that stays on a host holds the identity of an endpoint.";
 
 		if (Host.Mode != HostBindingMode.None && info.Host == HostUse.Never)
 			return $"A tile of the tool \"{info.Name}\" does not work on a host.";

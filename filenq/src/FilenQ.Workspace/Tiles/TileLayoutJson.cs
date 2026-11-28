@@ -29,7 +29,7 @@ public sealed record LayoutReadResult(LayoutReadStatus Status, TileLayout? Layou
 
 /// <summary>
 /// A layout as text: JSON of a fixed form with a schema version. Writing refuses an invalid layout; reading is strict and bounded, and never throws for a text that is wrong, however wrong:
-/// it says so in the result. A text can carry no secret: a tile names a tool, the identity of a host's profile and a place to start in.
+/// it says so in the result. A text can carry no secret: a tile names a tool, the identity of a host's profile and of one of its endpoints, and a place to start in.
 /// </summary>
 public static class TileLayoutJson
 {
@@ -140,7 +140,12 @@ public static class TileLayoutJson
 					Host = tile.Content.Host.Mode switch
 					{
 						HostBindingMode.Linked => new HostDocument { Mode = HostDocument.LinkedMode },
-						HostBindingMode.Pinned => new HostDocument { Mode = HostDocument.PinnedMode, Profile = tile.Content.Host.Profile },
+						HostBindingMode.Pinned => new HostDocument
+						{
+							Mode = HostDocument.PinnedMode,
+							Profile = tile.Content.Host.Profile,
+							Endpoint = tile.Content.Host.Endpoint == Guid.Empty ? null : tile.Content.Host.Endpoint,
+						},
 						_ => null,
 					},
 					Location = tile.Content.Location,
@@ -215,13 +220,13 @@ public static class TileLayoutJson
 
 		if (document.Host is { } hostDocument)
 		{
-			if (hostDocument.Mode == HostDocument.LinkedMode && hostDocument.Profile is null)
+			if (hostDocument.Mode == HostDocument.LinkedMode && hostDocument.Profile is null && hostDocument.Endpoint is null)
 			{
 				host = HostBinding.Linked;
 			}
-			else if (hostDocument.Mode == HostDocument.PinnedMode && hostDocument.Profile is { } profile)
+			else if (hostDocument.Mode == HostDocument.PinnedMode && hostDocument.Profile is { } profile && hostDocument.Endpoint != Guid.Empty)
 			{
-				host = HostBinding.Pinned(profile);
+				host = HostBinding.Pinned(profile, hostDocument.Endpoint ?? Guid.Empty);
 			}
 			else
 			{

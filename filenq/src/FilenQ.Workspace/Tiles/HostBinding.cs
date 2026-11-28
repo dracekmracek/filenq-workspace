@@ -21,7 +21,12 @@ public enum HostBindingMode
 /// </summary>
 /// <param name="Mode">How the tile gets its host.</param>
 /// <param name="Profile">The identity of the host's profile when <paramref name="Mode"/> is <see cref="HostBindingMode.Pinned"/>, otherwise <see cref="Guid.Empty"/>.</param>
-public readonly record struct HostBinding(HostBindingMode Mode, Guid Profile)
+/// <param name="Endpoint">
+/// The identity of the endpoint of that profile that the tile works on, when <paramref name="Mode"/> is <see cref="HostBindingMode.Pinned"/> and the person chose one of
+/// several (two databases of one server, two logins); <see cref="Guid.Empty"/> lets the host decide, and it is always empty for any other mode. An endpoint serves one tool,
+/// so it never outlives a change of tool.
+/// </param>
+public readonly record struct HostBinding(HostBindingMode Mode, Guid Profile, Guid Endpoint = default)
 {
 	/// <summary>No host.</summary>
 	public static HostBinding None
@@ -31,7 +36,7 @@ public readonly record struct HostBinding(HostBindingMode Mode, Guid Profile)
 	public static HostBinding Linked
 		=> new(HostBindingMode.Linked, Guid.Empty);
 
-	/// <summary>Stays on the host whose profile has the identity <paramref name="profile"/>.</summary>
-	public static HostBinding Pinned(Guid profile)
-		=> new(HostBindingMode.Pinned, profile);
+	/// <summary>Stays on the host whose profile has the identity <paramref name="profile"/>, on its endpoint <paramref name="endpoint"/> or, when that is <see cref="Guid.Empty"/>, on the one that the host offers first.</summary>
+	public static HostBinding Pinned(Guid profile, Guid endpoint = default)
+		=> new(HostBindingMode.Pinned, profile, endpoint);
 }
