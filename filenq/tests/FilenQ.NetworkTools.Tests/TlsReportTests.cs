@@ -313,6 +313,105 @@ public sealed class TlsReportTests
 	}
 
 	[TestMethod]
+	[DataRow(29.5, ReportSeverity.Warning)]
+	[DataRow(29.99, ReportSeverity.Warning)]
+	[DataRow(30.0, ReportSeverity.Good)]
+	[DataRow(30.01, ReportSeverity.Good)]
+	public void The_warning_of_a_certificate_that_expires_soon_begins_just_under_thirty_days_in_the_headline_and_in_the_line(double days, ReportSeverity severity)
+	{
+		TlsInspection inspection = ReportSamples.Inspection(chain: [ReportSamples.Certificate(validFor: TimeSpan.FromDays(days))]);
+
+		ToolReport report = ToolReports.Describe(inspection);
+
+		Assert.AreEqual(severity, report.Severity);
+		Assert.AreEqual(severity is ReportSeverity.Warning ? ReportSeverity.Warning : ReportSeverity.Info, report.Line("Valid").Severity);
+	}
+
+	[TestMethod]
+	public void A_certificate_is_valid_from_its_first_moment_to_its_last()
+	{
+		TlsCertificateInfo startsNow = ReportSamples.Certificate(validFrom: TimeSpan.Zero, validFor: TimeSpan.FromDays(90));
+		TlsCertificateInfo endsNow = ReportSamples.Certificate(validFrom: TimeSpan.FromDays(-90), validFor: TimeSpan.Zero);
+
+		ReportLine atTheStart = ToolReports.CertificateLines(startsNow, ReportSamples.Now, checkExpiry: true).First(static line => line.Label == "Valid");
+		ReportLine atTheEnd = ToolReports.CertificateLines(endsNow, ReportSamples.Now, checkExpiry: true).First(static line => line.Label == "Valid");
+
+		Assert.AreEqual(ReportSeverity.Info, atTheStart.Severity, atTheStart.Text);
+		Assert.EndsWith("(90 days left)", atTheStart.Text);
+		Assert.AreEqual(ReportSeverity.Warning, atTheEnd.Severity, atTheEnd.Text);
+		Assert.EndsWith("(0 minutes left: it expires soon)", atTheEnd.Text);
+	}
+
+	[TestMethod]
+	public void Every_version_of_TLS_has_its_words()
+	{
+		Assert.AreEqual("TLS 1.2", ToolReports.ProtocolName(TlsProtocolVersion.Tls12));
+		Assert.AreEqual("TLS 1.3", ToolReports.ProtocolName(TlsProtocolVersion.Tls13));
+		Assert.AreEqual("a version of TLS that FilenQ does not offer", ToolReports.ProtocolName(TlsProtocolVersion.Other));
+		Assert.AreEqual("not negotiated", ToolReports.ProtocolName(TlsProtocolVersion.Unknown));
+	}
+
+	[TestMethod]
+	public void A_certificate_that_has_no_key_usage_has_no_line_for_one()
+	{
+		TlsCertificateInfo bare = ReportSamples.Certificate() with { KeyUsages = [], ExtendedKeyUsages = [] };
+
+		List<ReportLine> lines = ToolReports.CertificateLines(bare, ReportSamples.Now, checkExpiry: true);
+
+		Assert.IsFalse(lines.Any(static line => line.Label is "Key usage" or "Extended key usage"));
+		Assert.IsTrue(lines.Any(static line => line.Label == "Role"), "The lines after them are still there.");
+	}
+
+	[TestMethod]
+	public void A_key_without_a_curve_has_no_blank_where_the_curve_would_be()
+	{
+		ReportLine empty = ToolReports.CertificateLines(ReportSamples.Certificate(curve: string.Empty), ReportSamples.Now, checkExpiry: true).First(static line => line.Label == "Key");
+
+		Assert.AreEqual("RSA 2048 bits", empty.Text);
+	}
+
+	[TestMethod]
+	public void The_verdict_of_a_certificate_that_has_expired_says_when_and_so_does_the_headline()
+	{
+		TlsInspection inspection = ReportSamples.Inspection(
+			accepted: false,
+			problems: TlsCertificateProblems.OutsideValidity,
+			chain: [ReportSamples.Certificate(validFrom: TimeSpan.FromDays(-400), validFor: TimeSpan.FromDays(-35))]);
+
+		ToolReport report = ToolReports.Describe(inspection);
+
+		Assert.AreEqual("the certificate expired on 2026-10-24 12:00:00 UTC", report.Section("Verdict").Line("Problem").Text);
+		Assert.Contains("the certificate expired on 2026-10-24 12:00:00 UTC", report.Headline);
+	}
+
+	[TestMethod]
+	public void A_server_that_presented_no_certificate_is_not_blamed_for_the_defects_of_one()
+	{
+		TlsInspection inspection = ReportSamples.Inspection(accepted: false, problems: TlsCertificateProblems.NotPresented | TlsCertificateProblems.NotPinned, chain: []);
+
+		Assert.AreEqual("example.com:443: FilenQ would not accept this certificate: the server presented no certificate.", ToolReports.Describe(inspection).Headline);
+	}
+
+	[TestMethod]
+	public void A_connection_that_failed_without_trying_an_address_has_no_section_of_attempts()
+	{
+		ToolReport report = ToolReports.Describe(ReportSamples.Inspection(TlsInspectionOutcome.ConnectFailed, accepted: false, attempts: []));
+
+		Assert.AreEqual("example.com:443 cannot be reached: there was no address to try.", report.Headline);
+		CollectionAssert.AreEqual(new[] { "Target" }, report.Sections.Select(static section => section.Title).ToArray());
+	}
+
+	[TestMethod]
+	public void A_handshake_without_a_known_address_and_without_a_reason_has_the_times_and_nothing_else()
+	{
+		TlsInspection inspection = ReportSamples.Inspection(TlsInspectionOutcome.HandshakeFailed, accepted: false) with { Address = null };
+
+		ReportSection connection = ToolReports.Describe(inspection).Section("Connection");
+
+		CollectionAssert.AreEqual(new[] { "Connect" }, connection.Lines.Select(static line => line.Label).ToArray());
+	}
+
+	[TestMethod]
 	public void A_null_inspection_is_refused()
 		=> Assert.ThrowsExactly<ArgumentNullException>(() => ToolReports.Describe((TlsInspection)null!));
 }

@@ -16,7 +16,6 @@ public sealed class ToolSlot : IDisposable
 {
 	private readonly Lock _gate = new();
 	private CancellationTokenSource? _running;
-	private long _run;
 	private bool _disposed;
 
 	/// <param name="tool">The tool whose runs this slot keeps.</param>
@@ -72,7 +71,6 @@ public sealed class ToolSlot : IDisposable
 		ArgumentNullException.ThrowIfNull(run);
 
 		CancellationTokenSource source;
-		long number;
 
 		lock (_gate)
 		{
@@ -81,7 +79,6 @@ public sealed class ToolSlot : IDisposable
 
 			source = new CancellationTokenSource();
 			_running = source;
-			number = ++_run;
 			IsRunning = true;
 			Report = null;
 			Problem = null;
@@ -112,8 +109,8 @@ public sealed class ToolSlot : IDisposable
 
 		lock (_gate)
 		{
-			// A run that was stopped has already been replaced in the state: its late end must not change it.
-			if (number == _run && ReferenceEquals(_running, source))
+			// A run that was stopped has already been replaced in the state, and a later run has its own source: the late end of a stopped run must not change it.
+			if (ReferenceEquals(_running, source))
 			{
 				_running = null;
 				IsRunning = false;
@@ -146,7 +143,6 @@ public sealed class ToolSlot : IDisposable
 
 			_running = null;
 			IsRunning = false;
-			Report = null;
 			Problem = "The check was stopped.";
 			Revision++;
 		}
@@ -162,9 +158,6 @@ public sealed class ToolSlot : IDisposable
 
 		lock (_gate)
 		{
-			if (_disposed)
-				return;
-
 			_disposed = true;
 			source = _running;
 			_running = null;

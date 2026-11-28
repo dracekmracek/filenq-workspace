@@ -84,9 +84,10 @@ public sealed class TlsFormTests
 	[DataRow("h2", "h2")]
 	[DataRow("h2, http/1.1", "h2|http/1.1")]
 	[DataRow("h2 http/1.1;acme-tls/1", "h2|http/1.1|acme-tls/1")]
+	[DataRow("h2\thttp/1.1", "h2|http/1.1")]
 	[DataRow("h2,h2, H2", "h2|H2")]
 	[DataRow("  ", "")]
-	public void The_application_protocols_are_split_at_commas_spaces_and_semicolons_and_each_is_offered_once(string text, string expected)
+	public void The_application_protocols_are_split_at_commas_spaces_semicolons_and_tabs_and_each_is_offered_once(string text, string expected)
 	{
 		TlsToolRequest request = Build(new TlsForm("example.com", ApplicationProtocols: text));
 
@@ -178,6 +179,45 @@ public sealed class TlsFormTests
 		string text = string.Join(' ', Enumerable.Range(0, FormFields.MaxPins).Select(static i => TlsCertificateFingerprint.Prefix + new string((char)('A' + i), 43)));
 
 		Assert.HasCount(FormFields.MaxPins, Build(new TlsForm("example.com", Pin: text)).Options.PinnedFingerprints!);
+	}
+
+	[TestMethod]
+	public void Eight_pins_are_the_most_and_nine_are_too_many()
+	{
+		static string Pins(int count)
+			=> string.Join(' ', Enumerable.Range(0, count).Select(static i => TlsCertificateFingerprint.Prefix + new string((char)('A' + i), 43)));
+
+		Assert.HasCount(8, Build(new TlsForm("example.com", Pin: Pins(8))).Options.PinnedFingerprints!);
+		Assert.AreEqual("At most 8 pinned certificates can be given.", Refused(new TlsForm("example.com", Pin: Pins(9))));
+	}
+
+	[TestMethod]
+	public void Two_pins_that_differ_only_in_case_are_two_pins()
+	{
+		string lower = TlsCertificateFingerprint.Prefix + new string('a', 43);
+
+		TlsToolRequest request = Build(new TlsForm("example.com", Pin: $"{PinA} {lower}"));
+
+		CollectionAssert.AreEqual(new[] { PinA, lower }, request.Options.PinnedFingerprints!.ToArray());
+	}
+
+	[TestMethod]
+	public void A_text_that_is_not_a_pin_is_shown_back_short_and_without_control_characters()
+	{
+		string cut = Refused(new TlsForm("example.com", Pin: new string('x', 500)));
+		string escaped = Refused(new TlsForm("example.com", Pin: "SHA256:\u001b[31mred"));
+
+		Assert.IsLessThan(200, cut.Length);
+		Assert.Contains("\u2026", cut);
+		Assert.DoesNotContain("\u001b", escaped);
+		Assert.Contains("SHA256:?[31mred", escaped);
+	}
+
+	[TestMethod]
+	public void A_tilde_is_a_printable_character_of_a_protocol_name_and_a_delete_character_is_not()
+	{
+		Assert.AreEqual("a~b", string.Join('|', Build(new TlsForm("example.com", ApplicationProtocols: "a~b")).Options.ApplicationProtocols));
+		Assert.AreEqual("An application protocol is a name such as h2 or http/1.1, in printable ASCII.", Refused(new TlsForm("example.com", ApplicationProtocols: "a\u007fb")));
 	}
 
 	[TestMethod]

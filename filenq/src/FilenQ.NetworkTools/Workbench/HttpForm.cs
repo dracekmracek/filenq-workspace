@@ -70,7 +70,7 @@ public sealed record HttpForm(
 
 		byte[] body = Encoding.UTF8.GetBytes(NormalizeLineBreaks(Body));
 
-		if (!HttpProbeRequest.TryCreate(Url.Trim(), Method, headers, body, out HttpProbeRequest? made, out problem))
+		if (!HttpProbeRequest.TryCreate(Url, Method, headers, body, out HttpProbeRequest? made, out problem))
 			return false;
 
 		request = new HttpToolRequest(

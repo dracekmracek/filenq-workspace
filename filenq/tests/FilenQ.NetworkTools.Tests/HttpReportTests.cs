@@ -32,9 +32,16 @@ public sealed class HttpReportTests
 
 	[TestMethod]
 	[DataRow(100, "Continue", ReportSeverity.Info, "example.com answered 100 Continue in 130 ms.")]
+	[DataRow(199, "Odd", ReportSeverity.Info, "example.com answered 199 Odd in 130 ms.")]
+	[DataRow(200, "OK", ReportSeverity.Good, "example.com answered 200 OK in 130 ms.")]
 	[DataRow(204, "No Content", ReportSeverity.Good, "example.com answered 204 No Content in 130 ms.")]
+	[DataRow(299, "Odd", ReportSeverity.Good, "example.com answered 299 Odd in 130 ms.")]
+	[DataRow(300, "Multiple Choices", ReportSeverity.Warning, "example.com answered 300 Multiple Choices in 130 ms: a redirect that was not followed.")]
 	[DataRow(301, "Moved Permanently", ReportSeverity.Warning, "example.com answered 301 Moved Permanently in 130 ms: a redirect that was not followed.")]
+	[DataRow(399, "Odd", ReportSeverity.Warning, "example.com answered 399 Odd in 130 ms: a redirect that was not followed.")]
+	[DataRow(400, "Bad Request", ReportSeverity.Warning, "example.com answered 400 Bad Request in 130 ms: the server refused the request.")]
 	[DataRow(404, "Not Found", ReportSeverity.Warning, "example.com answered 404 Not Found in 130 ms: the server refused the request.")]
+	[DataRow(499, "Odd", ReportSeverity.Warning, "example.com answered 499 Odd in 130 ms: the server refused the request.")]
 	[DataRow(500, "Internal Server Error", ReportSeverity.Bad, "example.com answered 500 Internal Server Error in 130 ms: the server failed.")]
 	[DataRow(503, "Service Unavailable", ReportSeverity.Bad, "example.com answered 503 Service Unavailable in 130 ms: the server failed.")]
 	public void The_class_of_the_status_decides_how_the_answer_is_read(int status, string reason, ReportSeverity severity, string headline)
@@ -76,6 +83,7 @@ public sealed class HttpReportTests
 		Assert.AreEqual("192.0.2.10", request.Line("Address").Text);
 		Assert.AreEqual("connect 20 ms, send 1 ms, wait for the first byte 100 ms, download 5 ms, total 126 ms", request.Line("Time").Text);
 		Assert.IsFalse(request.Lines.Any(static line => line.Label == "Body sent"));
+		Assert.IsFalse(request.Lines.Any(static line => line.Label == "Total"), "One request has no total over all requests.");
 	}
 
 	[TestMethod]
@@ -222,6 +230,33 @@ public sealed class HttpReportTests
 	}
 
 	[TestMethod]
+	[DataRow(HttpBodyFraming.ContentLength, HttpBodyEnd.Complete, "the headers gave the length; complete", ReportSeverity.Info)]
+	[DataRow(HttpBodyFraming.Chunked, HttpBodyEnd.Complete, "in chunks; complete", ReportSeverity.Info)]
+	[DataRow(HttpBodyFraming.UntilClose, HttpBodyEnd.Complete, "until the server closed the connection; complete", ReportSeverity.Info)]
+	[DataRow(HttpBodyFraming.ContentLength, HttpBodyEnd.LimitReached, "the headers gave the length; stopped at the limit: the rest was not read", ReportSeverity.Warning)]
+	[DataRow(HttpBodyFraming.ContentLength, HttpBodyEnd.ConnectionLost, "the headers gave the length; the connection was lost before the end", ReportSeverity.Bad)]
+	[DataRow(HttpBodyFraming.ContentLength, HttpBodyEnd.TimedOut, "the headers gave the length; timed out before the end", ReportSeverity.Bad)]
+	[DataRow(HttpBodyFraming.ContentLength, HttpBodyEnd.Malformed, "the headers gave the length; the server framed the body in a way that is not valid", ReportSeverity.Bad)]
+	public void Every_framing_and_every_end_of_a_body_has_its_words_and_its_color(HttpBodyFraming framing, HttpBodyEnd end, string words, ReportSeverity severity)
+	{
+		HttpBody body = new(framing, 5, 5, end, true, "hello", null);
+
+		ReportLine line = Describe(Completed(ReportSamples.Response(body: body))).Section("Response").Line("Body");
+
+		Assert.AreEqual(new ReportLine("Body", "5 bytes read of 5; " + words, severity), line);
+	}
+
+	[TestMethod]
+	public void A_body_that_has_nothing_to_show_makes_no_body_section()
+	{
+		HttpBody emptyText = new(HttpBodyFraming.ContentLength, 0, 0, HttpBodyEnd.Complete, true, string.Empty, null);
+		HttpBody emptyHex = new(HttpBodyFraming.ContentLength, 0, 0, HttpBodyEnd.Complete, false, null, string.Empty);
+
+		Assert.IsFalse(Describe(Completed(ReportSamples.Response(body: emptyText))).Sections.Any(static section => section.Title == "Body"));
+		Assert.IsFalse(Describe(Completed(ReportSamples.Response(body: emptyHex))).Sections.Any(static section => section.Title == "Body"));
+	}
+
+	[TestMethod]
 	public void A_redirect_that_was_followed_makes_a_pair_of_sections_for_each_request_and_says_so_in_the_headline()
 	{
 		HttpHop first = ReportSamples.Hop(
@@ -240,6 +275,23 @@ public sealed class HttpReportTests
 		Assert.AreEqual("it was followed: https://example.com/", report.Section("Request 1 of 2").Line("Redirect").Text);
 		Assert.AreEqual("260 ms for all requests", report.Section("Request 2 of 2").Line("Total").Text);
 		Assert.IsFalse(report.Section("Request 1 of 2").Lines.Any(static line => line.Label == "Total"));
+	}
+
+	[TestMethod]
+	public void The_headers_and_the_body_that_a_person_wrote_are_said_for_the_first_request_only()
+	{
+		HttpProbeRequest sent = ReportSamples.Request(method: "POST", headers: [new HttpHeader("Accept", "application/json")], body: "{}");
+		HttpHop first = ReportSamples.Hop(
+			url: "http://example.com/",
+			response: ReportSamples.Response(307, "Temporary Redirect", [new HttpHeader("Location", "https://example.com/")], ReportSamples.EmptyBody()),
+			redirect: new HttpRedirect(HttpRedirectDecision.Followed, "https://example.com/"));
+		HttpHop second = ReportSamples.Hop(url: "https://example.com/", response: ReportSamples.Response());
+
+		ToolReport report = Describe(ReportSamples.Probe(HttpProbeOutcome.Completed, first, second), sent);
+
+		Assert.AreEqual("Accept", report.Section("Request 1 of 2").Line("Headers sent").Text);
+		Assert.AreEqual("2 bytes", report.Section("Request 1 of 2").Line("Body sent").Text);
+		Assert.IsFalse(report.Section("Request 2 of 2").Lines.Any(static line => line.Label is "Headers sent" or "Body sent"));
 	}
 
 	[TestMethod]
@@ -358,6 +410,122 @@ public sealed class HttpReportTests
 
 		Assert.AreEqual("The TLS connection to example.com failed: the server does not speak TLS. Nothing was sent.", report.Headline);
 	}
+
+	[TestMethod]
+	public void A_handshake_that_failed_after_a_certificate_without_problems_says_what_the_system_said()
+	{
+		HttpTlsInfo tls = ReportSamples.HttpTls(accepted: false, problems: TlsCertificateProblems.None, protocol: TlsProtocolVersion.Unknown);
+		HttpHop hop = ReportSamples.Hop(outcome: HttpProbeOutcome.TlsFailed, tls: tls, phase: HttpPhase.Handshake, failureDetail: "the server closed the connection");
+
+		ToolReport report = Describe(ReportSamples.Probe(HttpProbeOutcome.TlsFailed, hop));
+
+		Assert.AreEqual("The TLS connection to example.com failed: the server closed the connection. Nothing was sent.", report.Headline);
+	}
+
+	[TestMethod]
+	public void A_certificate_that_was_accepted_in_spite_of_its_problems_is_not_blamed_for_a_failed_handshake()
+	{
+		HttpTlsInfo tls = ReportSamples.HttpTls(accepted: true, problems: TlsCertificateProblems.UnknownAuthority, protocol: TlsProtocolVersion.Unknown);
+		HttpHop hop = ReportSamples.Hop(outcome: HttpProbeOutcome.TlsFailed, tls: tls, phase: HttpPhase.Handshake, failureDetail: "the server closed the connection");
+
+		ToolReport report = Describe(ReportSamples.Probe(HttpProbeOutcome.TlsFailed, hop));
+
+		Assert.AreEqual("The TLS connection to example.com failed: the server closed the connection. Nothing was sent.", report.Headline);
+	}
+
+	[TestMethod]
+	public void A_handshake_that_failed_without_any_detail_still_says_that_it_did_not_complete()
+	{
+		HttpHop hop = ReportSamples.Hop(outcome: HttpProbeOutcome.TlsFailed, phase: HttpPhase.Handshake);
+
+		ToolReport report = Describe(ReportSamples.Probe(HttpProbeOutcome.TlsFailed, hop));
+
+		Assert.AreEqual("The TLS connection to example.com failed: the handshake did not complete. Nothing was sent.", report.Headline);
+	}
+
+	[TestMethod]
+	public void A_request_that_has_nothing_more_to_say_says_only_what_was_sent()
+	{
+		HttpHop hop = ReportSamples.Hop(response: ReportSamples.Response(), received: string.Empty) with
+		{
+			Address = null,
+			Timings = new HttpTimings(TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero),
+		};
+
+		ReportSection request = Describe(ReportSamples.Probe(HttpProbeOutcome.Completed, hop)).Section("Request");
+
+		CollectionAssert.AreEqual(new[] { "Sent", "Headers sent" }, request.Lines.Select(static line => line.Label).ToArray());
+	}
+
+	[TestMethod]
+	public void A_total_of_zero_is_not_written_as_a_time()
+	{
+		HttpHop hop = ReportSamples.Hop(response: ReportSamples.Response()) with { Timings = new HttpTimings(TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, ReportSamples.Ms(7), TimeSpan.Zero, TimeSpan.Zero) };
+
+		ToolReport report = Describe(ReportSamples.Probe(HttpProbeOutcome.Completed, hop));
+
+		Assert.AreEqual("wait for the first byte 7 ms", report.Section("Request").Line("Time").Text);
+	}
+
+	[TestMethod]
+	public void A_lookup_whose_time_is_not_known_says_only_that_the_name_was_resolved()
+	{
+		HttpHop hop = ReportSamples.Hop(response: ReportSamples.Response(), resolution: NameResolution.Resolved);
+
+		ToolReport report = Describe(ReportSamples.Probe(HttpProbeOutcome.Completed, hop));
+
+		Assert.AreEqual(new ReportLine("Name lookup", "resolved", ReportSeverity.Info), report.Section("Request").Line("Name lookup"));
+	}
+
+	[TestMethod]
+	public void A_request_that_stopped_says_in_which_step_and_why_and_that_it_is_bad()
+	{
+		HttpHop hop = ReportSamples.Hop(outcome: HttpProbeOutcome.ProtocolError, phase: HttpPhase.ResponseHeaders, failureDetail: "the status line is not HTTP");
+
+		ToolReport report = Describe(ReportSamples.Probe(HttpProbeOutcome.ProtocolError, hop));
+
+		Assert.AreEqual(new ReportLine("Stopped", "while waiting for the answer: the status line is not HTTP", ReportSeverity.Bad), report.Section("Request").Line("Stopped"));
+	}
+
+	[TestMethod]
+	public void A_handshake_that_showed_no_certificate_has_no_lines_about_one()
+	{
+		HttpTlsInfo tls = ReportSamples.HttpTls(accepted: false, problems: TlsCertificateProblems.NotPresented, protocol: TlsProtocolVersion.Unknown, chain: []);
+		HttpHop hop = ReportSamples.Hop(outcome: HttpProbeOutcome.TlsFailed, tls: tls, phase: HttpPhase.Handshake);
+
+		ToolReport report = Describe(ReportSamples.Probe(HttpProbeOutcome.TlsFailed, hop));
+
+		Assert.IsFalse(report.Lines().Any(static line => line.Label is "Certificate" or "Valid" or "Fingerprint (pin)"));
+		Assert.AreEqual("the server presented no certificate", report.Line("Problem").Text);
+	}
+
+	[TestMethod]
+	public void The_name_that_a_certificate_does_not_list_is_the_name_of_the_server_that_was_asked()
+	{
+		HttpTlsInfo tls = ReportSamples.HttpTls(accepted: false, problems: TlsCertificateProblems.NameMismatch, protocol: TlsProtocolVersion.Unknown);
+		HttpHop hop = ReportSamples.Hop(url: "https://www.example.org/x", outcome: HttpProbeOutcome.TlsFailed, tls: tls, phase: HttpPhase.Handshake);
+
+		ToolReport report = Describe(ReportSamples.Probe(HttpProbeOutcome.TlsFailed, hop));
+
+		Assert.Contains("does not list the name www.example.org;", report.Line("Problem").Text);
+	}
+
+	[TestMethod]
+	[DataRow(199, ReportSeverity.Info)]
+	[DataRow(200, ReportSeverity.Good)]
+	[DataRow(299, ReportSeverity.Good)]
+	[DataRow(300, ReportSeverity.Warning)]
+	[DataRow(399, ReportSeverity.Warning)]
+	[DataRow(400, ReportSeverity.Warning)]
+	[DataRow(499, ReportSeverity.Warning)]
+	[DataRow(500, ReportSeverity.Bad)]
+	[DataRow(599, ReportSeverity.Bad)]
+	public void The_status_line_of_a_response_has_the_color_of_the_class_of_its_status(int status, ReportSeverity severity)
+		=> Assert.AreEqual(severity, Describe(Completed(ReportSamples.Response(status, "Reason"))).Section("Response").Lines[0].Severity);
+
+	[TestMethod]
+	public void A_status_line_without_a_reason_has_no_space_at_its_end()
+		=> Assert.AreEqual("HTTP/1.1 204", Describe(Completed(ReportSamples.Response(204, string.Empty, body: ReportSamples.EmptyBody()))).Section("Response").Lines[0].Text);
 
 	[TestMethod]
 	public void The_expiry_of_a_certificate_that_has_passed_is_compared_with_the_time_of_the_probe()

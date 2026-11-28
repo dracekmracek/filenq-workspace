@@ -2,6 +2,7 @@
 
 using System.Net;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using FilenQ.NetworkTools.Dns;
 using FilenQ.NetworkTools.Http;
 using FilenQ.NetworkTools.Tls;
@@ -60,6 +61,18 @@ public sealed class NetworkToolboxTests
 		Assert.StartsWith($"127.0.0.1:{server.Port} accepted a connection in ", open.Headline);
 		Assert.AreEqual(ReportSeverity.Bad, closed.Severity);
 		Assert.Contains("cannot be reached: the connection was refused", closed.Headline);
+	}
+
+	[TestMethod]
+	public async Task A_greeting_that_the_server_sends_first_is_read_when_the_form_asks_for_it_and_not_otherwise()
+	{
+		await using LoopbackServer server = new(greeting: Encoding.ASCII.GetBytes("SSH-2.0-test\r\n"));
+
+		ToolReport asked = await RunAsync(new TcpForm($"127.0.0.1:{server.Port}", ReadBanner: true));
+		ToolReport notAsked = await RunAsync(new TcpForm($"127.0.0.1:{server.Port}"));
+
+		Assert.AreEqual("SSH-2.0-test", asked.Section("Banner").Line("Line 1").Text);
+		Assert.IsFalse(notAsked.Sections.Any(static section => section.Title == "Banner"));
 	}
 
 	// ---- HTTP ---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -261,6 +274,45 @@ public sealed class NetworkToolboxTests
 		await cancelled.CancelAsync();
 
 		Assert.IsTrue(new TcpForm($"127.0.0.1:{server.Port}").TryBuild(out TcpToolRequest? request, out string? problem), problem);
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => new NetworkToolbox().RunAsync(request, cancelled.Token));
+	}
+
+	[TestMethod]
+	public async Task An_inspection_that_is_cancelled_ends_with_the_exception_of_cancellation()
+	{
+		await using LoopbackServer server = new();
+		using CancellationTokenSource cancelled = new();
+
+		await cancelled.CancelAsync();
+
+		TlsToolRequest request = new(new NetworkTarget("127.0.0.1", server.Port), new TlsInspectionOptions { HandshakeTimeout = TimeSpan.FromMilliseconds(400) });
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => new NetworkToolbox().RunAsync(request, cancelled.Token));
+	}
+
+	[TestMethod]
+	public async Task A_probe_that_is_cancelled_ends_with_the_exception_of_cancellation()
+	{
+		await using HttpTestServer server = new(HttpTestReply.Ok("x"));
+		using CancellationTokenSource cancelled = new();
+
+		await cancelled.CancelAsync();
+
+		Assert.IsTrue(new HttpForm($"http://127.0.0.1:{server.Port}/").TryBuild(out HttpToolRequest? request, out string? problem), problem);
+
+		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => new NetworkToolbox().RunAsync(request, cancelled.Token));
+	}
+
+	[TestMethod]
+	public async Task A_query_that_is_cancelled_ends_with_the_exception_of_cancellation()
+	{
+		await using ScriptedDnsServer server = ScriptedDnsServer.Start(static request => Reply(request, "192.0.2.7"));
+		using CancellationTokenSource cancelled = new();
+
+		await cancelled.CancelAsync();
+
+		Assert.IsTrue(new DnsForm("example.com", Server: server.Endpoint.ToString()).TryBuild(out DnsToolRequest? request, out string? problem), problem);
 
 		_ = await Assert.ThrowsAsync<OperationCanceledException>(() => new NetworkToolbox().RunAsync(request, cancelled.Token));
 	}

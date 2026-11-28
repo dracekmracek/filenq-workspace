@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.Collections.Concurrent;
 using FilenQ.NetworkTools.Workbench;
 
 namespace FilenQ.NetworkTools.Tests;
@@ -167,7 +168,8 @@ public sealed class ToolSlotTests
 
 		_ = await slot.RunAsync(_ => throw new InvalidOperationException(new string('x', 5000)));
 
-		Assert.IsLessThanOrEqualTo("The check failed: ".Length + 300, slot.Problem!.Length);
+		Assert.AreEqual("The check failed: ".Length + 300, slot.Problem!.Length);
+		Assert.EndsWith("\u2026", slot.Problem);
 	}
 
 	[TestMethod]
@@ -424,5 +426,77 @@ public sealed class ToolSlotTests
 			return Task.FromResult(Report());
 		}));
 		Assert.AreEqual(0, started);
+	}
+
+	[TestMethod]
+	public async Task The_end_of_a_run_is_reported_on_the_thread_of_the_window_whichever_thread_the_work_ended_on()
+	{
+		using SingleThreadContext window = new();
+		using ToolSlot slot = new(NetworkTool.Tcp);
+		List<int> threads = [];
+		TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+		slot.Changed += (_, _) => threads.Add(Environment.CurrentManagedThreadId);
+
+		window.Post(
+			async _ =>
+			{
+#pragma warning disable CA1031 // The thread of the window must not end on an exception: the test is told instead.
+				try
+				{
+					_ = await slot.RunAsync(async token =>
+					{
+						// The work goes on in the pool after this wait, as the work of a check does after a socket call.
+						await Task.Delay(20, token).ConfigureAwait(false);
+
+						return Report();
+					});
+
+					finished.SetResult();
+				}
+				catch (Exception ex)
+				{
+					finished.SetException(ex);
+				}
+#pragma warning restore CA1031
+			},
+			null);
+
+		await finished.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+		CollectionAssert.AreEqual(new[] { window.ThreadId, window.ThreadId }, threads);
+	}
+
+	/// <summary>A context with one thread, like the thread of a window: what is posted to it runs there, one after another.</summary>
+	private sealed class SingleThreadContext : SynchronizationContext, IDisposable
+	{
+		private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = [];
+		private readonly Thread _thread;
+
+		public SingleThreadContext()
+		{
+			_thread = new Thread(Loop) { IsBackground = true, Name = "the thread of a test window" };
+			_thread.Start();
+		}
+
+		public int ThreadId => _thread.ManagedThreadId;
+
+		public override void Post(SendOrPostCallback d, object? state)
+			=> _queue.Add((d, state));
+
+		public void Dispose()
+		{
+			_queue.CompleteAdding();
+			_thread.Join();
+			_queue.Dispose();
+		}
+
+		private void Loop()
+		{
+			SetSynchronizationContext(this);
+
+			foreach ((SendOrPostCallback callback, object? state) in _queue.GetConsumingEnumerable())
+				callback(state);
+		}
 	}
 }

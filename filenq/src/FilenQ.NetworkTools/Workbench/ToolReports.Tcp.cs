@@ -58,7 +58,7 @@ public static partial class ToolReports
 
 		lines.Add(new ReportLine(
 			"Name lookup",
-			ReportFormat.Resolution(result.Resolution, result.Addresses.Count, result.Resolution is NameResolution.Resolved ? result.ResolveElapsed : null),
+			ReportFormat.Resolution(result.Resolution, result.Addresses.Count, result.ResolveElapsed),
 			ReportFormat.ResolutionFailed(result.Resolution) ? ReportSeverity.Bad : ReportSeverity.Info));
 
 		return lines;

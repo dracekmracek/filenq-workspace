@@ -47,6 +47,13 @@ public sealed class DnsFormTests
 		=> Assert.AreEqual($"example.com. {expected}", Build(new DnsForm("example.com", typed)).Question.ToString());
 
 	[TestMethod]
+	[DataRow("")]
+	[DataRow("   ")]
+	[DataRow("\t")]
+	public void A_type_of_nothing_or_of_spaces_is_the_default_type(string typed)
+		=> Assert.AreEqual("example.com. A", Build(new DnsForm("example.com", typed)).Question.ToString());
+
+	[TestMethod]
 	[DataRow("TYPE99", "TYPE99")]
 	[DataRow("type4660", "TYPE4660")]
 	[DataRow("TYPE65", "HTTPS")]

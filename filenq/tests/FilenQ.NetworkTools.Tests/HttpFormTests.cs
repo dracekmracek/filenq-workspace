@@ -88,6 +88,20 @@ public sealed class HttpFormTests
 	}
 
 	[TestMethod]
+	public void A_line_of_spaces_between_headers_is_a_blank_line_and_a_lone_carriage_return_is_a_line_break()
+	{
+		HttpToolRequest request = Build(new HttpForm(Url, Headers: "A: b\n \t \nC: d\rE: f"));
+
+		CollectionAssert.AreEqual(
+			new[] { new HttpHeader("A", "b"), new HttpHeader("C", "d"), new HttpHeader("E", "f") },
+			request.Request.Headers.ToArray());
+	}
+
+	[TestMethod]
+	public void A_header_pasted_from_a_web_page_with_a_no_break_space_after_the_colon_is_read_as_the_person_meant_it()
+		=> CollectionAssert.AreEqual(new[] { new HttpHeader("X-A", "v") }, Build(new HttpForm(Url, Headers: "X-A:\u00a0v")).Request.Headers.ToArray());
+
+	[TestMethod]
 	[DataRow("Accept: x\nnot a header", 2)]
 	[DataRow("no colon", 1)]
 	[DataRow("\n\n: value", 3)]

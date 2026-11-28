@@ -20,6 +20,9 @@ public sealed class ReportFormatTests
 	[DataRow(999.6, "1.0 s")]
 	[DataRow(1000.0, "1.0 s")]
 	[DataRow(1549.0, "1.5 s")]
+	[DataRow(1250.0, "1.3 s")]
+	[DataRow(2250.0, "2.3 s")]
+	[DataRow(1249.0, "1.2 s")]
 	[DataRow(59949.0, "59.9 s")]
 	[DataRow(59960.0, "1 min 00 s")]
 	[DataRow(60000.0, "1 min 00 s")]
@@ -58,12 +61,21 @@ public sealed class ReportFormatTests
 		=> Assert.AreEqual(expected, ReportFormat.Remaining(TimeSpan.FromDays(days)));
 
 	[TestMethod]
+	public void Exactly_an_hour_is_an_hour_and_not_sixty_minutes()
+	{
+		Assert.AreEqual("1 hour left", ReportFormat.Remaining(TimeSpan.FromHours(1)));
+		Assert.AreEqual("59 minutes left", ReportFormat.Remaining(TimeSpan.FromMinutes(59.5)));
+		Assert.AreEqual("1 hour ago", ReportFormat.Remaining(TimeSpan.FromHours(-1)));
+	}
+
+	[TestMethod]
 	public void What_a_lookup_came_to_is_said_for_every_result()
 	{
 		Assert.AreEqual("not needed: the target is an address", ReportFormat.Resolution(NameResolution.NotNeeded, 0, null));
 		Assert.AreEqual("2 addresses in 12 ms", ReportFormat.Resolution(NameResolution.Resolved, 2, TimeSpan.FromMilliseconds(12)));
 		Assert.AreEqual("1 address", ReportFormat.Resolution(NameResolution.Resolved, 1, null));
 		Assert.AreEqual("resolved", ReportFormat.Resolution(NameResolution.Resolved, -1, null));
+		Assert.AreEqual("0 addresses", ReportFormat.Resolution(NameResolution.Resolved, 0, null));
 		Assert.AreEqual("resolved in 5 ms", ReportFormat.Resolution(NameResolution.Resolved, -1, TimeSpan.FromMilliseconds(5)));
 		Assert.AreEqual("the name does not exist", ReportFormat.Resolution(NameResolution.NotFound, 0, null));
 		Assert.AreEqual("the name exists but has no IPv4 or IPv6 address", ReportFormat.Resolution(NameResolution.NoAddresses, 0, null));
@@ -96,12 +108,22 @@ public sealed class ReportFormatTests
 
 		Assert.AreEqual(new ReportLine("192.0.2.10", "connected in 23 ms", ReportSeverity.Good), connected);
 		Assert.AreEqual(ReportSeverity.Bad, refused.Severity);
+		Assert.AreEqual(ReportSeverity.Bad, timedOut.Severity);
+		Assert.AreEqual(ReportSeverity.Bad, unreachable.Severity);
 		Assert.AreEqual("refused after 1 ms: nothing listens on the port, or a firewall rejects it", refused.Text);
 		Assert.AreEqual("no answer after 5.0 s: a firewall may drop the packets", timedOut.Text);
 		Assert.AreEqual("unreachable after 2 ms: there is no route to the address from this computer (NetworkUnreachable)", unreachable.Text);
 		Assert.AreEqual("failed after 3 ms (ConnectionAborted)", failed.Text);
 		Assert.AreEqual(ReportSeverity.Bad, failed.Severity);
 		Assert.AreEqual(new ReportLine("192.0.2.10", "not tried (the time was used up)", ReportSeverity.Info), notTried);
+	}
+
+	[TestMethod]
+	public void An_outcome_that_has_no_words_is_named_with_its_detail()
+	{
+		ReportLine odd = ReportFormat.Attempt(ReportSamples.Attempt(ReportSamples.V4, (TcpAttemptOutcome)99, 4, "odd"));
+
+		Assert.AreEqual(new ReportLine("192.0.2.10", "99 (odd)", ReportSeverity.Info), odd);
 	}
 
 	[TestMethod]
@@ -150,6 +172,8 @@ public sealed class ReportFormatTests
 	[DataRow("/next?code=abc123", "/next?***")]
 	[DataRow("https://example.com/a?b=1&c=2", "https://example.com/a?***")]
 	[DataRow("/a?", "/a?***")]
+	[DataRow("?code=abc123", "?***")]
+	[DataRow("/a?x=1?y=2", "/a?***")]
 	[DataRow("", "")]
 	public void The_query_of_an_address_is_the_part_that_a_copy_does_not_keep(string value, string expected)
 		=> Assert.AreEqual(expected, ReportFormat.WithoutQuery(value));
