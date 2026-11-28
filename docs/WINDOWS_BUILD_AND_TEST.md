@@ -154,7 +154,10 @@ dotnet test --project filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.
 dotnet test --project filenq/tests/FilenQ.Profiles.Tests/FilenQ.Profiles.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.Secrets.Windows.Tests/FilenQ.Secrets.Windows.Tests.csproj --no-build --configuration Release
 dotnet test --project filenq/tests/FilenQ.NetworkTools.Tests/FilenQ.NetworkTools.Tests.csproj --no-build --configuration Release
+dotnet test --project filenq/tests/FilenQ.Workspace.Tests/FilenQ.Workspace.Tests.csproj --no-build --configuration Release
 ```
+
+The tests of the layout of tiles (`FilenQ.Workspace.Tests`, 394 results, 2 seconds in the last full run) need no server and no tool, and the library has no package, no file access and no native call. A step of each of the two jobs of `filenq-ci.yml` runs it, with a gate that every test has run (written, never run).
 
 The SFTP tests also use `lsof` (found in `/usr/sbin` or `/usr/bin`) in one test that counts the files the server's processes hold open; without `lsof` that test reports itself inconclusive. They take about three minutes on the development machine (173 s in the last full run, the one of slice W3, and 193 s, 171 s, 187 s, 196 s and 204 s in five earlier complete passing runs, all recorded in `docs/TEST_MATRIX.md`, section 2) and start one `sshd` per test (unprivileged, on loopback, throwaway keys); a few of them freeze and resume the server's connection processes, which only works for descendants of the `sshd` they started. Four of them check that a set-group-id bit sent to the server arrives; the system drops that bit when the group of the folder is not one of the user's groups, so they need `TMPDIR` to point at a folder of the user's own (the default of a macOS login does; without `TMPDIR` .NET uses `/tmp`, whose group is `wheel`) and report themselves inconclusive otherwise, which the strict gate turns into a failure on purpose.
 

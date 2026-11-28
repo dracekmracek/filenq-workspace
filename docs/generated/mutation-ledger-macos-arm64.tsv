@@ -49,6 +49,42 @@ AgentKeySource.cs	S09-verify-accepts	killed			=> throw new NotSupportedException
 AgentKeySource.cs	S10-signs-with-default-hash	killed			return _client.SignAsync(_key, data, _hash, _cancellationToken) => return _client.SignAsync(_key, data, SshAgentSignatureHash.Default, _cancellationToken)
 AgentKeySource.cs	S11-token-ignored	killed			return _client.SignAsync(_key, data, _hash, _cancellationToken) => return _client.SignAsync(_key, data, _hash, CancellationToken.None)
 AgentKeySource.cs	S12-data-is-empty	killed			_data = key.AsSpan().ToArray(); => _data = [];
+ArrangeOptions.cs	h1-n01-options-usual-divider-thinner	killed			public int DividerThickness { get; init; } = 6; => public int DividerThickness { get; init; } = 5;
+ArrangeOptions.cs	h1-n02-options-usual-width-lower	killed			public int MinTileWidth { get; init; } = 160; => public int MinTileWidth { get; init; } = 150;
+ArrangeOptions.cs	h1-n03-options-usual-height-lower	killed			public int MinTileHeight { get; init; } = 100; => public int MinTileHeight { get; init; } = 90;
+ArrangeOptions.cs	h1-n04-options-measure-limit-higher	killed			public const int MaxMeasure = 100_000; => public const int MaxMeasure = 100_001;
+ArrangeOptions.cs	h1-n05-options-negative-divider-accepted	killed			ArgumentOutOfRangeException.ThrowIfNegative(DividerThickness); => (removed)
+ArrangeOptions.cs	h1-n06-options-negative-width-accepted	killed			ArgumentOutOfRangeException.ThrowIfNegative(MinTileWidth); => (removed)
+ArrangeOptions.cs	h1-n07-options-negative-height-accepted	killed			ArgumentOutOfRangeException.ThrowIfNegative(MinTileHeight); => (removed)
+ArrangeOptions.cs	h1-n08-options-huge-divider-accepted	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(DividerThickness, MaxMeasure); => (removed)
+ArrangeOptions.cs	h1-n09-options-huge-width-accepted	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(MinTileWidth, MaxMeasure); => (removed)
+ArrangeOptions.cs	h1-n10-options-huge-height-accepted	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(MinTileHeight, MaxMeasure); => (removed)
+ArrangeOptions.cs	h1-n11-options-no-divider-refused	killed			ThrowIfNegative(DividerThickness) => ThrowIfNegativeOrZero(DividerThickness)
+ArrangeOptions.cs	h1-n12-options-no-least-width-refused	killed			ThrowIfNegative(MinTileWidth) => ThrowIfNegativeOrZero(MinTileWidth)
+ArrangeOptions.cs	h1-n13-options-no-least-height-refused	killed			ThrowIfNegative(MinTileHeight) => ThrowIfNegativeOrZero(MinTileHeight)
+ArrangeOptions.cs	h1-n14-options-limit-itself-refused-for-divider	killed			ThrowIfGreaterThan(DividerThickness, MaxMeasure) => ThrowIfGreaterThanOrEqual(DividerThickness, MaxMeasure)
+ArrangeOptions.cs	h1-n15-options-limit-itself-refused-for-width	killed			ThrowIfGreaterThan(MinTileWidth, MaxMeasure) => ThrowIfGreaterThanOrEqual(MinTileWidth, MaxMeasure)
+ArrangeOptions.cs	h1-n16-options-limit-itself-refused-for-height	killed			ThrowIfGreaterThan(MinTileHeight, MaxMeasure) => ThrowIfGreaterThanOrEqual(MinTileHeight, MaxMeasure)
+Arrangement.cs	h1-r01-share-at-divides-by-zero-without-room	killed			if (available <= 0) return FirstShare; => if (available < 0) return FirstShare;
+Arrangement.cs	h1-r02-share-at-does-not-centre-the-divider	killed			int first = Math.Clamp(position - start - thickness / 2, MinFirst, MaxFirst); => int first = Math.Clamp(position - start, MinFirst, MaxFirst);
+Arrangement.cs	h1-r03-share-at-ignores-the-start-of-the-area	killed			int first = Math.Clamp(position - start - thickness / 2, MinFirst, MaxFirst); => int first = Math.Clamp(position - thickness / 2, MinFirst, MaxFirst);
+Arrangement.cs	h1-r04-share-at-does-not-round	killed			int share = (int)(((long)first * TileLimits.ShareScale + available / 2) / available); => int share = (int)(((long)first * TileLimits.ShareScale) / available);
+Arrangement.cs	h1-r05-share-at-is-not-kept-in-the-bounds	killed			return Math.Clamp(share, TileLimits.MinShare, TileLimits.MaxShare); => return share;
+Arrangement.cs	h1-r06-share-at-is-only-kept-below-the-largest	killed			return Math.Clamp(share, TileLimits.MinShare, TileLimits.MaxShare); => return Math.Min(share, TileLimits.MaxShare);
+Arrangement.cs	h1-r07-share-at-is-only-kept-above-the-least	killed			return Math.Clamp(share, TileLimits.MinShare, TileLimits.MaxShare); => return Math.Max(share, TileLimits.MinShare);
+Arrangement.cs	h1-r08-share-at-does-not-keep-the-least-size	killed			int first = Math.Clamp(position - start - thickness / 2, MinFirst, MaxFirst); => int first = Math.Clamp(position - start - thickness / 2, 0, available);
+Arrangement.cs	h1-r09-zone-quarter-is-a-third	killed			return distance * 4 < size ? zone : DropZone.Center; => return distance * 3 < size ? zone : DropZone.Center;
+Arrangement.cs	h1-r10-zone-quarter-includes-its-edge	killed			return distance * 4 < size ? zone : DropZone.Center; => return distance * 4 <= size ? zone : DropZone.Center;
+Arrangement.cs	h1-r11-zone-never-the-middle	killed			return distance * 4 < size ? zone : DropZone.Center; => return zone;
+Arrangement.cs	h1-r12-zone-ties-go-to-the-later-edge	killed			if (otherDistance * size < distance * otherSize) => if (otherDistance * size <= distance * otherSize)
+Arrangement.cs	h1-r13-zone-takes-the-farther-edge	killed			if (otherDistance * size < distance * otherSize) => if (otherDistance * size > distance * otherSize)
+Arrangement.cs	h1-r14-zone-right-edge-is-one-pixel-out	killed			Consider((long)rect.Right - 1 - x, rect.Width, DropZone.Right); => Consider((long)rect.Right - x, rect.Width, DropZone.Right);
+Arrangement.cs	h1-r15-zone-bottom-edge-is-one-pixel-out	killed			Consider((long)rect.Bottom - 1 - y, rect.Height, DropZone.Bottom); => Consider((long)rect.Bottom - y, rect.Height, DropZone.Bottom);
+Arrangement.cs	h1-r16-zone-top-is-measured-by-the-width	killed			Consider((long)y - rect.Y, rect.Height, DropZone.Top); => Consider((long)y - rect.Y, rect.Width, DropZone.Top);
+Arrangement.cs	h1-r17-zone-top-is-measured-from-the-wrong-edge	killed			Consider((long)y - rect.Y, rect.Height, DropZone.Top); => Consider((long)y, rect.Height, DropZone.Top);
+Arrangement.cs	h1-r18-tile-at-shows-hidden-tiles	survived	redundant	A tile that is not shown has empty bounds, and an empty rectangle contains no point.	if (tile.Visible && tile.Bounds.Contains(x, y)) return tile.Id; => if (tile.Bounds.Contains(x, y)) return tile.Id;
+Arrangement.cs	h1-r19-drop-target-shows-hidden-tiles	survived	redundant	A tile that is not shown has empty bounds, and an empty rectangle contains no point.	if (tile.Visible && tile.Bounds.Contains(x, y)) return new DropTarget => if (tile.Bounds.Contains(x, y)) return new DropTarget
+Arrangement.cs	h1-r20-find-tile-takes-the-first-tile	killed			if (tile.Id == id) return tile; => if (tile.Id == id || id.Value > 0) return tile;
 AuthorizedKeys.cs	AK01-find-null-allowed	killed			ArgumentNullException.ThrowIfNull(key); byte[] algorithm => byte[] algorithm
 AuthorizedKeys.cs	AK02-last-line-without-break-ignored	killed			ReadOnlySpan<byte> line = end < 0 ? content : content[..end]; => ReadOnlySpan<byte> line = end < 0 ? default : content[..end];
 AuthorizedKeys.cs	AK03-next-line-loses-a-byte	killed			content = end < 0 ? default : content[(end + 1)..]; => content = end < 0 ? default : content[(end + 2)..];
@@ -2608,6 +2644,10 @@ GeneratedSshKey.cs	GK09b-default-rounds-8-at-use	killed			int kdfRounds = Defaul
 GeneratedSshKey.cs	GK10-max-rounds-100	rejected	rejected	MSTEST0025: the test that names the constant becomes an assertion that always fails; the same defect is made where the constant is used (GK10b).	MaxKdfRounds = 1000; => MaxKdfRounds = 100;
 GeneratedSshKey.cs	GK10b-max-rounds-100-at-use	killed			ArgumentOutOfRangeException.ThrowIfGreaterThan(kdfRounds, MaxKdfRounds); => ArgumentOutOfRangeException.ThrowIfGreaterThan(kdfRounds, MaxKdfRounds / 10);
 GeneratedSshKey.cs	GK11-public-line-without-comment-space	killed			$"{keyType} {Convert.ToBase64String(publicBlob)} {comment}" => $"{keyType} {Convert.ToBase64String(publicBlob)}{comment}"
+HostBinding.cs	h1-n17-linked-binding-is-pinned	killed			=> new(HostBindingMode.Linked, Guid.Empty); => => new(HostBindingMode.Pinned, Guid.Empty);
+HostBinding.cs	h1-n18-pinned-binding-forgets-profile	killed			=> new(HostBindingMode.Pinned, profile); => => new(HostBindingMode.Pinned, Guid.Empty);
+HostBinding.cs	h1-n19-pinned-binding-is-linked	killed			=> new(HostBindingMode.Pinned, profile); => => new(HostBindingMode.Linked, profile);
+HostBinding.cs	h1-n20-no-binding-is-linked	killed			=> default; => => Linked;
 HostImportModels.cs	he-missing-none	killed			public ImportConsent Missing { get; } = missing; => public ImportConsent Missing { get; } = ImportConsent.None;
 HostImports.cs	hi-L107-nn2	killed			if (!plan.Problems.IsDefaultOrEmpty) => if (plan.Problems.IsDefaultOrEmpty)
 HostImports.cs	hi-L169-nn2	killed			if (!Enum.IsDefined(kind)) => if (Enum.IsDefined(kind))
@@ -4174,6 +4214,18 @@ KnownHostsImport.cs	ki-m29	killed			public int HostsToAdd => Items.Count(static 
 KnownHostsImport.cs	ki-m30	rejected	rejected	The compiler or an analyzer refuses it (CS0428: Cannot convert method group 'Count' to non-delegate type 'int'. Did you intend to invoke the method?).	public int HostsToAdd => Items.Count(static item => !item.ToAdd.IsEmpty); => public int HostsToAdd => Items.Count;
 KnownHostsImport.cs	ki-m31	killed			KnownHostsLookup lookup = file.Lookup(host); if (lookup.IsEmpty) => KnownHostsLookup lookup = file.Lookup(host); if (lookup.Keys.IsEmpty)
 KnownHostsImport.cs	ki-m32	killed			IReadOnlyList<HostPublicKey> trusted = await store.GetKeysAsync(host, cancellationToken).ConfigureAwait(false… => IReadOnlyList<HostPublicKey> trusted = [];
+LayoutDocument.cs	h1-j43-document-is-written-compact	killed			WriteIndented = true, => WriteIndented = false,
+LayoutDocument.cs	h1-j44-document-names-are-not-camel-case	killed			PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, => PropertyNamingPolicy = JsonKnownNamingPolicy.Unspecified,
+LayoutDocument.cs	h1-j45-document-writes-nulls	killed			DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, => DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+LayoutDocument.cs	h1-j46-document-skips-what-it-does-not-know	killed			UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow) => UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip)
+LayoutDocument.cs	h1-j47-document-version-is-two	killed			public const int CurrentSchemaVersion = 1; => public const int CurrentSchemaVersion = 2;
+LayoutDocument.cs	h1-j48-host-mode-linked-is-spelled-differently	killed			public const string LinkedMode = "linked"; => public const string LinkedMode = "follow";
+LayoutDocument.cs	h1-j49-type-tile-is-spelled-differently	killed			public const string TileType = "tile"; => public const string TileType = "leaf";
+LayoutEdit.cs	h1-n21-edit-succeeds-when-refused	killed			=> Refusal == LayoutRefusal.None; => => Refusal != LayoutRefusal.None;
+LayoutEdit.cs	h1-n22-done-edit-reports-no-change	killed			=> new(layout, tile, LayoutRefusal.None, true); => => new(layout, tile, LayoutRefusal.None, false);
+LayoutEdit.cs	h1-n23-unchanged-edit-reports-change	killed			=> new(layout, tile, LayoutRefusal.None, false); => => new(layout, tile, LayoutRefusal.None, true);
+LayoutEdit.cs	h1-n24-refused-edit-reports-change	killed			=> new(layout, null, refusal, false); => => new(layout, null, refusal, true);
+LayoutEdit.cs	h1-n25-refused-edit-names-a-tile	killed			=> new(layout, null, refusal, false); => => new(layout, layout.Focused, refusal, false);
 LocalFileName.cs	cut-no-early-return	survived	equivalent	The loop that follows copies the whole text when it fits.	if (Encoding.UTF8.GetByteCount(text) <= maxBytes) return text; int length = 0; => int length = 0;
 LocalFileName.cs	cut-off-by-one	killed			if (bytes + size > maxBytes) => if (bytes + size >= maxBytes)
 LocalFileName.cs	cut-pair-split	killed			int step = char.IsHighSurrogate(text[length]) && length + 1 < text.Length ? 2 : 1; => int step = 1;
@@ -8668,6 +8720,274 @@ TcpConnector.cs	co-nodelay-removed	survived	not-observable	The option only decid
 TcpConnector.cs	co-owns-socket-false	killed			new NetworkStream(socket, ownsSocket: true) => new NetworkStream(socket, ownsSocket: false)
 TcpConnector.cs	co-refused-failed	killed			SocketError.ConnectionRefused => TcpAttemptOutcome.Refused, => SocketError.ConnectionRefused => TcpAttemptOutcome.Failed,
 TcpConnector.cs	co-timedout-failed	killed			SocketError.TimedOut => TcpAttemptOutcome.TimedOut, => SocketError.TimedOut => TcpAttemptOutcome.Failed,
+TileArranger.cs	h1-a01-zoom-without-looking-whether-the-tile-is-there	killed			if (layout.Zoomed is { } zoomed && layout.Contains(zoomed)) => if (layout.Zoomed is { } zoomed)
+TileArranger.cs	h1-a02-zoom-shows-the-wrong-tiles	killed			tile.Id == zoomed ? new TilePlacement(tile.Id, bounds, true) => tile.Id != zoomed ? new TilePlacement(tile.Id, bounds, true)
+TileArranger.cs	h1-a03-divider-wider-than-the-space	killed			int thickness = Math.Min(options.DividerThickness, length); => int thickness = options.DividerThickness;
+TileArranger.cs	h1-a04-share-is-not-rounded	killed			Math.Clamp(split.FirstShare, 0, TileLimits.ShareScale) + TileLimits.ShareScale / 2) / TileLimits.ShareScale; => Math.Clamp(split.FirstShare, 0, TileLimits.ShareScale)) / TileLimits.ShareScale;
+TileArranger.cs	h1-a05-enough-room-needs-more-than-enough	killed			if (available >= firstMin + secondMin) => if (available > firstMin + secondMin)
+TileArranger.cs	h1-a06-largest-first-side-leaves-room-for-the-wrong-side	killed			maxFirst = (int)(available - secondMin); => maxFirst = (int)(available - firstMin);
+TileArranger.cs	h1-a07-smallest-first-side-is-the-second-side	killed			minFirst = (int)firstMin; => minFirst = (int)secondMin;
+TileArranger.cs	h1-a08-first-side-is-not-kept-in-its-range	killed			first = (int)Math.Clamp(desired, minFirst, maxFirst); => first = (int)desired;
+TileArranger.cs	h1-a09-first-side-is-only-kept-above-its-least	killed			first = (int)Math.Clamp(desired, minFirst, maxFirst); => first = (int)Math.Max(desired, minFirst);
+TileArranger.cs	h1-a10-first-side-is-only-kept-below-its-largest	killed			first = (int)Math.Clamp(desired, minFirst, maxFirst); => first = (int)Math.Min(desired, maxFirst);
+TileArranger.cs	h1-a11-shared-out-room-is-not-rounded	killed			first = (int)(((long)available * firstMin + total / 2) / total); => first = (int)(((long)available * firstMin) / total);
+TileArranger.cs	h1-a12-shared-out-room-goes-by-the-second-side	killed			first = (int)(((long)available * firstMin + total / 2) / total); => first = (int)(((long)available * secondMin + total / 2) / total);
+TileArranger.cs	h1-a13-range-of-the-divider-is-given-the-wrong-way-round	killed			split.FirstShare, minFirst, maxFirst)); => split.FirstShare, maxFirst, minFirst));
+TileArranger.cs	h1-a14-least-size-leaves-out-the-divider	killed			return split.Direction == axis ? first + options.DividerThickness + second : Math.Max(first, second); => return split.Direction == axis ? first + second : Math.Max(first, second);
+TileArranger.cs	h1-a15-least-size-adds-across-the-axis	killed			return split.Direction == axis ? first + options.DividerThickness + second : Math.Max(first, second); => return split.Direction == axis ? first + options.DividerThickness + second : first + second;
+TileArranger.cs	h1-a16-least-size-of-a-tile-is-the-other-measure	killed			return axis == SplitDirection.Columns ? options.MinTileWidth : options.MinTileHeight; => return axis == SplitDirection.Columns ? options.MinTileHeight : options.MinTileWidth;
+TileArranger.cs	h1-a17-columns-are-taken-for-rows	killed			bool columns = split.Direction == SplitDirection.Columns; => bool columns = split.Direction != SplitDirection.Columns;
+TileArranger.cs	h1-a18-neighbour-direction-is-horizontal-for-up	killed			bool horizontal = direction is FocusDirection.Left or FocusDirection.Right; => bool horizontal = direction is FocusDirection.Left or FocusDirection.Up;
+TileArranger.cs	h1-a19-neighbour-left-measures-from-the-wrong-edge	killed			FocusDirection.Left => (long)o.X - c.Right, => FocusDirection.Left => (long)o.X - c.X,
+TileArranger.cs	h1-a20-neighbour-right-measures-from-the-wrong-edge	survived	equivalent	Measured from the near edge of the tile itself every distance is longer by its width, the same for all candidates, so their order is the same; a tile that starts inside its width and shares its rows would overlap it, which tiles never do.	FocusDirection.Right => (long)c.X - o.Right, => FocusDirection.Right => (long)c.X - o.X,
+TileArranger.cs	h1-a21-neighbour-up-measures-from-the-wrong-edge	killed			FocusDirection.Up => (long)o.Y - c.Bottom, => FocusDirection.Up => (long)o.Y - c.Y,
+TileArranger.cs	h1-a22-neighbour-down-measures-from-the-wrong-edge	survived	equivalent	Measured from the near edge of the tile itself every distance is longer by its height, the same for all candidates, so their order is the same; a tile that starts inside its height and shares its columns would overlap it, which tiles never do.	_ => (long)c.Y - o.Bottom, => _ => (long)c.Y - o.Y,
+TileArranger.cs	h1-a23-neighbour-skips-a-tile-that-touches	killed			if (gap < 0) continue; => if (gap <= 0) continue;
+TileArranger.cs	h1-a24-neighbour-takes-a-tile-that-overlaps	killed			if (gap < 0) continue; => if (gap < -1000000) continue;
+TileArranger.cs	h1-a25-neighbour-takes-a-tile-that-only-touches-at-a-corner	killed			if (overlap <= 0) continue; => if (overlap < 0) continue;
+TileArranger.cs	h1-a26-neighbour-takes-a-tile-that-shares-nothing	killed			if (overlap <= 0) continue; => if (overlap < -1000000) continue;
+TileArranger.cs	h1-a27-neighbour-prefers-the-farther-tile	killed			|| gap < bestGap => || gap > bestGap
+TileArranger.cs	h1-a28-neighbour-prefers-the-smaller-overlap	killed			|| (gap == bestGap && overlap > bestOverlap) => || (gap == bestGap && overlap < bestOverlap)
+TileArranger.cs	h1-a29-neighbour-prefers-the-farther-middle	killed			&& offset < bestOffset); => && offset > bestOffset);
+TileArranger.cs	h1-a30-neighbour-ignores-the-middle	killed			|| (gap == bestGap && overlap == bestOverlap && offset < bestOffset); => ;
+TileArranger.cs	h1-a31-neighbour-ignores-the-overlap	killed			|| (gap == bestGap && overlap > bestOverlap) => (removed)
+TileArranger.cs	h1-a32-neighbour-takes-the-last-of-equals	killed			&& offset < bestOffset); => && offset <= bestOffset);
+TileArranger.cs	h1-a33-neighbour-sees-the-zoom	killed			Arrangement arrangement = Arrange(layout with { Zoomed = null }, width, height, options); => Arrangement arrangement = Arrange(layout, width, height, options);
+TileArranger.cs	h1-a34-neighbour-measures-the-middle-without-doubling	killed			? Math.Abs(((long)c.Y * 2 + c.Height) - ((long)o.Y * 2 + o.Height)) => ? Math.Abs(((long)c.Y + c.Height) - ((long)o.Y + o.Height))
+TileArranger.cs	h1-a35-neighbour-measures-the-overlap-along-the-wrong-axis	killed			? Math.Min((long)c.Bottom, o.Bottom) - Math.Max(c.Y, o.Y) => ? Math.Min((long)c.Right, o.Right) - Math.Max(c.X, o.X)
+TileArranger.cs	h1-a36-neighbour-skips-no-empty-tile	killed			if (candidate.Id == from || candidate.Bounds.IsEmpty) => if (candidate.Id == from)
+TileArranger.cs	h1-a37-neighbour-may-be-the-tile-itself	survived	redundant	The tile itself has a negative distance when it has room and is turned away as empty when it has none, so the checks that follow refuse it as well.	if (candidate.Id == from || candidate.Bounds.IsEmpty) => if (candidate.Bounds.IsEmpty)
+TileArranger.cs	h1-a38-neighbour-of-an-unknown-tile-is-the-first	killed			if (arrangement.Find(from) is not { } origin) return null; => if (arrangement.Find(from) is not { } origin) return arrangement.Tiles[0].Id;
+TileArranger.cs	h1-a39-neighbour-accepts-a-direction-that-does-not-exist	killed			if (!Enum.IsDefined(direction)) => if ((int)direction < 0 && !Enum.IsDefined(direction))
+TileArranger.cs	h1-a40-divider-bounds-are-the-tile-bounds	killed			divider = new TileRect(area.X + first, area.Y, thickness, area.Height); => divider = new TileRect(area.X + first, area.Y, thickness, area.Height + 1);
+TileContent.cs	h1-c01-content-allows-a-location-as-long-as-the-limit-plus-one	killed			if (Location.Length > TileLimits.MaxLocationLength) => if (Location.Length > TileLimits.MaxLocationLength + 1)
+TileContent.cs	h1-c02-content-refuses-a-location-as-long-as-the-limit	killed			if (Location.Length > TileLimits.MaxLocationLength) => if (Location.Length >= TileLimits.MaxLocationLength)
+TileContent.cs	h1-c03-content-allows-an-empty-location	killed			if (Location.Length == 0) => if (Location.Length < 0)
+TileContent.cs	h1-c04-content-allows-a-location-for-a-tool-without-one	killed			if (!info.UsesLocation) => if (!info.UsesLocation && Location.Length < 0)
+TileContent.cs	h1-c05-content-allows-a-control-character	killed			if (char.IsControl(c)) => if (char.IsControl(c) && c > 'z')
+TileContent.cs	h1-c06-content-allows-half-a-surrogate-pair	killed			if (Rune.DecodeFromUtf16(rest, out _, out int consumed) != OperationStatus.Done) => if (Rune.DecodeFromUtf16(rest, out _, out int consumed) != OperationStatus.Done && rest.Length < 0)
+TileContent.cs	h1-c07-content-reads-a-pair-one-char-at-a-time	killed			rest = rest[consumed..]; => rest = rest[1..];
+TileContent.cs	h1-c08-content-allows-a-pinned-host-without-a-profile	killed			if (Host.Mode == HostBindingMode.Pinned && Host.Profile == Guid.Empty) => if (Host.Mode == HostBindingMode.Pinned && Host.Profile == Guid.Empty && Location is null && false == (Kind =…
+TileContent.cs	h1-c09-content-allows-a-profile-without-a-pinned-host	killed			if (Host.Mode != HostBindingMode.Pinned && Host.Profile != Guid.Empty) => if (Host.Mode == HostBindingMode.Linked && Host.Profile != Guid.Empty)
+TileContent.cs	h1-c10-content-allows-a-host-for-a-tool-without-one	killed			if (Host.Mode != HostBindingMode.None && info.Host == HostUse.Never) => if (Host.Mode == HostBindingMode.Pinned && info.Host == HostUse.Never)
+TileContent.cs	h1-c11-content-allows-a-way-that-does-not-exist	killed			if (!Enum.IsDefined(Host.Mode)) => if (!Enum.IsDefined(Host.Mode) && Location is null && Kind == TileKind.Empty && false)
+TileContent.cs	h1-c12-with-kind-keeps-the-host-only-for-required	killed			TileKinds.Of(kind).Host != HostUse.Never; => TileKinds.Of(kind).Host == HostUse.Required;
+TileContent.cs	h1-c13-with-kind-keeps-the-place	killed			return new TileContent { Kind = kind, Host = usesHost ? Host : HostBinding.None }; => return new TileContent { Kind = kind, Host = usesHost ? Host : HostBinding.None, Location = Location };
+TileContent.cs	h1-c14-with-kind-always-keeps-the-host	killed			Host = usesHost ? Host : HostBinding.None } => Host = Host }
+TileContent.cs	h1-c15-with-kind-takes-an-undefined-kind-for-a-tool-with-a-host	killed			bool usesHost = TileKinds.IsDefined(kind) && TileKinds.Of(kind).Host != HostUse.Never; => bool usesHost = TileKinds.Of(kind).Host != HostUse.Never;
+TileContent.cs	h1-w01-password-rule-never-applied	killed			if (HasPasswordInAddress(Location)) => if (Location.Length < 0 && HasPasswordInAddress(Location))
+TileContent.cs	h1-w02-scheme-may-be-nothing	killed			if (separator <= 0 || !IsScheme(place.AsSpan(0, separator))) => if (separator < 0 || !IsScheme(place.AsSpan(0, separator)))
+TileContent.cs	h1-w03-scheme-of-one-character-is-no-scheme	killed			if (separator <= 0 || !IsScheme(place.AsSpan(0, separator))) => if (separator <= 1 || !IsScheme(place.AsSpan(0, separator)))
+TileContent.cs	h1-w04-anything-before-the-separator-is-a-scheme	killed			if (separator <= 0 || !IsScheme(place.AsSpan(0, separator))) => if (separator <= 0)
+TileContent.cs	h1-w05-last-separator-is-taken	killed			place.IndexOf("://", StringComparison.Ordinal) => place.LastIndexOf("://", StringComparison.Ordinal)
+TileContent.cs	h1-w06-authority-starts-one-early	killed			place.AsSpan(separator + 3) => place.AsSpan(separator + 2)
+TileContent.cs	h1-w07-empty-authority-is-the-whole-rest	killed			ReadOnlySpan<char> authority = end < 0 ? rest : rest[..end]; => ReadOnlySpan<char> authority = end <= 0 ? rest : rest[..end];
+TileContent.cs	h1-w08-authority-without-end-is-empty	killed			ReadOnlySpan<char> authority = end < 0 ? rest : rest[..end]; => ReadOnlySpan<char> authority = end < 0 ? rest[..0] : rest[..end];
+TileContent.cs	h1-w09-first-at-sign-is-taken	killed			int at = authority.LastIndexOf('@'); => int at = authority.IndexOf('@');
+TileContent.cs	h1-w10-at-sign-first-is-no-user-information	survived	equivalent	With the at sign first the user information is empty and has no colon, so the lines after the check say false as well.	if (at < 0) => if (at <= 0)
+TileContent.cs	h1-w11-no-at-sign-is-accepted	killed			if (at < 0) => if (at < -1)
+TileContent.cs	h1-w12-user-information-takes-the-at-sign	killed			ReadOnlySpan<char> userInformation = authority[..at]; => ReadOnlySpan<char> userInformation = authority[..(at + 1)];
+TileContent.cs	h1-w13-last-colon-is-taken	killed			int colon = userInformation.IndexOf(':'); => int colon = userInformation.LastIndexOf(':');
+TileContent.cs	h1-w14-empty-user-has-no-password	killed			return colon >= 0 && colon < userInformation.Length - 1; => return colon > 0 && colon < userInformation.Length - 1;
+TileContent.cs	h1-w15-empty-password-is-a-password	killed			return colon >= 0 && colon < userInformation.Length - 1; => return colon >= 0 && colon < userInformation.Length;
+TileContent.cs	h1-w16-no-colon-is-a-password	killed			return colon >= 0 && colon < userInformation.Length - 1; => return colon < userInformation.Length - 1;
+TileContent.cs	h1-w17-scheme-may-start-with-a-digit	killed			if (!char.IsAsciiLetter(text[0])) => if (!char.IsAsciiLetterOrDigit(text[0]))
+TileContent.cs	h1-w18-scheme-has-no-plus	killed			c is not ('+' or '-' or '.') => c is not ('-' or '.')
+TileContent.cs	h1-w19-scheme-has-no-minus	killed			c is not ('+' or '-' or '.') => c is not ('+' or '.')
+TileContent.cs	h1-w20-scheme-has-no-dot	killed			c is not ('+' or '-' or '.') => c is not ('+' or '-')
+TileContent.cs	h1-w21-scheme-has-no-digit	killed			if (!char.IsAsciiLetterOrDigit(c) && c is not => if (!char.IsAsciiLetter(c) && c is not
+TileContent.cs	h1-w22-scheme-takes-no-other-character-by-or	killed			if (!char.IsAsciiLetterOrDigit(c) && c is not ('+' or '-' or '.')) => if (!char.IsAsciiLetterOrDigit(c) || c is not ('+' or '-' or '.'))
+TileContent.cs	h1-w23-scheme-is-never-one	killed			} return true; } => } return false; }
+TileContent.cs	h1-w24-first-character-of-scheme-is-not-checked	killed			if (!char.IsAsciiLetter(text[0])) return false; => (removed)
+TileContent.cs	h1-w25-slash-does-not-end-the-authority	killed			SearchValues.Create("/\\?#") => SearchValues.Create("\\?#")
+TileContent.cs	h1-w26-backslash-does-not-end-the-authority	killed			SearchValues.Create("/\\?#") => SearchValues.Create("/?#")
+TileContent.cs	h1-w27-question-mark-does-not-end-the-authority	killed			SearchValues.Create("/\\?#") => SearchValues.Create("/\\#")
+TileContent.cs	h1-w28-hash-does-not-end-the-authority	killed			SearchValues.Create("/\\?#") => SearchValues.Create("/\\?")
+TileGeometry.cs	h1-g01-contains-includes-the-right-edge	killed			x >= X && x < Right && y >= Y && y < Bottom => x >= X && x <= Right && y >= Y && y < Bottom
+TileGeometry.cs	h1-g02-contains-includes-the-bottom-edge	killed			x >= X && x < Right && y >= Y && y < Bottom => x >= X && x < Right && y >= Y && y <= Bottom
+TileGeometry.cs	h1-g03-contains-leaves-out-the-first-column	killed			x >= X && x < Right && y >= Y && y < Bottom => x > X && x < Right && y >= Y && y < Bottom
+TileGeometry.cs	h1-g04-contains-leaves-out-the-first-row	killed			x >= X && x < Right && y >= Y && y < Bottom => x >= X && x < Right && y > Y && y < Bottom
+TileGeometry.cs	h1-g05-empty-needs-both-to-be-empty	killed			=> Width <= 0 || Height <= 0; => => Width <= 0 && Height <= 0;
+TileGeometry.cs	h1-g06-empty-is-only-for-less-than-nothing	killed			=> Width <= 0 || Height <= 0; => => Width < 0 || Height < 0;
+TileGeometry.cs	h1-g07-area-overflows	killed			=> IsEmpty ? 0 : (long)Width * Height; => => IsEmpty ? 0 : Width * Height;
+TileGeometry.cs	h1-g08-right-is-one-pixel-out	killed			=> X + Width; => => X + Width + 1;
+TileGeometry.cs	h1-g09-bottom-is-one-pixel-out	killed			=> Y + Height; => => Y + Height + 1;
+TileId.cs	h1-k11-the-tile-identity-zero-is-valid	killed			public readonly record struct TileId(int Value) { /// <summary>The identity is one that a layout can hold.</s… => public readonly record struct TileId(int Value) { /// <summary>The identity is one that a layout can hold.</s…
+TileId.cs	h1-k12-the-tile-identity-one-is-not-valid	killed			public readonly record struct TileId(int Value) { /// <summary>The identity is one that a layout can hold.</s… => public readonly record struct TileId(int Value) { /// <summary>The identity is one that a layout can hold.</s…
+TileId.cs	h1-k26-the-split-identity-zero-is-valid	killed			public readonly record struct SplitId(int Value) { /// <summary>The identity is one that a layout can hold.</… => public readonly record struct SplitId(int Value) { /// <summary>The identity is one that a layout can hold.</…
+TileId.cs	h1-k27-the-split-identity-one-is-not-valid	killed			public readonly record struct SplitId(int Value) { /// <summary>The identity is one that a layout can hold.</… => public readonly record struct SplitId(int Value) { /// <summary>The identity is one that a layout can hold.</…
+TileKind.cs	h1-k01-kinds-include-one-too-many	killed			=> (int)kind >= 0 && (int)kind < Infos.Length; => => (int)kind >= 0 && (int)kind <= Infos.Length;
+TileKind.cs	h1-k02-kinds-exclude-the-first	killed			=> (int)kind >= 0 && (int)kind < Infos.Length; => => (int)kind > 0 && (int)kind < Infos.Length;
+TileKind.cs	h1-k03-kinds-include-below-the-first	killed			=> (int)kind >= 0 && (int)kind < Infos.Length; => => (int)kind >= -1 && (int)kind < Infos.Length;
+TileKind.cs	h1-k04-kind-names-ignore-the-case	killed			if (string.Equals(info.Name, name, StringComparison.Ordinal)) => if (string.Equals(info.Name, name, StringComparison.OrdinalIgnoreCase))
+TileKind.cs	h1-k05-sql-is-optional	killed			new(TileKind.Sql, "sql", HostUse.Required, true), => new(TileKind.Sql, "sql", HostUse.Optional, true),
+TileKind.cs	h1-k06-terminal-has-no-place	killed			new(TileKind.Terminal, "terminal", HostUse.Optional, true), => new(TileKind.Terminal, "terminal", HostUse.Optional, false),
+TileKind.cs	h1-k07-remote-desktop-has-a-place	killed			new(TileKind.RemoteDesktop, "remoteDesktop", HostUse.Required, false), => new(TileKind.RemoteDesktop, "remoteDesktop", HostUse.Required, true),
+TileKind.cs	h1-k08-hosts-use-a-host	killed			new(TileKind.Hosts, "hosts", HostUse.Never, false), => new(TileKind.Hosts, "hosts", HostUse.Optional, false),
+TileKind.cs	h1-k09-files-need-a-host	killed			new(TileKind.Files, "files", HostUse.Optional, true), => new(TileKind.Files, "files", HostUse.Never, true),
+TileKind.cs	h1-k10-transfers-are-spelled-differently	killed			new(TileKind.Transfers, "transfers", HostUse.Never, false), => new(TileKind.Transfers, "transfer", HostUse.Never, false),
+TileLayout.Edits.cs	h1-e01-split-allows-unknown-target	killed			if (Find(target) is null) => if (Find(target) is null && TileCount < 0)
+TileLayout.Edits.cs	h1-e02-split-allows-invalid-content	killed			if (content.FindProblem() is not null) return LayoutEdit.Refused(this, LayoutRefusal.InvalidContent); if (Til… => if (TileCount >= TileLimits.MaxTiles)
+TileLayout.Edits.cs	h1-e03-split-tile-limit-off-by-one	killed			if (TileCount >= TileLimits.MaxTiles) => if (TileCount > TileLimits.MaxTiles)
+TileLayout.Edits.cs	h1-e04-split-depth-limit-off-by-one	killed			TreeOps.DepthOf(Root, target) + 1 > TileLimits.MaxDepth => TreeOps.DepthOf(Root, target) + 1 >= TileLimits.MaxDepth
+TileLayout.Edits.cs	h1-e05-split-new-tile-takes-the-wrong-number	killed			TileId newTile = new(NextId); => TileId newTile = new(NextId + 1);
+TileLayout.Edits.cs	h1-e06-split-share-is-not-half	killed			TileLimits.DefaultShare, newTileFirst ? created : existing => TileLimits.DefaultShare + 100, newTileFirst ? created : existing
+TileLayout.Edits.cs	h1-e07-split-ignores-new-tile-first	killed			newTileFirst ? created : existing, newTileFirst ? existing : created => existing, created
+TileLayout.Edits.cs	h1-e08-split-leaves-the-focus	killed			Root = root, Focused = newTile, Zoomed = null, NextId = NextId + 2 } => Root = root, Focused = Focused, Zoomed = null, NextId = NextId + 2 }
+TileLayout.Edits.cs	h1-e09-split-keeps-the-zoom	killed			Root = root, Focused = newTile, Zoomed = null, NextId = NextId + 2 } => Root = root, Focused = newTile, Zoomed = Zoomed, NextId = NextId + 2 }
+TileLayout.Edits.cs	h1-e10-split-takes-one-number-only	killed			NextId = NextId + 2 }, newTile) => NextId = NextId + 1 }, newTile)
+TileLayout.Edits.cs	h1-e11-close-looks-at-the-count-before-the-tile	killed			public LayoutEdit Close(TileId tile) { if (Find(tile) is null) return LayoutEdit.Refused(this, LayoutRefusal.… => public LayoutEdit Close(TileId tile) {
+TileLayout.Edits.cs	h1-e12-close-allows-the-last-tile	killed			if (TileCount == 1) return LayoutEdit.Refused(this, LayoutRefusal.OnlyOneTile); if (!TreeOps.TryRemove => if (TileCount == 0) return LayoutEdit.Refused(this, LayoutRefusal.OnlyOneTile); if (!TreeOps.TryRemove
+TileLayout.Edits.cs	h1-e13-close-always-moves-the-focus	killed			TileId focus = Focused == tile ? nearest.Id : Focused; => TileId focus = nearest.Id;
+TileLayout.Edits.cs	h1-e14-close-moves-the-focus-the-wrong-way-round	killed			TileId focus = Focused == tile ? nearest.Id : Focused; => TileId focus = Focused == tile ? Focused : nearest.Id;
+TileLayout.Edits.cs	h1-e15-close-keeps-the-zoom	killed			Root = root, Focused = focus, Zoomed = null }, focus) => Root = root, Focused = focus, Zoomed = Zoomed }, focus)
+TileLayout.Edits.cs	h1-e16-swap-refuses-only-when-both-are-missing	killed			if (a is null || b is null) return LayoutEdit.Refused(this, LayoutRefusal.UnknownTile); if (first == second) … => if (a is null && b is null) return LayoutEdit.Refused(this, LayoutRefusal.UnknownTile); if (first == second) …
+TileLayout.Edits.cs	h1-e17-swap-allows-the-same-tile	killed			if (first == second) return LayoutEdit.Refused(this, LayoutRefusal.SameTile); LayoutNode root = TreeOps.MapTi… => LayoutNode root = TreeOps.MapTiles
+TileLayout.Edits.cs	h1-e18-swap-keeps-the-zoom	killed			this with { Root = root, Zoomed = null }, first) => this with { Root = root }, first)
+TileLayout.Edits.cs	h1-e19-swap-reports-the-second-tile	killed			this with { Root = root, Zoomed = null }, first) => this with { Root = root, Zoomed = null }, second)
+TileLayout.Edits.cs	h1-e20-swap-moves-the-first-tile-to-the-wrong-place	killed			tile.Id == first ? b : tile.Id == second ? a : tile => tile.Id == first ? b : tile
+TileLayout.Edits.cs	h1-e21-drop-on-the-middle-swaps-in-the-other-order	killed			return Swap(moving, target); => return Swap(target, moving);
+TileLayout.Edits.cs	h1-e22-drop-accepts-a-zone-that-does-not-exist	killed			if (!Enum.IsDefined(zone)) => if (zone < 0 && !Enum.IsDefined(zone))
+TileLayout.Edits.cs	h1-e23-drop-refuses-only-when-both-are-missing	killed			if (movingNode is null || Find(target) is null) return LayoutEdit.Refused(this, LayoutRefusal.UnknownTile); i… => if (movingNode is null && Find(target) is null) return LayoutEdit.Refused(this, LayoutRefusal.UnknownTile); i…
+TileLayout.Edits.cs	h1-e24-drop-allows-the-same-tile	killed			if (moving == target) return LayoutEdit.Refused(this, LayoutRefusal.SameTile); if (!TreeOps.TryRemove => if (!TreeOps.TryRemove
+TileLayout.Edits.cs	h1-e25-drop-turns-the-direction-round	killed			zone is DropZone.Left or DropZone.Right ? SplitDirection.Columns : SplitDirection.Rows; => zone is DropZone.Left or DropZone.Right ? SplitDirection.Rows : SplitDirection.Columns;
+TileLayout.Edits.cs	h1-e26-drop-puts-the-tile-on-the-wrong-side	killed			bool movingFirst = zone is DropZone.Left or DropZone.Top; => bool movingFirst = zone is DropZone.Right or DropZone.Bottom;
+TileLayout.Edits.cs	h1-e27-drop-depth-limit-off-by-one	killed			if (TreeOps.Depth(root) > TileLimits.MaxDepth) => if (TreeOps.Depth(root) >= TileLimits.MaxDepth)
+TileLayout.Edits.cs	h1-e28-drop-does-not-check-the-depth	killed			if (TreeOps.Depth(root) > TileLimits.MaxDepth) => if (TreeOps.Depth(root) > TileLimits.MaxDepth && NextId < 0)
+TileLayout.Edits.cs	h1-e29-drop-leaves-the-focus	killed			Root = root, Focused = moving, Zoomed = null, NextId = NextId + 1 } => Root = root, Focused = Focused, Zoomed = null, NextId = NextId + 1 }
+TileLayout.Edits.cs	h1-e30-drop-keeps-the-zoom	killed			Root = root, Focused = moving, Zoomed = null, NextId = NextId + 1 } => Root = root, Focused = moving, Zoomed = Zoomed, NextId = NextId + 1 }
+TileLayout.Edits.cs	h1-e31-drop-does-not-take-a-number	killed			NextId = NextId + 1 }, moving) => NextId = NextId }, moving)
+TileLayout.Edits.cs	h1-e32-drop-gives-the-new-split-an-old-number	killed			SplitId newSplit = new(NextId); => SplitId newSplit = new(NextId - 1);
+TileLayout.Edits.cs	h1-e33-resize-clamps-only-the-top	killed			int clamped = Math.Clamp(share, TileLimits.MinShare, TileLimits.MaxShare); => int clamped = Math.Min(share, TileLimits.MaxShare);
+TileLayout.Edits.cs	h1-e34-resize-clamps-only-the-bottom	killed			int clamped = Math.Clamp(share, TileLimits.MinShare, TileLimits.MaxShare); => int clamped = Math.Max(share, TileLimits.MinShare);
+TileLayout.Edits.cs	h1-e35-resize-compares-the-share-before-clamping	killed			if (clamped == node.FirstShare) => if (share == node.FirstShare)
+TileLayout.Edits.cs	h1-e36-resize-does-not-refuse-a-missing-split	killed			SplitNode? node = Find(split); if (node is null) return LayoutEdit.Refused(this, LayoutRefusal.UnknownSplit);… => SplitNode? node = Find(split); int clamped = Math.Clamp(share, TileLimits.MinShare, TileLimits.MaxShare); if …
+TileLayout.Edits.cs	h1-e37-equalize-does-not-round	killed			(long)TileLimits.ShareScale * first + (first + second) / 2) / (first + second) => (long)TileLimits.ShareScale * first) / (first + second)
+TileLayout.Edits.cs	h1-e38-equalize-counts-tiles-not-columns	killed			int first = TreeOps.AxisCount(split.First, split.Direction); => int first = TreeOps.CountTiles(split.First);
+TileLayout.Edits.cs	h1-e39-equalize-counts-the-second-side-by-tiles	killed			int second = TreeOps.AxisCount(split.Second, split.Direction); => int second = TreeOps.CountTiles(split.Second);
+TileLayout.Edits.cs	h1-e40-equalize-reports-a-change-when-there-is-none	killed			if (root.Equals(Root)) return LayoutEdit.Unchanged(this); => if (root.Equals(Root) && NextId < 0) return LayoutEdit.Unchanged(this);
+TileLayout.Edits.cs	h1-e41-equalize-keeps-the-zoom	killed			Root = root, Zoomed = null }, null); => Root = root }, null);
+TileLayout.Edits.cs	h1-e42-setcontent-reports-a-change-when-there-is-none	killed			if (node.Content == content) return LayoutEdit.Unchanged(this, tile); => if (node.Content == content && NextId < 0) return LayoutEdit.Unchanged(this, tile);
+TileLayout.Edits.cs	h1-e43-setcontent-allows-invalid-content	killed			if (content.FindProblem() is not null) return LayoutEdit.Refused(this, LayoutRefusal.InvalidContent); if (nod… => if (node.Content == content)
+TileLayout.Edits.cs	h1-e44-changekind-reports-a-change-for-the-same-tool	killed			if (node.Content.Kind == kind) return LayoutEdit.Unchanged(this, tile); => if (node.Content.Kind == kind && NextId < 0) return LayoutEdit.Unchanged(this, tile);
+TileLayout.Edits.cs	h1-e45-focus-reports-a-change-when-there-is-none	killed			if (Focused == tile) return LayoutEdit.Unchanged(this, tile); => if (Focused == tile && NextId < 0) return LayoutEdit.Unchanged(this, tile);
+TileLayout.Edits.cs	h1-e46-focus-leaves-the-zoom-behind	killed			Zoomed = Zoomed is null ? null : tile } => Zoomed = Zoomed }
+TileLayout.Edits.cs	h1-e47-focus-ends-the-zoom	killed			Zoomed = Zoomed is null ? null : tile } => Zoomed = null }
+TileLayout.Edits.cs	h1-e48-zoom-allows-the-only-tile	killed			if (TileCount == 1) return LayoutEdit.Refused(this, LayoutRefusal.OnlyOneTile); if (Zoomed == tile && Focused… => if (TileCount == 0) return LayoutEdit.Refused(this, LayoutRefusal.OnlyOneTile); if (Zoomed == tile && Focused…
+TileLayout.Edits.cs	h1-e49-zoom-looks-at-the-zoom-only	survived	unreachable	A zoom is only ever set together with the focus on the same tile, and the validator refuses any other layout, so the second condition is always true when the first is.	if (Zoomed == tile && Focused == tile) => if (Zoomed == tile)
+TileLayout.Edits.cs	h1-e50-zoom-reports-a-change-when-there-is-none	killed			if (Zoomed == tile && Focused == tile) => if (Zoomed == tile && Focused == tile && NextId < 0)
+TileLayout.Edits.cs	h1-e51-unzoom-forgets-the-tile	killed			Zoomed is null ? LayoutEdit.Unchanged(this, Focused) : => Zoomed is null ? LayoutEdit.Unchanged(this) :
+TileLayout.Edits.cs	h1-e52-toggle-the-wrong-way-round	killed			=> Zoomed is null ? Zoom(Focused) : Unzoom(); => => Zoomed is not null ? Zoom(Focused) : Unzoom();
+TileLayout.Edits.cs	h1-e53-focus-by-does-not-wrap-below	killed			tiles[(index + step + tiles.Count) % tiles.Count].Id => tiles[(index + step) % tiles.Count].Id
+TileLayout.Edits.cs	h1-e54-focus-previous-goes-forward	killed			=> FocusBy(-1); => => FocusBy(1);
+TileLayout.Edits.cs	h1-e55-focus-next-goes-back	killed			=> FocusBy(1); /// <summary>Moves the focus to the previous => => FocusBy(-1); /// <summary>Moves the focus to the previous
+TileLayout.Edits.cs	h1-e56-focus-by-starts-at-the-wrong-tile	killed			index = i; break; => index = i + 1; break;
+TileLayout.cs	h1-n26-depth-counts-one-more	killed			=> TreeOps.Depth(Root); => => TreeOps.Depth(Root) + 1;
+TileLayout.cs	h1-n27-tile-count-is-one-less	killed			=> TreeOps.CountTiles(Root); => => TreeOps.CountTiles(Root) - 1;
+TileLayout.cs	h1-n28-tiles-skip-the-first	killed			=> [.. TreeOps.Tiles(Root)]; => => [.. TreeOps.Tiles(Root).Skip(1)];
+TileLayout.cs	h1-n29-splits-skip-the-first	killed			=> [.. TreeOps.Splits(Root)]; => => [.. TreeOps.Splits(Root).Skip(1)];
+TileLayout.cs	h1-n30-contains-is-inverted	killed			=> TreeOps.FindTile(Root, id) is not null; => => TreeOps.FindTile(Root, id) is null;
+TileLayout.cs	h1-n31-find-tile-looks-for-splits	killed			public TileNode? Find(TileId id) => TreeOps.FindTile(Root, id); => public TileNode? Find(TileId id) => TreeOps.FindTile(Root, new TileId(1));
+TileLayout.cs	h1-n32-find-split-looks-for-the-first	killed			public SplitNode? Find(SplitId id) => TreeOps.FindSplit(Root, id); => public SplitNode? Find(SplitId id) => TreeOps.FindSplit(Root, new SplitId(1));
+TileLayoutJson.cs	h1-j01-text-limit-includes-the-limit	killed			if (text.Length > TileLimits.MaxJsonLength) => if (text.Length >= TileLimits.MaxJsonLength)
+TileLayoutJson.cs	h1-j02-text-limit-is-one-too-many	killed			if (text.Length > TileLimits.MaxJsonLength) => if (text.Length > TileLimits.MaxJsonLength + 1)
+TileLayoutJson.cs	h1-j03-json-may-nest-twice-as-deep	killed			private const int MaxJsonDepth = 32; => private const int MaxJsonDepth = 64;
+TileLayoutJson.cs	h1-j04-json-may-nest-one-less	killed			private const int MaxJsonDepth = 32; => private const int MaxJsonDepth = 10;
+TileLayoutJson.cs	h1-j05-duplicate-properties-are-allowed	killed			AllowDuplicateProperties = false => AllowDuplicateProperties = true
+TileLayoutJson.cs	h1-j06-parts-limit-is-the-tiles-limit	killed			if (++count > TileLimits.MaxTiles * 2 - 1) => if (++count > TileLimits.MaxTiles)
+TileLayoutJson.cs	h1-j07-parts-limit-is-three-times	killed			if (++count > TileLimits.MaxTiles * 2 - 1) => if (++count > TileLimits.MaxTiles * 3)
+TileLayoutJson.cs	h1-j08-depth-limit-refuses-the-deepest-tile	killed			if (depth > TileLimits.MaxDepth) => if (depth >= TileLimits.MaxDepth)
+TileLayoutJson.cs	h1-j09-depth-limit-allows-one-more	killed			if (depth > TileLimits.MaxDepth) => if (depth > TileLimits.MaxDepth + 1)
+TileLayoutJson.cs	h1-j10-version-zero-is-a-version	killed			if (version is null || version < 1) => if (version is null || version < 0)
+TileLayoutJson.cs	h1-j11-version-one-is-newer	killed			if (version > LayoutDocument.CurrentSchemaVersion) => if (version >= LayoutDocument.CurrentSchemaVersion)
+TileLayoutJson.cs	h1-j12-newer-version-is-read-as-the-current	killed			if (version > LayoutDocument.CurrentSchemaVersion) => if (version > LayoutDocument.CurrentSchemaVersion + 5)
+TileLayoutJson.cs	h1-j13-version-negative-is-a-version	killed			if (version is null || version < 1) => if (version is null || version < -5)
+TileLayoutJson.cs	h1-j14-text-that-is-not-an-object-is-read	killed			if (parsed.RootElement.ValueKind != JsonValueKind.Object) => if (parsed.RootElement.ValueKind == JsonValueKind.Number)
+TileLayoutJson.cs	h1-j15-write-forgets-the-zoom	killed			Zoomed = layout.Zoomed?.Value, => Zoomed = null,
+TileLayoutJson.cs	h1-j16-write-forgets-the-focus	killed			Focused = layout.Focused.Value, => Focused = 1,
+TileLayoutJson.cs	h1-j17-write-forgets-the-next-number	killed			NextId = layout.NextId, => NextId = layout.Tiles.Count + layout.Splits.Count + 1,
+TileLayoutJson.cs	h1-j18-write-names-the-columns-rows	killed			Direction = split.Direction == SplitDirection.Columns ? "columns" : "rows", => Direction = split.Direction == SplitDirection.Columns ? "rows" : "columns",
+TileLayoutJson.cs	h1-j19-write-forgets-the-pinned-profile	killed			HostBindingMode.Pinned => new HostDocument { Mode = HostDocument.PinnedMode, Profile = tile.Content.Host.Prof… => HostBindingMode.Pinned => new HostDocument { Mode = HostDocument.PinnedMode },
+TileLayoutJson.cs	h1-j20-write-forgets-the-location	killed			Location = tile.Content.Location, => (removed)
+TileLayoutJson.cs	h1-j21-write-forgets-the-linked-host	killed			HostBindingMode.Linked => new HostDocument { Mode = HostDocument.LinkedMode }, => HostBindingMode.Linked => null,
+TileLayoutJson.cs	h1-j22-read-takes-columns-for-rows	killed			case "columns": direction = SplitDirection.Columns; => case "columns": direction = SplitDirection.Rows;
+TileLayoutJson.cs	h1-j23-read-takes-rows-for-columns	killed			case "rows": direction = SplitDirection.Rows; => case "rows": direction = SplitDirection.Columns;
+TileLayoutJson.cs	h1-j24-read-allows-a-linked-host-with-a-profile	killed			if (hostDocument.Mode == HostDocument.LinkedMode && hostDocument.Profile is null) => if (hostDocument.Mode == HostDocument.LinkedMode)
+TileLayoutJson.cs	h1-j25-read-allows-a-tile-with-a-direction	killed			if (document.Direction is not null || document.Share is not null || document.First is not null || document.Se… => if (document.Share is not null || document.First is not null || document.Second is not null)
+TileLayoutJson.cs	h1-j26-read-allows-a-tile-with-a-share	killed			if (document.Direction is not null || document.Share is not null || document.First is not null || document.Se… => if (document.Direction is not null || document.First is not null || document.Second is not null)
+TileLayoutJson.cs	h1-j27-read-allows-a-tile-with-a-first-side	killed			if (document.Direction is not null || document.Share is not null || document.First is not null || document.Se… => if (document.Direction is not null || document.Share is not null || document.Second is not null)
+TileLayoutJson.cs	h1-j28-read-allows-a-tile-with-a-second-side	killed			if (document.Direction is not null || document.Share is not null || document.First is not null || document.Se… => if (document.Direction is not null || document.Share is not null || document.First is not null)
+TileLayoutJson.cs	h1-j29-read-allows-a-split-with-a-tool	killed			if (document.Kind is not null || document.Host is not null || document.Location is not null) => if (document.Host is not null || document.Location is not null)
+TileLayoutJson.cs	h1-j30-read-allows-a-split-with-a-host	killed			if (document.Kind is not null || document.Host is not null || document.Location is not null) => if (document.Kind is not null || document.Location is not null)
+TileLayoutJson.cs	h1-j31-read-allows-a-split-with-a-place	killed			if (document.Kind is not null || document.Host is not null || document.Location is not null) => if (document.Kind is not null || document.Host is not null)
+TileLayoutJson.cs	h1-j32-read-allows-a-split-without-a-share	killed			if (document.Share is not { } share || document.First is null || document.Second is null) => int share = document.Share ?? TileLimits.DefaultShare; if (document.First is null || document.Second is null)
+TileLayoutJson.cs	h1-j33-read-the-share-of-a-split-as-a-default	killed			if (document.Share is not { } share || document.First is null || document.Second is null) => int share = document.Share.GetValueOrDefault(); if (document.First is null || document.Second is null)
+TileLayoutJson.cs	h1-j34-read-takes-the-unknown-type-for-a-tile	killed			case LayoutNodeDocument.TileType: return TryConvertTile(document, out node, out problem); case LayoutNodeDocu… => case LayoutNodeDocument.SplitType: return TryConvertSplit(document, depth, ref count, out node, out problem);…
+TileLayoutJson.cs	h1-j35-read-does-not-check-the-layout	killed			if (TileLayoutValidator.Validate(layout) is { IsEmpty: false } problems) return Unreadable(problems[0].Messag… => if (TileLayoutValidator.Validate(layout) is { IsEmpty: false } problems && count < 0) return Unreadable(probl…
+TileLayoutJson.cs	h1-j36-write-does-not-check-the-layout	killed			if (TileLayoutValidator.Validate(layout) is { IsEmpty: false } problems) throw => if (TileLayoutValidator.Validate(layout) is { IsEmpty: false } problems && layout.NextId < 0) throw
+TileLayoutJson.cs	h1-j37-read-the-profile-of-a-pinned-host-as-empty	killed			host = HostBinding.Pinned(profile); => host = HostBinding.Pinned(Guid.Empty);
+TileLayoutJson.cs	h1-j38-read-forgets-the-zoom	killed			Zoomed = document.Zoomed is { } zoomed ? new TileId(zoomed) : null, => Zoomed = null,
+TileLayoutJson.cs	h1-j39-read-takes-the-focus-from-the-next-number	killed			Focused = new TileId(document.Focused), => Focused = new TileId(document.NextId),
+TileLayoutJson.cs	h1-j40-read-forgets-the-location	killed			node = new TileNode(new TileId(document.Id), TileContent.Of(kind, host, document.Location)); => node = new TileNode(new TileId(document.Id), TileContent.Of(kind, host));
+TileLayoutJson.cs	h1-j41-read-keeps-the-text-of-an-empty-layout	killed			if (string.IsNullOrWhiteSpace(text)) => if (string.IsNullOrEmpty(text))
+TileLayoutJson.cs	h1-j42-read-takes-a-text-without-a-schema-for-the-first	killed			version = parsed.RootElement.TryGetProperty("schemaVersion", out JsonElement element) && element.ValueKind ==… => version = parsed.RootElement.TryGetProperty("schemaVersion", out JsonElement element) && element.TryGetInt32(…
+TileLayoutValidator.cs	h1-v01-validator-allows-one-tile-too-many	killed			if (walk.TileIds.Count > TileLimits.MaxTiles) => if (walk.TileIds.Count > TileLimits.MaxTiles + 1)
+TileLayoutValidator.cs	h1-v02-validator-refuses-the-most-tiles	killed			if (walk.TileIds.Count > TileLimits.MaxTiles) => if (walk.TileIds.Count >= TileLimits.MaxTiles)
+TileLayoutValidator.cs	h1-v03-validator-accepts-a-focus-on-no-tile	killed			if (!walk.TileIds.Contains(layout.Focused.Value)) => if (walk.TileIds.Contains(layout.Focused.Value) && layout.NextId < 0)
+TileLayoutValidator.cs	h1-v04-validator-accepts-a-zoom-away-from-the-focus	killed			if (zoomed != layout.Focused) => if (zoomed == layout.Focused)
+TileLayoutValidator.cs	h1-v05-validator-accepts-a-zoom-of-the-only-tile	killed			if (walk.TileIds.Count < 2) => if (walk.TileIds.Count < 1)
+TileLayoutValidator.cs	h1-v06-validator-refuses-a-zoom-of-two-tiles	killed			if (walk.TileIds.Count < 2) => if (walk.TileIds.Count < 3)
+TileLayoutValidator.cs	h1-v07-validator-accepts-a-next-number-in-use	killed			layout.NextId <= walk.HighestId => layout.NextId < walk.HighestId
+TileLayoutValidator.cs	h1-v08-validator-accepts-a-next-number-of-nothing	survived	redundant	A next number below 1 is also not above the highest number in use, which is never below 0, so the second condition refuses it as well.	if (layout.NextId < 1 || layout.NextId <= walk.HighestId) => if (layout.NextId < 0 || layout.NextId <= walk.HighestId)
+TileLayoutValidator.cs	h1-v09-validator-allows-a-split-at-the-deepest-place	killed			if (depth >= TileLimits.MaxDepth) => if (depth > TileLimits.MaxDepth)
+TileLayoutValidator.cs	h1-v10-validator-refuses-a-split-one-place-early	killed			if (depth >= TileLimits.MaxDepth) => if (depth >= TileLimits.MaxDepth - 1)
+TileLayoutValidator.cs	h1-v11-validator-counts-the-depth-of-the-first-side-only	killed			Visit(split.Second, path + ".second", depth + 1); => Visit(split.Second, path + ".second", depth);
+TileLayoutValidator.cs	h1-v12-validator-counts-the-depth-of-the-second-side-only	killed			Visit(split.First, path + ".first", depth + 1); => Visit(split.First, path + ".first", depth);
+TileLayoutValidator.cs	h1-v13-validator-accepts-a-share-of-the-least-minus-one	killed			split.FirstShare < TileLimits.MinShare || => split.FirstShare < TileLimits.MinShare - 1 ||
+TileLayoutValidator.cs	h1-v14-validator-refuses-the-least-share	killed			split.FirstShare < TileLimits.MinShare || => split.FirstShare <= TileLimits.MinShare ||
+TileLayoutValidator.cs	h1-v15-validator-refuses-the-largest-share	killed			|| split.FirstShare > TileLimits.MaxShare => || split.FirstShare >= TileLimits.MaxShare
+TileLayoutValidator.cs	h1-v16-validator-accepts-a-share-above-the-largest	killed			|| split.FirstShare > TileLimits.MaxShare => || split.FirstShare > TileLimits.MaxShare + 1
+TileLayoutValidator.cs	h1-v17-validator-accepts-a-tile-numbered-zero	killed			if (!tile.Id.IsValid) => if (tile.Id.Value < 0)
+TileLayoutValidator.cs	h1-v18-validator-accepts-a-split-numbered-zero	killed			if (!split.Id.IsValid) => if (split.Id.Value < 0)
+TileLayoutValidator.cs	h1-v19-validator-accepts-a-tile-and-a-split-with-one-number	killed			else if (!TileIds.Add(tile.Id.Value) || _splitIds.Contains(tile.Id.Value)) => else if (!TileIds.Add(tile.Id.Value))
+TileLayoutValidator.cs	h1-v20-validator-accepts-a-split-and-a-tile-with-one-number	killed			else if (!_splitIds.Add(split.Id.Value) || TileIds.Contains(split.Id.Value)) => else if (!_splitIds.Add(split.Id.Value))
+TileLayoutValidator.cs	h1-v21-validator-accepts-a-tile-used-twice	killed			else if (!TileIds.Add(tile.Id.Value) || _splitIds.Contains(tile.Id.Value)) => else if (TileIds.Add(tile.Id.Value) && _splitIds.Contains(tile.Id.Value))
+TileLayoutValidator.cs	h1-v22-validator-accepts-a-split-used-twice	killed			else if (!_splitIds.Add(split.Id.Value) || TileIds.Contains(split.Id.Value)) => else if (_splitIds.Add(split.Id.Value) && TileIds.Contains(split.Id.Value))
+TileLayoutValidator.cs	h1-v23-validator-accepts-a-direction-that-does-not-exist	killed			if (!Enum.IsDefined(split.Direction)) => if (!Enum.IsDefined(split.Direction) && split.Id.Value < 0)
+TileLayoutValidator.cs	h1-v24-validator-accepts-a-tile-without-content	killed			if (tile.Content is null) Problems.Add(new(path, "A tile has no content.")); else if (tile.Content.FindProble… => if (tile.Content is null && path.Length < 0) Problems.Add(new(path, "A tile has no content.")); else if (tile…
+TileLayoutValidator.cs	h1-v25-validator-does-not-look-at-the-content	killed			else if (tile.Content.FindProblem() is { } problem) => else if (tile.Content.FindProblem() is { } problem && path.Length < 0)
+TileLayoutValidator.cs	h1-v26-validator-takes-the-lowest-number-in-use	killed			HighestId = Math.Max(HighestId, tile.Id.Value); => HighestId = Math.Min(HighestId, tile.Id.Value);
+TileLayoutValidator.cs	h1-v27-validator-forgets-the-numbers-of-splits	killed			HighestId = Math.Max(HighestId, split.Id.Value); => HighestId = Math.Max(HighestId, 0);
+TileLayoutValidator.cs	h1-v28-validator-accepts-a-part-that-is-missing	killed			Problems.Add(new(path, "A part of the layout is missing.")); => Problems.Add(new(path, "A part of the layout is missing.")); Problems.RemoveAt(Problems.Count - 1);
+TileLayoutValidator.cs	h1-v29-validator-takes-no-note-of-a-large-layout	killed			problems.Add(new("root", string.Create(CultureInfo.InvariantCulture, $"The layout has {walk.TileIds.Count} ti… => problems.Add(new("root", string.Create(CultureInfo.InvariantCulture, $"The layout has {walk.TileIds.Count + 1…
+TileLimits.cs	h1-k13-most-tiles-is-seventeen	killed			public const int MaxTiles = 16; => public const int MaxTiles = 17;
+TileLimits.cs	h1-k14-most-tiles-is-fifteen	killed			public const int MaxTiles = 16; => public const int MaxTiles = 15;
+TileLimits.cs	h1-k15-deepest-is-nine	killed			public const int MaxDepth = 8; => public const int MaxDepth = 9;
+TileLimits.cs	h1-k16-deepest-is-seven	killed			public const int MaxDepth = 8; => public const int MaxDepth = 7;
+TileLimits.cs	h1-k17-least-share-is-lower	killed			public const int MinShare = 50; => public const int MinShare = 49;
+TileLimits.cs	h1-k18-least-share-is-higher	killed			public const int MinShare = 50; => public const int MinShare = 51;
+TileLimits.cs	h1-k19-largest-share-is-higher	killed			public const int MaxShare = 950; => public const int MaxShare = 951;
+TileLimits.cs	h1-k20-largest-share-is-lower	killed			public const int MaxShare = 950; => public const int MaxShare = 949;
+TileLimits.cs	h1-k21-default-share-is-not-half	killed			public const int DefaultShare = 500; => public const int DefaultShare = 501;
+TileLimits.cs	h1-k22-location-limit-is-lower	killed			public const int MaxLocationLength = 4096; => public const int MaxLocationLength = 4095;
+TileLimits.cs	h1-k23-location-limit-is-higher	killed			public const int MaxLocationLength = 4096; => public const int MaxLocationLength = 4097;
+TileLimits.cs	h1-k24-text-limit-is-lower	killed			public const int MaxJsonLength = 1024 * 1024; => public const int MaxJsonLength = 1024 * 1024 - 1;
+TileLimits.cs	h1-k25-share-scale-is-not-a-thousand	killed			public const int ShareScale = 1000; => public const int ShareScale = 1024;
+TilePresets.cs	h1-p01-chain-share-is-not-rounded	killed			Math.Clamp((TileLimits.ShareScale + parts.Length / 2) / parts.Length, => Math.Clamp((TileLimits.ShareScale) / parts.Length,
+TilePresets.cs	h1-p02-grid-allows-one-tile-too-many	killed			if (count > TileLimits.MaxTiles) => if (count > TileLimits.MaxTiles + 1)
+TilePresets.cs	h1-p03-grid-refuses-the-most-tiles	killed			if (count > TileLimits.MaxTiles) => if (count >= TileLimits.MaxTiles)
+TilePresets.cs	h1-p04-grid-refuses-the-deepest-grid	killed			if ((rows - 1) + (columns - 1) > TileLimits.MaxDepth) => if ((rows - 1) + (columns - 1) >= TileLimits.MaxDepth)
+TilePresets.cs	h1-p05-grid-allows-a-grid-one-too-deep	killed			if ((rows - 1) + (columns - 1) > TileLimits.MaxDepth) => if ((rows - 1) + (columns - 1) > TileLimits.MaxDepth + 1)
+TilePresets.cs	h1-p06-grid-refuses-as-many-contents-as-tiles	killed			if (contents.Count > count) => if (contents.Count >= count)
+TilePresets.cs	h1-p07-grid-allows-more-contents-than-tiles	killed			if (contents.Count > count) => if (contents.Count > count + 1)
+TilePresets.cs	h1-p08-grid-reads-a-content-that-is-not-there	killed			i < contents.Count ? contents[i] : TileContent.Empty => i <= contents.Count ? contents[i] : TileContent.Empty
+TilePresets.cs	h1-p09-grid-focuses-the-last-tile	killed			Focused = tiles[0].Id, NextId = nextId => Focused = tiles[^1].Id, NextId = nextId
+TilePresets.cs	h1-p10-grid-numbers-from-the-last-tile	killed			int nextId = count + 1; => int nextId = count;
+TilePresets.cs	h1-p11-grid-does-not-check-the-content	killed			if (content.FindProblem() is { } problem) => if (content.FindProblem() is { } problem && count < 0)
+TilePresets.cs	h1-p12-grid-numbers-tiles-from-zero	killed			tiles[i] = new TileNode(new TileId(i + 1), content); => tiles[i] = new TileNode(new TileId(i), content);
+TilePresets.cs	h1-p13-grid-puts-rows-in-columns	killed			rowNodes.Add(Chain([.. tiles.Skip(row * columns).Take(columns)], SplitDirection.Columns, ref nextId)); => rowNodes.Add(Chain([.. tiles.Skip(row * columns).Take(columns)], SplitDirection.Rows, ref nextId));
+TilePresets.cs	h1-p14-grid-joins-rows-in-columns	killed			LayoutNode root = Chain([.. rowNodes], SplitDirection.Rows, ref nextId); => LayoutNode root = Chain([.. rowNodes], SplitDirection.Columns, ref nextId);
+TilePresets.cs	h1-p15-chain-takes-the-last-part-first	killed			LayoutNode rest = Chain(parts.RemoveAt(0), direction, ref nextId); return new SplitNode(id, direction, share,… => LayoutNode rest = Chain(parts.RemoveAt(0), direction, ref nextId); return new SplitNode(id, direction, share,…
 TlsCertificateInfo.cs	ci-authority-catch	survived	unreachable	The reader of basic constraints on this platform gives a malformed extension as a CryptographicException, with the AsnContentException only inside it (scratch experiment 1; the garbage extension of the tests behaves so), so a filter without the second type catches the same; the type stays for a reader that lets it through, and none was seen.	catch (Exception ex) when (ex is CryptographicException or AsnContentException) { // An extension that cannot… => catch (Exception ex) when (ex is CryptographicException) { // An extension that cannot be read does not make …
 TlsCertificateInfo.cs	ci-authority-flag	killed			).CertificateAuthority; => ).HasPathLengthConstraint;
 TlsCertificateInfo.cs	ci-authority-oid	killed			if (extension.Oid?.Value is "2.5.29.19") => if (extension.Oid?.Value is "2.5.29.18")
@@ -9218,6 +9538,28 @@ TransferStreams.cs	es07	killed			catch (OperationCanceledException) when (stop.I
 TransferStreams.cs	ov01	killed			file.Position + buffer.Length > max) => file.Position + buffer.Length >= max)
 TransferStreams.cs	ov02	killed			file.Position + buffer.Length > max) => file.Position + buffer.Length > max * 2)
 TransferStreams.cs	ov03	killed			Overflowed = true; => (removed)
+TreeOps.cs	h1-t01-depth-follows-the-first-side-only	killed			=> node is SplitNode split ? 1 + Math.Max(Depth(split.First), Depth(split.Second)) : 0; => => node is SplitNode split ? 1 + Depth(split.First) : 0;
+TreeOps.cs	h1-t02-depth-of-forgets-a-split-on-the-second-side	killed			return inSecond >= 0 ? inSecond + 1 : -1; => return inSecond >= 0 ? inSecond : -1;
+TreeOps.cs	h1-t03-depth-of-forgets-a-split-on-the-first-side	killed			return inFirst + 1; => return inFirst;
+TreeOps.cs	h1-t04-remove-from-the-second-side-looks-to-the-start	killed			nearest = NearLeaf(split.First, split.Direction, fromStart: false); => nearest = NearLeaf(split.First, split.Direction, fromStart: true);
+TreeOps.cs	h1-t05-remove-from-the-first-side-looks-to-the-end	killed			nearest = NearLeaf(split.Second, split.Direction, fromStart: true); => nearest = NearLeaf(split.Second, split.Direction, fromStart: false);
+TreeOps.cs	h1-t06-near-leaf-ignores-the-end	killed			node = split.Direction == axis && !fromStart ? split.Second : split.First; => node = split.Direction == axis ? split.Second : split.First;
+TreeOps.cs	h1-t07-near-leaf-ignores-the-axis	killed			node = split.Direction == axis && !fromStart ? split.Second : split.First; => node = !fromStart ? split.Second : split.First;
+TreeOps.cs	h1-t08-near-leaf-takes-the-end-across-the-axis	killed			node = split.Direction == axis && !fromStart ? split.Second : split.First; => node = split.Direction != axis && !fromStart ? split.Second : split.First;
+TreeOps.cs	h1-t09-axis-count-takes-the-larger-along-the-axis	killed			? AxisCount(split.First, axis) + AxisCount(split.Second, axis) => ? Math.Max(AxisCount(split.First, axis), AxisCount(split.Second, axis))
+TreeOps.cs	h1-t10-axis-count-takes-the-first-across-the-axis	killed			: Math.Max(AxisCount(split.First, axis), AxisCount(split.Second, axis)); => : AxisCount(split.First, axis);
+TreeOps.cs	h1-t11-axis-count-adds-across-the-axis	killed			: Math.Max(AxisCount(split.First, axis), AxisCount(split.Second, axis)); => : AxisCount(split.First, axis) + AxisCount(split.Second, axis);
+TreeOps.cs	h1-t12-remove-in-the-first-side-writes-the-second	killed			result = split with { First = newFirst }; => result = split with { Second = newFirst };
+TreeOps.cs	h1-t13-remove-in-the-second-side-writes-the-first	killed			result = split with { Second = newSecond }; => result = split with { First = newSecond };
+TreeOps.cs	h1-t14-find-tile-looks-in-the-first-side-only	killed			return FindTile(split.First, id) ?? FindTile(split.Second, id); => return FindTile(split.First, id);
+TreeOps.cs	h1-t15-find-split-looks-in-the-first-side-only	killed			return split.Id == id ? split : FindSplit(split.First, id) ?? FindSplit(split.Second, id); => return split.Id == id ? split : FindSplit(split.First, id);
+TreeOps.cs	h1-t16-count-takes-the-larger-side	killed			=> node is SplitNode split ? CountTiles(split.First) + CountTiles(split.Second) : 1; => => node is SplitNode split ? Math.Max(CountTiles(split.First), CountTiles(split.Second)) : 1;
+TreeOps.cs	h1-t17-tiles-read-the-first-side-twice	killed			foreach (TileNode tile in Tiles(split.Second)) => foreach (TileNode tile in Tiles(split.First))
+TreeOps.cs	h1-t18-splits-read-the-first-side-twice	killed			foreach (SplitNode inner in Splits(split.Second)) => foreach (SplitNode inner in Splits(split.First))
+TreeOps.cs	h1-t19-replace-tile-always-rebuilds	survived	not-observable	Without the shortcut an unchanged split is rebuilt as a record that is equal by value; nothing compares trees by reference, so the shortcut only saves the allocation.	return ReferenceEquals(first, split.First) && ReferenceEquals(second, split.Second) ? split : split with { Fi… => return split with { First = first, Second = second }; default: return node; } } /// <summary>Replaces the spl…
+TreeOps.cs	h1-t20-replace-split-only-in-the-first-side	killed			LayoutNode second = ReplaceSplit(split.Second, id, replacement); => LayoutNode second = split.Second;
+TreeOps.cs	h1-t21-map-splits-skips-the-inner-splits	killed			SplitNode inner = split with { First = MapSplits(split.First, map), Second = MapSplits(split.Second, map) }; => SplitNode inner = split;
+TreeOps.cs	h1-t22-map-tiles-skips-the-second-side	killed			return split with { First = MapTiles(split.First, map), Second = MapTiles(split.Second, map) }; => return split with { First = MapTiles(split.First, map) };
 TrustedCertificate.cs	tc1-subject-length-off-by-one	killed			if (subject.Length > MaxSubjectLength) throw => if (subject.Length >= MaxSubjectLength) throw
 TrustedCertificate.cs	tc10-unusable-is-kept	killed			bool usable = Rune.DecodeFromUtf16(text, out Rune rune, out int consumed) is OperationStatus.Done && !IsUnsaf… => bool usable = Rune.DecodeFromUtf16(text, out Rune rune, out int consumed) is OperationStatus.Done;
 TrustedCertificate.cs	tc11-exact-length-is-cut	killed			if (builder.Length <= MaxSubjectLength) return builder.ToString(); => if (builder.Length < MaxSubjectLength) return builder.ToString();
