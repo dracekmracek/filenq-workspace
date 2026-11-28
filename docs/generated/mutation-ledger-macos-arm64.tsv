@@ -2648,6 +2648,14 @@ HostBinding.cs	h1-n17-linked-binding-is-pinned	killed			=> new(HostBindingMode.L
 HostBinding.cs	h1-n18-pinned-binding-forgets-profile	killed			=> new(HostBindingMode.Pinned, profile); => => new(HostBindingMode.Pinned, Guid.Empty);
 HostBinding.cs	h1-n19-pinned-binding-is-linked	killed			=> new(HostBindingMode.Pinned, profile); => => new(HostBindingMode.Linked, profile);
 HostBinding.cs	h1-n20-no-binding-is-linked	killed			=> default; => => Linked;
+HostBinding.cs	h2-b01-pinned-forgets-the-endpoint	killed			=> new(HostBindingMode.Pinned, profile, endpoint); => => new(HostBindingMode.Pinned, profile, default);
+HostDirectory.cs	h2-d01-directory-refuses-a-profile-that-has-an-identity	killed			if (profile.Id == Guid.Empty) => if (profile.Id != Guid.Empty)
+HostDirectory.cs	h2-d02-directory-takes-a-duplicate	killed			if (!builder.TryAdd(profile.Id, profile)) throw new ArgumentException("Two profiles have the same identity.",… => if (!builder.TryAdd(profile.Id, profile)) continue;
+HostDirectory.cs	h2-d03-directory-refuses-a-profile-that-is-not-a-duplicate	killed			if (!builder.TryAdd(profile.Id, profile)) => if (builder.TryAdd(profile.Id, profile))
+HostDirectory.cs	h2-d04-directory-lets-a-null-profile-through	killed			ArgumentNullException.ThrowIfNull(profile, nameof(profiles)); => (removed)
+HostDirectory.cs	h2-d05-directory-lets-a-null-list-through	killed			ArgumentNullException.ThrowIfNull(profiles); => (removed)
+HostDirectory.cs	h2-d06-directory-counts-one-too-many	killed			=> byId.Count; => => byId.Count + 1;
+HostDirectory.cs	h2-d07-directory-looks-up-the-empty-identity	killed			=> byId.TryGetValue(id, out profile); => => byId.TryGetValue(Guid.Empty, out profile);
 HostImportModels.cs	he-missing-none	killed			public ImportConsent Missing { get; } = missing; => public ImportConsent Missing { get; } = ImportConsent.None;
 HostImports.cs	hi-L107-nn2	killed			if (!plan.Problems.IsDefaultOrEmpty) => if (plan.Problems.IsDefaultOrEmpty)
 HostImports.cs	hi-L169-nn2	killed			if (!Enum.IsDefined(kind)) => if (Enum.IsDefined(kind))
@@ -8803,6 +8811,24 @@ TileContent.cs	h1-w25-slash-does-not-end-the-authority	killed			SearchValues.Cre
 TileContent.cs	h1-w26-backslash-does-not-end-the-authority	killed			SearchValues.Create("/\\?#") => SearchValues.Create("/?#")
 TileContent.cs	h1-w27-question-mark-does-not-end-the-authority	killed			SearchValues.Create("/\\?#") => SearchValues.Create("/\\#")
 TileContent.cs	h1-w28-hash-does-not-end-the-authority	killed			SearchValues.Create("/\\?#") => SearchValues.Create("/\\?")
+TileContent.cs	h2-b02-an-endpoint-is-allowed-without-a-pin	killed			if (Host.Mode != HostBindingMode.Pinned && Host.Endpoint != Guid.Empty) => if (Host.Mode != HostBindingMode.Pinned && Host.Endpoint != Guid.Empty && Host.Mode == HostBindingMode.Pinned)
+TileContent.cs	h2-b03-an-endpoint-is-refused-with-a-pin	killed			if (Host.Mode != HostBindingMode.Pinned && Host.Endpoint != Guid.Empty) => if (Host.Mode == HostBindingMode.Pinned && Host.Endpoint != Guid.Empty)
+TileContent.cs	h2-b04-an-empty-endpoint-is-refused	killed			if (Host.Mode != HostBindingMode.Pinned && Host.Endpoint != Guid.Empty) => if (Host.Mode != HostBindingMode.Pinned && Host.Endpoint == Guid.Empty)
+TileContent.cs	h2-b05-a-change-of-tool-keeps-the-endpoint	killed			Host = usesHost ? Host with { Endpoint = Guid.Empty } : HostBinding.None => Host = usesHost ? Host : HostBinding.None
+TileContent.cs	h2-b06-a-change-of-tool-forgets-the-profile	killed			Host = usesHost ? Host with { Endpoint = Guid.Empty } : HostBinding.None => Host = usesHost ? Host with { Profile = Guid.Empty, Endpoint = Guid.Empty } : HostBinding.None
+TileEndpointKinds.cs	h2-e01-files-prefer-ftp	killed			Files = ["ssh", "ftp"]; => Files = ["ftp", "ssh"];
+TileEndpointKinds.cs	h2-e02-files-have-no-ftp	killed			Files = ["ssh", "ftp"]; => Files = ["ssh"];
+TileEndpointKinds.cs	h2-e03-files-use-a-tunnel	killed			Files = ["ssh", "ftp"]; => Files = ["ssh", "ftp", "tunnel"];
+TileEndpointKinds.cs	h2-e04-terminal-uses-ftp	killed			Terminal = ["ssh"]; => Terminal = ["ssh", "ftp"];
+TileEndpointKinds.cs	h2-e05-sql-uses-sqlserver	killed			Sql = ["postgresql"]; => Sql = ["postgresql", "sqlserver"];
+TileEndpointKinds.cs	h2-e06-desktop-uses-ssh	killed			RemoteDesktop = ["rdp"]; => RemoteDesktop = ["rdp", "ssh"];
+TileEndpointKinds.cs	h2-e07-unused-forgets-the-tunnel	killed			Unused { get; } = ["sqlserver", "tunnel"]; => Unused { get; } = ["sqlserver"];
+TileEndpointKinds.cs	h2-e08-unused-lists-a-kind-that-is-used	killed			Unused { get; } = ["sqlserver", "tunnel"]; => Unused { get; } = ["sqlserver", "tunnel", "ssh"];
+TileEndpointKinds.cs	h2-e09-for-refuses-a-kind-that-is-one	killed			if (!TileKinds.IsDefined(kind)) => if (TileKinds.IsDefined(kind))
+TileEndpointKinds.cs	h2-e10-terminal-has-the-endpoints-of-sql	killed			TileKind.Terminal => Terminal, => TileKind.Terminal => Sql,
+TileEndpointKinds.cs	h2-e11-a-tool-without-host-has-endpoints	killed			_ => None, => _ => Files,
+TileEndpointKinds.cs	h2-e12-serves-ignores-case	survived	equivalent	The kinds of endpoints are a closed set of lower-case names (the base type cannot be derived from outside FilenQ.Profiles), so no endpoint has a kind that differs from a listed one by case only.	return For(kind).Contains(endpoint.Kind, StringComparer.Ordinal); => return For(kind).Contains(endpoint.Kind, StringComparer.OrdinalIgnoreCase);
+TileEndpointKinds.cs	h2-e13-serves-lets-a-null-endpoint-through	killed			ArgumentNullException.ThrowIfNull(endpoint); return For(kind) => return For(kind)
 TileGeometry.cs	h1-g01-contains-includes-the-right-edge	killed			x >= X && x < Right && y >= Y && y < Bottom => x >= X && x <= Right && y >= Y && y < Bottom
 TileGeometry.cs	h1-g02-contains-includes-the-bottom-edge	killed			x >= X && x < Right && y >= Y && y < Bottom => x >= X && x < Right && y >= Y && y <= Bottom
 TileGeometry.cs	h1-g03-contains-leaves-out-the-first-column	killed			x >= X && x < Right && y >= Y && y < Bottom => x > X && x < Right && y >= Y && y < Bottom
@@ -8931,6 +8957,11 @@ TileLayoutJson.cs	h1-j39-read-takes-the-focus-from-the-next-number	killed			Focu
 TileLayoutJson.cs	h1-j40-read-forgets-the-location	killed			node = new TileNode(new TileId(document.Id), TileContent.Of(kind, host, document.Location)); => node = new TileNode(new TileId(document.Id), TileContent.Of(kind, host));
 TileLayoutJson.cs	h1-j41-read-keeps-the-text-of-an-empty-layout	killed			if (string.IsNullOrWhiteSpace(text)) => if (string.IsNullOrEmpty(text))
 TileLayoutJson.cs	h1-j42-read-takes-a-text-without-a-schema-for-the-first	killed			version = parsed.RootElement.TryGetProperty("schemaVersion", out JsonElement element) && element.ValueKind ==… => version = parsed.RootElement.TryGetProperty("schemaVersion", out JsonElement element) && element.TryGetInt32(…
+TileLayoutJson.cs	h2-b07-the-file-always-has-an-endpoint	killed			Endpoint = tile.Content.Host.Endpoint == Guid.Empty ? null : tile.Content.Host.Endpoint, => Endpoint = tile.Content.Host.Endpoint,
+TileLayoutJson.cs	h2-b08-the-file-has-an-endpoint-only-when-none-is-named	killed			Endpoint = tile.Content.Host.Endpoint == Guid.Empty ? null : tile.Content.Host.Endpoint, => Endpoint = tile.Content.Host.Endpoint != Guid.Empty ? null : tile.Content.Host.Endpoint,
+TileLayoutJson.cs	h2-b09-the-reader-takes-an-endpoint-for-a-linked-host	killed			&& hostDocument.Profile is null && hostDocument.Endpoint is null) => && hostDocument.Profile is null)
+TileLayoutJson.cs	h2-b10-the-reader-takes-the-empty-endpoint	killed			&& hostDocument.Profile is { } profile && hostDocument.Endpoint != Guid.Empty) => && hostDocument.Profile is { } profile)
+TileLayoutJson.cs	h2-b11-the-reader-forgets-the-endpoint	killed			host = HostBinding.Pinned(profile, hostDocument.Endpoint ?? Guid.Empty); => host = HostBinding.Pinned(profile);
 TileLayoutValidator.cs	h1-v01-validator-allows-one-tile-too-many	killed			if (walk.TileIds.Count > TileLimits.MaxTiles) => if (walk.TileIds.Count > TileLimits.MaxTiles + 1)
 TileLayoutValidator.cs	h1-v02-validator-refuses-the-most-tiles	killed			if (walk.TileIds.Count > TileLimits.MaxTiles) => if (walk.TileIds.Count >= TileLimits.MaxTiles)
 TileLayoutValidator.cs	h1-v03-validator-accepts-a-focus-on-no-tile	killed			if (!walk.TileIds.Contains(layout.Focused.Value)) => if (walk.TileIds.Contains(layout.Focused.Value) && layout.NextId < 0)
@@ -8988,6 +9019,77 @@ TilePresets.cs	h1-p12-grid-numbers-tiles-from-zero	killed			tiles[i] = new TileN
 TilePresets.cs	h1-p13-grid-puts-rows-in-columns	killed			rowNodes.Add(Chain([.. tiles.Skip(row * columns).Take(columns)], SplitDirection.Columns, ref nextId)); => rowNodes.Add(Chain([.. tiles.Skip(row * columns).Take(columns)], SplitDirection.Rows, ref nextId));
 TilePresets.cs	h1-p14-grid-joins-rows-in-columns	killed			LayoutNode root = Chain([.. rowNodes], SplitDirection.Rows, ref nextId); => LayoutNode root = Chain([.. rowNodes], SplitDirection.Columns, ref nextId);
 TilePresets.cs	h1-p15-chain-takes-the-last-part-first	killed			LayoutNode rest = Chain(parts.RemoveAt(0), direction, ref nextId); return new SplitNode(id, direction, share,… => LayoutNode rest = Chain(parts.RemoveAt(0), direction, ref nextId); return new SplitNode(id, direction, share,…
+TileRetarget.cs	h2-c01-any-tile-has-a-session	killed			Before is { CanStart: true } before && => Before is { } before &&
+TileRetarget.cs	h2-c02-a-session-ends-only-when-the-tile-is-gone	killed			(After is null || !before.IsSameTargetAs(After)) => (After is null)
+TileRetarget.cs	h2-c03-a-session-ends-when-the-target-is-the-same	killed			(After is null || !before.IsSameTargetAs(After)) => (After is null || before.IsSameTargetAs(After))
+TileRetarget.cs	h2-c04-a-session-never-ends-when-the-tile-is-gone	killed			(After is null || !before.IsSameTargetAs(After)) => (After is not null && !before.IsSameTargetAs(After))
+TileRetarget.cs	h2-c05-production-needs-a-ready-tile	killed			After is { State: TargetState.Ready, Environment: HostEnvironment.Production } after => After is { Environment: HostEnvironment.Production } after
+TileRetarget.cs	h2-c06-test-is-production	killed			Environment: HostEnvironment.Production } after => Environment: HostEnvironment.Test } after
+TileRetarget.cs	h2-c07-production-is-entered-from-the-same-host	killed			&& before.Profile == after.Profile => && before.Profile != after.Profile
+TileRetarget.cs	h2-c08-production-is-entered-from-a-host-that-could-not-be-used	killed			!(Before is { State: TargetState.Ready } before => !(Before is { } before
+TileRetarget.cs	h2-c09-production-is-always-entered	killed			&& !(Before is { State: TargetState.Ready } before && before.Profile == after.Profile); => ;
+TileRetarget.cs	h2-c10-compare-takes-a-tile-twice-in-before	killed			if (!earlier.TryAdd(target.Tile, target)) => if (earlier.TryAdd(target.Tile, target))
+TileRetarget.cs	h2-c11-compare-takes-a-tile-twice-in-after	killed			if (!seen.Add(target.Tile)) => if (seen.Add(target.Tile))
+TileRetarget.cs	h2-c12-compare-lets-a-null-list-through-before	killed			ArgumentNullException.ThrowIfNull(before); ArgumentNullException.ThrowIfNull(after); Dictionary => ArgumentNullException.ThrowIfNull(after); Dictionary
+TileRetarget.cs	h2-c13-compare-lets-a-null-list-through-after	killed			ArgumentNullException.ThrowIfNull(before); ArgumentNullException.ThrowIfNull(after); Dictionary => ArgumentNullException.ThrowIfNull(before); Dictionary
+TileRetarget.cs	h2-c14-compare-lets-a-null-entry-through-before	killed			ArgumentNullException.ThrowIfNull(target, nameof(before)); => (removed)
+TileRetarget.cs	h2-c15-compare-lets-a-null-entry-through-after	killed			ArgumentNullException.ThrowIfNull(target, nameof(after)); => (removed)
+TileRetarget.cs	h2-c16-compare-keeps-targets-that-did-not-change	killed			else if (was != target) => else
+TileRetarget.cs	h2-c17-compare-keeps-only-targets-that-did-not-change	killed			else if (was != target) => else if (was == target)
+TileRetarget.cs	h2-c18-compare-forgets-the-tiles-that-are-new	killed			changes.Add(new TargetChange(target.Tile, null, target)); => { }
+TileRetarget.cs	h2-c19-compare-forgets-the-tiles-that-are-gone	killed			if (!seen.Contains(target.Tile)) => if (seen.Contains(target.Tile))
+TileRetarget.cs	h2-c20-compare-gives-no-before-for-a-changed-tile	killed			changes.Add(new TargetChange(target.Tile, was, target)); => changes.Add(new TargetChange(target.Tile, null, target));
+TileRetarget.cs	h2-c21-a-change-of-host-is-compared-backwards	killed			=> Compare(TileTargets.Resolve(layout, from, hosts), TileTargets.Resolve(layout, to, hosts)); => => Compare(TileTargets.Resolve(layout, to, hosts), TileTargets.Resolve(layout, from, hosts));
+TileRetarget.cs	h2-c22-a-change-of-host-looks-at-the-old-host-only	killed			TileTargets.Resolve(layout, to, hosts)); => TileTargets.Resolve(layout, from, hosts));
+TileTarget.cs	h2-t01-only-a-host-can-start	killed			=> State is TargetState.Local or TargetState.Ready; => => State is TargetState.Ready;
+TileTarget.cs	h2-t02-a-tile-that-waits-can-start	killed			=> State is TargetState.Local or TargetState.Ready; => => State is TargetState.Local or TargetState.Ready or TargetState.NeedsHost;
+TileTarget.cs	h2-t03-same-target-ignores-the-tile	killed			return Tile == other.Tile && Kind == other.Kind => return Kind == other.Kind
+TileTarget.cs	h2-t04-same-target-ignores-the-tool	killed			&& Kind == other.Kind && State => && State
+TileTarget.cs	h2-t05-same-target-ignores-the-state	killed			&& State == other.State && Profile => && Profile
+TileTarget.cs	h2-t06-same-target-ignores-the-host	killed			&& Profile == other.Profile && Endpoint => && Endpoint
+TileTarget.cs	h2-t07-same-target-ignores-the-endpoint	killed			&& Profile == other.Profile && Endpoint == other.Endpoint; => && Profile == other.Profile;
+TileTarget.cs	h2-t08-same-target-looks-at-the-environment	killed			&& Endpoint == other.Endpoint; => && Endpoint == other.Endpoint && Environment == other.Environment;
+TileTarget.cs	h2-t09-same-target-lets-a-null-through	killed			ArgumentNullException.ThrowIfNull(other); => (removed)
+TileTargets.cs	h2-r01-resolve-refuses-a-valid-layout	killed			is { IsEmpty: false } problems) => is { IsEmpty: true } problems)
+TileTargets.cs	h2-r02-resolve-does-not-validate-the-layout	killed			is { IsEmpty: false } problems) => is { IsEmpty: false } problems && problems.Length > 99)
+TileTargets.cs	h2-r03-resolve-does-not-validate-the-content	killed			if (tile.Content.FindProblem() is { } problem) => if (tile.Content.FindProblem() is { Length: > 9999 } problem)
+TileTargets.cs	h2-r04-resolve-lets-a-null-layout-through	survived	redundant	TileLayoutValidator.Validate, which Resolve calls next, refuses a null layout with the same exception and the same parameter name; only when both arguments are null does the other check complain first.	ArgumentNullException.ThrowIfNull(layout); ArgumentNullException.ThrowIfNull(hosts); if (TileLayoutValidator => ArgumentNullException.ThrowIfNull(hosts); if (TileLayoutValidator
+TileTargets.cs	h2-r05-resolve-lets-null-hosts-through	killed			ArgumentNullException.ThrowIfNull(layout); ArgumentNullException.ThrowIfNull(hosts); if (TileLayoutValidator => ArgumentNullException.ThrowIfNull(layout); if (TileLayoutValidator
+TileTargets.cs	h2-r06-resolve-tile-lets-a-null-tile-through	killed			ArgumentNullException.ThrowIfNull(tile); ArgumentNullException.ThrowIfNull(hosts); if (tile.Content => ArgumentNullException.ThrowIfNull(hosts); if (tile.Content
+TileTargets.cs	h2-r07-resolve-tile-lets-null-hosts-through	killed			ArgumentNullException.ThrowIfNull(tile); ArgumentNullException.ThrowIfNull(hosts); if (tile.Content => ArgumentNullException.ThrowIfNull(tile); if (tile.Content
+TileTargets.cs	h2-r08-layout-ignores-the-host-of-the-workspace	killed			targets.Add(ResolveTile(tile, linkedHost, hosts)); => targets.Add(ResolveTile(tile, Guid.Empty, hosts));
+TileTargets.cs	h2-r09-a-tool-without-host-has-a-host	killed			if (use == HostUse.Never) => if (use != HostUse.Never)
+TileTargets.cs	h2-r10-linked-and-pinned-are-swapped	killed			HostBindingMode.Pinned => binding.Profile, HostBindingMode.Linked => linkedHost, => HostBindingMode.Pinned => linkedHost, HostBindingMode.Linked => binding.Profile,
+TileTargets.cs	h2-r11-a-tile-without-host-follows-the-workspace	killed			_ => Guid.Empty, }; => _ => linkedHost, };
+TileTargets.cs	h2-r12-a-pinned-tile-follows-the-workspace	killed			HostBindingMode.Pinned => binding.Profile, => HostBindingMode.Pinned => linkedHost,
+TileTargets.cs	h2-r13-a-linked-tile-does-not-follow	killed			HostBindingMode.Linked => linkedHost, => HostBindingMode.Linked => Guid.Empty,
+TileTargets.cs	h2-r14-a-tile-with-a-host-is-treated-as-without	killed			if (profileId == Guid.Empty) => if (profileId != Guid.Empty)
+TileTargets.cs	h2-r15-optional-and-required-are-swapped	killed			use == HostUse.Optional ? TargetState.Local : TargetState.NeedsHost => use == HostUse.Optional ? TargetState.NeedsHost : TargetState.Local
+TileTargets.cs	h2-r16-a-missing-host-is-local	killed			TargetState.HostMissing, profileId, Guid.Empty => TargetState.Local, profileId, Guid.Empty
+TileTargets.cs	h2-r17-a-missing-host-forgets-its-identity	killed			TargetState.HostMissing, profileId, Guid.Empty => TargetState.HostMissing, Guid.Empty, Guid.Empty
+TileTargets.cs	h2-r18-a-found-host-is-missing	killed			if (!hosts.TryGet(profileId, out HostProfile? host)) => if (hosts.TryGet(profileId, out HostProfile? host)) (and a null-forgiving operator where the compiler needs it)
+TileTargets.cs	h2-r19-candidates-count-the-wrong-endpoints	killed			if (kinds.Contains(endpoint.Kind, StringComparer.Ordinal)) candidates++; => if (!kinds.Contains(endpoint.Kind, StringComparer.Ordinal)) candidates++;
+TileTargets.cs	h2-r20-candidates-count-twice	killed			candidates++; => candidates += 2;
+TileTargets.cs	h2-r21-the-last-endpoint-with-the-identity-is-named	killed			named ??= endpoint; => named = endpoint;
+TileTargets.cs	h2-r22-a-named-endpoint-is-looked-for-by-the-wrong-identity	killed			if (endpoint.Id == wanted) => if (endpoint.Id != wanted)
+TileTargets.cs	h2-r23-an-endpoint-is-named-when-none-is	killed			if (wanted != Guid.Empty) { if (named is null) => if (wanted == Guid.Empty) { if (named is null)
+TileTargets.cs	h2-r24-a-missing-endpoint-is-found	killed			if (named is null) return => if (named is not null) return (and a null-forgiving operator where the compiler needs it)
+TileTargets.cs	h2-r25-a-missing-endpoint-forgets-its-identity	killed			TargetState.EndpointMissing, profileId, wanted, string.Empty, host.Environment, candidates => TargetState.EndpointMissing, profileId, Guid.Empty, string.Empty, host.Environment, candidates
+TileTargets.cs	h2-r26-a-missing-endpoint-forgets-the-kind-of-host	killed			TargetState.EndpointMissing, profileId, wanted, string.Empty, host.Environment, candidates => TargetState.EndpointMissing, profileId, wanted, string.Empty, HostEnvironment.Unspecified, candidates
+TileTargets.cs	h2-r27-a-missing-endpoint-forgets-the-candidates	killed			TargetState.EndpointMissing, profileId, wanted, string.Empty, host.Environment, candidates => TargetState.EndpointMissing, profileId, wanted, string.Empty, host.Environment, 0
+TileTargets.cs	h2-r28-an-endpoint-that-the-tool-cannot-open-is-ready	killed			? TargetState.Ready : TargetState.EndpointMissing; => ? TargetState.Ready : TargetState.Ready;
+TileTargets.cs	h2-r29-an-endpoint-that-the-tool-can-open-is-missing	killed			kinds.Contains(named.Kind, StringComparer.Ordinal) ? TargetState.Ready : TargetState.EndpointMissing => kinds.Contains(named.Kind, StringComparer.Ordinal) ? TargetState.EndpointMissing : TargetState.Ready
+TileTargets.cs	h2-r30-a-named-endpoint-forgets-its-kind	killed			profileId, wanted, named.Kind, host.Environment, candidates => profileId, wanted, string.Empty, host.Environment, candidates
+TileTargets.cs	h2-r31-a-named-endpoint-forgets-the-kind-of-host	killed			profileId, wanted, named.Kind, host.Environment, candidates => profileId, wanted, named.Kind, HostEnvironment.Unspecified, candidates
+TileTargets.cs	h2-r32-a-named-endpoint-forgets-the-candidates	killed			profileId, wanted, named.Kind, host.Environment, candidates => profileId, wanted, named.Kind, host.Environment, 1
+TileTargets.cs	h2-r33-ready-and-no-endpoint-are-swapped	killed			return first is null ? new TileTarget(tile.Id, kind, TargetState.NoEndpoint => return first is not null ? new TileTarget(tile.Id, kind, TargetState.NoEndpoint (and a null-forgiving operator where the compiler needs it)
+TileTargets.cs	h2-r34-no-endpoint-forgets-the-kind-of-host	killed			TargetState.NoEndpoint, profileId, Guid.Empty, string.Empty, host.Environment, candidates => TargetState.NoEndpoint, profileId, Guid.Empty, string.Empty, HostEnvironment.Unspecified, candidates
+TileTargets.cs	h2-r35-ready-forgets-the-kind-of-host	killed			TargetState.Ready, profileId, first.Id, first.Kind, host.Environment, candidates => TargetState.Ready, profileId, first.Id, first.Kind, HostEnvironment.Unspecified, candidates
+TileTargets.cs	h2-r36-ready-forgets-the-kind-of-endpoint	killed			TargetState.Ready, profileId, first.Id, first.Kind, host.Environment, candidates => TargetState.Ready, profileId, first.Id, string.Empty, host.Environment, candidates
+TileTargets.cs	h2-r37-ready-forgets-the-candidates	killed			TargetState.Ready, profileId, first.Id, first.Kind, host.Environment, candidates => TargetState.Ready, profileId, first.Id, first.Kind, host.Environment, 1
+TileTargets.cs	h2-r38-the-endpoints-of-the-host-are-looked-at-in-its-order-first	killed			foreach (string kind in kinds) { foreach (ProfileEndpoint endpoint in host.Endpoints) { if (string.Equals(end… => foreach (ProfileEndpoint endpoint in host.Endpoints) { foreach (string kind in kinds) { if (string.Equals(end…
+TileTargets.cs	h2-r39-the-first-endpoint-of-another-kind-is-chosen	killed			if (string.Equals(endpoint.Kind, kind, StringComparison.Ordinal)) return endpoint; => if (!string.Equals(endpoint.Kind, kind, StringComparison.Ordinal)) return endpoint;
+TileTargets.cs	h2-r40-no-host-has-a-state-of-local	killed			TargetState.NoHost, Guid.Empty => TargetState.Local, Guid.Empty
 TlsCertificateInfo.cs	ci-authority-catch	survived	unreachable	The reader of basic constraints on this platform gives a malformed extension as a CryptographicException, with the AsnContentException only inside it (scratch experiment 1; the garbage extension of the tests behaves so), so a filter without the second type catches the same; the type stays for a reader that lets it through, and none was seen.	catch (Exception ex) when (ex is CryptographicException or AsnContentException) { // An extension that cannot… => catch (Exception ex) when (ex is CryptographicException) { // An extension that cannot be read does not make …
 TlsCertificateInfo.cs	ci-authority-flag	killed			).CertificateAuthority; => ).HasPathLengthConstraint;
 TlsCertificateInfo.cs	ci-authority-oid	killed			if (extension.Oid?.Value is "2.5.29.19") => if (extension.Oid?.Value is "2.5.29.18")
