@@ -1,0 +1,108 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<UserControl
+	x:Class="Files.App.Workspace.Network.HttpToolView"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:local="using:Files.App.Workspace.Network">
+
+	<Grid RowSpacing="12">
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="*" />
+		</Grid.RowDefinitions>
+
+		<!--  The boxes of the request: the method and the address, and what is rarely changed behind "More options"  -->
+		<StackPanel
+			Grid.Row="0"
+			MaxWidth="720"
+			HorizontalAlignment="Left"
+			Spacing="12">
+			<Grid ColumnSpacing="8">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="Auto" />
+					<ColumnDefinition Width="*" />
+				</Grid.ColumnDefinitions>
+
+				<ComboBox
+					x:Name="MethodBox"
+					Width="120"
+					Header="{x:Bind local:NetworkText.HttpMethodHeader}"
+					SelectedIndex="0">
+					<ComboBoxItem Content="GET" />
+					<ComboBoxItem Content="HEAD" />
+					<ComboBoxItem Content="POST" />
+					<ComboBoxItem Content="PUT" />
+					<ComboBoxItem Content="PATCH" />
+					<ComboBoxItem Content="DELETE" />
+					<ComboBoxItem Content="OPTIONS" />
+				</ComboBox>
+				<TextBox
+					x:Name="UrlBox"
+					Grid.Column="1"
+					Header="{x:Bind local:NetworkText.HttpUrlHeader}"
+					KeyDown="Box_KeyDown"
+					PlaceholderText="{x:Bind local:NetworkText.HttpUrlPlaceholder}" />
+			</Grid>
+
+			<Expander
+				HorizontalAlignment="Stretch"
+				HorizontalContentAlignment="Stretch"
+				Header="{x:Bind local:NetworkText.MoreOptions}">
+				<StackPanel Spacing="12">
+					<TextBox
+						x:Name="HeadersBox"
+						MinHeight="72"
+						AcceptsReturn="True"
+						Header="{x:Bind local:NetworkText.HttpHeadersHeader}"
+						PlaceholderText="{x:Bind local:NetworkText.HttpHeadersPlaceholder}"
+						TextWrapping="NoWrap" />
+					<TextBox
+						x:Name="BodyBox"
+						MinHeight="72"
+						AcceptsReturn="True"
+						Header="{x:Bind local:NetworkText.HttpBodyHeader}"
+						TextWrapping="Wrap" />
+					<Grid ColumnSpacing="8">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*" />
+							<ColumnDefinition Width="*" />
+							<ColumnDefinition Width="*" />
+						</Grid.ColumnDefinitions>
+
+						<TextBox
+							x:Name="RedirectsBox"
+							Header="{x:Bind local:NetworkText.HttpRedirectsHeader}"
+							KeyDown="Box_KeyDown"
+							PlaceholderText="{x:Bind local:NetworkText.HttpRedirectsPlaceholder}" />
+						<TextBox
+							x:Name="TimeoutBox"
+							Grid.Column="1"
+							Header="{x:Bind local:NetworkText.HttpTimeoutHeader}"
+							KeyDown="Box_KeyDown"
+							PlaceholderText="{x:Bind local:NetworkText.HttpTimeoutPlaceholder}" />
+						<TextBox
+							x:Name="BodyKiBBox"
+							Grid.Column="2"
+							Header="{x:Bind local:NetworkText.HttpBodyKiBHeader}"
+							KeyDown="Box_KeyDown"
+							PlaceholderText="{x:Bind local:NetworkText.HttpBodyKiBPlaceholder}" />
+					</Grid>
+					<CheckBox x:Name="LocalRedirectsBox" Content="{x:Bind local:NetworkText.HttpLocalRedirects}" />
+					<TextBox
+						x:Name="PinBox"
+						MinHeight="72"
+						AcceptsReturn="True"
+						Header="{x:Bind local:NetworkText.PinHeader}"
+						PlaceholderText="{x:Bind local:NetworkText.PinPlaceholder}"
+						TextWrapping="Wrap" />
+				</StackPanel>
+			</Expander>
+		</StackPanel>
+
+		<!--  Run, stop, copy, and what was found  -->
+		<local:NetworkReportView
+			x:Name="Report"
+			Grid.Row="1"
+			RunRequested="Report_RunRequested" />
+	</Grid>
+</UserControl>

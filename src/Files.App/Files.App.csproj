@@ -190,6 +190,8 @@
         <!-- FilenQ: the workspace tab: tiles of tools on one screen, linked to a host and saved per workspace (the controller keeps and saves it, the plans say what each tile shows) -->
         <ProjectReference Include="..\..\filenq\src\FilenQ.Workspace.Controller\FilenQ.Workspace.Controller.csproj" />
         <ProjectReference Include="..\..\filenq\src\FilenQ.Workspace.Plans\FilenQ.Workspace.Plans.csproj" />
+        <!-- FilenQ: the network tab: TCP, TLS, HTTP and DNS checks that run when a person asks for them, and the reports that they write -->
+        <ProjectReference Include="..\..\filenq\src\FilenQ.NetworkTools\FilenQ.NetworkTools.csproj" />
         <ProjectReference Include="..\Files.SourceGenerators\Files.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     </ItemGroup>
 

@@ -1,0 +1,88 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<UserControl
+	x:Class="Files.App.Workspace.Network.DnsToolView"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:local="using:Files.App.Workspace.Network">
+
+	<Grid RowSpacing="12">
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="*" />
+		</Grid.RowDefinitions>
+
+		<!--  The boxes of the question: the name and the type, and what is rarely changed behind "More options"  -->
+		<StackPanel
+			Grid.Row="0"
+			MaxWidth="720"
+			HorizontalAlignment="Left"
+			Spacing="12">
+			<Grid ColumnSpacing="8">
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="*" />
+					<ColumnDefinition Width="200" />
+				</Grid.ColumnDefinitions>
+
+				<TextBox
+					x:Name="NameBox"
+					Header="{x:Bind local:NetworkText.DnsNameHeader}"
+					KeyDown="Box_KeyDown"
+					PlaceholderText="{x:Bind local:NetworkText.DnsNamePlaceholder}" />
+
+				<!--  The common types are offered; any other type can be typed as TYPE and its number  -->
+				<ComboBox
+					x:Name="TypeBox"
+					Grid.Column="1"
+					HorizontalAlignment="Stretch"
+					Header="{x:Bind local:NetworkText.DnsTypeHeader}"
+					IsEditable="True"
+					PlaceholderText="{x:Bind local:NetworkText.DnsTypePlaceholder}">
+					<x:String>A</x:String>
+					<x:String>AAAA</x:String>
+					<x:String>MX</x:String>
+					<x:String>TXT</x:String>
+					<x:String>NS</x:String>
+					<x:String>CNAME</x:String>
+					<x:String>SOA</x:String>
+					<x:String>SRV</x:String>
+					<x:String>PTR</x:String>
+					<x:String>CAA</x:String>
+					<x:String>HTTPS</x:String>
+				</ComboBox>
+			</Grid>
+
+			<Expander
+				HorizontalAlignment="Stretch"
+				HorizontalContentAlignment="Stretch"
+				Header="{x:Bind local:NetworkText.MoreOptions}">
+				<StackPanel Spacing="12">
+					<TextBox
+						x:Name="ServerBox"
+						Header="{x:Bind local:NetworkText.DnsServerHeader}"
+						KeyDown="Box_KeyDown"
+						PlaceholderText="{x:Bind local:NetworkText.DnsServerPlaceholder}" />
+					<ComboBox
+						x:Name="ModeBox"
+						HorizontalAlignment="Stretch"
+						Header="{x:Bind local:NetworkText.DnsModeHeader}"
+						SelectedIndex="0">
+						<ComboBoxItem Content="{x:Bind local:NetworkText.DnsUdpThenTcp}" />
+						<ComboBoxItem Content="{x:Bind local:NetworkText.DnsUdpOnly}" />
+						<ComboBoxItem Content="{x:Bind local:NetworkText.DnsTcpOnly}" />
+					</ComboBox>
+					<CheckBox
+						x:Name="RecursionBox"
+						Content="{x:Bind local:NetworkText.DnsRecursion}"
+						IsChecked="True" />
+					<CheckBox x:Name="DnssecBox" Content="{x:Bind local:NetworkText.DnsDnssec}" />
+				</StackPanel>
+			</Expander>
+		</StackPanel>
+
+		<!--  Run, stop, copy, and what was found  -->
+		<local:NetworkReportView
+			x:Name="Report"
+			Grid.Row="1"
+			RunRequested="Report_RunRequested" />
+	</Grid>
+</UserControl>

@@ -1,6 +1,7 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
 using Files.App.Workspace.Hosts;
+using Files.App.Workspace.Network;
 using Files.App.Workspace.Sql;
 using Files.App.Workspace.Terminal;
 using Files.App.Workspace.Tiles;
@@ -37,6 +38,7 @@ namespace Files.App.Workspace
 			new(typeof(TerminalPage), TerminalTabText.TabHeader, "\uE756", TerminalTabs.HeaderOf),
 			new(typeof(SqlPage), SqlTabText.TabHeader, "\uE943", SqlTabs.HeaderOf),
 			new(typeof(TransfersPage), TransfersText.TabHeader, "\uE8AB"),
+			new(typeof(NetworkPage), NetworkText.TabHeader, "\uE774"),
 			new(typeof(WorkspacePage), WorkspaceText.TabHeader, "\uE80A", WorkspaceTabs.HeaderOf),
 		];
 

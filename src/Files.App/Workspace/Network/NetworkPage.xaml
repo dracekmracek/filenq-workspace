@@ -1,0 +1,47 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Page
+	x:Class="Files.App.Workspace.Network.NetworkPage"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:local="using:Files.App.Workspace.Network">
+
+	<Grid Padding="24,16" RowSpacing="12">
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="*" />
+		</Grid.RowDefinitions>
+
+		<!--  Title, and what the tab does and does not do  -->
+		<StackPanel Grid.Row="0" Spacing="2">
+			<TextBlock Style="{StaticResource App.Theme.SubtitleTextBlockStyle}" Text="{x:Bind local:NetworkText.Title}" />
+			<TextBlock
+				Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+				Style="{StaticResource App.Theme.CaptionTextBlockStyle}"
+				Text="{x:Bind local:NetworkText.Subtitle}"
+				TextWrapping="Wrap" />
+		</StackPanel>
+
+		<!--  The four tools; each keeps its boxes and its last report while another one is shown  -->
+		<SelectorBar
+			x:Name="ToolSelector"
+			Grid.Row="1"
+			SelectionChanged="ToolSelector_SelectionChanged">
+			<SelectorBarItem
+				x:Name="TcpItem"
+				IsSelected="True"
+				Text="{x:Bind local:NetworkText.ToolTcp}" />
+			<SelectorBarItem x:Name="TlsItem" Text="{x:Bind local:NetworkText.ToolTls}" />
+			<SelectorBarItem x:Name="HttpItem" Text="{x:Bind local:NetworkText.ToolHttp}" />
+			<SelectorBarItem x:Name="DnsItem" Text="{x:Bind local:NetworkText.ToolDns}" />
+		</SelectorBar>
+
+		<!--  Each tool fills the row, so that its report scrolls inside it  -->
+		<Grid Grid.Row="2">
+			<local:TcpToolView x:Name="TcpView" />
+			<local:TlsToolView x:Name="TlsView" Visibility="Collapsed" />
+			<local:HttpToolView x:Name="HttpView" Visibility="Collapsed" />
+			<local:DnsToolView x:Name="DnsView" Visibility="Collapsed" />
+		</Grid>
+	</Grid>
+</Page>
