@@ -10494,3 +10494,46 @@ WorkspaceTabTarget.cs	h3a-wt25-an-empty-guid-is-read	killed			&& Guid.TryParseEx
 WorkspaceTabTarget.cs	h3a-wt26-a-missing-guid-is-refused	killed			value = Guid.Empty; if (node is null) return true; => value = Guid.Empty; if (node is null) return false;
 WorkspaceTabTarget.cs	h3a-wt27-a-missing-title-is-refused	killed			value = null; if (node is null) return true; => value = null; if (node is null) return false;
 WorkspaceTabTarget.cs	h3a-wt28-a-text-of-blanks-is-not-short-circuited	survived	equivalent	A text of white space is refused by JsonNode.Parse as well (a JsonException that the catch turns into a refusal), so the check before it makes no difference to the answer.	if (string.IsNullOrWhiteSpace(text) || text.Length > MaxTextChars) => if (text is null || text.Length > MaxTextChars)
+StoredFileBytes.cs	z10-zb01-utf16-is-never-seen	killed			=> bytes.StartsWith(Utf16LittleEndianMark) || bytes.StartsWith(Utf16BigEndianMark); => => false;
+StoredFileBytes.cs	z10-zb02-only-little-endian-utf16-is-seen	killed			=> bytes.StartsWith(Utf16LittleEndianMark) || bytes.StartsWith(Utf16BigEndianMark); => => bytes.StartsWith(Utf16LittleEndianMark);
+StoredFileBytes.cs	z10-zb03-only-big-endian-utf16-is-seen	killed			=> bytes.StartsWith(Utf16LittleEndianMark) || bytes.StartsWith(Utf16BigEndianMark); => => bytes.StartsWith(Utf16BigEndianMark);
+StoredFileBytes.cs	z10-zb04-the-little-endian-mark-is-wrong	killed			Utf16LittleEndianMark => [0xFF, 0xFE]; => Utf16LittleEndianMark => [0xFE, 0xFE];
+StoredFileBytes.cs	z10-zb05-the-big-endian-mark-is-wrong	killed			Utf16BigEndianMark => [0xFE, 0xFF]; => Utf16BigEndianMark => [0xFF, 0xFF];
+StoredFileBytes.cs	z10-zb06-the-utf8-mark-is-never-skipped	killed			return bytes.AsSpan().StartsWith(mark) ? bytes.AsMemory(mark.Length) : bytes; => return bytes;
+StoredFileBytes.cs	z10-zb07-the-start-is-always-cut	killed			bytes.AsMemory(mark.Length) : bytes; => bytes.AsMemory(mark.Length) : bytes.AsMemory(mark.Length);
+StoredFileBytes.cs	z10-zb08-two-bytes-are-cut	killed			bytes.AsMemory(mark.Length) : bytes; => bytes.AsMemory(mark.Length - 1) : bytes;
+StoredFileBytes.cs	z10-zb09-six-bytes-are-cut	killed			? bytes.AsMemory(mark.Length) => ? bytes.AsMemory(mark.Length * 2)
+StoredFileBytes.cs	z10-zb10-the-mark-of-utf16-is-skipped	killed			ReadOnlySpan<byte> mark = Encoding.UTF8.Preamble; => ReadOnlySpan<byte> mark = Encoding.Unicode.Preamble;
+StoredFileBytes.cs	z10-zb11-the-mark-is-looked-for-at-the-end	killed			bytes.AsSpan().StartsWith(mark) => bytes.AsSpan().EndsWith(mark)
+FileHostKeyStore.cs	z10-zh01-utf16-is-not-checked-in-the-host-key-store	killed			if (StoredFileBytes.IsUtf16(bytes)) throw Corrupt("it is saved as UTF-16 text and must be UTF-8"); => (removed)
+FileHostKeyStore.cs	z10-zh02-utf16-message-names-no-encoding	killed			"it is saved as UTF-16 text and must be UTF-8" => "it cannot be read"
+FileHostKeyStore.cs	z10-zh03-utf16-message-does-not-say-utf8	killed			"it is saved as UTF-16 text and must be UTF-8" => "it is saved as UTF-16 text"
+FileHostKeyStore.cs	z10-zh04-utf16-message-does-not-say-utf16	killed			"it is saved as UTF-16 text and must be UTF-8" => "it must be UTF-8"
+FileHostKeyStore.cs	z10-zh05-the-version-is-read-from-the-raw-bytes	killed			int version = ReadVersion(text); => int version = ReadVersion(bytes);
+FileHostKeyStore.cs	z10-zh06-the-body-is-read-from-the-raw-bytes	killed			JsonSerializer.Deserialize(text.Span, => JsonSerializer.Deserialize(bytes,
+FileHostKeyStore.cs	z10-zh07-the-mark-is-not-skipped-in-the-host-key-store	killed			ReadOnlyMemory<byte> text = StoredFileBytes.WithoutUtf8Mark(bytes); => ReadOnlyMemory<byte> text = bytes;
+FileCertificateStore.cs	z10-zc01-utf16-is-not-checked-in-the-certificate-store	killed			if (StoredFileBytes.IsUtf16(bytes)) throw Corrupt("it is saved as UTF-16 text and must be UTF-8"); => (removed)
+FileCertificateStore.cs	z10-zc02-utf16-message-names-no-encoding	killed			"it is saved as UTF-16 text and must be UTF-8" => "it cannot be read"
+FileCertificateStore.cs	z10-zc03-utf16-message-does-not-say-utf8	killed			"it is saved as UTF-16 text and must be UTF-8" => "it is saved as UTF-16 text"
+FileCertificateStore.cs	z10-zc04-utf16-message-does-not-say-utf16	killed			"it is saved as UTF-16 text and must be UTF-8" => "it must be UTF-8"
+FileCertificateStore.cs	z10-zc05-the-version-is-read-from-the-raw-bytes	killed			int version = ReadVersion(text); => int version = ReadVersion(bytes);
+FileCertificateStore.cs	z10-zc06-the-body-is-read-from-the-raw-bytes	killed			JsonSerializer.Deserialize(text.Span, => JsonSerializer.Deserialize(bytes,
+FileCertificateStore.cs	z10-zc07-the-mark-is-not-skipped-in-the-certificate-store	killed			ReadOnlyMemory<byte> text = StoredFileBytes.WithoutUtf8Mark(bytes); => ReadOnlyMemory<byte> text = bytes;
+ProfileStore.cs	z10-zp01-utf16-is-not-checked	killed			if (bytes.AsSpan().StartsWith(Utf16LittleEndianMark) || bytes.AsSpan().StartsWith(Utf16BigEndianMark)) => if (bytes.Length < 0)
+ProfileStore.cs	z10-zp02-only-little-endian-utf16-is-seen	killed			|| bytes.AsSpan().StartsWith(Utf16BigEndianMark) => (removed)
+ProfileStore.cs	z10-zp03-only-big-endian-utf16-is-seen	killed			bytes.AsSpan().StartsWith(Utf16LittleEndianMark) || => (removed)
+ProfileStore.cs	z10-zp04-the-little-endian-mark-is-wrong	killed			Utf16LittleEndianMark => [0xFF, 0xFE]; => Utf16LittleEndianMark => [0xFE, 0xFE];
+ProfileStore.cs	z10-zp05-the-big-endian-mark-is-wrong	killed			Utf16BigEndianMark => [0xFE, 0xFF]; => Utf16BigEndianMark => [0xFF, 0xFF];
+ProfileStore.cs	z10-zp06-utf16-message-names-no-encoding	killed			"The file is saved as UTF-16 text; it must be UTF-8." => "The file is not valid JSON."
+ProfileStore.cs	z10-zp07-utf16-message-does-not-say-utf8	killed			"The file is saved as UTF-16 text; it must be UTF-8." => "The file is saved as UTF-16 text."
+ProfileStore.cs	z10-zp08-utf16-message-does-not-say-utf16	killed			"The file is saved as UTF-16 text; it must be UTF-8." => "The file must be UTF-8."
+ProfileStore.cs	z10-zp09-utf16-is-a-file-of-a-newer-version	killed			Unusable(ProfileStoreStatus.Unreadable, "The file is saved as UTF-16 => Unusable(ProfileStoreStatus.NewerVersion, "The file is saved as UTF-16
+ProfileStore.cs	z10-zp10-the-utf8-mark-is-never-skipped	killed			ReadOnlyMemory<byte> text = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? bytes.AsMemory(Encoding.UTF8.… => ReadOnlyMemory<byte> text = bytes;
+ProfileStore.cs	z10-zp11-the-start-is-always-cut	killed			Encoding.UTF8.Preamble.Length) : bytes; => Encoding.UTF8.Preamble.Length) : bytes.AsMemory(Encoding.UTF8.Preamble.Length);
+ProfileStore.cs	z10-zp12-two-bytes-are-cut	killed			bytes.AsMemory(Encoding.UTF8.Preamble.Length) : bytes; => bytes.AsMemory(Encoding.UTF8.Preamble.Length - 1) : bytes;
+ProfileStore.cs	z10-zp13-six-bytes-are-cut	killed			? bytes.AsMemory(Encoding.UTF8.Preamble.Length) => ? bytes.AsMemory(Encoding.UTF8.Preamble.Length * 2)
+ProfileStore.cs	z10-zp14-the-mark-of-utf16-is-skipped	killed			StartsWith(Encoding.UTF8.Preamble) => StartsWith(Encoding.Unicode.Preamble)
+ProfileStore.cs	z10-zp15-the-text-is-parsed-from-the-raw-bytes	killed			JsonNode.Parse(text.Span, => JsonNode.Parse(bytes,
+TerminalTarget.cs	z10-zt01-a-login-target-does-not-catch-a-name-that-is-no-text	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) => catch (Exception ex) when (ex is JsonException or FormatException)
+LocalTerminalTarget.cs	z10-zt02-a-shell-target-does-not-catch-a-name-that-is-no-text	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) => catch (Exception ex) when (ex is JsonException or FormatException)
+SqlTabTarget.cs	z10-zt03-a-sql-target-does-not-catch-a-name-that-is-no-text	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) => catch (Exception ex) when (ex is JsonException or FormatException)
