@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using FilenQ.Workspace.Controller;
 using FilenQ.Workspace.Plans;
 using FilenQ.Workspace.Storage;
+using FilenQ.Workspace.Tiles;
 
 namespace FilenQ.Workspace.Tests;
 
@@ -166,6 +167,26 @@ public sealed class WorkspaceBannersTests
 		Assert.AreEqual(
 			new WorkspaceBanner("unreadable", WorkspaceBannerKind.FileUnreadable, snapshot.StoreProblem, WorkspaceBannerActions.StartFresh | WorkspaceBannerActions.RestoreBackup, false),
 			Assert.ContainsSingle(WorkspaceBanners.Of(snapshot, NoneClosed)));
+	}
+
+	[TestMethod]
+	public async Task The_save_problem_and_the_notices_of_a_snapshot_are_the_ones_that_the_controller_reports()
+	{
+		CancellationToken token = TestContext.CancellationToken;
+
+		await using ControllerFixture f = new();
+		await f.SeedAsync(token, [.. Enumerable.Range(1, WorkspaceLimits.MaxWorkspaces).Select(number => W.Doc(number))]);
+		await f.OpenAsync(token, new WorkspaceTabTarget(workspace: Guid.NewGuid()));
+		Assert.IsFalse(await f.Controller.CreateAsync("one too many", BuiltInLayouts.PairKey, token));
+
+		WorkspaceControllerSnapshot snapshot = f.Snapshot;
+
+		Assert.AreEqual(WorkspaceStoreStatus.Ok, snapshot.StoreStatus);
+		Assert.AreEqual(WorkspaceSaveProblem.Limit, snapshot.SaveProblem);
+		Assert.AreEqual(WorkspaceNotices.WorkspaceNotFound, snapshot.Notices);
+		CollectionAssert.AreEqual(
+			new[] { WorkspaceBanners.LimitKey, WorkspaceBanners.WorkspaceNotFoundKey },
+			WorkspaceBanners.Of(snapshot, NoneClosed).Select(bar => bar.Key).ToArray());
 	}
 
 	[TestMethod]
