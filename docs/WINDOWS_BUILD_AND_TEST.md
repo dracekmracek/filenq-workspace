@@ -1,8 +1,9 @@
 # Windows build and test
 
 How to get a Windows build of this repository, what each CI job proves, and how a tester installs it.
-The developer works on macOS; WinUI 3, MSIX packaging and the C++ projects only build on Windows, so **every Windows build
-happens in GitHub Actions** (workflow `Windows build`). Nothing in this document has been observed running yet:
+The developer works on macOS; WinUI 3, MSIX packaging and the C++ projects only build on Windows, so there are
+two ways to a first Windows build: **GitHub Actions** (workflow `Windows build`, the rest of this document) and **a build on an own Windows PC with Visual Studio**, which the owner chose on
+2026-11-29 (nothing is pushed to GitHub yet; the guide is [WINDOWS_LOCAL_BUILD.md](WINDOWS_LOCAL_BUILD.md), and `scripts/windows/Build-Local.ps1` checks the PC and builds). Nothing in either has been observed running yet:
 see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the current evidence.
 
 ## 1. One-time owner actions (nothing here has been done for you)

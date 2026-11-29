@@ -30,7 +30,7 @@ Git is not needed when you use the zip below.
 
 ## 2. Get the source onto the PC
 
-On the Mac the agent makes a zip of the tracked files of one commit (no `.git`, no secrets, about 55 MB unpacked): `artifacts/windows-source/FilenQ-<commit>.zip`.
+On the Mac the agent makes a zip of the tracked files of one commit (no `.git`, no secrets, about 55 MB unpacked): `artifacts/windows-source/FilenQ-source-<commit>.zip`.
 It holds one folder, FilenQ, and in it a file `SOURCE_COMMIT.txt` that names the commit. Copy it by any way you trust (USB stick, a network share, a private cloud
 folder); it is the private source code of the project, so not to a public place.
 
@@ -96,7 +96,8 @@ The script writes into `C:\FilenQ\artifacts\windows-local`:
 
 * **Errors in the new code are likely.** The pages under `src/Files.App/Workspace` (Hosts, terminal, SQL, transfers, tiles, import) and the Windows-only libraries have
   never been through the XAML compiler or the C# compiler against WinUI. The macOS semantic check (`scripts/dev/Invoke-SemanticCheck.ps1`) found no diagnostic
-  that upstream does not also have, but it cannot compile XAML, so it proves little about the first build.
+  that upstream does not also have, and its last stage, the XAML symbol check, read all 110 `.xaml` files of `src/Files.App` and found no misspelled element, property,
+  event or enumeration value (`docs/WINDOWS_BUILD_AND_TEST.md`, section 7). Neither is the XAML compiler, so they prove little about the first build.
 * **The first run needs the internet and is slow.**
 * **Warnings are not errors here.** The CI workflow builds with `-warnaserror`; this script does not, unless you pass `-WarningsAsErrors`.
 

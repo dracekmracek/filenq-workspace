@@ -2,7 +2,7 @@
 
 ## Před prvním spuštěním
 - [ ] Aplikace je pouze na schváleném testovacím Windows PC (Windows build/arch vyplnit).
-- [ ] Build identifikátor, git commit a zdroj stahování odpovídají CI.
+- [ ] Build identifikátor, git commit a zdroj stahování odpovídají CI, nebo lokálnímu buildu na vlastním PC (`docs/WINDOWS_LOCAL_BUILD.md`; commit je v souboru SOURCE_COMMIT.txt v ZIPu).
 - [ ] Způsob instalace je povolený. MSIX je důvěryhodně podepsaný; nejsou vypnuté bezpečnostní ochrany.
 - [ ] Testovací SSH, RDP, PostgreSQL a MSSQL jsou neprodukční; testovací data neobsahují citlivé údaje.
 
