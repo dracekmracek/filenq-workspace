@@ -9,6 +9,7 @@
 #   build-x64 green       -> the solution restored, compiled and packaged on a hosted Windows runner.
 #   smoke-test-x64 green  -> the package installed through our script and the upstream UI smoke tests passed.
 #   Neither replaces testing on a real interactive Windows desktop (RDP, shell integration, DPI, multi-monitor, ...).
+#   A manual run can turn off warnings_as_errors, to get a first package and every warning in one run.
 #
 # The FilenQ libraries under filenq/ are not part of Files.slnx. filenq-ci.yml builds and tests them, so changes there
 # deliberately do not trigger this (very long) workflow.
