@@ -40,6 +40,10 @@ on:
         description: 'Use the Satori GC runtime variant (upstream default). Turn off to compare with the stock .NET runtime'
         type: boolean
         default: true
+      warnings_as_errors:
+        description: 'Build with -warnaserror, as upstream CI does. Turn off for a first build, to get a package and every warning in one run'
+        type: boolean
+        default: true
   push:
     branches:
       - main
@@ -77,6 +81,7 @@ defaults:
 env:
   CONFIGURATION: ${{ inputs.configuration || 'Release' }}
   USE_SATORI_GC: ${{ github.event_name == 'workflow_dispatch' && !inputs.use_satori_gc && 'false' || 'true' }}
+  WARNINGS_AS_ERRORS: ${{ github.event_name == 'workflow_dispatch' && !inputs.warnings_as_errors && 'false' || 'true' }}
   SOLUTION_PATH: '${{ github.workspace }}\Files.slnx'
   APP_PROJECT_PATH: '${{ github.workspace }}\src\Files.App\Files.App.csproj'
   TESTS_PROJECT_DIR: '${{ github.workspace }}\tests\Files.InteractionTests'
@@ -161,9 +166,11 @@ jobs:
 
       - name: Build and package (signed MSIX bundle, x64)
         run: |
+          # Upstream's CI settings; the input warnings_as_errors turns them off for a first build.
+          $warningArguments = @()
+          if ($env:WARNINGS_AS_ERRORS -eq 'true') { $warningArguments = @('-warnaserror', '-warnnotaserror:CS0612,CS0618,CS0672,IL2104') }
           msbuild `
-            -warnaserror `
-            -warnnotaserror:CS0612,CS0618,CS0672,IL2104 `
+            @warningArguments `
             $env:APP_PROJECT_PATH `
             -t:Build `
             -p:Configuration=$env:CONFIGURATION `
@@ -255,6 +262,7 @@ jobs:
             '### Status of this run',
             '',
             '* This job only shows what the steps above report: restore, compile, package, sign, assemble.',
+            "* Warnings as errors: $env:WARNINGS_AS_ERRORS (upstream's CI builds with them as errors; a green run with the setting off proves less).",
             '* The package has **not** been tested by a human on a Windows desktop.',
             '* RDP embedding, shell integration, DPI and multi-monitor behaviour are not covered by any automated job here.',
             '')

@@ -37,6 +37,7 @@ GitHub > Actions > **Windows build** > Run workflow. Inputs:
 | `run_interaction_tests` | on | install the artifact with our script, then run the upstream Appium smoke tests |
 | `build_native_helpers` | off | also compile the C++ Launcher/OpenDialog/SaveDialog projects to validate the toolchain (not packaged) |
 | `use_satori_gc` | on | upstream default. Turn off to build against the stock .NET runtime, e.g. to compare memory/pauses |
+| `warnings_as_errors` | on | upstream's CI builds with `-warnaserror`. Turn it off for a first build: one run then reports every warning and still produces the package, and a green run with it off proves less (the run summary says which setting was used). A `push` or `pull_request` run always uses it |
 
 Automatic triggers: push to `main` and pull requests to `main` (documentation, spikes and `scripts/dev` are ignored).
 Three more workflows are not part of the Windows build and have never run on GitHub either:
@@ -49,7 +50,7 @@ Three more workflows are not part of the Windows build and have never run on Git
 | Job | Green means | Does NOT mean |
 | :--- | :--- | :--- |
 | `Repository checks (Linux)` | workflow YAML parses and passes `actionlint`; PowerShell scripts parse, are ASCII and use a Windows PowerShell 5.1-compatible subset; the cross-platform script assertions pass (the count at the last local run is in `docs/TEST_MATRIX.md`) | anything about the Windows app or Windows-only cmdlets |
-| `build-x64` | the solution restored, compiled (`-warnaserror`, as upstream) and was packaged into an MSIX bundle signed with an ephemeral self-signed certificate on a hosted Windows runner; the artifact was assembled | that the app starts, or works |
+| `build-x64` | the solution restored, compiled (`-warnaserror`, as upstream, unless the input `warnings_as_errors` was turned off) and was packaged into an MSIX bundle signed with an ephemeral self-signed certificate on a hosted Windows runner; the artifact was assembled | that the app starts, or works |
 | `smoke-test-x64` | our installer script trusted the certificate, installed the package, and the **upstream** Appium tests (`SessionGetsInitialized` plus an Axe accessibility check) passed on the runner | RDP embedding, shell integration, DPI/multi-monitor, performance, correctness of any file operation |
 | `native-helpers` (optional) | MSVC v145 and ATL exist on the runner and the five C++ projects compile in Release | that the helpers work, or that they are packaged |
 
