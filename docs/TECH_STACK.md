@@ -1,6 +1,6 @@
 # Technology stack
 
-Last updated: 2026-11-25 (milestone M0, in progress).
+Last updated: 2026-11-29 (milestone M0, in progress).
 
 Evidence labels: **OBSERVED (code)** = read in a repository file at the cited line, **OBSERVED (run)** = a command that was executed (macOS only unless stated), **CANDIDATE** = an option that is
 not decided and has not been tried. Nothing in this file has been built or run on Windows. Rationale for the framework choice: `docs/DECISIONS/ADR-001-framework.md`.
@@ -41,6 +41,7 @@ Built and tested on **macOS arm64 only**.
 | `Microsoft.Extensions.Logging.Abstractions` | `11.0.0` | logging contract, same version upstream pins | `filenq/Directory.Packages.props:22` |
 | `FluentFTP` | `55.1.0` | the FTP and FTPS client library of `FilenQ.Ftp`, driven only through that module (explicit TLS required by default, the certificate decided by the module, transfers that end when no data moves, a listing whose entries the session keeps only up to a limit but which the library reads completely first, `docs/KNOWN_LIMITATIONS.md`, N20; the module's tests also use it). It is not annotated for trimming or NativeAOT, so `FilenQ.Ftp` is not in the AOT probe and makes no AOT claim. Since slice F2 `FilenQ.Remote` references `FilenQ.Ftp` and `Files.App` reaches it through that layer; nothing of the application is built on Windows. The same version is in the upstream characterization tests, which show how upstream's own FTP storage items use it | `filenq/Directory.Packages.props:37` |
 | `MSTest.*`, `Microsoft.Testing.Extensions.TrxReport` | `4.5.3`, `2.5.3` | tests, same runner as upstream | `filenq/Directory.Packages.props:50-52` |
+| `Microsoft.CodeAnalysis.CSharp` | `5.9.0` | Roslyn, for the XAML symbol check `FilenQ.XamlCheck` (a development tool: it is not shipped and nothing of the product references it); the license is in `docs/LICENSING.md`, section 7 | `filenq/Directory.Packages.props:33` |
 
 License identifiers for each package, and the transitive closure: `docs/LICENSING.md`, section 7. Modules: `filenq/src/FilenQ.Connections` (SSH connector, tunnel, host-key policy, key generation), `filenq/src/FilenQ.Sql.PostgreSql`
 (TLS-verified PostgreSQL session with bounded results), `FilenQ.RemoteFiles` (the file session, folder transfer, edit session and permission walk that SFTP and FTP share; it references nothing and adds no package), `FilenQ.Sftp`, `FilenQ.Ftp` (an FTP or FTPS session on FluentFTP, the only package it adds), `FilenQ.Remote`, `FilenQ.Profiles` (with the readers of `~/.ssh/config`, PuTTY and WinSCP; no package), `FilenQ.Secrets.Windows`, `FilenQ.Terminal` and `FilenQ.Terminal.Windows`, and `FilenQ.Databases` (a database connection from a saved host, directly or through an SSH server, and the logic of a SQL window; it adds no package: it uses `Npgsql` and `SSH.NET` through the two libraries below it). What they guarantee, and the evidence: `docs/ARCHITECTURE.md`, 2.3.
