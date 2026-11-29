@@ -377,7 +377,12 @@ public sealed class ConPtySession : ITerminalSession
 			{
 				// The pipe ended and the program did not: the console was closed (a disposal does that, and ends the program as well) or it died. A program that is
 				// reported a moment later is one that ended last.
-				_ = await Task.WhenAny(_console.Exited, Task.Delay(_options.ExitGrace)).ConfigureAwait(false);
+				using CancellationTokenSource graceTimer = new();
+
+				_ = await Task.WhenAny(_console.Exited, Task.Delay(_options.ExitGrace, graceTimer.Token)).ConfigureAwait(false);
+
+				// The timer goes with the wait, whichever way it ended.
+				await graceTimer.CancelAsync().ConfigureAwait(false);
 
 				if (!_console.Exited.IsCompleted)
 				{

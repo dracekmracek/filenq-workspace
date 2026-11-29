@@ -16,7 +16,12 @@
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-		<AnalysisLevel>latest-recommended</AnalysisLevel>
+		<!--
+			Pinned, not "latest": global.json lets the SDK roll forward to the newest major one installed, and a hosted Windows runner has .NET 11, whose
+			analyzers bring rules (CA2027) that the 10.0 SDK does not know. With warnings as errors a rule appearing by itself would break a build nobody
+			changed; raise the level on purpose, together with the code it flags.
+		-->
+		<AnalysisLevel>10.0-recommended</AnalysisLevel>
 		<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
 		<Deterministic>true</Deterministic>
 		<ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
