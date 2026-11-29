@@ -1268,6 +1268,52 @@ Join-String -InputObject 'x'
         Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'Windows only') 'installer fails fast off Windows'
         $result = Invoke-ScriptProcess -ScriptPath (Join-Path $CiDirectory 'Remove-EphemeralSigningCert.ps1') -Arguments @('-Thumbprint', ('A' * 40))
         Assert-Equal 0 $result.ExitCode 'cleanup script never fails the job'
+        $result = Invoke-ScriptProcess -ScriptPath (Join-Path $RepoRoot 'scripts/windows/Build-Local.ps1') -Arguments @('-CheckOnly', '-OutputDirectory', (Join-Path $tempRoot 'local-build'))
+        Assert-True ($result.ExitCode -eq 2 -and $result.Output -match 'Windows only') 'local build script fails fast off Windows'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $tempRoot 'local-build'))) 'and writes nothing there'
+    }
+
+    Test-Case 'The local build script reads MSBuild output into short, distinct lines without personal paths' {
+        . (Join-Path $RepoRoot 'scripts/windows/Build-Local.ps1')
+        $root = 'C:\FilenQ'
+        $project = '[C:\FilenQ\src\Files.App\Files.App.csproj]'
+        $inline = "C:\FilenQ\src\Files.App\Views\Foo.xaml.cs(12,34): error CS0103: The name 'x' does not exist in the current context $project"
+        $parsed = ConvertTo-BuildMessage -Line $inline -Kind 'error' -RepositoryRoot $root
+        Assert-Equal 'src\Files.App\Views\Foo.xaml.cs(12,34)' $parsed.Where 'the path is relative to the repository root and keeps line and column'
+        Assert-Equal 'CS0103' $parsed.Code 'the code of the error is read'
+        Assert-Equal "The name 'x' does not exist in the current context" $parsed.Text 'the project at the end of the line is cut off'
+
+        $parallel = ConvertTo-BuildMessage -Line "  1>C:\FilenQ\src\X.cs(1,1): error CS1002: ; expected $project" -Kind 'error' -RepositoryRoot $root
+        Assert-Equal 'src\X.cs(1,1)' $parallel.Where 'the number of the node in front of a path is dropped'
+        $noFile = ConvertTo-BuildMessage -Line 'MSBUILD : error MSB1009: Project file does not exist.' -Kind 'error' -RepositoryRoot $root
+        Assert-Equal 'MSBUILD' $noFile.Where 'an error without a file keeps the tool as its place'
+        $xaml = ConvertTo-BuildMessage -Line "XamlCompiler.exe : error WMC1110: Invalid binding path 'X' : Property 'X' can't be found on type 'Y'" -Kind 'error' -RepositoryRoot $root
+        Assert-Equal "Invalid binding path 'X' : Property 'X' can't be found on type 'Y'" $xaml.Text 'a text that holds a colon stays whole'
+        $restore = ConvertTo-BuildMessage -Line 'C:\FilenQ\Files.slnx : error NU1301: Unable to load the service index for source https://api.nuget.org/v3/index.json' -Kind 'error' -RepositoryRoot $root
+        Assert-Equal 'NU1301' $restore.Code 'a restore error is read'
+
+        $warning = 'C:\FilenQ\src\A.cs(5,6): warning CS8618: Non-nullable property ''P'' must contain a non-null value'
+        Assert-True ($null -eq (ConvertTo-BuildMessage -Line $warning -Kind 'error' -RepositoryRoot $root)) 'a warning is no error'
+        Assert-Equal 'CS8618' (ConvertTo-BuildMessage -Line $warning -Kind 'warning' -RepositoryRoot $root).Code 'and is a warning'
+        foreach ($other in @('Build FAILED.', '    3 Error(s)', '', '   ', 'Time Elapsed 00:01:02.03')) {
+            Assert-True ($null -eq (ConvertTo-BuildMessage -Line $other -Kind 'error' -RepositoryRoot $root)) ("a line that is no message is skipped: '{0}'" -f $other)
+        }
+
+        $lines = @($inline, 'C:\FilenQ\src\Z.cs(1,1): error CS1002: ; expected', 'Build FAILED.', $inline, 'MSBUILD : error MSB1009: Project file does not exist.')
+        $distinct = @(Get-DistinctBuildMessages -Lines $lines -Kind 'error' -RepositoryRoot $root)
+        Assert-Equal 3 $distinct.Count 'an error that MSBuild prints inline and again in its summary is listed once'
+        Assert-Equal 'CS0103' $distinct[0].Code 'in the order of first appearance'
+        $none = @(Get-DistinctBuildMessages -Lines @() -Kind 'error' -RepositoryRoot $root)
+        Assert-Equal 0 $none.Count 'no lines, no errors'
+        Assert-Equal 'CS0103 x2, CS1002 x1' (Format-CodeCounts @($parsed, $parsed, $parallel)) 'the codes are counted, the most frequent first'
+        Assert-Equal 'none' (Format-CodeCounts @()) 'no messages are counted as none'
+
+        $savedProfile = $env:USERPROFILE
+        try {
+            $env:USERPROFILE = 'C:\Users\someone'
+            Assert-Equal '%USERPROFILE%\.nuget\x and src\a.cs' (Remove-PersonalPaths -Text 'C:\Users\someone\.nuget\x and C:\FilenQ\src\a.cs' -RepositoryRoot 'C:\FilenQ') 'the profile folder and the repository root are removed from a text'
+        }
+        finally { $env:USERPROFILE = $savedProfile }
     }
 }
 finally {
