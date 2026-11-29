@@ -168,13 +168,9 @@ jobs:
       - name: Build and package (signed MSIX bundle, x64)
         run: |
           # Upstream's CI settings; the input warnings_as_errors turns them off for a first build.
-          # SATORI002 ("Satori GC is experimental") is raised by the Satori SDK whenever the variant is on, which upstream's CI never turns on.
+          # Observed (run 46323945524): with these flags and the Satori variant on, SATORI002 stays a warning and the build is green.
           $warningArguments = @()
-          if ($env:WARNINGS_AS_ERRORS -eq 'true') {
-            $notAsErrors = 'CS0612,CS0618,CS0672,IL2104'
-            if ($env:USE_SATORI_GC -eq 'true') { $notAsErrors += ',SATORI002' }
-            $warningArguments = @('-warnaserror', "-warnnotaserror:$notAsErrors")
-          }
+          if ($env:WARNINGS_AS_ERRORS -eq 'true') { $warningArguments = @('-warnaserror', '-warnnotaserror:CS0612,CS0618,CS0672,IL2104') }
           msbuild `
             @warningArguments `
             $env:APP_PROJECT_PATH `
