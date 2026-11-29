@@ -2,7 +2,7 @@
 
 How to build `src/Files.App` on a Windows PC that you are allowed to use, with Visual Studio, and how to get the result back to the agent.
 This is the second way to a first Windows build; the first is the GitHub workflow in [WINDOWS_BUILD_AND_TEST.md](WINDOWS_BUILD_AND_TEST.md).
-The owner chose this one on 2026-11-29 because nothing is pushed to GitHub yet.
+The owner chose this one on 2026-11-29; nothing is pushed to GitHub yet.
 
 **Status: nothing in this document or in `scripts/windows/Build-Local.ps1` has been run on Windows.** Both were written on macOS from the files of this
 repository and from the upstream instructions (<https://files.community/docs/contributing/building-from-source>, read on 2026-11-29). The script was run
@@ -30,14 +30,14 @@ Git is not needed when you use the zip below.
 
 ## 2. Get the source onto the PC
 
-On the Mac the agent makes a zip of the tracked files of one commit (no `.git`, no secrets, about 55 MB unpacked): `artifacts/windows-source/FilenQ-source-<commit>.zip`.
+On the Mac the agent makes a zip of the tracked files of one commit (no `.git`, no secrets; about 19 MB as a zip and 46 MB unpacked, measured on the zip of `b31ac121c`): `artifacts/windows-source/FilenQ-source-<commit>.zip`.
 It holds one folder, FilenQ, and in it a file `SOURCE_COMMIT.txt` that names the commit. Copy it by any way you trust (USB stick, a network share, a private cloud
 folder); it is the private source code of the project, so not to a public place.
 
 1. Right-click the zip, Properties, tick **Unblock** if it is offered, OK. (Files from a download are otherwise blocked from running scripts.)
 2. Right-click, Extract All, and choose `C:\` as the target so that `C:\FilenQ\Files.slnx` exists.
    **Keep the path short** (`C:\FilenQ`): the longest tracked file of the repository has 124 characters below the root, and the build output adds roughly 70 more
-   (my estimate, not measured), so a root such as `C:\Users\name\Desktop\FilenQ-source-60d430a32` can reach the 260-character limit of Windows.
+   (my estimate, not measured), so a root such as `C:\Users\name\Desktop\FilenQ-source-<commit>\FilenQ` can reach the 260-character limit of Windows.
    Do not use a OneDrive or Dropbox folder.
 
 ## 3. Check, then build
