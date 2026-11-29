@@ -9,7 +9,10 @@ Checks, for every *.ps1 under scripts/:
   1. it parses without errors;
   2. it is pure ASCII (Windows PowerShell 5.1 reads BOM-less files as ANSI, so non-ASCII characters corrupt strings);
   3. for the scripts that must run on Windows PowerShell 5.1 (-Compat51Path), it uses no PowerShell 7-only syntax or
-     cmdlet parameters (ternary, ??, ?., &&/||, ForEach-Object -Parallel, ConvertFrom-Json -AsHashtable, ...).
+     cmdlet parameters (ternary, ??, ?., &&/||, ForEach-Object -Parallel, ConvertFrom-Json -AsHashtable, ...);
+  4. for the same scripts, every namespace-qualified .NET type they name exists. A wrong namespace parses fine and fails only
+     when the line runs, which for the Windows scripts is on a Windows machine (the tester installer once named
+     System.Security.Cryptography.X509Store instead of System.Security.Cryptography.X509Certificates.X509Store).
 
 This is a syntax check. It does NOT prove the scripts behave correctly on Windows.
 #>
@@ -82,6 +85,31 @@ function Find-Ps7OnlySyntax {
     $hits.ToArray()
 }
 
+function Find-UnresolvedTypes {
+    param([System.Management.Automation.Language.Ast]$Ast)
+
+    # Only namespace-qualified names: a script may define a type of its own with Add-Type, and that has no namespace to get wrong.
+    $names = New-Object 'System.Collections.Generic.SortedSet[string]'
+    foreach ($node in $Ast.FindAll({ param($candidate) $candidate -is [System.Management.Automation.Language.TypeExpressionAst] -or $candidate -is [System.Management.Automation.Language.TypeConstraintAst] }, $true)) {
+        [void]$names.Add($node.TypeName.FullName)
+    }
+    foreach ($node in $Ast.FindAll({ param($candidate) $candidate -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+        if ($node.GetCommandName() -ne 'New-Object') { continue }
+        foreach ($element in @($node.CommandElements | Select-Object -Skip 1)) {
+            if ($element -is [System.Management.Automation.Language.StringConstantExpressionAst]) { [void]$names.Add($element.Value); break }
+        }
+    }
+
+    $unresolved = New-Object System.Collections.Generic.List[string]
+    foreach ($name in $names) {
+        if ($name.IndexOf('.') -lt 0) { continue }
+        $found = $null
+        try { $found = [System.Management.Automation.LanguagePrimitives]::ConvertTo($name, [type]) } catch { $found = $null }
+        if ($null -eq $found) { $unresolved.Add($name) }
+    }
+    $unresolved.ToArray()
+}
+
 foreach ($file in $scriptFiles) {
     $relative = $file.FullName.Substring($Root.TrimEnd('\', '/').Length).TrimStart('\', '/').Replace('\', '/')
 
@@ -99,7 +127,8 @@ foreach ($file in $scriptFiles) {
 
     if ($Compat51Path -contains $relative) {
         foreach ($hit in @(Find-Ps7OnlySyntax -Ast $ast)) { $failures.Add("${relative}: $hit") }
-        Write-Host ('  parsed + 5.1-compat checked: {0}' -f $relative)
+        foreach ($typeName in @(Find-UnresolvedTypes -Ast $ast)) { $failures.Add("${relative}: the .NET type [$typeName] does not exist (wrong namespace?)") }
+        Write-Host ('  parsed + 5.1-compat + types checked: {0}' -f $relative)
     }
     else {
         Write-Host ('  parsed: {0}' -f $relative)

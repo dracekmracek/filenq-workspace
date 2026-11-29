@@ -196,7 +196,7 @@ else {
 }
 
 Write-Step 'Trusting the public certificate (LocalMachine\TrustedPeople)'
-$store = New-Object System.Security.Cryptography.X509Store('TrustedPeople', 'LocalMachine')
+$store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPeople', 'LocalMachine')
 $store.Open('ReadOnly')
 $alreadyTrusted = $store.Certificates.Find('FindByThumbprint', $certificate.Thumbprint, $false).Count -gt 0
 $store.Close()

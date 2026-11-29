@@ -290,6 +290,19 @@ Join-String -InputObject 'x'
         [System.IO.File]::WriteAllText((Join-Path $fakeRoot 'scripts/windows/bad.ps1'), "if (`$true) { Write-Host 'unterminated'`n")
         $result = Invoke-ScriptProcess -ScriptPath (Join-Path $CiDirectory 'Test-PowerShellSyntax.ps1') -Arguments @('-Root', $fakeRoot)
         Assert-Equal 1 $result.ExitCode 'parse error makes the gate fail'
+
+        # A wrong namespace parses fine and fails only when the line runs (the tester installer named System.Security.Cryptography.X509Store).
+        $wrongType = @'
+$store = New-Object System.Security.Cryptography.X509Store('TrustedPeople', 'LocalMachine')
+$right = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPeople', 'LocalMachine')
+[System.Securty.Nope]::Thing()
+'@
+        [System.IO.File]::WriteAllText((Join-Path $fakeRoot 'scripts/windows/bad.ps1'), $wrongType)
+        $result = Invoke-ScriptProcess -ScriptPath (Join-Path $CiDirectory 'Test-PowerShellSyntax.ps1') -Arguments @('-Root', $fakeRoot, '-Compat51Path', 'scripts/windows/bad.ps1')
+        Assert-Equal 1 $result.ExitCode 'a type with a wrong namespace makes the gate fail'
+        Assert-True ($result.Output -match [regex]::Escape('[System.Security.Cryptography.X509Store]')) 'gate names the type of New-Object that does not exist'
+        Assert-True ($result.Output -match [regex]::Escape('[System.Securty.Nope]')) 'gate names the type of a type expression that does not exist'
+        Assert-True ($result.Output -notmatch [regex]::Escape('[System.Security.Cryptography.X509Certificates.X509Store]')) 'gate does not report a type that exists'
     }
 
     # ---------------------------------------------------------------------------------------------------------

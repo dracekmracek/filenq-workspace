@@ -48,7 +48,7 @@ foreach ($package in $packages) {
 if ($RemoveCertificate) {
     $thumbprint = [string]$info.signing.thumbprint
     if ($thumbprint -notmatch '^[0-9A-Fa-f]{40}$') { throw 'BUILD_INFO.json contains an invalid certificate thumbprint.' }
-    $store = New-Object System.Security.Cryptography.X509Store('TrustedPeople', 'LocalMachine')
+    $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPeople', 'LocalMachine')
     $store.Open('ReadOnly')
     $trustedCopies = @($store.Certificates.Find('FindByThumbprint', $thumbprint, $false))
     $store.Close()
