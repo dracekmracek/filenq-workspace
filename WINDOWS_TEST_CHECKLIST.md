@@ -245,9 +245,9 @@
 - [ ] **Zrušení a velký strom.** „Cancel“ za běhu synchronizace: dialog „Synchronization stopped“ říká, že se zastavila na požadavek a že to, co se stalo, zůstává; pod cílovým jménem nesmí zůstat půl souboru. Strom s 50 000 soubory: zapsat dobu porovnání, zda ukazatel „folders looked at“ roste a zda jde porovnání zrušit; přehled ukazuje nejvýše 5 000 řádků a zbytek počtem.
 - [ ] **Log a hesla.** Po těchto krocích zkontrolovat log aplikace: žádné heslo, cesta, jméno souboru ani adresa (jen počty a důvody). V záložce Transfers se cesty ukazují (to je záměr).
 
-## Síťové nástroje: kontrola portu a prohlížeč TLS (W1; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; je to jen knihovna, žádné okno, příkaz ani záložka)
+## Síťové nástroje: kontrola portu a prohlížeč TLS (W1; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; je to knihovna; její okno, záložka Network od W5a, je v oddílu „Záložka Network“ níže)
 
-Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihovny (nebo je spustí první běh CI) a nahlásit, co řeknou. Anglicky a podrobněji: `docs/WINDOWS_BUILD_AND_TEST.md`, oddíl 14.
+Samotnou knihovnu není co zkoušet ručně (od W5a ji ukazuje záložka Network, viz níže). Na Windows jde jen spustit testy knihovny (nebo je spustí první běh CI) a nahlásit, co řeknou. Anglicky a podrobněji: `docs/WINDOWS_BUILD_AND_TEST.md`, oddíl 14.
 
 - [ ] `dotnet test --project filenq/tests/FilenQ.NetworkTools.Tests/FilenQ.NetworkTools.Tests.csproj --configuration Release` (.NET SDK 10): všechny testy projdou kromě těch, které volají `openssl` a na Windows se hlásí jako neprůkazné. U každého testu, který selže, zapiš jeho jméno a zprávu: první běh na Windows je místo, kde se kód potká se SChannelem a s překladačem jmen Windows. Testy běží v invariantním režimu globalizace, který nastavují všechny projekty ve `filenq/`, takže neukážou, co udělá `IdnMapping` v aplikaci na Windows (S10).
 - [ ] Na Windows 11 zkontroluj dva testy o TLS 1.3 (`The_version_that_is_asked_for_is_the_one_that_is_used`, `A_server_that_speaks_only_tls_13_is_reached_where_the_machine_speaks_it_and_not_when_tls_12_is_demanded`): na Macu, kde vznikly, TLS 1.3 přes .NET nefunguje, takže se tam jejich větev pro 1.3 nikdy nespustila.
@@ -255,9 +255,9 @@ Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihovny (neb
 
 Nahlas u každého bodu „hotovo“ nebo „selhalo“ a co jsi viděl.
 
-## Síťové nástroje: HTTP sonda (W2; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; je to jen knihovna, žádné okno, příkaz ani záložka)
+## Síťové nástroje: HTTP sonda (W2; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; je to knihovna; její okno, záložka Network od W5a, je v oddílu „Záložka Network“ níže)
 
-Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihovny (nebo je spustí první běh CI) a nahlásit, co řeknou. Anglicky a podrobněji: `docs/WINDOWS_BUILD_AND_TEST.md`, oddíl 15.
+Samotnou knihovnu není co zkoušet ručně (od W5a ji ukazuje záložka Network, viz níže). Na Windows jde jen spustit testy knihovny (nebo je spustí první běh CI) a nahlásit, co řeknou. Anglicky a podrobněji: `docs/WINDOWS_BUILD_AND_TEST.md`, oddíl 15.
 
 - [ ] `dotnet test --project filenq/tests/FilenQ.NetworkTools.Tests/FilenQ.NetworkTools.Tests.csproj --configuration Release` (.NET SDK 10): všechny testy projdou kromě těch, které volají `openssl`, `http.server` z Pythonu nebo `curl` a na Windows se hlásí jako neprůkazné (ať jsou ty programy nainstalované, nebo ne). U každého testu, který selže, zapiš jeho jméno a zprávu. Nejpravděpodobněji se na Windows liší: podání ruky v testech `HttpTlsTests` (SChannel a jediný protokol ALPN `http/1.1`) a časování (testy používají skutečné sockety a limity v sekundách; pomalý nebo vytížený počítač může některý shodit, a to je nález k nahlášení, ne důvod ke dvojímu spuštění). Žádný test sondy se nedotazuje překladače jmen Windows: servery se berou podle adresy nebo přes vymyšlený překladač.
 - [ ] Na Windows 11 zkontroluj testy, které čekají TLS 1.3: na Macu, kde vznikly, TLS 1.3 přes .NET nefunguje, takže se tam jejich větev pro 1.3 nikdy nespustila. Napiš, jestli prošly.
@@ -274,9 +274,9 @@ Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihoven (neb
 
 Nahlas u každého bodu „hotovo“ nebo „selhalo“ a co jsi viděl.
 
-## Síťové nástroje: DNS klient (W3; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; je to jen knihovna, žádné okno, příkaz ani záložka)
+## Síťové nástroje: DNS klient (W3; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; je to knihovna; její okno, záložka Network od W5a, je v oddílu „Záložka Network“ níže)
 
-Zatím není co zkoušet ručně. Na Windows jde jen spustit testy knihovny (nebo je spustí první běh CI) a nahlásit, co řeknou. Anglicky a podrobněji: `docs/WINDOWS_BUILD_AND_TEST.md`, oddíl 17.
+Samotnou knihovnu není co zkoušet ručně (od W5a ji ukazuje záložka Network, viz níže). Na Windows jde jen spustit testy knihovny (nebo je spustí první běh CI) a nahlásit, co řeknou. Anglicky a podrobněji: `docs/WINDOWS_BUILD_AND_TEST.md`, oddíl 17.
 
 - [ ] `dotnet test --project filenq/tests/FilenQ.NetworkTools.Tests/FilenQ.NetworkTools.Tests.csproj --configuration Release` (.NET SDK 10; jen testy DNS klienta: za to přidej `-- --filter "FullyQualifiedName~Dns|FullyQualifiedName~SystemDnsServers"`): všechny testy projdou kromě těch, které volají `dig` a na Windows se hlásí jako nespuštěné (ať je `dig` nainstalovaný, nebo ne). U každého testu, který selže, zapiš jeho jméno a zprávu. Nejpravděpodobněji se na Windows liší: testy, které zavřou port UDP (`A_closed_udp_port_is_unreachable_at_once_and_not_a_timeout`: klient čeká reset, který Windows hlásí pro datagram, na který nikdo neposlouchá, a bere ho jako „nedostupný“; hlásí-li Windows něco jiného, test selže a zavřený port se ukáže jako chyba nebo vypršení času), `SocketDnsTransportMappingTests`, jediný test v `SystemDnsServersTests`, který čte rozhraní počítače (`What_the_system_lists_now_holds_only_servers_that_can_be_used_and_each_once`), a časování (testy používají skutečné sockety a limity až od 400 milisekund; pomalý nebo vytížený počítač může některý shodit, a to je nález k nahlášení, ne důvod ke dvojímu spuštění).
 - [ ] Napiš, jestli na Windows projdou testy mezinárodních jmen (`DnsNameTests`): na Macu běžely jen s nastavením `InvariantGlobalization`, jako všechny testovací projekty.
@@ -303,6 +303,26 @@ Nahlas u každého bodu „hotovo“ nebo „selhalo“ a co jsi viděl.
 - [ ] Odebrání hosta v záložce Hosts, na kterém workspace stojí: ukáže se „The host is gone“ / „Choose a host“ a řádek „Sessions that ended because their host changed: N.“; nic se samo nepřipojí na jiného hosta.
 - [ ] Rychlost a paměť: 16 dlaždic (nejvyšší povolený počet), tažení oddělovače bez sekání, zoom dlaždice, změna velikosti okna; paměť a CPU ve Správci úloh při 4 a při 16 dlaždicích. Zapiš naměřené hodnoty.
 - [ ] Vzhled: světlý a tmavý motiv, měřítko 100/150/200 %, vysoký kontrast, čtečka obrazovky a ovládání klávesnicí (zapiš, co jde a co ne); text a karty se vejdou i do malé dlaždice. Slova v záložce jsou jen anglicky.
+
+## Záložka Network (W5a; kód napsán, nikdy nebyl přeložen na Windows ani spuštěn; knihovna běžela jen na macOS, okno nikdo nikdy neviděl)
+
+**Každá kontrola něco pošle na zadanou adresu: používej `localhost`, server, který sis k tomu vyrobil, nebo takový, který určí vlastník, nikdy produkční host.** Anglicky a podrobněji: `docs/WINDOWS_BUILD_AND_TEST.md`, oddíl 18.
+
+- [ ] Nejdřív samotný překlad: XAML kompilátor soubory v `src/Files.App/Workspace/Network` ještě nikdy nečetl. Když build selže, nahlas první chybu překladače; je to nejpravděpodobnější první nález.
+- [ ] Příkazová paleta najde příkaz „Network“ a otevře záložku; druhé spuštění vybere už otevřenou záložku. Příkaz nemá výchozí zkratku. Nahoře je výběr „TCP port“, „TLS certificate“, „HTTP request“ a „DNS lookup“; podtitul říká, že nic se neukládá.
+- [ ] **Nic se nespustí samo**: otevření záložky, přepnutí nástroje, obnovení záložky po restartu aplikace ani její duplikace nic neodešle (ukáže to log firewallu nebo Resource Monitor). Obnovená záložka je prázdná.
+- [ ] TCP port: `localhost:` a port, na kterém poslouchá tvůj vlastní listener (zelený výsledek s adresou a časem), a zavřený port (červený výsledek s vysvětlením); s políčkem „Listen for the greeting“ a bez něj (listener, který po připojení pošle řádek textu, ho ukáže po řádcích; ten, který mlčí, to řekne).
+- [ ] TLS certificate: lokální HTTPS server s certifikátem, který jsi vyrobil (výsledek říká, jestli FilenQ certifikát přijme a proč ne; certifikát, kterému zbývá méně než 30 dní, je varování); s „Pinned fingerprints“ (otisk `SHA256:...` tak, jak ho nástroj ukazuje, certifikát přijme, jiný otisk ne) a se „Server name“, které se liší od hostitele. Server, který TLS nemluví (třeba obyčejný HTTP port), je červený výsledek a ne chyba aplikace.
+- [ ] HTTP request: lokální server, který ovládáš (třeba `python -m http.server 8080` v prázdné složce): GET na `http://localhost:8080/` ukáže stav, hlavičky, dobu jednotlivých částí a tělo odpovědi; přesměrování na stejný server má pro každý požadavek svou dvojici sekcí; odpověď 503 je červená a má tělo. Políčko „Follow a redirect that leads from the internet into this computer or its local network“ je ve výchozím stavu vypnuté.
+- [ ] DNS lookup: jmenný server, který smíš použít (nebo takový, který sis spustil na `localhost`): jméno dá záznamy v podobě řádků zónového souboru; adresa dá jméno (PTR); neexistující jméno je varování; prázdné políčko serveru použije servery tohoto počítače. Zkus „UDP, then TCP“, „UDP only“ a „TCP only“.
+- [ ] Formuláře: prázdné políčko, port, který není číslo, port přes 65535, hlavička bez dvojtečky a jmenný server, který není adresa, dají vždy jednu větu a nic nespustí. Enter v jednořádkovém políčku spustí kontrolu; v políčku s více řádky přidá řádek.
+- [ ] Stop a zavření: spusť kontrolu, která trvá (HTTP požadavek na lokální server, který s odpovědí čeká 30 sekund; nebo TCP na adresu, na které se nikdo neozve), a stiskni „Stop“: výsledek řekne, že kontrola byla zastavena, a „Run“ je hned volné; pozdní konec zastavené kontroly nesmí přepsat nový výsledek. Pak spusť kontrolu znovu a zavři záložku: žádné spojení nesmí zůstat otevřené (Resource Monitor, karta Network). Zkus i zavřít okno s běžící kontrolou a přesunout záložku do druhého okna.
+- [ ] **Kopírování** (nejdůležitější): HTTP požadavek s hlavičkou `Authorization: test-secret` a s adresou `...?token=abcdef0123456789abcdef` na lokální server; „Copy report“ a vlož do Poznámkového bloku: hodnota hlavičky i token jsou nahrazené a tělo odpovědi tam není (je tam poznámka). Pak otevři historii schránky (Win+V): zkopírovaný report tam **nesmí** být a nesmí se objevit na jiném zařízení se stejným účtem, je-li zapnutá synchronizace schránky. Zapiš, co se stalo. (Text, který označíš myší v okně a zkopíruješ Ctrl+C, se nenahrazuje a do historie jde: je to známé, `docs/KNOWN_LIMITATIONS.md`, AC3.) Zkus i případ, kdy schránku drží jiný program: zpráva „The report could not be copied...“.
+- [ ] Vzhled: světlý a tmavý motiv (přepni při otevřené záložce), měřítko 100/150/200 %, vysoký kontrast, čtečka obrazovky a ovládání klávesnicí (pořadí fokusu, Enter, Tab; zapiš, co jde a co ne): barvy řádků „dobře“, „pozor“ a „špatně“ jsou čitelné (řádek to říká jen barvou); záložka se vejde i do úzkého okna. Slova v záložce jsou jen anglicky.
+- [ ] Velká odpověď: HTTP požadavek s „KiB of the answer to read“ nastaveným na 256 proti lokálnímu serveru, který pošle tělo té velikosti: záložka musí zůstat živá. Zapiš, jak dlouho trvá zobrazení, jestli se zobrazí celé a jestli jde posouvat.
+- [ ] Nesmí se stát: záložka nic nezapíše na disk (zkontroluj nové soubory ve složce FilenQ v lokálních datech před a po), v logu aplikace nesmí být adresa, hlavička ani slovo z reportu (jen typ výjimky, když selže schránka) a zastavená nebo selhaná kontrola nikdy nesmí ukázat starý report, jako by byl nový.
+
+Nahlas u každého bodu „hotovo“ nebo „selhalo“ a co jsi viděl.
 
 ## Admin moduly
 - [ ] SFTP a FTP/FTPS lokal↔server, upload/download, progress, cancel/retry, disconnect, edited file conflict.
