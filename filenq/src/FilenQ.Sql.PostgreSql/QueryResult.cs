@@ -33,9 +33,11 @@ public readonly record struct QueryCell(string? Text, bool IsTruncated)
 /// </summary>
 public sealed class QueryResultSet
 {
-	public required IReadOnlyList<QueryColumn> Columns { get; init; }
+	// Not "required": the type information that the XAML compiler generates for the app creates an instance of every public type that has a
+	// parameterless constructor and cannot set required members (CS9035). A set without columns and rows is a valid, empty one.
+	public IReadOnlyList<QueryColumn> Columns { get; init; } = [];
 
-	public required IReadOnlyList<IReadOnlyList<QueryCell>> Rows { get; init; }
+	public IReadOnlyList<IReadOnlyList<QueryCell>> Rows { get; init; } = [];
 
 	/// <summary>True when the server had more rows than the limits allowed. The rest was canceled, not downloaded.</summary>
 	public bool RowsTruncated { get; init; }
