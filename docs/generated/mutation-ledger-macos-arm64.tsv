@@ -246,6 +246,22 @@ CellReader.cs	o4d-cr06-buffer-not-returned	killed			ArrayPool<char>.Shared.Retur
 CellReader.cs	o4d-cr07-null-is-truncated	killed			return new QueryCell(null, false); => return new QueryCell(null, true);
 CellReader.cs	o4d-cr08-null-has-text	killed			if (await reader.IsDBNullAsync(ordinal, cancellationToken).ConfigureAwait(false)) return new QueryCell(null, false); => (removed)
 CellReader.cs	o4d-cr09-first-column	killed			_text.Start(reader.GetStream(ordinal)); => _text.Start(reader.GetStream(0));
+CliArguments.cs	x1-cliarguments-inputs-added	killed			inputs.Add(argument); => (removed)
+CliArguments.cs	x1-cliarguments-need-both	rejected	rejected	The compiler or an analyzer refuses it (CS8604: Possible null reference argument for parameter 'References' in 'CliArguments.CliArguments(string References, string Sources, string? Root, IReadOnlyList<string>).	if (references is null || sources is null) => if (references is null && sources is null)
+CliArguments.cs	x1-cliarguments-need-input	killed			if (inputs.Count == 0) => if (inputs.Count < 0)
+CliArguments.cs	x1-cliarguments-need-references	rejected	rejected	The compiler or an analyzer refuses it (CS8604: Possible null reference argument for parameter 'References' in 'CliArguments.CliArguments(string References, string Sources, string? Root, IReadOnlyList<string>).	if (references is null || sources is null) => if (sources is null)
+CliArguments.cs	x1-cliarguments-need-sources	rejected	rejected	The compiler or an analyzer refuses it (CS8604: Possible null reference argument for parameter 'Sources' in 'CliArguments.CliArguments(string References, string Sources, string? Root, IReadOnlyList<string> In).	if (references is null || sources is null) => if (references is null)
+CliArguments.cs	x1-cliarguments-options-list	killed			argument is "--references" or "--sources" or "--root" => argument is "--references" or "--sources"
+CliArguments.cs	x1-cliarguments-references-option	killed			if (argument == "--references") => if (argument == "--reference")
+CliArguments.cs	x1-cliarguments-result-root	killed			new CliArguments(references, sources, root, inputs) => new CliArguments(references, sources, null, inputs)
+CliArguments.cs	x1-cliarguments-root-assigned	killed			else root = value; => else root = null;
+CliArguments.cs	x1-cliarguments-sources-option	killed			else if (argument == "--sources") => else if (argument == "--source")
+CliArguments.cs	x1-cliarguments-unknown-option	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	else if (argument.StartsWith("--", StringComparison.Ordinal)) => else if (false)
+CliArguments.cs	x1-cliarguments-unknown-option-single-dash	rejected	rejected	The compiler or an analyzer refuses it (CA1865: Use 'string.StartsWith(char)' instead of 'string.StartsWith(string)' when you have a string with a single char).	else if (argument.StartsWith("--", StringComparison.Ordinal)) => else if (argument.StartsWith("-", StringComparison.Ordinal))
+CliArguments.cs	x1-cliarguments-usage-needs-value	killed			if (index + 1 >= args.Count) => if (index + 1 > args.Count)
+CliArguments.cs	x1-cliarguments-usage-needs-value-never	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (index + 1 >= args.Count) => if (false)
+CliArguments.cs	x1-cliarguments-usage-text	killed			usage: FilenQ.XamlCheck --references <file> => use: FilenQ.XamlCheck --references <file>
+CliArguments.cs	x1-cliarguments-value-index	killed			string value = args[++index]; => string value = args[index + 1];
 CombinedAuthentication.cs	k1-c01-a-single-login-is-a-combination	killed			if (parts.Length < 2) => if (parts.Length < 1)
 CombinedAuthentication.cs	k1-c02-combination-inside-combination	killed			if (part is CombinedAuthentication) => if (part is CombinedAuthentication && parts.Length < 0)
 CombinedAuthentication.cs	k1-c03-same-method-twice	killed			if (!methods.Add(part.WireName)) => if (!methods.Add(part.WireName) && parts.Length < 0)
@@ -255,6 +271,11 @@ CombinedAuthentication.cs	k1-c06-owned-parts-forgotten	killed			], [.. prepared]
 CombinedAuthentication.cs	k1-c07-order-reversed	killed			[.. prepared.SelectMany(static item => item.Methods)] => [.. prepared.SelectMany(static item => item.Methods).Reverse()]
 CombinedAuthentication.cs	k1-c08-no-list-at-all-accepted	killed			ArgumentNullException.ThrowIfNull(parts); => _ = 0;
 CombinedAuthentication.cs	k1-c09-wire-name-separator	killed			string.Join(',', _parts => string.Join(';', _parts
+CompilationLoader.cs	x1-compilationloader-list-blank	killed			line.Length > 0 && !line.StartsWith('#') => !line.StartsWith('#')
+CompilationLoader.cs	x1-compilationloader-list-comment	killed			line.Length > 0 && !line.StartsWith('#') => line.Length > 0
+CompilationLoader.cs	x1-compilationloader-list-trim	killed			File.ReadAllLines(listFile).Select(line => line.Trim()) => File.ReadAllLines(listFile).Select(line => line)
+CompilationLoader.cs	x1-compilationloader-sources-options	killed			CSharpParseOptions parseOptions = new(LanguageVersion.Preview); => CSharpParseOptions parseOptions = new(LanguageVersion.Preview, DocumentationMode.None, SourceCodeKind.Script);
+CompilationLoader.cs	x1-compilationloader-sources-preview	killed			new(LanguageVersion.Preview) => new(LanguageVersion.CSharp8)
 CsvFormat.cs	cf01	killed			CsvDelimiter.Semicolon => ';', => CsvDelimiter.Semicolon => ',',
 CsvFormat.cs	cf02	killed			CsvDelimiter.Tab => '\t', => CsvDelimiter.Tab => ' ',
 CsvFormat.cs	cf03	killed			_ => ',', => _ => ';',
@@ -4437,6 +4458,57 @@ LocalFileName.cs	unsafe-no-star	killed			or '?' or '*' => or '?'
 LocalFileName.cs	unsafe-no-surrogate	killed			|| char.IsSurrogate(c) => (removed)
 LocalFileName.cs	lfn-L135-lt0	killed			=> !string.IsNullOrEmpty(name) && name is not ("." or "..") && name.AsSpan().IndexOfAny('/', '\0') < 0 && Enc… => => !string.IsNullOrEmpty(name) && name is not ("." or "..") && name.AsSpan().IndexOfAny('/', '\0') <= 0 && En…
 LocalTerminalTarget.cs	z10-zt02-a-shell-target-does-not-catch-a-name-that-is-no-text	killed			catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) => catch (Exception ex) when (ex is JsonException or FormatException)
+Members.cs	x1-members-attached-getter-only	killed			FindAttachedSetter(owner, name) is not null || FindAttachedGetter(owner, name) is not null => FindAttachedGetter(owner, name) is not null
+Members.cs	x1-members-attached-getter-parameters	killed			"Get" + name, 1 => "Get" + name, 2
+Members.cs	x1-members-attached-needs-both	killed			FindAttachedSetter(owner, name) is not null || FindAttachedGetter(owner, name) is not null => FindAttachedSetter(owner, name) is not null && FindAttachedGetter(owner, name) is not null
+Members.cs	x1-members-attached-setter-only	killed			FindAttachedSetter(owner, name) is not null || FindAttachedGetter(owner, name) is not null => FindAttachedSetter(owner, name) is not null
+Members.cs	x1-members-attached-setter-parameters	killed			"Set" + name, 2 => "Set" + name, 1
+Members.cs	x1-members-chain-no-base	killed			current = current.BaseType => current = null
+Members.cs	x1-members-derives-all	killed			Chain(type).Any(current => FullName(current) == fullName) => Chain(type).All(current => FullName(current) == fullName)
+Members.cs	x1-members-derives-type-self-only	killed			Chain(type).Any(current => SymbolEqualityComparer.Default.Equals(current, baseType)) => SymbolEqualityComparer.Default.Equals(type, baseType)
+Members.cs	x1-members-dp-any-member	killed			member.IsStatic && IsReachable(member) && member is IPropertySymbol or IFieldSymbol => member.IsStatic && IsReachable(member)
+Members.cs	x1-members-dp-field-only	killed			member is IPropertySymbol or IFieldSymbol => member is IFieldSymbol
+Members.cs	x1-members-dp-generated-any-attribute	killed			HasAttribute(property, GeneratedDependencyPropertyAttribute) => property.GetAttributes().Length > 0
+Members.cs	x1-members-dp-generated-attribute-name	killed			GeneratedDependencyPropertyAttribute = "CommunityToolkit.WinUI.GeneratedDependencyPropertyAttribute" => GeneratedDependencyPropertyAttribute = "CommunityToolkit.WinUI.GeneratedDependencyProperty"
+Members.cs	x1-members-dp-generated-namespace	killed			GeneratedDependencyPropertyAttribute = "CommunityToolkit.WinUI.GeneratedDependencyPropertyAttribute" => GeneratedDependencyPropertyAttribute = "WinUI.GeneratedDependencyPropertyAttribute"
+Members.cs	x1-members-dp-generated-static	killed			member is IPropertySymbol { IsStatic: false } property && IsReachable(property) && HasAttribute => member is IPropertySymbol { IsStatic: true } property && IsReachable(property) && HasAttribute
+Members.cs	x1-members-dp-generated-unreachable	killed			member is IPropertySymbol { IsStatic: false } property && IsReachable(property) && HasAttribute(property, Gen… => member is IPropertySymbol { IsStatic: false } property && HasAttribute(property, GeneratedDependencyPropertyA…
+Members.cs	x1-members-dp-not-static	killed			member.IsStatic && IsReachable(member) && member is IPropertySymbol or IFieldSymbol => IsReachable(member) && member is IPropertySymbol or IFieldSymbol
+Members.cs	x1-members-dp-property-only	killed			member is IPropertySymbol or IFieldSymbol => member is IPropertySymbol
+Members.cs	x1-members-dp-unreachable	killed			member.IsStatic && IsReachable(member) && member is IPropertySymbol or IFieldSymbol => member.IsStatic && member is IPropertySymbol or IFieldSymbol
+Members.cs	x1-members-event-static	killed			IEventSymbol { IsStatic: false } evt && IsReachable(evt) => IEventSymbol evt && IsReachable(evt)
+Members.cs	x1-members-event-unreachable	killed			IEventSymbol { IsStatic: false } evt && IsReachable(evt) => IEventSymbol { IsStatic: false } evt
+Members.cs	x1-members-fullname-global-only	killed			{ IsGlobalNamespace: false } ns => { IsGlobalNamespace: true } ns
+Members.cs	x1-members-fullname-no-namespace	killed			string.Concat(ns.ToDisplayString(), ".", type.Name) => type.Name
+Members.cs	x1-members-has-attribute-negated	killed			FullName(type) == fullName); => FullName(type) != fullName);
+Members.cs	x1-members-property-static	killed			if (member is IPropertySymbol { IsStatic: false } property && IsReachable(property)) => if (member is IPropertySymbol property && IsReachable(property))
+Members.cs	x1-members-property-unreachable	killed			if (member is IPropertySymbol { IsStatic: false } property && IsReachable(property)) => if (member is IPropertySymbol { IsStatic: false } property)
+Members.cs	x1-members-r2-attribute-class-null-ok	survived	unreachable	An attribute whose class cannot be bound has an error type as its class, not null (measured: type kind Error, name 'NotAnAttribute'), so the null case of the annotation does not occur for the inputs that are read.	attribute.AttributeClass is { } type && FullName(type) == fullName => attribute.AttributeClass is null || FullName(attribute.AttributeClass) == fullName
+Members.cs	x1-members-r2-attribute-name	killed			"CommunityToolkit.WinUI.GeneratedDependencyPropertyAttribute" => "CommunityToolkit.WinUI.GeneratedDependencyProperty"
+Members.cs	x1-members-r2-dp-generated-any-instance	killed			member => member is IPropertySymbol { IsStatic: false } property => member => member is IPropertySymbol property
+Members.cs	x1-members-r2-dp-generated-attribute-not-required	killed			IsReachable(property) && HasAttribute(property, GeneratedDependencyPropertyAttribute) => IsReachable(property)
+Members.cs	x1-members-r2-dp-generated-never	killed			IsReachable(property) && HasAttribute(property, GeneratedDependencyPropertyAttribute) => false
+Members.cs	x1-members-r2-dp-generated-reachable-not-required	killed			IsReachable(property) && HasAttribute(property, GeneratedDependencyPropertyAttribute) => HasAttribute(property, GeneratedDependencyPropertyAttribute)
+Members.cs	x1-members-r2-dp-generated-static-only	killed			member => member is IPropertySymbol { IsStatic: false } property => member => member is IPropertySymbol { IsStatic: true } property
+Members.cs	x1-members-r2-dp-kind-any	killed			member.IsStatic && IsReachable(member) && member is IPropertySymbol or IFieldSymbol => member.IsStatic && IsReachable(member)
+Members.cs	x1-members-r2-dp-kind-field-only	killed			member.IsStatic && IsReachable(member) && member is IPropertySymbol or IFieldSymbol => member.IsStatic && IsReachable(member) && member is IFieldSymbol
+Members.cs	x1-members-r2-dp-kind-property-only	killed			member.IsStatic && IsReachable(member) && member is IPropertySymbol or IFieldSymbol => member.IsStatic && IsReachable(member) && member is IPropertySymbol
+Members.cs	x1-members-r2-dp-reachable-not-required	killed			member.IsStatic && IsReachable(member) && member is IPropertySymbol or IFieldSymbol => member.IsStatic && member is IPropertySymbol or IFieldSymbol
+Members.cs	x1-members-r2-dp-static-not-required	killed			member.IsStatic && IsReachable(member) && member is IPropertySymbol or IFieldSymbol => IsReachable(member) && member is IPropertySymbol or IFieldSymbol
+Members.cs	x1-members-r2-dp-suffix-missing	killed			current.GetMembers(name + "Property") => current.GetMembers(name)
+Members.cs	x1-members-r2-static-method-instance	killed			member is IMethodSymbol { IsStatic: true } method => member is IMethodSymbol method
+Members.cs	x1-members-r2-static-method-instance-only	killed			member is IMethodSymbol { IsStatic: true } method => member is IMethodSymbol { IsStatic: false } method
+Members.cs	x1-members-r2-static-method-less	killed			method.Parameters.Length == parameters && IsReachable(method) => method.Parameters.Length <= parameters && IsReachable(method)
+Members.cs	x1-members-r2-static-method-more	killed			method.Parameters.Length == parameters && IsReachable(method) => method.Parameters.Length >= parameters && IsReachable(method)
+Members.cs	x1-members-r2-static-method-unreachable	killed			method.Parameters.Length == parameters && IsReachable(method) => method.Parameters.Length == parameters
+Members.cs	x1-members-reachable-no-internal	killed			Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal => Accessibility.Public or Accessibility.ProtectedOrInternal
+Members.cs	x1-members-reachable-no-protected-internal	killed			Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal => Accessibility.Public or Accessibility.Internal
+Members.cs	x1-members-reachable-only-public	killed			Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal => Accessibility.Public
+Members.cs	x1-members-reachable-protected	killed			Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal => Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal or Accessibility.Protected
+Members.cs	x1-members-settable-getter-only	killed			property.SetMethod is { } setter && IsReachable(setter) => property.SetMethod is { } setter && IsReachable(setter) || property.GetMethod is { }
+Members.cs	x1-members-settable-private	killed			property.SetMethod is { } setter && IsReachable(setter) => property.SetMethod is { } setter
+Members.cs	x1-members-static-method-more-parameters	killed			method.Parameters.Length == parameters && IsReachable(method) => method.Parameters.Length >= parameters && IsReachable(method)
+Members.cs	x1-members-static-method-unreachable	killed			method.Parameters.Length == parameters && IsReachable(method) => method.Parameters.Length == parameters
 NamedPipeAgentTransport.cs	N01-default-pipe-message-for-every-pipe	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName.Length > 0 ? DefaultPipeNotFoundMessage :
 NamedPipeAgentTransport.cs	N02-default-pipe-message-never	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName.Length < 0 ? DefaultPipeNotFoundMessage :
 NamedPipeAgentTransport.cs	N03-default-pipe-message-for-the-other-pipes	killed			_pipeName == DefaultPipeName ? DefaultPipeNotFoundMessage : => _pipeName != DefaultPipeName ? DefaultPipeNotFoundMessage :
@@ -5800,6 +5872,29 @@ ProfileValidator.cs	k3-p01-rule-flipped	killed			if (ssh.ThenQuestions && ssh.Au
 ProfileValidator.cs	k3-p02-rule-on-every-login-with-the-flag-or-questions	killed			if (ssh.ThenQuestions && ssh.Authentication == SshAuthMethod.KeyboardInteractive) => if (ssh.ThenQuestions || ssh.Authentication == SshAuthMethod.KeyboardInteractive)
 ProfileValidator.cs	k3-p03-rule-never-fires	killed			if (ssh.ThenQuestions && ssh.Authentication == SshAuthMethod.KeyboardInteractive) => if (ssh.ThenQuestions && ssh.Authentication == SshAuthMethod.KeyboardInteractive && ssh.Port == int.MinValue)
 ProfileValidator.cs	k3-p04-problem-reported-at-the-wrong-entry	killed			problems.Add(new($"{path}.ThenQuestions", "The login already signs in => problems.Add(new($"{path}.Authentication", "The login already signs in
+Program.cs	x1-program-exit-findings	killed			return findings == 0 ? 0 : 1; => return 0;
+Program.cs	x1-program-exit-findings-inverted	killed			return findings == 0 ? 0 : 1; => return findings == 0 ? 1 : 0;
+Program.cs	x1-program-exit-findings-two	killed			return findings == 0 ? 0 : 1; => return findings == 0 ? 0 : 2;
+Program.cs	x1-program-files-duplicates	killed			SortedSet<string> files = new(StringComparer.Ordinal); => List<string> files = [];
+Program.cs	x1-program-files-not-checked	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	else if (File.Exists(input)) => else if (false)
+Program.cs	x1-program-files-order	killed			SortedSet<string> files = new(StringComparer.Ordinal); => SortedSet<string> files = new(Comparer<string>.Create((a, b) => string.CompareOrdinal(b, a)));
+Program.cs	x1-program-findings-counted	killed			findings++; => (removed)
+Program.cs	x1-program-findings-printed	killed			output.WriteLine(finding.ToString()); => (removed)
+Program.cs	x1-program-folders-pattern	killed			"*.xaml" => "*.xam"
+Program.cs	x1-program-folders-top-only	killed			SearchOption.AllDirectories => SearchOption.TopDirectoryOnly
+Program.cs	x1-program-input-exception-access	killed			exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException => exception is IOException or ArgumentException or NotSupportedException
+Program.cs	x1-program-input-exception-argument	killed			exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException => exception is IOException or UnauthorizedAccessException or NotSupportedException
+Program.cs	x1-program-input-exception-exit	killed			The input could not be read: {exception.Message}")); return 2; => The input could not be read: {exception.Message}")); return 1;
+Program.cs	x1-program-input-exception-io	killed			exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException => exception is UnauthorizedAccessException or ArgumentException or NotSupportedException
+Program.cs	x1-program-input-exception-not-supported	survived	platform	Only Windows refuses a path for its form (a colon in a name) with a NotSupportedException; on macOS and Linux no read of the program raises it, so a test cannot make it happen there.	exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException => exception is IOException or UnauthorizedAccessException or ArgumentException
+Program.cs	x1-program-missing-input-silent	killed			else { throw new FileNotFoundException($"'{input}' is neither a file nor a folder."); } => else { }
+Program.cs	x1-program-problem-written	killed			error.WriteLine(problem); => (removed)
+Program.cs	x1-program-relative-root	killed			arguments.Root is null ? file : Path.GetRelativePath(arguments.Root, file).Replace('\\', '/') => file
+Program.cs	x1-program-relative-slashes	killed			.Replace('\\', '/') => (removed)
+Program.cs	x1-program-summary-files	killed			{files.Count} file(s) => {findings} file(s)
+Program.cs	x1-program-summary-findings	killed			{findings} finding(s). It reads => {files.Count} finding(s). It reads
+Program.cs	x1-program-usage-exit	killed			error.WriteLine(CliArguments.Usage); return 2; => error.WriteLine(CliArguments.Usage); return 1;
+Program.cs	x1-program-usage-written	killed			error.WriteLine(CliArguments.Usage); => (removed)
 PuttyImporter.cs	pi-L100-eq18	killed			if (host.Length == 0) => if (host.Length != 0)
 PuttyImporter.cs	pi-L107-nn2	rejected	rejected	The compiler or an analyzer refuses it (CS8601: Possible null reference assignment).	if (!HostAddress.TryNormalize(host, out string? address, out string? addressProblem)) => if (HostAddress.TryNormalize(host, out string? address, out string? addressProblem))
 PuttyImporter.cs	pi-L124-eq22	killed			Name = name.Length == 0 ? address : name, => Name = name.Length != 0 ? address : name,
@@ -10488,6 +10583,24 @@ TunnelManager.cs	tm-target-brackets-never	killed			host.Contains(':', StringComp
 TunnelManager.cs	tm-target-no-port	killed			$"{text}:{port}" => $"{text}"
 TunnelManager.cs	tm-target-port-first	killed			$"{text}:{port}" => $"{port}:{text}"
 TunnelManager.cs	tm-wait-unbounded	killed			await Task.WhenAll(tasks).WaitAsync(limit).ConfigureAwait(false); => await Task.WhenAll(tasks).ConfigureAwait(false);
+TypeCatalog.cs	x1-typecatalog-code-namespace-ignored	survived	redundant	Roslyn reads '.Name' as the type Name of the global namespace, so the branch for a namespace of code that has no name is not needed to find the type; it states what is meant.	ns.Code.Length == 0 ? name : string.Concat(ns.Code, ".", name) => string.Concat(ns.Code, ".", name)
+TypeCatalog.cs	x1-typecatalog-code-namespace-never-global	killed			ns.Code.Length == 0 ? name : string.Concat(ns.Code, ".", name) => name
+TypeCatalog.cs	x1-typecatalog-collect-generic	killed			if (type.Arity == 0 && type.DeclaredAccessibility == Accessibility.Public) => if (type.DeclaredAccessibility == Accessibility.Public)
+TypeCatalog.cs	x1-typecatalog-collect-last-wins	killed			result.TryAdd(type.Name, type); } foreach (INamespaceSymbol child => result[type.Name] = type; } foreach (INamespaceSymbol child
+TypeCatalog.cs	x1-typecatalog-collect-no-children	killed			foreach (INamespaceSymbol child in ns.GetNamespaceMembers().OrderBy(member => member.Name, StringComparer.Ord… => (removed)
+TypeCatalog.cs	x1-typecatalog-collect-not-public	killed			if (type.Arity == 0 && type.DeclaredAccessibility == Accessibility.Public) => if (type.Arity == 0)
+TypeCatalog.cs	x1-typecatalog-collect-reverse-order	killed			OrderBy(member => member.Name, StringComparer.Ordinal) => OrderByDescending(member => member.Name, StringComparer.Ordinal)
+TypeCatalog.cs	x1-typecatalog-foundation-any-kind	killed			type.IsValueType && type.Arity == 0 && type.DeclaredAccessibility == Accessibility.Public => type.Arity == 0 && type.DeclaredAccessibility == Accessibility.Public
+TypeCatalog.cs	x1-typecatalog-foundation-generic	killed			type.IsValueType && type.Arity == 0 && type.DeclaredAccessibility == Accessibility.Public => type.IsValueType && type.DeclaredAccessibility == Accessibility.Public
+TypeCatalog.cs	x1-typecatalog-foundation-not-public	killed			type.IsValueType && type.Arity == 0 && type.DeclaredAccessibility == Accessibility.Public => type.IsValueType && type.Arity == 0
+TypeCatalog.cs	x1-typecatalog-intrinsic-any-namespace	killed			ns.Kind == XamlNamespaceKind.Presentation && name is => name is
+TypeCatalog.cs	x1-typecatalog-intrinsic-static-only	killed			name is "StaticResource" or "ThemeResource" => name is "StaticResource"
+TypeCatalog.cs	x1-typecatalog-intrinsic-theme-only	killed			name is "StaticResource" or "ThemeResource" => name is "ThemeResource"
+TypeCatalog.cs	x1-typecatalog-no-windows-foundation	killed			[["Windows", "UI"], ["Windows", "Foundation"], ["Windows", "UI", "Text"]] => [["Windows", "UI"], ["Windows", "UI", "Text"]]
+TypeCatalog.cs	x1-typecatalog-no-windows-ui	killed			[["Windows", "UI"], ["Windows", "Foundation"], ["Windows", "UI", "Text"]] => [["Windows", "Foundation"], ["Windows", "UI", "Text"]]
+TypeCatalog.cs	x1-typecatalog-no-windows-ui-text	killed			[["Windows", "UI"], ["Windows", "Foundation"], ["Windows", "UI", "Text"]] => [["Windows", "UI"], ["Windows", "Foundation"]]
+TypeCatalog.cs	x1-typecatalog-presentation-case-insensitive	killed			Dictionary<string, INamedTypeSymbol> result = new(StringComparer.Ordinal); => Dictionary<string, INamedTypeSymbol> result = new(StringComparer.OrdinalIgnoreCase);
+TypeCatalog.cs	x1-typecatalog-root-too-wide	killed			["Microsoft", "UI", "Xaml"] => ["Microsoft", "UI"]
 UnixSocketAgentTransport.cs	U01-blank-path-taken	killed			ArgumentException.ThrowIfNullOrWhiteSpace(path); try => try
 UnixSocketAgentTransport.cs	U02-long-path-not-explained	killed			catch (ArgumentOutOfRangeException ex) => catch (InvalidCastException ex)
 UnixSocketAgentTransport.cs	U03-missing-socket-not-found-is-unreachable	killed			SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported => new SshAgentException(SshAgentFailureReason.NotFound, => SocketError.AddressNotAvailable or SocketError.AddressFamilyNotSupported => new SshAgentException(SshAgentFailureReason.Unreachable,
@@ -10505,6 +10618,120 @@ Utf8Sink.cs	us09	killed			BytesTotal += bytesUsed; await FlushAsync(cancellation
 Utf8Sink.cs	us10	killed			if (_buffer.Length - _filled < LeastFreeBytes) await FlushAsync(cancellationToken).ConfigureAwait(false); _encoder.Convert([], => _encoder.Convert([],
 Utf8Sink.cs	us11	killed			ArgumentNullException.ThrowIfNull(stream); => (removed)
 Utf8Sink.cs	us12	killed			public long BytesTotal { get; private set; } => public long BytesTotal { get; private set; } = 1;
+ValueRules.cs	x1-valuerules-bool-lenient	killed			SpecialType.System_Boolean => bool.TryParse(value, out _) ? null : => SpecialType.System_Boolean => null ??
+ValueRules.cs	x1-valuerules-bool-negated	killed			bool.TryParse(value, out _) ? null : => bool.TryParse(value, out _) ? "x" :
+ValueRules.cs	x1-valuerules-brush-not-checked	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (Members.DerivesFrom(target, "Microsoft.UI.Xaml.Media.Brush")) return IsColor(value) ? null : => if (false) return IsColor(value) ? null :
+ValueRules.cs	x1-valuerules-char-empty	killed			value.Length == 1 ? null => value.Length <= 1 ? null
+ValueRules.cs	x1-valuerules-char-length	killed			value.Length == 1 ? null => value.Length >= 1 ? null
+ValueRules.cs	x1-valuerules-color-digits-any	killed			text.AsSpan(1).IndexOfAnyExcept(_hexDigits) < 0 => text.AsSpan(1).IndexOfAny(_hexDigits) >= 0
+ValueRules.cs	x1-valuerules-color-digits-lenient	killed			text.AsSpan(1).IndexOfAnyExcept(_hexDigits) < 0 => text.AsSpan(1).IndexOfAnyExcept(_hexDigits) <= 0
+ValueRules.cs	x1-valuerules-color-digits-start	killed			text.AsSpan(1).IndexOfAnyExcept(_hexDigits) < 0 => text.AsSpan(0).IndexOfAnyExcept(_hexDigits) < 0
+ValueRules.cs	x1-valuerules-color-hash	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (text.StartsWith('#')) => if (false)
+ValueRules.cs	x1-valuerules-color-length-4	killed			text.Length is 4 or 5 or 7 or 9 => text.Length is 5 or 7 or 9
+ValueRules.cs	x1-valuerules-color-length-5	killed			text.Length is 4 or 5 or 7 or 9 => text.Length is 4 or 7 or 9
+ValueRules.cs	x1-valuerules-color-length-7	killed			text.Length is 4 or 5 or 7 or 9 => text.Length is 4 or 5 or 9
+ValueRules.cs	x1-valuerules-color-length-9	killed			text.Length is 4 or 5 or 7 or 9 => text.Length is 4 or 5 or 7
+ValueRules.cs	x1-valuerules-color-length-any	killed			text.Length is 4 or 5 or 7 or 9 && => text.Length > 3 &&
+ValueRules.cs	x1-valuerules-color-name	killed			"Color" => => "Colour" =>
+ValueRules.cs	x1-valuerules-color-names-ignored	rejected	rejected	The compiler or an analyzer refuses it (CA1822: Member 'IsColor' does not access instance data and can be marked as static).	return _colorNames.Value is not { } names || names.Contains(text); => return true;
+ValueRules.cs	x1-valuerules-color-names-lenient	rejected	rejected	The compiler or an analyzer refuses it (CS0165: Use of unassigned local variable 'names').	_colorNames.Value is not { } names || names.Contains(text) => _colorNames.Value is not { } names && names.Contains(text)
+ValueRules.cs	x1-valuerules-color-names-untrimmed	killed			names.Contains(text); => names.Contains(value);
+ValueRules.cs	x1-valuerules-corner-counts	killed			HasNumbers(value, 1, 4) => HasNumbers(value, 1, 2, 4)
+ValueRules.cs	x1-valuerules-corner-four	killed			HasNumbers(value, 1, 4) => HasNumbers(value, 1)
+ValueRules.cs	x1-valuerules-corner-name	killed			"CornerRadius" => => "CornerRadii" =>
+ValueRules.cs	x1-valuerules-double-double	killed			SpecialType.System_Double or SpecialType.System_Single => IsFloat => SpecialType.System_Single => IsFloat
+ValueRules.cs	x1-valuerules-double-single	killed			SpecialType.System_Double or SpecialType.System_Single => IsFloat => SpecialType.System_Double => IsFloat
+ValueRules.cs	x1-valuerules-element-text-allowed	killed			Members.DerivesFrom(target, "Microsoft.UI.Xaml.UIElement") || Members.DerivesFrom(target, "Microsoft.UI.Xaml.… => Members.DerivesFrom(target, "Microsoft.UI.Xaml.Style")
+ValueRules.cs	x1-valuerules-enum-case-sensitive	killed			string.Equals(name, part, StringComparison.OrdinalIgnoreCase) => string.Equals(name, part, StringComparison.Ordinal)
+ValueRules.cs	x1-valuerules-enum-every-number	killed			Array.Exists(names, name => string.Equals(name, part, StringComparison.OrdinalIgnoreCase)) || IsInteger(part) => IsInteger(part)
+ValueRules.cs	x1-valuerules-enum-flags-always	killed			attribute.AttributeClass is { Name: "FlagsAttribute" } => true
+ValueRules.cs	x1-valuerules-enum-flags-ignored	killed			attribute.AttributeClass is { Name: "FlagsAttribute" } => false
+ValueRules.cs	x1-valuerules-enum-names-limit-off-by-one	killed			names.Length > MaxNamesShown ? => names.Length >= MaxNamesShown ?
+ValueRules.cs	x1-valuerules-enum-names-no-ellipsis	killed			", ..." : string.Empty => string.Empty : string.Empty
+ValueRules.cs	x1-valuerules-enum-names-take	killed			names.Take(MaxNamesShown) => names.Take(MaxNamesShown + 1)
+ValueRules.cs	x1-valuerules-enum-number-refused	killed			|| IsInteger(part)) continue; => ) continue;
+ValueRules.cs	x1-valuerules-enum-skipped	killed			if (target.TypeKind == TypeKind.Enum) return EnumProblem(target, value); => (removed)
+ValueRules.cs	x1-valuerules-enum-split-no-empty	killed			StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries => StringSplitOptions.TrimEntries
+ValueRules.cs	x1-valuerules-enum-split-no-trim	killed			StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries => StringSplitOptions.RemoveEmptyEntries
+ValueRules.cs	x1-valuerules-escape-kept	killed			value = value[2..]; => value = value[1..];
+ValueRules.cs	x1-valuerules-escape-not-cut	killed			value = value[2..]; => (removed)
+ValueRules.cs	x1-valuerules-escape-not-recognized	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (!value.StartsWith("{}", StringComparison.Ordinal)) => if (true)
+ValueRules.cs	x1-valuerules-extension-binding	killed			"Binding", => (removed)
+ValueRules.cs	x1-valuerules-extension-customresource	killed			, "CustomResource" => (removed)
+ValueRules.cs	x1-valuerules-extension-relativesource	killed			"RelativeSource", => (removed)
+ValueRules.cs	x1-valuerules-extension-staticresource	killed			["StaticResource", "ThemeResource" => ["ThemeResource"
+ValueRules.cs	x1-valuerules-extension-templatebinding	killed			"TemplateBinding", => (removed)
+ValueRules.cs	x1-valuerules-extension-themeresource	killed			"ThemeResource", => (removed)
+ValueRules.cs	x1-valuerules-extension-x-bind	killed			"x:Bind", => (removed)
+ValueRules.cs	x1-valuerules-extension-x-null	killed			"x:Null", => (removed)
+ValueRules.cs	x1-valuerules-extension-x-type	killed			"x:Type", => (removed)
+ValueRules.cs	x1-valuerules-float-current-culture	killed			double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _); private static bool IsInteger => double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out _); private static bool IsInteger
+ValueRules.cs	x1-valuerules-float-integer-style	killed			double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _); private static bool IsInteger => double.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _); private static bool IsInte…
+ValueRules.cs	x1-valuerules-font-weight-ignored	rejected	rejected	The compiler or an analyzer refuses it (CA1822: Member 'IsFontWeight' does not access instance data and can be marked as static).	=> _fontWeightNames.Value is not { } names || names.Contains(value.Trim()); => => true;
+ValueRules.cs	x1-valuerules-font-weight-lenient	rejected	rejected	The compiler or an analyzer refuses it (CS0165: Use of unassigned local variable 'names').	_fontWeightNames.Value is not { } names || names.Contains(value.Trim()) => _fontWeightNames.Value is not { } names && names.Contains(value.Trim())
+ValueRules.cs	x1-valuerules-font-weight-name	killed			"FontWeight" => => "FontWeights" =>
+ValueRules.cs	x1-valuerules-font-weight-untrimmed	killed			names.Contains(value.Trim()) => names.Contains(value)
+ValueRules.cs	x1-valuerules-grid-auto	killed			text.Equals("Auto", StringComparison.OrdinalIgnoreCase) => false
+ValueRules.cs	x1-valuerules-grid-auto-case	killed			text.Equals("Auto", StringComparison.OrdinalIgnoreCase) => text.Equals("Auto", StringComparison.Ordinal)
+ValueRules.cs	x1-valuerules-grid-current-culture	killed			|| double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _); => || double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out _);
+ValueRules.cs	x1-valuerules-grid-length-name	killed			"GridLength" => => "GridLengths" =>
+ValueRules.cs	x1-valuerules-grid-number	killed			|| double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _); => ;
+ValueRules.cs	x1-valuerules-grid-number-star	killed			(text.EndsWith('*') && double.TryParse(text[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out _)) => false
+ValueRules.cs	x1-valuerules-grid-star	killed			|| text == "*" => (removed)
+ValueRules.cs	x1-valuerules-grid-star-keeps	killed			text[..^1] => text
+ValueRules.cs	x1-valuerules-hex-digits-lower	killed			SearchValues.Create("0123456789abcdefABCDEF") => SearchValues.Create("0123456789ABCDEF")
+ValueRules.cs	x1-valuerules-hex-digits-upper	killed			SearchValues.Create("0123456789abcdefABCDEF") => SearchValues.Create("0123456789abcdef")
+ValueRules.cs	x1-valuerules-icon-not-exempt	killed			if (Members.DerivesFrom(target, "Microsoft.UI.Xaml.Controls.IconElement")) return null; => (removed)
+ValueRules.cs	x1-valuerules-integer-allows-float	killed			long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _) => long.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _)
+ValueRules.cs	x1-valuerules-integer-byte	killed			or SpecialType.System_Byte or SpecialType.System_SByte => or SpecialType.System_SByte
+ValueRules.cs	x1-valuerules-integer-current-culture	killed			long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _) => long.TryParse(value, NumberStyles.Integer, CultureInfo.CurrentCulture, out _)
+ValueRules.cs	x1-valuerules-integer-int16	killed			SpecialType.System_Int16 or => (removed)
+ValueRules.cs	x1-valuerules-integer-int32	killed			SpecialType.System_Int32 or => (removed)
+ValueRules.cs	x1-valuerules-integer-int64	killed			SpecialType.System_Int64 or => (removed)
+ValueRules.cs	x1-valuerules-integer-not-checked	killed			IsInteger(value) ? null : $"'{value}' is not a whole number." => null
+ValueRules.cs	x1-valuerules-integer-sbyte	killed			or SpecialType.System_Byte or SpecialType.System_SByte => IsInteger => or SpecialType.System_Byte => IsInteger
+ValueRules.cs	x1-valuerules-integer-uint16	killed			SpecialType.System_UInt16 or => (removed)
+ValueRules.cs	x1-valuerules-integer-uint32	killed			SpecialType.System_UInt32 or => (removed)
+ValueRules.cs	x1-valuerules-integer-uint64	killed			SpecialType.System_UInt64 or SpecialType.System_Byte or => SpecialType.System_Byte or
+ValueRules.cs	x1-valuerules-markup-always-known	killed			return known ? null : new ValueProblem => return true ? null : new ValueProblem
+ValueRules.cs	x1-valuerules-markup-always-unclosed	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (!value.EndsWith('}')) => if (true)
+ValueRules.cs	x1-valuerules-markup-code	killed			new ValueProblem(XamlCodes.BadMarkup, $"The markup extension => new ValueProblem(XamlCodes.BadValue, $"The markup extension
+ValueRules.cs	x1-valuerules-markup-known-offset	killed			Array.IndexOf(_extensions, name) >= 0 => Array.IndexOf(_extensions, name) > 0
+ValueRules.cs	x1-valuerules-markup-leading-space	killed			value[1..^1].TrimStart() => value[1..^1]
+ValueRules.cs	x1-valuerules-markup-name-no-end	killed			string name = end < 0 ? inner : inner[..end]; => string name = end < 0 ? inner : inner[..^0];
+ValueRules.cs	x1-valuerules-markup-name-whole	killed			string name = end < 0 ? inner : inner[..end]; => string name = inner;
+ValueRules.cs	x1-valuerules-markup-not-detected	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (value.StartsWith('{')) { if (!value.StartsWith("{}" => if (false) { if (!value.StartsWith("{}"
+ValueRules.cs	x1-valuerules-markup-prefixed-any	killed			(name.Contains(':', StringComparison.Ordinal) && !name.StartsWith("x:", StringComparison.Ordinal)) => name.Contains(':', StringComparison.Ordinal)
+ValueRules.cs	x1-valuerules-markup-prefixed-none	killed			(name.Contains(':', StringComparison.Ordinal) && !name.StartsWith("x:", StringComparison.Ordinal)) => false
+ValueRules.cs	x1-valuerules-markup-unclosed-lenient	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (!value.EndsWith('}')) => if (false)
+ValueRules.cs	x1-valuerules-markup-unprefixed-allowed	killed			(name.Contains(':', StringComparison.Ordinal) && !name.StartsWith("x:", StringComparison.Ordinal)) => !name.StartsWith("x:", StringComparison.Ordinal)
+ValueRules.cs	x1-valuerules-names-case-sensitive	killed			StringComparer.OrdinalIgnoreCase); } } => StringComparer.Ordinal); } }
+ValueRules.cs	x1-valuerules-names-missing-type	killed			if (compilation.GetTypeByMetadataName(metadataName) is not { } type) return null; => if (compilation.GetTypeByMetadataName(metadataName) is not { } type) return new HashSet<string>();
+ValueRules.cs	x1-valuerules-names-not-static	killed			Where(property => property.IsStatic) => Where(property => true)
+ValueRules.cs	x1-valuerules-names-shown	killed			MaxNamesShown = 12 => MaxNamesShown = 13
+ValueRules.cs	x1-valuerules-numbers-any	killed			parts.All(part => double.TryParse => parts.Any(part => double.TryParse
+ValueRules.cs	x1-valuerules-numbers-count-index	killed			Array.IndexOf(counts, parts.Length) >= 0 => Array.IndexOf(counts, parts.Length) > 0
+ValueRules.cs	x1-valuerules-numbers-current-culture	killed			parts.All(part => double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out _)) => parts.All(part => double.TryParse(part, NumberStyles.Float, CultureInfo.CurrentCulture, out _))
+ValueRules.cs	x1-valuerules-numbers-keep-empty	killed			value.Split(_separators, StringSplitOptions.RemoveEmptyEntries) => value.Split(_separators)
+ValueRules.cs	x1-valuerules-numbers-no-separators	killed			value.Split(_separators, StringSplitOptions.RemoveEmptyEntries) => value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+ValueRules.cs	x1-valuerules-problem-code	killed			new ValueProblem(XamlCodes.BadValue, message) => new ValueProblem(XamlCodes.BadMarkup, message)
+ValueRules.cs	x1-valuerules-r2-float-auto	killed			value == "Auto" || => value == "auto" ||
+ValueRules.cs	x1-valuerules-r2-float-auto-never	killed			value == "Auto" || => false ||
+ValueRules.cs	x1-valuerules-r2-float-culture	killed			double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _); => double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out _);
+ValueRules.cs	x1-valuerules-r2-float-style-any	killed			double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _); => double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out _);
+ValueRules.cs	x1-valuerules-r2-float-style-integer	killed			double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _); => double.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _);
+ValueRules.cs	x1-valuerules-separator-comma	killed			[',', ' ', '\t', '\r', '\n'] => [' ', '\t', '\r', '\n']
+ValueRules.cs	x1-valuerules-separator-newline	killed			[',', ' ', '\t', '\r', '\n'] => [',', ' ', '\t', '\r']
+ValueRules.cs	x1-valuerules-separator-space	killed			[',', ' ', '\t', '\r', '\n'] => [',', '\t', '\r', '\n']
+ValueRules.cs	x1-valuerules-separator-tab	killed			[',', ' ', '\t', '\r', '\n'] => [',', ' ', '\r', '\n']
+ValueRules.cs	x1-valuerules-style-text-allowed	killed			Members.DerivesFrom(target, "Microsoft.UI.Xaml.UIElement") || Members.DerivesFrom(target, "Microsoft.UI.Xaml.… => Members.DerivesFrom(target, "Microsoft.UI.Xaml.UIElement") || Members.DerivesFrom(target, "Microsoft.UI.Xaml.…
+ValueRules.cs	x1-valuerules-template-text-allowed	killed			Members.DerivesFrom(target, "Microsoft.UI.Xaml.Style") || Members.DerivesFrom(target, "Microsoft.UI.Xaml.Fram… => Members.DerivesFrom(target, "Microsoft.UI.Xaml.Style"))
+ValueRules.cs	x1-valuerules-thickness-counts	killed			HasNumbers(value, 1, 2, 4) => HasNumbers(value, 1, 4)
+ValueRules.cs	x1-valuerules-thickness-name	killed			"Thickness" => => "Thicknesses" =>
+ValueRules.cs	x1-valuerules-thickness-one	killed			HasNumbers(value, 1, 2, 4) => HasNumbers(value, 2, 4)
+ValueRules.cs	x1-valuerules-thickness-three	killed			HasNumbers(value, 1, 2, 4) => HasNumbers(value, 1, 2, 3, 4)
+ValueRules.cs	x1-valuerules-unwrap-nullable	killed			SpecialType.System_Nullable_T, TypeArguments: [var inner] } ? inner : type => SpecialType.System_Nullable_T, TypeArguments: [var inner] } ? type : type
+ValueRules.cs	x1-valuerules-value-type-skipped	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (target.IsValueType) { => if (false) {
 WinScpImporter.cs	wi-L102-eq19	killed			if (line.Length == 0 || line[0] is ';' or '#') => if (line.Length != 0 || line[0] is ';' or '#')
 WinScpImporter.cs	wi-L102-or24	killed			if (line.Length == 0 || line[0] is ';' or '#') => if (line.Length == 0 && line[0] is ';' or '#')
 WinScpImporter.cs	wi-L107-and32	rejected	rejected	The compiler or an analyzer refuses it (CS8604: Possible null reference argument for parameter 'Name' in 'ImportSection.ImportSection(string Name, IReadOnlyDictionary<string, string> Values)').	if (currentName is not null && current is not null) => if (currentName is not null || current is not null)
@@ -11005,3 +11232,201 @@ WorkspaceTabTarget.cs	h3a-wt25-an-empty-guid-is-read	killed			&& Guid.TryParseEx
 WorkspaceTabTarget.cs	h3a-wt26-a-missing-guid-is-refused	killed			value = Guid.Empty; if (node is null) return true; => value = Guid.Empty; if (node is null) return false;
 WorkspaceTabTarget.cs	h3a-wt27-a-missing-title-is-refused	killed			value = null; if (node is null) return true; => value = null; if (node is null) return false;
 WorkspaceTabTarget.cs	h3a-wt28-a-text-of-blanks-is-not-short-circuited	survived	equivalent	A text of white space is refused by JsonNode.Parse as well (a JsonException that the catch turns into a refusal), so the check before it makes no difference to the answer.	if (string.IsNullOrWhiteSpace(text) || text.Length > MaxTextChars) => if (text is null || text.Length > MaxTextChars)
+XamlChecker.cs	x1-xamlchecker-attached-own-continues	killed			has no setter, so XAML cannot set it."); return; } if (Members.FindAttachedSetter => has no setter, so XAML cannot set it."); } if (Members.FindAttachedSetter
+XamlChecker.cs	x1-xamlchecker-attached-own-derives-any	killed			Members.DerivesFrom(type, ownerType) && Members.FindProperty(ownerType, propertyName) is { } own => Members.FindProperty(ownerType, propertyName) is { } own
+XamlChecker.cs	x1-xamlchecker-attached-own-or	rejected	rejected	The compiler or an analyzer refuses it (CS0165: Use of unassigned local variable 'own').	Members.DerivesFrom(type, ownerType) && Members.FindProperty(ownerType, propertyName) is { } own => Members.DerivesFrom(type, ownerType) || Members.FindProperty(ownerType, propertyName) is { } own
+XamlChecker.cs	x1-xamlchecker-attached-own-read-only-code	killed			XamlCodes.ReadOnly, $"The property '{propertyName}' of => XamlCodes.UnknownAttached, $"The property '{propertyName}' of
+XamlChecker.cs	x1-xamlchecker-attached-own-settable	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (Members.IsSettable(own)) CheckValue(element, attribute, own.Type); else Report( => if (true) CheckValue(element, attribute, own.Type); else Report(
+XamlChecker.cs	x1-xamlchecker-attached-own-value	rejected	rejected	The compiler or an analyzer refuses it (CS1002: ; expected).	CheckValue(element, attribute, own.Type); => (removed)
+XamlChecker.cs	x1-xamlchecker-attached-owner-silent	killed			Report(attribute, XamlCodes.UnknownType, $"'{ownerName}' (in '{attribute.Name.LocalName}') is not a type of {… => return;
+XamlChecker.cs	x1-xamlchecker-attached-setter-silent	killed			Report(attribute, XamlCodes.UnknownAttached, $"{ownerType.Name} has no attached property '{propertyName}' tha… => return;
+XamlChecker.cs	x1-xamlchecker-attached-target-any	killed			setter.Parameters[0].Type is { TypeKind: TypeKind.Class } target && !Members.DerivesFrom(type, target) => setter.Parameters[0].Type is { } target && !Members.DerivesFrom(type, target)
+XamlChecker.cs	x1-xamlchecker-attached-target-derives	killed			&& !Members.DerivesFrom(type, target)) => && Members.DerivesFrom(type, target))
+XamlChecker.cs	x1-xamlchecker-attached-target-interface	killed			setter.Parameters[0].Type is { TypeKind: TypeKind.Class } target => setter.Parameters[0].Type is { TypeKind: TypeKind.Interface } target
+XamlChecker.cs	x1-xamlchecker-attached-target-silent	killed			Report(attribute, XamlCodes.UnknownAttached, $"{ownerType.Name}.{propertyName} can be set on a {target.Name},… => return;
+XamlChecker.cs	x1-xamlchecker-attached-value-parameter	killed			CheckValue(element, attribute, setter.Parameters[1].Type); => CheckValue(element, attribute, setter.Parameters[0].Type);
+XamlChecker.cs	x1-xamlchecker-attached-value-skipped	killed			CheckValue(element, attribute, setter.Parameters[1].Type); => (removed)
+XamlChecker.cs	x1-xamlchecker-attribute-attached-skipped	killed			if (dot >= 0) { CheckAttached => if (dot >= 1000) { CheckAttached
+XamlChecker.cs	x1-xamlchecker-attribute-attached-split	killed			name[..dot], name[(dot + 1)..]); => name[(dot + 1)..], name[..dot]);
+XamlChecker.cs	x1-xamlchecker-attribute-declarations-checked	killed			if (attribute.IsNamespaceDeclaration) continue; XamlNamespace kind => XamlNamespace kind
+XamlChecker.cs	x1-xamlchecker-attribute-directive-skipped	killed			case XamlNamespaceKind.Language: CheckDirective(element, attribute, context); break; => case XamlNamespaceKind.Language: break;
+XamlChecker.cs	x1-xamlchecker-attribute-event-continues	killed			CheckHandler(attribute, evt); return; => CheckHandler(attribute, evt);
+XamlChecker.cs	x1-xamlchecker-attribute-event-skipped	killed			if (Members.FindEvent(type, name) is { } evt) { CheckHandler(attribute, evt); return; } => (removed)
+XamlChecker.cs	x1-xamlchecker-attribute-ignored-checked	killed			case XamlNamespaceKind.Ignored: case XamlNamespaceKind.Unknown: break; => case XamlNamespaceKind.Unknown: break;
+XamlChecker.cs	x1-xamlchecker-attribute-name-property	killed			if (name == "Name") RegisterName => if (name == "Names") RegisterName
+XamlChecker.cs	x1-xamlchecker-attribute-no-namespace-presentation	killed			attribute.Name.Namespace == XNamespace.None ? new XamlNamespace(XamlNamespaceKind.Presentation, string.Empty)… => _namespaces.Classify(attribute.Name.Namespace)
+XamlChecker.cs	x1-xamlchecker-attribute-presentation-only	killed			if (kind.Kind != XamlNamespaceKind.Presentation) return; => (removed)
+XamlChecker.cs	x1-xamlchecker-attribute-property-code	killed			XamlCodes.UnknownMember, $"'{name}' is not a property or an event => XamlCodes.UnknownAttached, $"'{name}' is not a property or an event
+XamlChecker.cs	x1-xamlchecker-attribute-property-silent	killed			Report(attribute, XamlCodes.UnknownMember, $"'{name}' is not a property or an event of {type.Name}."); return; => return;
+XamlChecker.cs	x1-xamlchecker-attribute-read-only-allowed	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (!Members.IsSettable(property)) { => if (false) {
+XamlChecker.cs	x1-xamlchecker-attribute-read-only-continues	killed			so XAML cannot set it."); return; } if (name == "Name") => so XAML cannot set it."); } if (name == "Name")
+XamlChecker.cs	x1-xamlchecker-attribute-read-only-markup	killed			if (!attribute.Value.TrimStart().StartsWith('{')) Report(attribute, XamlCodes.ReadOnly, $"The property '{name… => if (true) Report(attribute, XamlCodes.ReadOnly, $"The property '{name}' of
+XamlChecker.cs	x1-xamlchecker-attribute-unknown-checked	killed			case XamlNamespaceKind.Ignored: case XamlNamespaceKind.Unknown: break; => case XamlNamespaceKind.Ignored: break;
+XamlChecker.cs	x1-xamlchecker-attribute-value-skipped	killed			CheckValue(element, attribute, property.Type); } private void CheckAttached => } private void CheckAttached
+XamlChecker.cs	x1-xamlchecker-children-parent	killed			VisitChildren(element, inside with { Parent = type }); => VisitChildren(element, inside);
+XamlChecker.cs	x1-xamlchecker-children-without-names	killed			VisitChildren(element, inside with { Parent = type }); => VisitChildren(element, context with { Parent = type });
+XamlChecker.cs	x1-xamlchecker-class-no-flag	rejected	rejected	The compiler or an analyzer refuses it (CS0649: Field 'XamlChecker.FileCheck._hasClass' is never assigned to, and will always have its default value false).	_hasClass = true; => (removed)
+XamlChecker.cs	x1-xamlchecker-class-not-read	killed			ReadClass(root); => (removed)
+XamlChecker.cs	x1-xamlchecker-class-unknown-silent	killed			if (_codeBehind is null) Report(attribute, XamlCodes.UnknownClass => if (_codeBehind is null && false) Report(attribute, XamlCodes.UnknownClass
+XamlChecker.cs	x1-xamlchecker-class-untrimmed	killed			string name = attribute.Value.Trim(); _codeBehind => string name = attribute.Value; _codeBehind
+XamlChecker.cs	x1-xamlchecker-class-wrong-attribute	killed			root.Attribute(XamlNamespaces.Language + "Class") => root.Attribute(XamlNamespaces.Language + "Classes")
+XamlChecker.cs	x1-xamlchecker-describe	killed			kind.Kind == XamlNamespaceKind.Presentation ? "the default XAML namespace of WinUI" => kind.Kind != XamlNamespaceKind.Presentation ? "the default XAML namespace of WinUI"
+XamlChecker.cs	x1-xamlchecker-dictionary-keys-skipped	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (Members.FullName(type) == DictionaryType) CheckKeys => if (false) CheckKeys
+XamlChecker.cs	x1-xamlchecker-dictionary-type	killed			DictionaryType = "Microsoft.UI.Xaml.ResourceDictionary" => DictionaryType = "Microsoft.UI.Xaml.ResourceDictionaries"
+XamlChecker.cs	x1-xamlchecker-directive-datatype	killed			case "DataType" when => case "DataTypes" when
+XamlChecker.cs	x1-xamlchecker-directive-datatype-markup	killed			case "DataType" when !attribute.Value.TrimStart().StartsWith('{'): => case "DataType":
+XamlChecker.cs	x1-xamlchecker-directive-datatype-silent	killed			ResolveTypeName(element, attribute.Value, attribute, report: true); break; => ResolveTypeName(element, attribute.Value, attribute, report: false); break;
+XamlChecker.cs	x1-xamlchecker-directive-name	killed			case "Name": RegisterName => case "Names": RegisterName
+XamlChecker.cs	x1-xamlchecker-directive-name-skipped	killed			case "Name": RegisterName(attribute, context.Names); break; => case "Name": break;
+XamlChecker.cs	x1-xamlchecker-dtd-allowed	killed			DtdProcessing = DtdProcessing.Prohibit => DtdProcessing = DtdProcessing.Ignore
+XamlChecker.cs	x1-xamlchecker-dtd-parsed	killed			DtdProcessing = DtdProcessing.Prohibit => DtdProcessing = DtdProcessing.Parse
+XamlChecker.cs	x1-xamlchecker-fits-conversion-explicit	killed			ClassifyConversion(invoke.Parameters[index].Type, method.Parameters[index].Type).IsImplicit => ClassifyConversion(invoke.Parameters[index].Type, method.Parameters[index].Type).Exists
+XamlChecker.cs	x1-xamlchecker-fits-conversion-swapped	killed			ClassifyConversion(invoke.Parameters[index].Type, method.Parameters[index].Type) => ClassifyConversion(method.Parameters[index].Type, invoke.Parameters[index].Type)
+XamlChecker.cs	x1-xamlchecker-fits-count	killed			if (method.Parameters.Length != invoke.Parameters.Length) => if (method.Parameters.Length > invoke.Parameters.Length)
+XamlChecker.cs	x1-xamlchecker-fits-count-less	killed			if (method.Parameters.Length != invoke.Parameters.Length) => if (method.Parameters.Length < invoke.Parameters.Length)
+XamlChecker.cs	x1-xamlchecker-fits-parameters-skipped	killed			if (!owner._compilation.ClassifyConversion(invoke.Parameters[index].Type, method.Parameters[index].Type).IsIm… => (removed)
+XamlChecker.cs	x1-xamlchecker-fits-return-conversion-swapped	killed			ClassifyConversion(method.ReturnType, invoke.ReturnType).IsImplicit => ClassifyConversion(invoke.ReturnType, method.ReturnType).IsImplicit
+XamlChecker.cs	x1-xamlchecker-fits-return-ignored	killed			: owner._compilation.ClassifyConversion(method.ReturnType, invoke.ReturnType).IsImplicit; => : true;
+XamlChecker.cs	x1-xamlchecker-fits-return-void	killed			invoke.ReturnsVoid ? method.ReturnsVoid : => invoke.ReturnsVoid ? true :
+XamlChecker.cs	x1-xamlchecker-handler-chain	killed			Members.Chain(_codeBehind).SelectMany(current => current.GetMembers(name)) => _codeBehind.GetMembers(name).AsEnumerable()
+XamlChecker.cs	x1-xamlchecker-handler-fit-any	killed			!methods.Exists(method => Fits(method, invoke)) => !methods.TrueForAll(method => Fits(method, invoke))
+XamlChecker.cs	x1-xamlchecker-handler-fit-no-delegate	killed			(evt.Type as INamedTypeSymbol)?.DelegateInvokeMethod is { } invoke => (evt.Type as INamedTypeSymbol)?.DelegateInvokeMethod is { } invoke && false
+XamlChecker.cs	x1-xamlchecker-handler-fit-not-checked	killed			&& !methods.Exists(method => Fits(method, invoke))) => && false)
+XamlChecker.cs	x1-xamlchecker-handler-missing-continues	killed			which handles {evt.Name}."); return; => which handles {evt.Name}.");
+XamlChecker.cs	x1-xamlchecker-handler-missing-silent	killed			if (methods.Count == 0) { Report(attribute, XamlCodes.BadHandler, $"'{name}' is not a method of {_codeBehind.… => if (methods.Count == 0) { return; }
+XamlChecker.cs	x1-xamlchecker-ignorable-not-read	killed			new XamlNamespaces(XamlNamespaces.IgnorableOf(root)) => new XamlNamespaces(new HashSet<string>(StringComparer.Ordinal))
+XamlChecker.cs	x1-xamlchecker-intrinsic-walked	killed			if (TypeCatalog.IsIntrinsic(kind, local)) return; => (removed)
+XamlChecker.cs	x1-xamlchecker-keys-case-insensitive	killed			Dictionary<string, int> seen = new(StringComparer.Ordinal); => Dictionary<string, int> seen = new(StringComparer.OrdinalIgnoreCase);
+XamlChecker.cs	x1-xamlchecker-keys-duplicates-allowed	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (!seen.TryAdd(key, ((IXmlLineInfo)item).LineNumber)) => if (false)
+XamlChecker.cs	x1-xamlchecker-keys-empty	rejected	rejected	The compiler or an analyzer refuses it (CS8602: Dereference of a possibly null reference).	if (string.IsNullOrEmpty(key) || key.StartsWith('{')) => if (key.StartsWith('{'))
+XamlChecker.cs	x1-xamlchecker-keys-key	killed			item.Attribute(XamlNamespaces.Language + "Key") ?? item.Attribute(XamlNamespaces.Language + "Name") => item.Attribute(XamlNamespaces.Language + "Name")
+XamlChecker.cs	x1-xamlchecker-keys-line	killed			if (!seen.TryAdd(key, ((IXmlLineInfo)item).LineNumber)) => if (!seen.TryAdd(key, 0))
+XamlChecker.cs	x1-xamlchecker-keys-markup	killed			if (string.IsNullOrEmpty(key) || key.StartsWith('{')) => if (string.IsNullOrEmpty(key))
+XamlChecker.cs	x1-xamlchecker-keys-name	killed			item.Attribute(XamlNamespaces.Language + "Key") ?? item.Attribute(XamlNamespaces.Language + "Name") => item.Attribute(XamlNamespaces.Language + "Key")
+XamlChecker.cs	x1-xamlchecker-keys-untrimmed	killed			?.Value.Trim(); if (string.IsNullOrEmpty(key) => ?.Value; if (string.IsNullOrEmpty(key)
+XamlChecker.cs	x1-xamlchecker-line-info-off	killed			LoadOptions.SetLineInfo => LoadOptions.None
+XamlChecker.cs	x1-xamlchecker-name-always-duplicate	killed			if (!scope.Names.TryAdd(name, line)) => if (scope.Names.TryAdd(name, line) || true)
+XamlChecker.cs	x1-xamlchecker-name-case-insensitive	killed			public Dictionary<string, int> Names { get; } = new(StringComparer.Ordinal); => public Dictionary<string, int> Names { get; } = new(StringComparer.OrdinalIgnoreCase);
+XamlChecker.cs	x1-xamlchecker-name-duplicates-allowed	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (!scope.Names.TryAdd(name, line)) => if (false)
+XamlChecker.cs	x1-xamlchecker-name-empty	killed			if (name.Length == 0 || name.StartsWith('{')) => if (name.StartsWith('{'))
+XamlChecker.cs	x1-xamlchecker-name-line	killed			int line = ((IXmlLineInfo)attribute).LineNumber; => int line = 0;
+XamlChecker.cs	x1-xamlchecker-name-markup	killed			if (name.Length == 0 || name.StartsWith('{')) => if (name.Length == 0)
+XamlChecker.cs	x1-xamlchecker-name-untrimmed	killed			string name = attribute.Value.Trim(); if (name.Length == 0 => string name = attribute.Value; if (name.Length == 0
+XamlChecker.cs	x1-xamlchecker-namespace-clr-message	killed			attribute.Value.StartsWith("clr-namespace:", StringComparison.Ordinal) => false
+XamlChecker.cs	x1-xamlchecker-namespace-code	killed			Report( attribute, XamlCodes.BadNamespace, => Report( attribute, XamlCodes.BadValue,
+XamlChecker.cs	x1-xamlchecker-namespace-declarations-known	killed			!= XamlNamespaceKind.Unknown) continue; => == XamlNamespaceKind.Unknown) continue;
+XamlChecker.cs	x1-xamlchecker-namespace-declarations-only-attributes	killed			element.Attributes().Where(attribute => attribute.IsNamespaceDeclaration) => element.Attributes().Where(attribute => !attribute.IsNamespaceDeclaration)
+XamlChecker.cs	x1-xamlchecker-namespaces-not-checked	killed			CheckNamespaceDeclarations(element); string local => string local
+XamlChecker.cs	x1-xamlchecker-no-root	survived	unreachable	A document that XDocument.Load has read has a root element (a text without one is an XmlException, which is caught before); Root is null only for a document that was built by hand.	if (document.Root is not { } root) return []; => if (document.Root is not { } root) return [new XamlFinding(path, 1, 1, XamlCodes.NotXml, "x")];
+XamlChecker.cs	x1-xamlchecker-not-xml-code	killed			exception.LinePosition, XamlCodes.NotXml => exception.LinePosition, XamlCodes.BadValue
+XamlChecker.cs	x1-xamlchecker-not-xml-position-swapped	killed			exception.LineNumber, exception.LinePosition, XamlCodes.NotXml => exception.LinePosition, exception.LineNumber, XamlCodes.NotXml
+XamlChecker.cs	x1-xamlchecker-order-column	killed			.ThenBy(finding => finding.Column) => .ThenByDescending(finding => finding.Column)
+XamlChecker.cs	x1-xamlchecker-order-line	killed			OrderBy(finding => finding.Line).ThenBy => OrderByDescending(finding => finding.Line).ThenBy
+XamlChecker.cs	x1-xamlchecker-owner-unknown-silent	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (kind.Kind is XamlNamespaceKind.Presentation or XamlNamespaceKind.Code) Report(element, XamlCodes.UnknownT… => if (false) Report(element, XamlCodes.UnknownType, $"'{ownerName}'
+XamlChecker.cs	x1-xamlchecker-property-element-children-parent	killed			VisitChildren(element, context with { Parent = null }); } private void CheckAttributes => VisitChildren(element, context); } private void CheckAttributes
+XamlChecker.cs	x1-xamlchecker-property-element-code-swapped	killed			isOwn ? XamlCodes.UnknownMember : XamlCodes.UnknownAttached, => isOwn ? XamlCodes.UnknownAttached : XamlCodes.UnknownMember,
+XamlChecker.cs	x1-xamlchecker-property-element-no-parent	rejected	rejected	The compiler or an analyzer refuses it (CS0103: The name 'parent' does not exist in the current context).	else if (context.Parent is { } parent) => else if (false)
+XamlChecker.cs	x1-xamlchecker-property-element-not-read	killed			if (dot >= 0) { VisitPropertyElement => if (dot >= 1000) { VisitPropertyElement
+XamlChecker.cs	x1-xamlchecker-property-element-own-always	killed			bool isOwn = Members.DerivesFrom(parent, ownerType); => bool isOwn = true;
+XamlChecker.cs	x1-xamlchecker-property-element-own-never	killed			bool isOwn = Members.DerivesFrom(parent, ownerType); => bool isOwn = false;
+XamlChecker.cs	x1-xamlchecker-property-element-own-swapped	killed			isOwn ? Members.FindProperty(ownerType, propertyName) is null : !Members.HasAttached(ownerType, propertyName) => isOwn ? !Members.HasAttached(ownerType, propertyName) : Members.FindProperty(ownerType, propertyName) is null
+XamlChecker.cs	x1-xamlchecker-property-element-resources-name	killed			propertyName == "Resources" => propertyName == "Resource"
+XamlChecker.cs	x1-xamlchecker-property-element-split	killed			local[..dot], local[(dot + 1)..], context => local[(dot + 1)..], local[..dot], context
+XamlChecker.cs	x1-xamlchecker-r2-attributes-own-scope	killed			CheckAttributes(element, type, context); => CheckAttributes(element, type, inside);
+XamlChecker.cs	x1-xamlchecker-r2-dictionary-keys-never	rejected	rejected	The compiler or an analyzer refuses it (CS0642: Possible mistaken empty statement).	if (Members.FullName(type) == DictionaryType) CheckKeys(element.Elements()); => if (Members.FullName(type) == DictionaryType) ;
+XamlChecker.cs	x1-xamlchecker-r2-handler-chain-own-only	killed			Members.Chain(_codeBehind).SelectMany => new[] { _codeBehind }.SelectMany
+XamlChecker.cs	x1-xamlchecker-r2-handler-markup	killed			if (name.StartsWith('{')) return; if (_codeBehind is null) => if (_codeBehind is null)
+XamlChecker.cs	x1-xamlchecker-r2-handler-no-class-always-reports	rejected	rejected	The compiler or an analyzer refuses it (CS0414: The field 'XamlChecker.FileCheck._hasClass' is assigned but its value is never used).	if (!_hasClass) Report(attribute => if (true) Report(attribute
+XamlChecker.cs	x1-xamlchecker-r2-handler-no-class-continues	rejected	rejected	The compiler or an analyzer refuses it (CS8604: Possible null reference argument for parameter 'type' in 'IEnumerable<ITypeSymbol> Members.Chain(ITypeSymbol type)').	has no x:Class."); return; => has no x:Class.");
+XamlChecker.cs	x1-xamlchecker-r2-handler-no-class-never-reports	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (!_hasClass) Report(attribute => if (false) Report(attribute
+XamlChecker.cs	x1-xamlchecker-r2-handler-static-allowed	killed			.Where(method => !method.IsStatic) => .Where(method => true)
+XamlChecker.cs	x1-xamlchecker-r2-order-column-none	killed			.OrderBy(finding => finding.Line).ThenBy(finding => finding.Column) => .OrderBy(finding => finding.Line)
+XamlChecker.cs	x1-xamlchecker-r2-order-column-reversed	killed			.OrderBy(finding => finding.Line).ThenBy(finding => finding.Column) => .OrderBy(finding => finding.Line).ThenByDescending(finding => finding.Column)
+XamlChecker.cs	x1-xamlchecker-r2-order-line-reversed	killed			.OrderBy(finding => finding.Line).ThenBy(finding => finding.Column) => .OrderByDescending(finding => finding.Line).ThenBy(finding => finding.Column)
+XamlChecker.cs	x1-xamlchecker-r2-resources-keys-any-property	killed			if (propertyName == "Resources") => if (propertyName != "Resources")
+XamlChecker.cs	x1-xamlchecker-r2-resources-keys-never	rejected	rejected	The compiler or an analyzer refuses it (CS0642: Possible mistaken empty statement).	if (propertyName == "Resources") CheckKeys(items); => if (propertyName == "Resources") ;
+XamlChecker.cs	x1-xamlchecker-r2-setter-dp-continues	killed			(the style targets {target.Name})."); return; => (the style targets {target.Name}).");
+XamlChecker.cs	x1-xamlchecker-r2-setter-markup	killed			if (text.StartsWith('{')) return; INamedTypeSymbol? propertyOwner => INamedTypeSymbol? propertyOwner
+XamlChecker.cs	x1-xamlchecker-r2-target-type-never	rejected	rejected	The compiler or an analyzer refuses it (CA1822: Member 'ReadTargetType' does not access instance data and can be marked as static).	style.Attribute("TargetType") is { } attribute ? => style.Attribute("TargetType") is null ?
+XamlChecker.cs	x1-xamlchecker-r2-target-type-reports	killed			attribute.Value, attribute, report: false) : null; => attribute.Value, attribute, report: true) : null;
+XamlChecker.cs	x1-xamlchecker-report-column	killed			known ? info.LinePosition : 0 => 0
+XamlChecker.cs	x1-xamlchecker-report-line	killed			known ? info.LineNumber : 0 => 0
+XamlChecker.cs	x1-xamlchecker-resolve-code-only	killed			if (kind.Kind is not (XamlNamespaceKind.Presentation or XamlNamespaceKind.Code)) => if (kind.Kind is not XamlNamespaceKind.Code)
+XamlChecker.cs	x1-xamlchecker-resolve-default-namespace	killed			XNamespace? ns = colon < 0 ? scope.GetDefaultNamespace() : scope.GetNamespaceOfPrefix(prefix); => XNamespace? ns = scope.GetNamespaceOfPrefix(prefix);
+XamlChecker.cs	x1-xamlchecker-resolve-kind	killed			if (kind.Kind is not (XamlNamespaceKind.Presentation or XamlNamespaceKind.Code)) return null; => (removed)
+XamlChecker.cs	x1-xamlchecker-resolve-local	killed			string local = colon < 0 ? name : name[(colon + 1)..]; => string local = name;
+XamlChecker.cs	x1-xamlchecker-resolve-prefix	killed			string prefix = colon < 0 ? string.Empty : name[..colon]; => string prefix = string.Empty;
+XamlChecker.cs	x1-xamlchecker-resolve-presentation-only	killed			if (kind.Kind is not (XamlNamespaceKind.Presentation or XamlNamespaceKind.Code)) => if (kind.Kind is not XamlNamespaceKind.Presentation)
+XamlChecker.cs	x1-xamlchecker-resolve-report	killed			if (type is null && report) => if (type is null)
+XamlChecker.cs	x1-xamlchecker-resolve-report-never	killed			if (type is null && report) => if (type is null && false)
+XamlChecker.cs	x1-xamlchecker-resolve-unknown-prefix	rejected	rejected	The compiler or an analyzer refuses it (CS8604: Possible null reference argument for parameter 'ns' in 'XamlNamespace XamlNamespaces.Classify(XNamespace ns)').	if (ns is null) return null; XamlNamespace kind => XamlNamespace kind
+XamlChecker.cs	x1-xamlchecker-resolve-untrimmed	killed			string name = text.Trim(); int colon => string name = text; int colon
+XamlChecker.cs	x1-xamlchecker-setter-dot-first	killed			int dot = text.LastIndexOf('.'); if (dot > 0) => int dot = text.IndexOf('.'); if (dot > 0)
+XamlChecker.cs	x1-xamlchecker-setter-dot-zero	killed			if (dot > 0) { propertyName => if (dot >= 0) { propertyName
+XamlChecker.cs	x1-xamlchecker-setter-dp-code	killed			XamlCodes.BadSetter, $"{propertyOwner.Name} has no dependency property => XamlCodes.UnknownMember, $"{propertyOwner.Name} has no dependency property
+XamlChecker.cs	x1-xamlchecker-setter-dp-continues	killed			(the style targets {target.Name})."); return; => (the style targets {target.Name}).");
+XamlChecker.cs	x1-xamlchecker-setter-dp-not-checked	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (!Members.HasDependencyProperty(propertyOwner, propertyName)) => if (false)
+XamlChecker.cs	x1-xamlchecker-setter-no-style	rejected	rejected	The compiler or an analyzer refuses it (CS0103: The name 'target' does not exist in the current context).	context.StyleTarget is not { } target || => (removed)
+XamlChecker.cs	x1-xamlchecker-setter-not-checked	killed			CheckSetter(element, type, context); } private void CheckNamespaceDeclarations => } private void CheckNamespaceDeclarations
+XamlChecker.cs	x1-xamlchecker-setter-owner-silent	killed			propertyOwner = ResolveTypeName(element, text[..dot], propertyAttribute, report: true); => propertyOwner = ResolveTypeName(element, text[..dot], propertyAttribute, report: false);
+XamlChecker.cs	x1-xamlchecker-setter-owner-unknown	rejected	rejected	The compiler or an analyzer refuses it (CS8604: Possible null reference argument for parameter 'type' in 'bool Members.HasDependencyProperty(ITypeSymbol type, string name)').	if (propertyOwner is null) return; } => }
+XamlChecker.cs	x1-xamlchecker-setter-property-attribute	killed			element.Attribute("Property") is not { } propertyAttribute => element.Attribute("Properties") is not { } propertyAttribute
+XamlChecker.cs	x1-xamlchecker-setter-property-split	killed			propertyName = text[(dot + 1)..]; => propertyName = text[..dot];
+XamlChecker.cs	x1-xamlchecker-setter-type	killed			SetterType = "Microsoft.UI.Xaml.Setter" => SetterType = "Microsoft.UI.Xaml.Setters"
+XamlChecker.cs	x1-xamlchecker-setter-type-negated	killed			Members.FullName(type) != SetterType => Members.FullName(type) == SetterType
+XamlChecker.cs	x1-xamlchecker-setter-untrimmed	killed			string text = propertyAttribute.Value.Trim(); => string text = propertyAttribute.Value;
+XamlChecker.cs	x1-xamlchecker-setter-value-attached	killed			? Members.FindAttachedSetter(propertyOwner, propertyName)?.Parameters[1].Type ?? Members.FindProperty(propert… => ? Members.FindProperty(propertyOwner, propertyName)?.Type
+XamlChecker.cs	x1-xamlchecker-setter-value-attached-first	killed			? Members.FindAttachedSetter(propertyOwner, propertyName)?.Parameters[1].Type ?? Members.FindProperty(propert… => ? Members.FindAttachedSetter(propertyOwner, propertyName)?.Parameters[0].Type ?? Members.FindProperty(propert…
+XamlChecker.cs	x1-xamlchecker-setter-value-attribute	killed			element.Attribute("Value") is not { } valueAttribute => element.Attribute("Values") is not { } valueAttribute
+XamlChecker.cs	x1-xamlchecker-setter-value-property	killed			: Members.FindProperty(propertyOwner, propertyName)?.Type; => : null;
+XamlChecker.cs	x1-xamlchecker-setter-value-skipped	killed			if (valueType is not null) CheckValue(element, valueAttribute, valueType); => (removed)
+XamlChecker.cs	x1-xamlchecker-style-not-detected	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	else if (Members.FullName(type) == StyleType) => else if (false)
+XamlChecker.cs	x1-xamlchecker-style-target-not-read	killed			styleTarget = ReadTargetType(element); => (removed)
+XamlChecker.cs	x1-xamlchecker-style-type	killed			StyleType = "Microsoft.UI.Xaml.Style" => StyleType = "Microsoft.UI.Xaml.Styles"
+XamlChecker.cs	x1-xamlchecker-target-type-attribute	killed			style.Attribute("TargetType") => style.Attribute("TargetTypes")
+XamlChecker.cs	x1-xamlchecker-target-type-reports	killed			ResolveTypeName(style, attribute.Value, attribute, report: false) => ResolveTypeName(style, attribute.Value, attribute, report: true)
+XamlChecker.cs	x1-xamlchecker-template-keeps-names	killed			names = new NameScope(); styleTarget = null; => styleTarget = null;
+XamlChecker.cs	x1-xamlchecker-template-keeps-style	killed			names = new NameScope(); styleTarget = null; => names = new NameScope();
+XamlChecker.cs	x1-xamlchecker-template-not-detected	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (Members.DerivesFrom(type, TemplateType)) => if (false)
+XamlChecker.cs	x1-xamlchecker-template-type	killed			TemplateType = "Microsoft.UI.Xaml.FrameworkTemplate" => TemplateType = "Microsoft.UI.Xaml.FrameworkTemplates"
+XamlChecker.cs	x1-xamlchecker-type-markup-not-read	killed			else if (owner._values.Problem(type, attribute.Value) is { } problem) => else if (Members.FullName(type) != "System.Type" && owner._values.Problem(type, attribute.Value) is { } probl…
+XamlChecker.cs	x1-xamlchecker-type-markup-resolved-as-name	killed			if (Members.FullName(type) == "System.Type" && !attribute.Value.TrimStart().StartsWith('{')) => if (Members.FullName(type) == "System.Type")
+XamlChecker.cs	x1-xamlchecker-type-text-and-markup-swapped	killed			if (Members.FullName(type) == "System.Type" && !attribute.Value.TrimStart().StartsWith('{')) => if (Members.FullName(type) == "System.Type" && attribute.Value.TrimStart().StartsWith('{'))
+XamlChecker.cs	x1-xamlchecker-type-text-not-resolved	killed			if (Members.FullName(type) == "System.Type" && !attribute.Value.TrimStart().StartsWith('{')) => if (Members.FullName(type) == "System.Type" && !attribute.Value.TrimStart().StartsWith('{') && attribute.Valu…
+XamlChecker.cs	x1-xamlchecker-unknown-type-always	killed			if (kind.Kind is XamlNamespaceKind.Presentation or XamlNamespaceKind.Code) Report(element, XamlCodes.UnknownT… => if (true) Report(element, XamlCodes.UnknownType, $"'{local}' is not a type
+XamlChecker.cs	x1-xamlchecker-unknown-type-children-parent	killed			VisitChildren(element, context with { Parent = null, StyleTarget = null }); => VisitChildren(element, context);
+XamlChecker.cs	x1-xamlchecker-unknown-type-children-skipped	killed			VisitChildren(element, context with { Parent = null, StyleTarget = null }); return; => return;
+XamlChecker.cs	x1-xamlchecker-unknown-type-children-style	killed			VisitChildren(element, context with { Parent = null, StyleTarget = null }); => VisitChildren(element, context with { Parent = null });
+XamlChecker.cs	x1-xamlchecker-unknown-type-code-only	killed			if (kind.Kind is XamlNamespaceKind.Presentation or XamlNamespaceKind.Code) Report(element, XamlCodes.UnknownT… => if (kind.Kind is XamlNamespaceKind.Code) Report(element, XamlCodes.UnknownType, $"'{local}' is not a type
+XamlChecker.cs	x1-xamlchecker-unknown-type-presentation-only	killed			if (kind.Kind is XamlNamespaceKind.Presentation or XamlNamespaceKind.Code) Report(element, XamlCodes.UnknownT… => if (kind.Kind is XamlNamespaceKind.Presentation) Report(element, XamlCodes.UnknownType, $"'{local}' is not a …
+XamlChecker.cs	x1-xamlchecker-unknown-type-silent	killed			Report(element, XamlCodes.UnknownType, $"'{local}' is not a type of {Describe(kind)}."); VisitChildren => VisitChildren
+XamlChecker.cs	x1-xamlchecker-value-code	killed			Report(attribute, problem.Code, => Report(attribute, XamlCodes.BadValue,
+XamlChecker.cs	x1-xamlchecker-value-message	killed			Report(attribute, problem.Code, $"{attribute.Name.LocalName}: {problem.Message}"); => Report(attribute, problem.Code, problem.Message);
+XamlChecker.cs	x1-xamlchecker-value-problem-skipped	killed			if (owner._values.Problem(type, attribute.Value) is { } problem) => if (owner._values.Problem(type, attribute.Value) is { } problem && false)
+XamlChecker.cs	x1-xamlchecker-value-type-name	killed			Members.FullName(type) == "System.Type" => Members.FullName(type) == "System.Types"
+XamlChecker.cs	x1-xamlchecker-value-type-silent	killed			ResolveTypeName(element, attribute.Value, attribute, report: true); else if (owner._values.Problem(type, attr… => ResolveTypeName(element, attribute.Value, attribute, report: false); else if (owner._values.Problem(type, att…
+XamlChecker.cs	x1-xamlchecker-visit-ignored-walked	killed			kind.Kind is XamlNamespaceKind.Ignored or XamlNamespaceKind.Language => kind.Kind is XamlNamespaceKind.Language
+XamlChecker.cs	x1-xamlchecker-visit-language-walked	killed			kind.Kind is XamlNamespaceKind.Ignored or XamlNamespaceKind.Language => kind.Kind is XamlNamespaceKind.Ignored
+XamlFinding.cs	x1-xamlfinding-code-bad-handler	killed			BadHandler = "XS005" => BadHandler = "XS015"
+XamlFinding.cs	x1-xamlfinding-code-duplicate	killed			Duplicate = "XS010" => Duplicate = "XS110"
+XamlFinding.cs	x1-xamlfinding-code-not-xml	killed			NotXml = "XS000" => NotXml = "XS100"
+XamlFinding.cs	x1-xamlfinding-code-read-only	killed			ReadOnly = "XS011" => ReadOnly = "XS111"
+XamlFinding.cs	x1-xamlfinding-code-unknown-attached	killed			UnknownAttached = "XS003" => UnknownAttached = "XS013"
+XamlFinding.cs	x1-xamlfinding-tostring-no-path	killed			$"{Path}({Line} => $"({Line}
+XamlFinding.cs	x1-xamlfinding-tostring-swap-position	killed			({Line},{Column}) => ({Column},{Line})
+XamlFinding.cs	x1-xamlfinding-tostring-warning	killed			error {Code}: {Message} => warning {Code}: {Message}
+XamlNamespaces.cs	x1-xamlnamespaces-code-includes-prefix	killed			uri[CodePrefix.Length..].Trim() => uri.Trim()
+XamlNamespaces.cs	x1-xamlnamespaces-code-not-trimmed	killed			uri[CodePrefix.Length..].Trim() => uri[CodePrefix.Length..]
+XamlNamespaces.cs	x1-xamlnamespaces-code-prefix	killed			CodePrefix = "using:" => CodePrefix = "using;"
+XamlNamespaces.cs	x1-xamlnamespaces-compat-not-ignored	killed			uri == DesignUri || uri == CompatibilityUri => uri == DesignUri
+XamlNamespaces.cs	x1-xamlnamespaces-conditional-form-without-question-mark	killed			uri.StartsWith(PresentationUri + "?" => uri.StartsWith(PresentationUri
+XamlNamespaces.cs	x1-xamlnamespaces-design-not-ignored	killed			uri == DesignUri || uri == CompatibilityUri => uri == CompatibilityUri
+XamlNamespaces.cs	x1-xamlnamespaces-ignorable-first-only	killed			foreach (string prefix in prefixes.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) => foreach (string prefix in prefixes.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Take(1))
+XamlNamespaces.cs	x1-xamlnamespaces-ignorable-no-split-option	killed			StringSplitOptions.RemoveEmptyEntries => StringSplitOptions.None
+XamlNamespaces.cs	x1-xamlnamespaces-ignorable-none	rejected	rejected	The compiler or an analyzer refuses it (CS1002: ; expected).	result.Add(ns.NamespaceName); => (removed)
+XamlNamespaces.cs	x1-xamlnamespaces-ignorable-not-used	rejected	rejected	The compiler or an analyzer refuses it (CS9113: Parameter 'ignorable' is unread).	|| ignorable.Contains(uri) => (removed)
+XamlNamespaces.cs	x1-xamlnamespaces-ignorable-wrong-attribute	killed			root.Attribute(Compatibility + "Ignorable") => root.Attribute(Language + "Ignorable")
+XamlNamespaces.cs	x1-xamlnamespaces-language-never	rejected	rejected	The compiler or an analyzer refuses it (CS0162: Unreachable code detected).	if (uri == LanguageUri) => if (false)
+XamlNamespaces.cs	x1-xamlnamespaces-no-conditional-form	killed			uri == PresentationUri || uri.StartsWith(PresentationUri + "?", StringComparison.Ordinal) => uri == PresentationUri
+XamlNamespaces.cs	x1-xamlnamespaces-xml-not-ignored	killed			|| ns == XNamespace.Xml || ns == XNamespace.Xmlns => || ns == XNamespace.Xmlns
+XamlNamespaces.cs	x1-xamlnamespaces-xmlns-not-ignored	killed			|| ns == XNamespace.Xml || ns == XNamespace.Xmlns => || ns == XNamespace.Xml
