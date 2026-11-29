@@ -75,6 +75,7 @@ env:
   FILENQ_REMOTE_TESTS: filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj
   FILENQ_TERMINAL_TESTS: filenq/tests/FilenQ.Terminal.Tests/FilenQ.Terminal.Tests.csproj
   FILENQ_WORKSPACE_TESTS: filenq/tests/FilenQ.Workspace.Tests/FilenQ.Workspace.Tests.csproj
+  FILENQ_XAMLCHECK_TESTS: filenq/tests/FilenQ.XamlCheck.Tests/FilenQ.XamlCheck.Tests.csproj
   FILENQ_UPSTREAM_TESTS: filenq/tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj
 
 jobs:
@@ -177,6 +178,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_WORKSPACE_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Workspace.Tests.trx --results-directory "$RESULTS_DIR/workspace"
 
+      - name: Test - FilenQ.XamlCheck (the reader of XAML names and values against the types of WinUI; a development tool, never shipped, whose tests run on a small stand-in for WinUI)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet test --project "$FILENQ_XAMLCHECK_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.XamlCheck.Tests.trx --results-directory "$RESULTS_DIR/xamlcheck"
+
       - name: Test - FilenQ.Secrets.Windows (store logic with a fake credential API; the real Credential Manager exists only on Windows)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet test --project "$FILENQ_SECRETS_TESTS" --no-build --configuration Release --report-trx --report-trx-filename FilenQ.Secrets.Windows.Tests.trx --results-directory "$RESULTS_DIR/secrets"
@@ -266,6 +271,11 @@ jobs:
       - name: Gate - the workspace layout tests must all have run
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/workspace" -Title 'FilenQ.Workspace on Linux' -FailOnNotExecuted
+
+      # Pure logic on a stand-in for WinUI, no skipped category: every XAML check test must run.
+      - name: Gate - the XAML symbol check tests must all have run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pwsh -NoProfile -File scripts/ci/Assert-TrxResults.ps1 -ResultsDirectory "$RESULTS_DIR/xamlcheck" -Title 'FilenQ.XamlCheck on Linux' -FailOnNotExecuted
 
       - name: Gate - the secret store tests that ran must pass, and what was not executed is stated
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

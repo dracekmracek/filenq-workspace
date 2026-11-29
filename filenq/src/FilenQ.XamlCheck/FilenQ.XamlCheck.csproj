@@ -1,0 +1,26 @@
+<!--  Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.  -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<RootNamespace>FilenQ.XamlCheck</RootNamespace>
+		<AssemblyName>FilenQ.XamlCheck</AssemblyName>
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+
+	<!--
+		A development tool, not part of the application: it reads the XAML of the application (the pages of Files and the ones that FilenQ wrote) against the types of WinUI and of the code that the
+		pages belong to (Roslyn reads the references and the sources that the semantic check of scripts/dev builds with), and reports what the XAML compiler would refuse or what would fail when the
+		page loads: a type, a property, an event or an attached property that does not exist, a value that does not fit the type of its property, a handler of another shape than its event, a
+		setter of a property that its style does not target, a name or a key used twice. It runs nothing and never writes a file.
+	-->
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="FilenQ.XamlCheck.Tests" />
+	</ItemGroup>
+
+</Project>

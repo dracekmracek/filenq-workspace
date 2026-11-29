@@ -17,6 +17,7 @@
     <Project Path="src/FilenQ.Workspace.Controller/FilenQ.Workspace.Controller.csproj" />
     <Project Path="src/FilenQ.Workspace.Plans/FilenQ.Workspace.Plans.csproj" />
     <Project Path="src/FilenQ.Workspace.Storage/FilenQ.Workspace.Storage.csproj" />
+    <Project Path="src/FilenQ.XamlCheck/FilenQ.XamlCheck.csproj" />
   </Folder>
   <Folder Name="/spikes/">
     <Project Path="spikes/FilenQ.Databases.Throughput/FilenQ.Databases.Throughput.csproj" />
@@ -38,5 +39,6 @@
     <Project Path="tests/FilenQ.TestSupport/FilenQ.TestSupport.csproj" />
     <Project Path="tests/FilenQ.UpstreamCharacterization.Tests/FilenQ.UpstreamCharacterization.Tests.csproj" />
     <Project Path="tests/FilenQ.Workspace.Tests/FilenQ.Workspace.Tests.csproj" />
+    <Project Path="tests/FilenQ.XamlCheck.Tests/FilenQ.XamlCheck.Tests.csproj" />
   </Folder>
 </Solution>
