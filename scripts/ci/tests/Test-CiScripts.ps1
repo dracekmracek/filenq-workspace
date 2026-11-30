@@ -1343,3 +1343,6 @@ if ($script:failures.Count -gt 0) {
     exit 1
 }
 Write-Host 'All CI script tests passed.'
+# Explicit: the tests start child processes that exit non-zero on purpose, and the wrapper that GitHub puts around a pwsh step ends with
+# "exit $LASTEXITCODE", so the last child's code would fail a run in which every assertion passed (seen on the runner, 2026-11-30).
+exit 0
