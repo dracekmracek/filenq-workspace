@@ -167,7 +167,7 @@ public sealed class TlsInspector
 			{
 				Outcome = TlsInspectionOutcome.HandshakeFailed,
 				HandshakeElapsed = _time.GetElapsedTime(started),
-				FailureDetail = ToolText.Sanitize(ex.Message, 300),
+				FailureDetail = ToolText.Sanitize(DescribeFailure(ex), 300),
 			};
 		}
 
@@ -184,6 +184,20 @@ public sealed class TlsInspector
 		await CloseAsync(tls, caller).ConfigureAwait(false);
 
 		return completed;
+	}
+
+	/// <summary>
+	/// What a person is told about a handshake that failed. The stream says "Authentication failed, see inner exception." and keeps the reason (the alert of the server, the algorithm that
+	/// the two sides do not share) in the exception inside, which is the part that someone who administers a server can use.
+	/// </summary>
+	internal static string DescribeFailure(Exception failure)
+	{
+		Exception innermost = failure;
+
+		while (innermost.InnerException is { } next)
+			innermost = next;
+
+		return ReferenceEquals(innermost, failure) || string.IsNullOrWhiteSpace(innermost.Message) ? failure.Message : $"{failure.Message} {innermost.Message}";
 	}
 
 	/// <summary>
