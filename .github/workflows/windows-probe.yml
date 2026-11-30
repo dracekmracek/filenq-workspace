@@ -5,7 +5,7 @@
 # 1. A behavior probe. scripts/windows/probes/WindowsBehavior.cs is a single C# file that prints how the platform behaves where the FilenQ tests
 #    disagreed between Linux and Windows (replacing a file that readers have open, how a certificate chain with a missing intermediate is judged,
 #    TLS 1.3 with the certificates the tests make, what a client sees when a server resets a connection, how a connect to a missing Unix socket
-#    fails, whether a kept TLS session of a client stands in the way of a later handshake, who asks the address that a certificate names for its issuer).
+#    fails, whether a kept TLS session of a client stands in the way of a later handshake, who asks the address that a certificate names for its issuer, whether a TLS server leaves its intermediates in a store of the user).
 #    It decides nothing and is not a test.
 # 2. Selected FilenQ tests. One test project, optionally filtered, built and run on Windows: the loop for a fix of something that only Windows shows.
 #    It proves what it ran and nothing more; the evidence of a whole test run is filenq-ci.yml.
@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       sections:
-        description: 'Sections of the probe, separated by blanks (replace, chain, chain2, tls13, reset, unixsocket, resume, aia); empty: all of them; none: no probe.'
+        description: 'Sections of the probe, separated by blanks (replace, chain, chain2, tls13, reset, unixsocket, resume, aia, store); empty: all of them; none: no probe.'
         required: false
         default: ''
         type: string

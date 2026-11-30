@@ -19,7 +19,7 @@ using Microsoft.Win32.SafeHandles;
 
 Console.WriteLine($"OS: {Environment.OSVersion}  runtime: {Environment.Version}  64-bit process: {Environment.Is64BitProcess}");
 
-string[] wanted = args.Length == 0 ? ["replace", "chain", "chain2", "tls13", "reset", "unixsocket", "resume", "aia"] : args;
+string[] wanted = args.Length == 0 ? ["replace", "chain", "chain2", "tls13", "reset", "unixsocket", "resume", "aia", "store"] : args;
 
 foreach (string section in wanted)
 {
@@ -53,6 +53,9 @@ foreach (string section in wanted)
 				break;
 			case "aia":
 				await Probes.AiaAsync();
+				break;
+			case "store":
+				await Probes.StoreAsync();
 				break;
 			default:
 				Console.WriteLine("unknown section");
@@ -773,6 +776,132 @@ internal static class Probes
 		string server = await Task.WhenAny(serving, Task.Delay(TimeSpan.FromSeconds(10))) == serving ? await serving : "server did not finish";
 
 		return $"{client}; {server}; {seen}";
+	}
+
+	// ---- store: whether the TLS server of Windows leaves the intermediates that it was given in a certificate store of the user, where a later chain finds them ----
+
+	public static async Task StoreAsync()
+	{
+		DateTimeOffset now = DateTimeOffset.UtcNow;
+
+		using X509Certificate2 root = EcAuthority("Store Root", null, now, keyIdentifier: true);
+		using X509Certificate2 intermediate = EcAuthority("Store Intermediate " + Guid.NewGuid().ToString("N")[..8], root, now, keyIdentifier: true);
+		using X509Certificate2 signedLeaf = EcLeaf(intermediate, now);
+		using X509Certificate2 leaf = X509CertificateLoader.LoadPkcs12(signedLeaf.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+
+		string Holders()
+		{
+			List<string> holders = [];
+
+			foreach (StoreLocation location in new[] { StoreLocation.CurrentUser, StoreLocation.LocalMachine })
+			{
+				foreach (StoreName name in new[] { StoreName.CertificateAuthority, StoreName.TrustedPeople })
+				{
+					try
+					{
+						using X509Store store = new(name, location);
+
+						store.Open(OpenFlags.ReadOnly);
+
+						if (store.Certificates.Find(X509FindType.FindByThumbprint, intermediate.Thumbprint, validOnly: false).Count > 0)
+							holders.Add($"{location}\\{name}");
+					}
+					catch (CryptographicException)
+					{
+						// A platform that has no such store (macOS has no LocalMachine\CA) holds nothing in it.
+					}
+				}
+			}
+
+			return holders.Count == 0 ? "no store" : string.Join(", ", holders);
+		}
+
+		string ChainOfTheLeaf()
+		{
+			using X509Chain chain = new();
+			X509ChainPolicy policy = chain.ChainPolicy;
+
+			policy.RevocationMode = X509RevocationMode.NoCheck;
+			policy.DisableCertificateDownloads = true;
+			policy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+			policy.CustomTrustStore.Add(X509CertificateLoader.LoadCertificate(root.RawData));
+
+			bool built = chain.Build(leaf);
+
+			return $"Build={built}, {chain.ChainElements.Count} element(s), statuses [{string.Join("; ", chain.ChainStatus.Select(static status => status.Status.ToString()))}]";
+		}
+
+		Console.WriteLine($"before anything: the intermediate is in: {Holders()}; chain of the leaf with the intermediate not presented: {ChainOfTheLeaf()}");
+
+		SslStreamCertificateContext context = SslStreamCertificateContext.Create(leaf, [intermediate], offline: true);
+
+		Console.WriteLine($"after SslStreamCertificateContext.Create(leaf, [intermediate], offline: true): the intermediate is in: {Holders()}; chain: {ChainOfTheLeaf()}");
+
+		using TcpListener listener = new(IPAddress.Loopback, 0);
+
+		listener.Start();
+
+		Task<string> serving = Task.Run(async () =>
+		{
+			try
+			{
+				using TcpClient accepted = await listener.AcceptTcpClientAsync();
+				using SslStream ssl = new(accepted.GetStream(), false);
+
+				await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificateContext = context, ClientCertificateRequired = false });
+
+				return "server ok";
+			}
+			catch (Exception ex)
+			{
+				return "server failed: " + Describe(ex);
+			}
+		});
+
+		string client;
+
+		try
+		{
+			using TcpClient connection = new();
+
+			await connection.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+
+			using SslStream ssl = new(connection.GetStream(), false);
+
+			await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+			{
+				TargetHost = "host.test.local",
+				RemoteCertificateValidationCallback = (_, _, chain, _) =>
+				{
+					Console.WriteLine($"the client was sent {chain?.ChainElements.Count} chain element(s) in the chain it was handed");
+
+					return true;
+				},
+			});
+
+			client = $"client ok ({ssl.SslProtocol})";
+		}
+		catch (Exception ex)
+		{
+			client = "client failed: " + Describe(ex);
+		}
+
+		Console.WriteLine($"a handshake with that context: {client}; {await serving}");
+		Console.WriteLine($"after the handshake: the intermediate is in: {Holders()}; chain of the leaf with the intermediate not presented: {ChainOfTheLeaf()}");
+
+		// What the test machine is left with is removed again: a probe changes nothing that it can put back.
+		using (X509Store store = new(StoreName.CertificateAuthority, StoreLocation.CurrentUser))
+		{
+			store.Open(OpenFlags.ReadWrite);
+
+			foreach (X509Certificate2 found in store.Certificates.Find(X509FindType.FindByThumbprint, intermediate.Thumbprint, validOnly: false))
+			{
+				store.Remove(found);
+				Console.WriteLine("removed the intermediate from CurrentUser\\CA again");
+			}
+		}
+
+		Console.WriteLine($"after the removal: the intermediate is in: {Holders()}; chain: {ChainOfTheLeaf()}");
 	}
 
 	// ---- unixsocket: how a connect to a Unix domain socket fails when the file is not there, so that "no agent" can be told from "agent that does not answer" ----
