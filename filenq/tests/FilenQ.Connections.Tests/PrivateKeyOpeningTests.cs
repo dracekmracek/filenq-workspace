@@ -241,8 +241,10 @@ public sealed class PrivateKeyOpeningTests
 		CollectionAssert.AreEqual(new[] { true }, asked, "asked once, because the passphrase that was tried is not the one");
 	}
 
-	// SSH.NET 2026.0.0 cannot read an ECDSA key in the PEM or the PKCS#8 format, with or without a passphrase, whatever the curve. That is a gap of the library, not of the key: the
-	// same key in the OpenSSH format opens. The failure is an unusable key and no passphrase is asked for it again, because the passphrase is not what is wrong.
+	// SSH.NET 2026.0.0 cannot read an ECDSA key in the PEM or the PKCS#8 format that the ssh-keygen of macOS writes, with or without a passphrase, whatever the curve. That is a gap of the
+	// library, not of the key: the same key in the OpenSSH format opens. The failure is an unusable key and no passphrase is asked for it again, because the passphrase is not what is wrong.
+	// The files that the ssh-keygen of Ubuntu (OpenSSH 9.6, OpenSSL) writes were opened by the library in the first run on Linux: the gap is in how a file is written, and the test then
+	// says what it saw (not executed) and checks the one thing that is left to check, that the key is usable and nothing was asked.
 	[TestMethod]
 	[DataRow(SshKeyKind.EcdsaP256, "PEM", null)]
 	[DataRow(SshKeyKind.EcdsaP384, "PEM", null)]
@@ -263,11 +265,33 @@ public sealed class PrivateKeyOpeningTests
 			return ValueTask.FromResult<string?>("another passphrase");
 		});
 
-		SshConnectionFailedException failure = await RefusedAsync(authentication);
+		using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+		limit.CancelAfter(TimeSpan.FromSeconds(30));
+
+		SshConnectionFailedException? failure = null;
+
+		try
+		{
+			using PreparedAuthentication prepared = await authentication.PrepareAsync("user", limit.Token);
+
+			Assert.IsNotNull(prepared.Method);
+		}
+		catch (SshConnectionFailedException ex)
+		{
+			failure = ex;
+		}
+
+		Assert.AreEqual(0, asked, "the passphrase is not what is wrong");
+
+		if (failure is null)
+		{
+			string header = File.ReadLines(path).FirstOrDefault() ?? string.Empty;
+
+			Assert.Inconclusive($"SSH.NET read the key that this ssh-keygen wrote in the {format} format ({header}); the limit that this test is for was not met here.");
+		}
 
 		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
 		Assert.IsInstanceOfType<AsnContentException>(failure.InnerException);
-		Assert.AreEqual(0, asked, "the passphrase is not what is wrong");
 	}
 
 	[TestMethod]

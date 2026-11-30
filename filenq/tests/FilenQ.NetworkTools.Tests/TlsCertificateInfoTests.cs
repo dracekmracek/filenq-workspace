@@ -333,11 +333,12 @@ public sealed partial class TlsCertificateInfoTests
 
 			TlsCertificateInfo info = TlsCertificateInfo.From(parsed);
 
-			// A platform that can read such a key says so; macOS cannot (it throws a CryptographicException), and the key is then named by its algorithm.
+			// A platform that can read such a key says so; macOS cannot (it throws a CryptographicException), and the key is then named by its algorithm. OpenSSL, which Linux uses, recognizes
+			// the parameters of a curve that it knows even when they are written out, and names the curve.
 			if (info.PublicKeyAlgorithm is "ECDSA")
 			{
 				Assert.AreEqual(256, info.PublicKeyBits);
-				Assert.AreEqual("explicit parameters", info.Curve);
+				Assert.IsTrue(info.Curve is "explicit parameters" or "P-256", info.Curve);
 			}
 			else
 			{

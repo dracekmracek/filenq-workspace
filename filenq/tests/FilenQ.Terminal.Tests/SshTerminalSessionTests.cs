@@ -166,7 +166,9 @@ public sealed class SshTerminalSessionTests
 	[Timeout(Integration.TimeoutMilliseconds)]
 	public async Task Calls_at_the_same_time_send_each_text_whole_and_never_mix_two_into_each_other()
 	{
-		await using TerminalServer server = await Integration.RequireAsync(() => TerminalServer.StartAsync());
+		// The terminal does not echo: the echo of one line and the answer to another are written by two parts of the system, and on Linux they were seen cut into each other (4 of 60 answers
+		// had lost their start in the first run), which the system does and the session does not. What the program answers is what it received, and that is what is checked.
+		await using TerminalServer server = await Integration.RequireAsync(() => TerminalServer.StartAsync("stty -echo\n" + FixtureProgram.Default));
 		await using SshTerminalSession session = await server.ConnectAsync(TestContext.CancellationToken);
 		TerminalScreen screen = new(session);
 
@@ -177,25 +179,19 @@ public sealed class SshTerminalSessionTests
 
 		await Task.WhenAll(Enumerable.Range(0, Count).Select(i => Task.Run(() => session.SendLineAsync(Line(i), TestContext.CancellationToken).AsTask(), TestContext.CancellationToken)));
 
-		// Every line comes back twice: the terminal echoes it, and the program answers it.
 		StringBuilder output = new();
 
-		while (CountOf(output.ToString(), "\r\n") < 2 * Count)
+		while (CountOf(output.ToString(), "\r\n") < Count)
 			output.Append(await screen.ReadUntilAsync("\r\n", Patience, TestContext.CancellationToken));
 
 		string[] lines = output.ToString().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 		string[] answers = [.. lines.Where(static l => l.StartsWith("GOT ", StringComparison.Ordinal)).Select(static l => l[4..])];
-		string[] echoes = [.. lines.Where(static l => l.StartsWith("line-", StringComparison.Ordinal))];
 
-		Assert.HasCount(Count, answers);
-		Assert.HasCount(Count, echoes);
+		Assert.HasCount(Count, answers, string.Join(" | ", lines.Where(static l => !l.StartsWith("GOT ", StringComparison.Ordinal))));
 
 		// Whatever order the calls ran in, each text arrived whole.
 		for (int i = 0; i < Count; i++)
-		{
 			Assert.Contains(Line(i), answers, $"the answer to line {i} is whole");
-			Assert.Contains(Line(i), echoes, $"the echo of line {i} is whole");
-		}
 	}
 
 	[TestMethod]

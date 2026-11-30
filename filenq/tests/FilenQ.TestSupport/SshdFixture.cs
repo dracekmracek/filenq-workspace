@@ -266,12 +266,16 @@ public sealed class SshdFixture : IAsyncDisposable
 	/// Waits until the server log contains <paramref name="text"/>. Server output is captured asynchronously, so tests
 	/// wait for positive evidence that a connection ended before asserting that something never happened.
 	/// </summary>
-	public async Task<bool> WaitForLogAsync(string text, TimeSpan timeout)
+	public Task<bool> WaitForLogAsync(string text, TimeSpan timeout)
+		=> WaitForLogAsync(log => log.Contains(text, StringComparison.Ordinal), timeout);
+
+	/// <summary>Waits until the server log satisfies <paramref name="condition"/>, for what the servers of different systems word in different ways.</summary>
+	public async Task<bool> WaitForLogAsync(Func<string, bool> condition, TimeSpan timeout)
 	{
 		using CancellationTokenSource cts = new(timeout);
 		try
 		{
-			while (!Log.Contains(text, StringComparison.Ordinal))
+			while (!condition(Log))
 				await Task.Delay(25, cts.Token).ConfigureAwait(false);
 
 			return true;

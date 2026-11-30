@@ -130,9 +130,11 @@ public sealed class RemoteFolderListingTests
 		using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		timeout.CancelAfter(TimeSpan.FromSeconds(30));
 
+		IReadOnlyList<string> files = [];
+
 		while (true)
 		{
-			IReadOnlyList<string> files = (await sshd.GetOpenFilesOfConnectionsAsync())!;
+			files = (await sshd.GetOpenFilesOfConnectionsAsync())!;
 
 			if (files.Any(file => file.EndsWith(name, StringComparison.Ordinal)) == open)
 				return;
@@ -143,7 +145,8 @@ public sealed class RemoteFolderListingTests
 			}
 			catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
 			{
-				Assert.Fail(what);
+				// What the server did have open says whether the folder was never seen or the processes of the connections were not found.
+				Assert.Fail($"{what} (looked for \"{name}\"; {files.Count} files open in the processes of the connections: {string.Join(", ", files.Take(25))})");
 			}
 		}
 	}

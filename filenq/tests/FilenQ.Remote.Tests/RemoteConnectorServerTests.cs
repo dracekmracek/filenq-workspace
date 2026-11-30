@@ -715,8 +715,9 @@ internal static class ServerAssert
 	/// </summary>
 	public static async Task<int> BaselineAsync(SshdFixture sshd)
 	{
+		// The check opens the port and closes it without a word. The server of macOS ends that connection with "[preauth]"; OpenSSH 9.6 (Ubuntu) leaves it out ("Connection closed by ...").
 		Assert.IsTrue(
-			await sshd.WaitForLogAsync("[preauth]", TimeSpan.FromSeconds(10)),
+			await sshd.WaitForLogAsync(static log => log.Contains("[preauth]", StringComparison.Ordinal) || log.Contains("Connection closed by", StringComparison.Ordinal) || log.Contains("Connection reset by", StringComparison.Ordinal), TimeSpan.FromSeconds(10)),
 			"the server never logged the fixture's own readiness check. Log:" + Environment.NewLine + sshd.Log);
 
 		await Task.Delay(200);

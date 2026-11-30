@@ -186,10 +186,15 @@ public sealed class SshPublicKeyTests
 		_ = await ManagedProcess.RunAsync(keygen, arguments, TimeSpan.FromSeconds(60));
 
 		SshPublicKey key = SshPublicKey.Parse(await File.ReadAllTextAsync(path + ".pub", TestContext.CancellationToken));
+		string listing = await ListAsync(keygen, path + ".pub");
 
-		Assert.AreEqual(bits, key.Bits);
+		// The size that OpenSSH made is the first word of what it prints about the key. An odd size is made as asked on macOS and one bit short by the OpenSSL of Ubuntu (2048 for 2049).
+		int made = int.Parse(listing.Split(' ')[0], CultureInfo.InvariantCulture);
+
+		Assert.AreEqual(made, key.Bits);
+		Assert.IsLessThanOrEqualTo(1, Math.Abs(made - bits), listing);
 		Assert.AreEqual(comment, key.Comment);
-		Assert.AreEqual(await ListAsync(keygen, path + ".pub"), key.Description);
+		Assert.AreEqual(listing, key.Description);
 	}
 
 	[TestMethod]
