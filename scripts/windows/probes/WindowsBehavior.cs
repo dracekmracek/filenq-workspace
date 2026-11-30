@@ -19,7 +19,7 @@ using Microsoft.Win32.SafeHandles;
 
 Console.WriteLine($"OS: {Environment.OSVersion}  runtime: {Environment.Version}  64-bit process: {Environment.Is64BitProcess}");
 
-string[] wanted = args.Length == 0 ? ["replace", "chain", "chain2", "tls13", "reset", "unixsocket"] : args;
+string[] wanted = args.Length == 0 ? ["replace", "chain", "chain2", "tls13", "reset", "unixsocket", "resume", "aia"] : args;
 
 foreach (string section in wanted)
 {
@@ -47,6 +47,12 @@ foreach (string section in wanted)
 				break;
 			case "reset":
 				await Probes.ResetAsync();
+				break;
+			case "resume":
+				await Probes.ResumeAsync();
+				break;
+			case "aia":
+				await Probes.AiaAsync();
 				break;
 			default:
 				Console.WriteLine("unknown section");
@@ -305,7 +311,7 @@ internal static class Probes
 		return signed.CopyWithPrivateKey(key);
 	}
 
-	private static X509Certificate2 EcLeaf(X509Certificate2 issuer, DateTimeOffset now)
+	private static X509Certificate2 EcLeaf(X509Certificate2 issuer, DateTimeOffset now, string? issuerUrl = null)
 	{
 		using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 		CertificateRequest request = new("CN=ignored", key, HashAlgorithmName.SHA256);
@@ -318,6 +324,9 @@ internal static class Probes
 
 		names.AddDnsName("host.test.local");
 		request.CertificateExtensions.Add(names.Build());
+
+		if (issuerUrl is not null)
+			request.CertificateExtensions.Add(new X509AuthorityInformationAccessExtension(ocspUris: null, caIssuersUris: [issuerUrl], critical: false));
 
 		using X509Certificate2 signed = request.Create(issuer, now.AddDays(-1), now.AddDays(90), RandomNumberGenerator.GetBytes(8).Select(static b => (byte)(b & 0x7F)).Prepend((byte)1).ToArray());
 
@@ -456,7 +465,7 @@ internal static class Probes
 		return signed.CopyWithPrivateKey(key);
 	}
 
-	private static async Task<string> HandshakeAsync(X509Certificate2 serverCertificate, SslProtocols protocol, bool shapedLikeTheInspector, bool useContext, SslProtocols? clientProtocols = null, string? targetHost = null)
+	private static async Task<string> HandshakeAsync(X509Certificate2 serverCertificate, SslProtocols protocol, bool shapedLikeTheInspector, bool useContext, SslProtocols? clientProtocols = null, string? targetHost = null, bool allowTlsResume = true)
 	{
 		using TcpListener listener = new(IPAddress.Loopback, 0);
 
@@ -497,7 +506,7 @@ internal static class Probes
 
 			using CancellationTokenSource limit = new(TimeSpan.FromSeconds(15));
 
-			SslClientAuthenticationOptions options = new() { TargetHost = "localhost", EnabledSslProtocols = clientProtocols ?? protocol, RemoteCertificateValidationCallback = static (_, _, _, _) => true };
+			SslClientAuthenticationOptions options = new() { TargetHost = "localhost", EnabledSslProtocols = clientProtocols ?? protocol, RemoteCertificateValidationCallback = static (_, _, _, _) => true, AllowTlsResume = allowTlsResume };
 
 			if (shapedLikeTheInspector)
 			{
@@ -518,6 +527,71 @@ internal static class Probes
 		string server = await Task.WhenAny(serving, Task.Delay(TimeSpan.FromSeconds(10))) == serving ? await serving : "server did not finish";
 
 		return $"{client}; {server}";
+	}
+
+	// ---- resume: whether a TLS session that the client keeps stands in the way of a later handshake with another server of the same name ----
+
+	public static async Task ResumeAsync()
+	{
+		DateTimeOffset now = DateTimeOffset.UtcNow;
+		SslProtocols both = SslProtocols.Tls12 | SslProtocols.Tls13;
+
+		using X509Certificate2 olderMade = CreateEcdsaSelfSigned(now);
+		using X509Certificate2 newerMade = CreateEcdsaSelfSigned(now);
+		using X509Certificate2 older = X509CertificateLoader.LoadPkcs12(olderMade.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+		using X509Certificate2 newer = X509CertificateLoader.LoadPkcs12(newerMade.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+
+		foreach (bool resume in new[] { true, false })
+		{
+			string host = resume ? "resume-on.test.local" : "resume-off.test.local";
+			string label = $"AllowTlsResume={resume,-5}";
+
+			Console.WriteLine($"{label} 1) server 1.2 only, client offers both:   {await HandshakeAsync(older, SslProtocols.Tls12, shapedLikeTheInspector: true, useContext: true, clientProtocols: both, targetHost: host, allowTlsResume: resume)}");
+			Console.WriteLine($"{label} 2) the same server again:                {await HandshakeAsync(older, SslProtocols.Tls12, shapedLikeTheInspector: true, useContext: true, clientProtocols: both, targetHost: host, allowTlsResume: resume)}");
+			Console.WriteLine($"{label} 3) other server, 1.3 only, same name:     {await HandshakeAsync(newer, SslProtocols.Tls13, shapedLikeTheInspector: true, useContext: true, clientProtocols: both, targetHost: host, allowTlsResume: resume)}");
+			Console.WriteLine($"{label} 4) the same 1.3 server again:            {await HandshakeAsync(newer, SslProtocols.Tls13, shapedLikeTheInspector: true, useContext: true, clientProtocols: both, targetHost: host, allowTlsResume: resume)}");
+		}
+	}
+
+	// ---- aia: who asks the address that a certificate names for its issuer (Authority Information Access), and when ----
+
+	public static async Task AiaAsync()
+	{
+		DateTimeOffset now = DateTimeOffset.UtcNow;
+
+		await using AddressCounter address = new();
+
+		using X509Certificate2 root = EcAuthority("Aia Root", null, now, keyIdentifier: true);
+		using X509Certificate2 intermediate = EcAuthority("Aia Intermediate " + Guid.NewGuid().ToString("N")[..8], root, now, keyIdentifier: true);
+		using X509Certificate2 signedLeaf = EcLeaf(intermediate, now, $"http://127.0.0.1:{address.Port}/intermediate.cer");
+		using X509Certificate2 leaf = X509CertificateLoader.LoadPkcs12(signedLeaf.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+
+		foreach (bool disabled in new[] { true, false })
+		{
+			int before = await address.CountAsync();
+			using X509Chain chain = new();
+			X509ChainPolicy policy = chain.ChainPolicy;
+
+			policy.RevocationMode = X509RevocationMode.NoCheck;
+			policy.DisableCertificateDownloads = disabled;
+			policy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+			policy.CustomTrustStore.Add(X509CertificateLoader.LoadCertificate(root.RawData));
+
+			bool built = chain.Build(leaf);
+
+			Console.WriteLine($"X509Chain, intermediate not presented, downloads disabled={disabled,-5}: Build={built,-5} elements={chain.ChainElements.Count}; the address was asked {await address.CountAsync() - before} time(s)");
+		}
+
+		int beforeContext = await address.CountAsync();
+
+		_ = SslStreamCertificateContext.Create(leaf, null, offline: true);
+		Console.WriteLine($"SslStreamCertificateContext.Create(offline: true): the address was asked {await address.CountAsync() - beforeContext} time(s)");
+
+		// A handshake with the options of the inspector; the server is given the certificate and no context, so that the server builds no chain.
+		int beforeHandshake = await address.CountAsync();
+		string handshake = await HandshakeAsync(leaf, SslProtocols.Tls12 | SslProtocols.Tls13, shapedLikeTheInspector: true, useContext: false);
+
+		Console.WriteLine($"handshake, server without a context, client with downloads disabled: {handshake}; the address was asked {await address.CountAsync() - beforeHandshake} time(s)");
 	}
 
 	// ---- unixsocket: how a connect to a Unix domain socket fails when the file is not there, so that "no agent" can be told from "agent that does not answer" ----
@@ -694,5 +768,48 @@ internal static unsafe partial class PosixRename
 
 			return SetFileInformationByHandle(handle, FileRenameInfoEx, information, (uint)buffer.Length) ? 0 : Marshal.GetLastPInvokeError();
 		}
+	}
+}
+
+internal sealed class AddressCounter : IAsyncDisposable
+{
+	private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+	private readonly Task _loop;
+	private int _count;
+
+	public AddressCounter()
+	{
+		_listener.Start();
+		_loop = Task.Run(async () =>
+		{
+			try
+			{
+				while (true)
+				{
+					using TcpClient accepted = await _listener.AcceptTcpClientAsync();
+
+					_ = Interlocked.Increment(ref _count);
+				}
+			}
+			catch (Exception ex) when (ex is SocketException or ObjectDisposedException or InvalidOperationException)
+			{
+			}
+		});
+	}
+
+	public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+	/// <summary>The connections that were made so far, after a short wait for those that are on their way.</summary>
+	public async Task<int> CountAsync()
+	{
+		await Task.Delay(300);
+
+		return Volatile.Read(ref _count);
+	}
+
+	public async ValueTask DisposeAsync()
+	{
+		_listener.Stop();
+		await _loop;
 	}
 }
