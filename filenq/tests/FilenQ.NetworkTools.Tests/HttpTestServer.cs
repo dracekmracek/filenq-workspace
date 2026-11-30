@@ -108,6 +108,7 @@ internal sealed class HttpTestServer : IAsyncDisposable
 	private readonly List<HttpTestRequest> _requests = [];
 	private readonly List<string> _serverNames = [];
 	private readonly List<byte> _recordTypes = [];
+	private readonly IReadOnlyList<X509Certificate2>? _intermediates;
 	private int _accepted;
 	private int _handshakes;
 	private int _handshakeFailures;
@@ -116,6 +117,7 @@ internal sealed class HttpTestServer : IAsyncDisposable
 	public HttpTestServer(Func<HttpTestRequest, int, HttpTestReply> script, X509Certificate2? certificate = null, IReadOnlyList<X509Certificate2>? chain = null, SslProtocols protocols = SslProtocols.Tls12 | SslProtocols.Tls13, IReadOnlyList<string>? applicationProtocols = null)
 	{
 		_script = script;
+		_intermediates = chain;
 
 		if (certificate is not null)
 		{
@@ -207,6 +209,7 @@ internal sealed class HttpTestServer : IAsyncDisposable
 		}
 
 		_stop.Dispose();
+		TestCertificateStores.RemoveIntermediates(_intermediates);
 	}
 
 	private async Task AcceptAsync()

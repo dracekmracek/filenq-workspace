@@ -36,6 +36,7 @@ internal sealed class TlsTestServer : IAsyncDisposable
 	private readonly Lock _gate = new();
 	private readonly List<string> _serverNames = [];
 	private readonly List<byte> _recordTypes = [];
+	private readonly IReadOnlyList<X509Certificate2>? _intermediates;
 	private int _accepted;
 	private int _handshakes;
 	private int _handshakeFailures;
@@ -47,6 +48,7 @@ internal sealed class TlsTestServer : IAsyncDisposable
 	public TlsTestServer(X509Certificate2 certificate, IReadOnlyList<X509Certificate2>? chain = null, SslProtocols protocols = SslProtocols.Tls12 | SslProtocols.Tls13, IReadOnlyList<string>? applicationProtocols = null, TlsServerBehavior behavior = TlsServerBehavior.Handshake)
 	{
 		_behavior = behavior;
+		_intermediates = chain;
 		_options = new SslServerAuthenticationOptions
 		{
 			ServerCertificateContext = SslStreamCertificateContext.Create(certificate, chain is null ? null : new X509Certificate2Collection(chain.ToArray()), offline: true),
@@ -129,6 +131,7 @@ internal sealed class TlsTestServer : IAsyncDisposable
 		}
 
 		_stop.Dispose();
+		TestCertificateStores.RemoveIntermediates(_intermediates);
 	}
 
 	private async Task AcceptAsync()

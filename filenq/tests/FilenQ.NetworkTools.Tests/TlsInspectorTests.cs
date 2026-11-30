@@ -635,6 +635,21 @@ public sealed class TlsInspectorTests
 	}
 
 	[TestMethod]
+	public async Task A_test_server_that_presented_an_intermediate_leaves_it_in_no_store_of_the_machine_or_the_user_when_it_ends()
+	{
+		X509Certificate2 root = TlsTestCertificates.SharedAuthority();
+		using X509Certificate2 intermediate = TlsTestCertificates.CreateIntermediate(root, "FilenQ Test Intermediate");
+		using X509Certificate2 leaf = TlsTestCertificates.CreateServer(intermediate, "app.test.local", dnsNames: ["app.test.local"]);
+
+		await using (TlsTestServer server = new(leaf, [intermediate]))
+		{
+			await WarmUpAsync(server, leaf);
+		}
+
+		Assert.IsFalse(TestCertificateStores.IsInAnyAuthorityStore(intermediate), "The intermediate that the test server presented is still in a certificate store after the server ended.");
+	}
+
+	[TestMethod]
 	public async Task Only_as_many_addresses_as_were_asked_for_are_tried()
 	{
 		ScriptedConnector connector = ScriptedConnector.Failing(SocketError.ConnectionRefused);
