@@ -1,0 +1,101 @@
+# Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+#
+# Selected FilenQ tests on a Linux runner, started by hand, for the minutes that a full run of filenq-ci.yml would take (about half an hour): one test
+# project, optionally filtered, with the same servers as the Linux job of that workflow (a real sshd and lsof; the Python test servers for FTP and for
+# the SSH logins that ask questions). It is the loop for a fix of something that only a Linux runner shows (the tools of Ubuntu 24.04 differ from those of macOS).
+# It proves what it ran and nothing more; the evidence of a whole test run is filenq-ci.yml.
+#
+# No secrets, no repository write access, nothing leaves the runner except the logs of the job.
+
+name: Linux probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: 'A FilenQ test project to build and run, as a path under filenq/tests (for example filenq/tests/FilenQ.Remote.Tests/FilenQ.Remote.Tests.csproj).'
+        required: true
+        type: string
+      filter:
+        description: 'Filter of the tests, in the syntax of dotnet test --filter (for example Name~A_listing_that_is_let_go or FullyQualifiedName~RemoteFolderListingTests); empty: every test of the project.'
+        required: false
+        default: ''
+        type: string
+
+run-name: Linux probe
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-probe-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  FILENQ_FTP_ORACLE_REQUIREMENTS: filenq/tests/FilenQ.TestSupport/Oracles/ftp-oracle-requirements.txt
+  FILENQ_SSH_ORACLE_REQUIREMENTS: filenq/tests/FilenQ.TestSupport/Oracles/ssh-oracle-requirements.txt
+
+jobs:
+  tests:
+    name: Linux - selected FilenQ tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      # A missing server tool is a failure here, never an inconclusive test.
+      FILENQ_REQUIRE_INTEGRATION: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install the servers the tests need
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends openssh-server lsof
+          sudo mkdir -p /run/sshd
+          dpkg-query --show --showformat='${Package} ${Version}\n' openssh-server lsof
+          cat /proc/sys/kernel/yama/ptrace_scope 2>/dev/null || echo "no yama"
+          id
+
+      - name: Install the FTP test server (pinned, hash-checked packages in a throwaway environment)
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/ftp-venv"
+          "$RUNNER_TEMP/ftp-venv/bin/pip" install --disable-pip-version-check --require-hashes --no-deps -r "$FILENQ_FTP_ORACLE_REQUIREMENTS"
+          echo "FILENQ_TEST_FTP_PYTHON=$RUNNER_TEMP/ftp-venv/bin/python" >> "$GITHUB_ENV"
+
+      - name: Install the SSH test server (pinned, hash-checked packages in a throwaway environment)
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/ssh-venv"
+          "$RUNNER_TEMP/ssh-venv/bin/pip" install --disable-pip-version-check --require-hashes --no-deps -r "$FILENQ_SSH_ORACLE_REQUIREMENTS"
+          echo "FILENQ_TEST_SSH_PYTHON=$RUNNER_TEMP/ssh-venv/bin/python" >> "$GITHUB_ENV"
+
+      - name: Setup .NET (version from global.json)
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+
+      - name: Run the tests
+        env:
+          PROJECT: ${{ inputs.project }}
+          FILTER: ${{ inputs.filter }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$PROJECT" =~ ^filenq/tests/[A-Za-z0-9_.]+/[A-Za-z0-9_.]+\.csproj$ ]]; then echo "The project must be a .csproj of a folder of filenq/tests." >&2; exit 1; fi
+          if [[ ! -f "$PROJECT" ]]; then echo "The project does not exist: $PROJECT" >&2; exit 1; fi
+          dotnet restore "$PROJECT" --locked-mode
+          if [[ -n "$FILTER" ]]; then
+            dotnet test --project "$PROJECT" --configuration Release --no-restore -- --filter "$FILTER"
+          else
+            dotnet test --project "$PROJECT" --configuration Release --no-restore
+          fi

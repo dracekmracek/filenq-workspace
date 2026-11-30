@@ -401,6 +401,56 @@ public sealed class SshdFixture : IAsyncDisposable
 		return [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(static line => line.StartsWith('n')).Select(static line => line[1..])];
 	}
 
+	/// <summary>
+	/// For a failure message: the processes that serve the connections (process, parent, owner, command line) and what each of them has open, leaving out the libraries that every
+	/// process maps. Says why <see cref="GetOpenFilesOfConnectionsAsync"/> does not show a file that a test expects to see in it.
+	/// </summary>
+	public async Task<string> DescribeConnectionProcessesAsync()
+	{
+		List<string> processes = await GetConnectionProcessIdsAsync().ConfigureAwait(false);
+
+		if (processes.Count == 0)
+			return "no process serves a connection";
+
+		string list = string.Join(',', processes);
+		StringBuilder description = new();
+
+		// Exit code 1: a process that is gone.
+		string table = await ManagedProcess.RunAsync("/bin/ps", ["-o", "pid=,ppid=,user=,args=", "-p", list], TimeSpan.FromSeconds(10), acceptedExitCodes: [0, 1]).ConfigureAwait(false);
+
+		description.AppendLine("processes (pid, parent, owner, command):");
+		description.AppendLine(table.TrimEnd());
+
+		string? lsof = LsofPaths.FirstOrDefault(File.Exists);
+
+		if (lsof is null)
+			return description.Append("lsof is not installed").ToString();
+
+		string output = await ManagedProcess.RunAsync(lsof, ["-w", "-Fpfn", "-p", list], TimeSpan.FromSeconds(30), acceptedExitCodes: [0, 1]).ConfigureAwait(false);
+		string pid = "?";
+		string descriptor = "?";
+
+		description.AppendLine("open, without libraries (pid: descriptor name):");
+
+		foreach (string line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+		{
+			switch (line[0])
+			{
+				case 'p':
+					pid = line[1..];
+					break;
+				case 'f':
+					descriptor = line[1..];
+					break;
+				case 'n' when !line.Contains(".so", StringComparison.Ordinal):
+					description.AppendLine(CultureInfoInvariant($"{pid}: {descriptor} {line[1..]}"));
+					break;
+			}
+		}
+
+		return description.ToString().TrimEnd();
+	}
+
 	private static Task<string> GenerateKeyAsync(string sshKeygen, string path, string passphrase, string comment, SshKeyType type)
 		=> ManagedProcess.RunAsync(sshKeygen, ["-q", .. type.KeygenArguments(), "-N", passphrase, "-C", comment, "-f", path], TimeSpan.FromSeconds(60));
 

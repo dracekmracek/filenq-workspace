@@ -146,7 +146,7 @@ public sealed class RemoteFolderListingTests
 			catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
 			{
 				// What the server did have open says whether the folder was never seen or the processes of the connections were not found.
-				Assert.Fail($"{what} (looked for \"{name}\"; {files.Count} files open in the processes of the connections: {string.Join(", ", files.Take(25))})");
+				Assert.Fail($"{what} (looked for \"{name}\"; {files.Count} files open in the processes of the connections)\n{await sshd.DescribeConnectionProcessesAsync()}");
 			}
 		}
 	}
