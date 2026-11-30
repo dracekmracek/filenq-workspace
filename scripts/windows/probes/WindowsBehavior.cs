@@ -15,7 +15,7 @@ using System.Text;
 
 Console.WriteLine($"OS: {Environment.OSVersion}  runtime: {Environment.Version}  64-bit process: {Environment.Is64BitProcess}");
 
-string[] wanted = args.Length == 0 ? ["replace", "chain", "tls13", "reset"] : args;
+string[] wanted = args.Length == 0 ? ["replace", "chain", "chain2", "tls13", "reset", "unixsocket"] : args;
 
 foreach (string section in wanted)
 {
@@ -31,6 +31,12 @@ foreach (string section in wanted)
 				break;
 			case "chain":
 				Probes.Chains();
+				break;
+			case "chain2":
+				Probes.TestShapedChains();
+				break;
+			case "unixsocket":
+				await Probes.UnixSocketAsync();
 				break;
 			case "tls13":
 				await Probes.Tls13Async();
@@ -223,6 +229,84 @@ internal static class Probes
 			authority.Dispose();
 	}
 
+	// ---- chain2: the same, with certificates made the way the tests of the validator make them (ECDSA, no key identifiers unless asked, a leaf imported again from a PFX) ----
+
+	public static void TestShapedChains()
+	{
+		DateTimeOffset now = DateTimeOffset.UtcNow;
+
+		foreach (bool keyIdentifiers in new[] { false, true })
+		{
+			using X509Certificate2 root = EcAuthority("Shaped Root", null, now, keyIdentifiers);
+			using X509Certificate2 intermediate = EcAuthority("Shaped Intermediate", root, now, keyIdentifiers);
+			using X509Certificate2 signedLeaf = EcLeaf(intermediate, now);
+			using X509Certificate2 leaf = X509CertificateLoader.LoadPkcs12(signedLeaf.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+
+			foreach (bool presented in new[] { false, true })
+			{
+				foreach (bool downloads in new[] { true, false })
+				{
+					using X509Chain chain = new();
+					X509ChainPolicy policy = chain.ChainPolicy;
+
+					policy.RevocationMode = X509RevocationMode.NoCheck;
+					policy.DisableCertificateDownloads = downloads;
+					policy.VerificationFlags = X509VerificationFlags.NoFlag;
+					policy.VerificationTime = DateTime.UtcNow;
+					policy.ApplicationPolicy.Add(new Oid("1.3.6.1.5.5.7.3.1", "Server Authentication"));
+					policy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+					policy.CustomTrustStore.Add(X509CertificateLoader.LoadCertificate(root.RawData));
+
+					if (presented)
+						policy.ExtraStore.Add(X509CertificateLoader.LoadCertificate(intermediate.RawData));
+
+					bool built = chain.Build(leaf);
+					string statuses = string.Join("; ", chain.ChainStatus.Select(static status => $"{status.Status}: {status.StatusInformation.Trim()}"));
+
+					Console.WriteLine($"key identifiers={keyIdentifiers,-5} intermediate presented={presented,-5} downloads disabled={downloads,-5}: Build={built,-5} elements={chain.ChainElements.Count} [{statuses}]");
+				}
+			}
+		}
+	}
+
+	private static X509Certificate2 EcAuthority(string name, X509Certificate2? issuer, DateTimeOffset now, bool keyIdentifier)
+	{
+		using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+		CertificateRequest request = new($"CN={name}", key, HashAlgorithmName.SHA256);
+
+		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+		request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
+
+		if (keyIdentifier)
+			request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
+
+		if (issuer is null)
+			return request.CreateSelfSigned(now.AddDays(-30), now.AddDays(300));
+
+		using X509Certificate2 signed = request.Create(issuer, now.AddDays(-10), now.AddDays(200), RandomNumberGenerator.GetBytes(8).Select(static b => (byte)(b & 0x7F)).Prepend((byte)1).ToArray());
+
+		return signed.CopyWithPrivateKey(key);
+	}
+
+	private static X509Certificate2 EcLeaf(X509Certificate2 issuer, DateTimeOffset now)
+	{
+		using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+		CertificateRequest request = new("CN=ignored", key, HashAlgorithmName.SHA256);
+
+		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+		request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+		request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false));
+
+		SubjectAlternativeNameBuilder names = new();
+
+		names.AddDnsName("host.test.local");
+		request.CertificateExtensions.Add(names.Build());
+
+		using X509Certificate2 signed = request.Create(issuer, now.AddDays(-1), now.AddDays(90), RandomNumberGenerator.GetBytes(8).Select(static b => (byte)(b & 0x7F)).Prepend((byte)1).ToArray());
+
+		return signed.CopyWithPrivateKey(key);
+	}
+
 	private static X509Certificate2 CreateAuthority(string name, X509Certificate2? issuer, DateTimeOffset now)
 	{
 		using RSA key = RSA.Create(2048);
@@ -276,9 +360,54 @@ internal static class Probes
 
 			foreach (SslProtocols protocol in new[] { SslProtocols.Tls13, SslProtocols.Tls12 })
 			{
-				Console.WriteLine($"{kind,-60} {protocol}: {await HandshakeAsync(server, protocol)}");
+				Console.WriteLine($"{kind,-60} {protocol}: {await HandshakeAsync(server, protocol, shapedLikeTheInspector: false, useContext: false)}");
 			}
 		}
+
+		// The way the tests of the inspector do it: a certificate that nobody signed but itself, a server with a certificate context (offline), and a client with the options of the inspector.
+		using X509Certificate2 selfSignedMade = CreateEcdsaSelfSigned(now);
+		using X509Certificate2 selfSigned = X509CertificateLoader.LoadPkcs12(selfSignedMade.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+
+		foreach (bool shaped in new[] { false, true })
+		{
+			foreach (bool context in new[] { false, true })
+			{
+				Console.WriteLine($"self-signed ECDSA, inspector options={shaped,-5} certificate context={context,-5} Tls13: {await HandshakeAsync(selfSigned, SslProtocols.Tls13, shaped, context)}");
+			}
+		}
+
+		using X509Certificate2 selfSignedRsaMade = CreateRsaSelfSigned(now);
+		using X509Certificate2 selfSignedRsa = X509CertificateLoader.LoadPkcs12(selfSignedRsaMade.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+
+		Console.WriteLine($"self-signed RSA, inspector options=True  certificate context=True  Tls13: {await HandshakeAsync(selfSignedRsa, SslProtocols.Tls13, shapedLikeTheInspector: true, useContext: true)}");
+	}
+
+	private static X509Certificate2 CreateEcdsaSelfSigned(DateTimeOffset now)
+	{
+		using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+		return SelfSignedServerRequest(new CertificateRequest("CN=self.test.local", key, HashAlgorithmName.SHA256)).CreateSelfSigned(now.AddDays(-1), now.AddDays(90));
+	}
+
+	private static X509Certificate2 CreateRsaSelfSigned(DateTimeOffset now)
+	{
+		using RSA key = RSA.Create(2048);
+
+		return SelfSignedServerRequest(new CertificateRequest("CN=self.test.local", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)).CreateSelfSigned(now.AddDays(-1), now.AddDays(90));
+	}
+
+	private static CertificateRequest SelfSignedServerRequest(CertificateRequest request)
+	{
+		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+		request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+		request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false));
+
+		SubjectAlternativeNameBuilder names = new();
+
+		names.AddDnsName("self.test.local");
+		request.CertificateExtensions.Add(names.Build());
+
+		return request;
 	}
 
 	private static X509Certificate2 CreateEcdsaLeaf(X509Certificate2 issuer, DateTimeOffset now)
@@ -304,7 +433,7 @@ internal static class Probes
 		return signed.CopyWithPrivateKey(key);
 	}
 
-	private static async Task<string> HandshakeAsync(X509Certificate2 serverCertificate, SslProtocols protocol)
+	private static async Task<string> HandshakeAsync(X509Certificate2 serverCertificate, SslProtocols protocol, bool shapedLikeTheInspector, bool useContext)
 	{
 		using TcpListener listener = new(IPAddress.Loopback, 0);
 
@@ -316,8 +445,14 @@ internal static class Probes
 			{
 				using TcpClient accepted = await listener.AcceptTcpClientAsync();
 				using SslStream ssl = new(accepted.GetStream(), false);
+				SslServerAuthenticationOptions options = new() { EnabledSslProtocols = protocol, ClientCertificateRequired = false };
 
-				await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = serverCertificate, EnabledSslProtocols = protocol, ClientCertificateRequired = false });
+				if (useContext)
+					options.ServerCertificateContext = SslStreamCertificateContext.Create(serverCertificate, null, offline: true);
+				else
+					options.ServerCertificate = serverCertificate;
+
+				await ssl.AuthenticateAsServerAsync(options);
 
 				return "server ok";
 			}
@@ -335,11 +470,20 @@ internal static class Probes
 
 			await connection.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
 
-			using SslStream ssl = new(connection.GetStream(), false, static (_, _, _, _) => true);
+			using SslStream ssl = new(connection.GetStream(), false);
 
 			using CancellationTokenSource limit = new(TimeSpan.FromSeconds(15));
 
-			await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "localhost", EnabledSslProtocols = protocol }, limit.Token);
+			SslClientAuthenticationOptions options = new() { TargetHost = "localhost", EnabledSslProtocols = protocol, RemoteCertificateValidationCallback = static (_, _, _, _) => true };
+
+			if (shapedLikeTheInspector)
+			{
+				options.TargetHost = "self.test.local";
+				options.CertificateRevocationCheckMode = X509RevocationMode.NoCheck;
+				options.CertificateChainPolicy = new X509ChainPolicy { RevocationMode = X509RevocationMode.NoCheck, DisableCertificateDownloads = true };
+			}
+
+			await ssl.AuthenticateAsClientAsync(options, limit.Token);
 
 			client = $"client ok ({ssl.SslProtocol}, {ssl.NegotiatedCipherSuite})";
 		}
@@ -351,6 +495,66 @@ internal static class Probes
 		string server = await Task.WhenAny(serving, Task.Delay(TimeSpan.FromSeconds(10))) == serving ? await serving : "server did not finish";
 
 		return $"{client}; {server}";
+	}
+
+	// ---- unixsocket: how a connect to a Unix domain socket fails when the file is not there, so that "no agent" can be told from "agent that does not answer" ----
+
+	public static async Task UnixSocketAsync()
+	{
+		// A short name: the path of a socket may not be longer than about a hundred characters, and the temporary folder of a Mac is long.
+		string directory = Path.Combine(Path.GetTempPath(), "filenq-p-" + Guid.NewGuid().ToString("N")[..8]);
+
+		Directory.CreateDirectory(directory);
+
+		try
+		{
+			string regularFile = Path.Combine(directory, "regular-file");
+
+			await File.WriteAllTextAsync(regularFile, "not a socket");
+
+			foreach ((string label, string path) in new[]
+			{
+				("the folder exists, the file does not", Path.Combine(directory, "missing.sock")),
+				("the folder does not exist", Path.Combine(directory, "no-such-folder", "agent.sock")),
+				("a regular file, not a socket", regularFile),
+				("a folder", directory),
+			})
+			{
+				using Socket socket = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+				using CancellationTokenSource limit = new(TimeSpan.FromSeconds(10));
+
+				string outcome;
+
+				try
+				{
+					await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), limit.Token);
+
+					outcome = "connected?!";
+				}
+				catch (Exception ex)
+				{
+					outcome = ex is SocketException socketException
+						? $"SocketException {socketException.SocketErrorCode} native={socketException.NativeErrorCode} 0x{socketException.HResult:X8}"
+						: Describe(ex);
+				}
+
+				Console.WriteLine($"{label,-40} File.Exists={File.Exists(path),-5} Directory.Exists={Directory.Exists(path),-5} -> {outcome}");
+			}
+
+			// A real socket, to see that File.Exists says "yes" for it too on this system.
+			string live = Path.Combine(directory, "live.sock");
+
+			using Socket server = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+
+			server.Bind(new UnixDomainSocketEndPoint(live));
+			server.Listen(1);
+
+			Console.WriteLine($"{"a listening socket",-40} File.Exists={File.Exists(live),-5} Directory.Exists={Directory.Exists(live),-5} Path.Exists={Path.Exists(live)}");
+		}
+		finally
+		{
+			Directory.Delete(directory, recursive: true);
+		}
 	}
 
 	// ---- reset: what a client sees when a server closes the connection in the ways the test servers do ----
