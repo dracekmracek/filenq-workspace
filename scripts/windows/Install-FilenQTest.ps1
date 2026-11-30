@@ -12,12 +12,15 @@ This is a test-build installer, not a product installer. What it does, in order:
      subject equals the package publisher, and (when readable) that the package is signed by that certificate.
   3. Refuses to continue on a domain-joined / Azure AD joined / MDM-enrolled machine unless you pass
      -AcknowledgeManagedDevice. Do not use company devices without written authorization.
-  4. Adds ONLY the public certificate to Cert:\LocalMachine\TrustedPeople (needs an elevated prompt) after
+  4. Stops, before anything is changed, when a build of this package is already installed: Windows refuses
+     a build with the same version and other contents over it. -ReplaceExisting removes the installed build
+     first, and its per-user data is deleted with it.
+  5. Adds ONLY the public certificate to Cert:\LocalMachine\TrustedPeople (needs an elevated prompt) after
      explicit consent (-AcceptCertificateTrust or typing TRUST). It never touches the Trusted Root store,
      never changes security policy, and never enables developer mode.
-  5. Optionally (-InstallWindowsAppRuntime) downloads the Windows App Runtime installer from Microsoft,
+  6. Optionally (-InstallWindowsAppRuntime) downloads the Windows App Runtime installer from Microsoft,
      checks its Authenticode signature, and runs it.
-  6. Installs the package with Add-AppxPackage and verifies the installed identity.
+  7. Installs the package with Add-AppxPackage and verifies the installed identity.
 
 Remove everything again with Uninstall-FilenQTest.ps1 (-RemoveCertificate also removes the trust entry).
 
@@ -31,6 +34,9 @@ Consent to add the certificate to LocalMachine\TrustedPeople without an interact
 Download and run Microsoft's Windows App Runtime installer for the version recorded in BUILD_INFO.json.
 .PARAMETER AcknowledgeManagedDevice
 Explicitly confirm that the installation on a managed (domain/AAD/MDM) device is authorized.
+.PARAMETER ReplaceExisting
+When a build of this package is already installed, remove it first. This also deletes the app's per-user data
+under %LOCALAPPDATA%\Packages\<package family name>, so copy any logs you want to keep before using it.
 .PARAMETER NonInteractive
 Never prompt; fail instead when consent is missing.
 .PARAMETER Launch
@@ -42,6 +48,7 @@ param(
     [switch]$AcceptCertificateTrust,
     [switch]$InstallWindowsAppRuntime,
     [switch]$AcknowledgeManagedDevice,
+    [switch]$ReplaceExisting,
     [switch]$NonInteractive,
     [switch]$Launch
 )
@@ -195,6 +202,20 @@ else {
     Write-Host 'No domain, Azure AD or MDM indicators found.'
 }
 
+Write-Step 'Checking for an installed build of this package'
+$installedBefore = @(Get-AppxPackage -Name $info.package.identityName | Where-Object { $_.PackageFamilyName -eq $info.package.packageFamilyName })
+if ($installedBefore.Count -eq 0) {
+    Write-Host 'No build of this package is installed.'
+}
+else {
+    foreach ($item in $installedBefore) { Write-Host ('Installed now: {0} (version {1})' -f $item.PackageFullName, $item.Version) }
+    if (-not $ReplaceExisting) {
+        throw ('A build of this package is already installed. Windows refuses to put a build with the same version and other contents over it, so nothing was changed. ' +
+            'Re-run with -ReplaceExisting, or run Uninstall-FilenQTest.ps1. Both delete the app''s per-user data under %LOCALAPPDATA%\Packages\{0}; copy any logs you want to keep first.' -f $info.package.packageFamilyName)
+    }
+    Write-Warning ('-ReplaceExisting: the installed build is removed just before the new one is installed, and the app''s per-user data under %LOCALAPPDATA%\Packages\{0} is deleted with it.' -f $info.package.packageFamilyName)
+}
+
 Write-Step 'Trusting the public certificate (LocalMachine\TrustedPeople)'
 $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPeople', 'LocalMachine')
 $store.Open('ReadOnly')
@@ -231,7 +252,11 @@ if ($InstallWindowsAppRuntime) {
         New-Item -ItemType Directory -Force -Path $workDirectory | Out-Null
         try {
             [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
-            Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing
+            Write-Host 'Downloading the installer (over 100 MB). No progress bar is shown on purpose: Windows PowerShell 5.1 downloads much more slowly with one.'
+            $previousProgressPreference = $ProgressPreference
+            $ProgressPreference = 'SilentlyContinue'
+            try { Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing }
+            finally { $ProgressPreference = $previousProgressPreference }
             $runtimeSignature = Get-AuthenticodeSignature -LiteralPath $installerPath
             if ($runtimeSignature.Status -ne 'Valid' -or $null -eq $runtimeSignature.SignerCertificate -or $runtimeSignature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
                 throw ('The downloaded runtime installer is not validly signed by Microsoft Corporation (status {0}). Not running it.' -f $runtimeSignature.Status)
@@ -254,6 +279,12 @@ if (Test-Path -LiteralPath $dependencyRoot) {
     $dependencyFiles = @(Get-ChildItem -LiteralPath $dependencyRoot -Recurse -File | Where-Object { $_.Extension -in '.appx', '.msix' } | ForEach-Object { $_.FullName })
 }
 Write-Host ('Dependency packages: {0}' -f $dependencyFiles.Count)
+foreach ($item in $installedBefore) {
+    if ($PSCmdlet.ShouldProcess($item.PackageFullName, 'Remove-AppxPackage (also deletes its per-user data)')) {
+        Remove-AppxPackage -Package $item.PackageFullName
+        Write-Host ('Removed ' + $item.PackageFullName)
+    }
+}
 if ($PSCmdlet.ShouldProcess($bundlePath, 'Add-AppxPackage')) {
     try {
         if ($dependencyFiles.Count -gt 0) { Add-AppxPackage -Path $bundlePath -DependencyPath $dependencyFiles }
@@ -264,6 +295,7 @@ if ($PSCmdlet.ShouldProcess($bundlePath, 'Add-AppxPackage')) {
         Write-Host ('Add-AppxPackage failed: ' + $_.Exception.Message) -ForegroundColor Red
         Write-Host 'Common causes:'
         Write-Host '  0x80073CF3  a framework dependency is missing -> re-run with -InstallWindowsAppRuntime'
+        Write-Host '  0x80073CFB  another build with the same version is installed -> re-run with -ReplaceExisting (deletes the app''s data)'
         Write-Host '  0x800B0109 / 0x800B010A  the certificate is not trusted -> check LocalMachine\TrustedPeople'
         Write-Host '  0x80073CFF  sideloading is blocked by policy -> do NOT change policy; use a different authorized test device'
         Write-Host '  0x80073D05 / 0x80070020  the app is running or files are in use -> close it and retry'

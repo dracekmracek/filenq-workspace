@@ -3,6 +3,9 @@
 # Fails when a document cites a file, a line or a relative link that no longer exists. It runs when the documents or the code
 # they cite change. It checks that a citation RESOLVES; it cannot check that the cited line still says what the sentence claims,
 # which needs a human review (see the header of scripts/ci/Test-DocReferences.ps1).
+#
+# While the default branch of the repository is ci-bootstrap, the push trigger below (main only) never fires; a pull request that
+# touches the listed paths does start it, whatever its base branch. Otherwise start it by hand (docs/WINDOWS_BUILD_AND_TEST.md, section 1).
 
 name: Documentation references
 

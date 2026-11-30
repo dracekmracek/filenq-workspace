@@ -40,7 +40,9 @@ What the installer does and does not do:
 
 * verifies the files against `SHA256SUMS.txt` (detects corruption, not a malicious sender) and the certificate against `BUILD_INFO.json`;
 * asks you to type `TRUST` before it adds the **public** certificate to `LocalMachine\TrustedPeople` (never the Trusted Root store);
-* with `-InstallWindowsAppRuntime`, downloads Microsoft's runtime installer, checks its Microsoft signature and runs it;
+* stops, before it changes anything, when a build of this package is already installed: Windows refuses a different build with the same version over it.
+  Re-run with `-ReplaceExisting` (or run `Uninstall-FilenQTest.ps1` first); both delete the app's per-user data, so copy any logs you need first;
+* with `-InstallWindowsAppRuntime`, downloads Microsoft's runtime installer (over 100 MB, no progress bar is shown on purpose), checks its Microsoft signature and runs it;
 * installs the package and checks the installed identity;
 * does **not** change any security setting, policy, developer mode or default app. Use `-WhatIf` to preview.
 

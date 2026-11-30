@@ -2,7 +2,7 @@
 #
 # Windows x64 build of this repository on a GitHub-hosted runner:
 #   build-x64         restore -> build -> signed MSIX (EPHEMERAL self-signed certificate) -> tester artifact
-#   smoke-test-x64    install the artifact with our tester script, then run the upstream Appium smoke tests
+#   smoke-test-x64    install the artifact with our tester script, run the upstream Appium smoke tests, then exercise the tester scripts (second install, replace, uninstall)
 #   native-helpers    optional: build the C++ Launcher/OpenDialog/SaveDialog projects (toolchain validation only)
 #
 # What a green run proves and does not prove is written down in docs/WINDOWS_BUILD_AND_TEST.md.
@@ -45,6 +45,7 @@ on:
         description: 'Build with -warnaserror, as upstream CI does. Turn off for a first build, to get a package and every warning in one run'
         type: boolean
         default: true
+  # filenq/src is not ignored: the application compiles every FilenQ library, and the first two Windows runs failed on library code.
   push:
     branches:
       - main
@@ -52,7 +53,8 @@ on:
       - 'docs/**'
       - '**/*.md'
       - 'spikes/**'
-      - 'filenq/**'
+      - 'filenq/tests/**'
+      - 'filenq/spikes/**'
       - 'scripts/dev/**'
       - '.cursor/**'
   pull_request:
@@ -62,7 +64,8 @@ on:
       - 'docs/**'
       - '**/*.md'
       - 'spikes/**'
-      - 'filenq/**'
+      - 'filenq/tests/**'
+      - 'filenq/spikes/**'
       - 'scripts/dev/**'
       - '.cursor/**'
 
@@ -365,6 +368,14 @@ jobs:
             ${{ env.TESTS_ASSEMBLY_DIR }}\testResults.trx
           if-no-files-found: warn
           retention-days: 14
+
+      # After the UI tests, so that their result stands on its own: it changes the state of the machine (replaces the build, uninstalls it, removes the certificate).
+      - name: Installer round trip (second install, replace, uninstall)
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./scripts/ci/Test-InstallerRoundTrip.ps1 -PackageDirectory $env:DIST_DIR
 
   native-helpers:
     name: Native C++ helpers (toolchain validation)

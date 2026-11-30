@@ -1279,6 +1279,8 @@ $right = New-Object System.Security.Cryptography.X509Certificates.X509Store('Tru
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $tempRoot 'x.pfx'))) 'no private key file is created'
         $result = Invoke-ScriptProcess -ScriptPath (Join-Path $RepoRoot 'scripts/windows/Install-FilenQTest.ps1') -Arguments @('-PackageDirectory', $tempRoot)
         Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'Windows only') 'installer fails fast off Windows'
+        $result = Invoke-ScriptProcess -ScriptPath (Join-Path $CiDirectory 'Test-InstallerRoundTrip.ps1') -Arguments @('-PackageDirectory', $tempRoot)
+        Assert-True ($result.ExitCode -ne 0 -and $result.Output -match 'Windows only') 'installer round trip fails fast off Windows'
         $result = Invoke-ScriptProcess -ScriptPath (Join-Path $CiDirectory 'Remove-EphemeralSigningCert.ps1') -Arguments @('-Thumbprint', ('A' * 40))
         Assert-Equal 0 $result.ExitCode 'cleanup script never fails the job'
         $result = Invoke-ScriptProcess -ScriptPath (Join-Path $RepoRoot 'scripts/windows/Build-Local.ps1') -Arguments @('-CheckOnly', '-OutputDirectory', (Join-Path $tempRoot 'local-build'))
