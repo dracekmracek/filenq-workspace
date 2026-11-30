@@ -19,10 +19,12 @@
 # the Windows job requires every one of them to run. If they fail there with Win32 error 1312, the runner's logon session has no
 # credential set: that is a limit of the environment to be reported, not something to be hidden by skipping the tests.
 #
-# STATUS: authored and linted, never run on GitHub. What a green run proves, and what it does not, is written down in
+# STATUS: both jobs have run on GitHub and passed (run 46343780944 at commit abf38e92e), after five runs that failed on real
+# causes (docs/KNOWN_LIMITATIONS.md, section AG). What a green run proves, and what it does not, is written down in
 # docs/IMPLEMENTATION_STATUS.md. In short: green linux = the managed code works against real OpenSSH/PostgreSQL on Ubuntu;
 # green windows = it builds, server-free tests pass and NativeAOT compiles cleanly on Windows. Neither proves SSH or PostgreSQL
-# behavior on Windows (SChannel, CNG), and neither replaces testing on a real interactive Windows desktop.
+# behavior on Windows (SChannel, CNG), and neither replaces testing on a real interactive Windows desktop. The push and
+# pull-request triggers have never fired (the default branch is not main).
 #
 # Security: no secrets are used. The workflow has read-only repository permissions, third-party code is not used (only
 # actions/* pinned to commit SHAs), and the servers listen on 127.0.0.1 only with keys and passwords generated per test run.
