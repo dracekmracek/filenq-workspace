@@ -4,14 +4,18 @@
 // Windows (the first run of the Windows job of filenq-ci.yml, 2026-11-30). It decides nothing and touches only a temporary folder and loopback.
 // Run by .github/workflows/windows-probe.yml in a temporary folder, so that the build settings of the repository do not apply:  dotnet run WindowsBehavior.cs
 
+#:property AllowUnsafeBlocks=true
+
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 Console.WriteLine($"OS: {Environment.OSVersion}  runtime: {Environment.Version}  64-bit process: {Environment.Is64BitProcess}");
 
@@ -85,7 +89,9 @@ internal static class Probes
 
 		try
 		{
-			foreach (string mode in new[] { "File.Move(overwrite: true)", "File.Replace(ignoreMetadataErrors: true)" })
+			foreach (string mode in OperatingSystem.IsWindows()
+				? new[] { "File.Move(overwrite: true)", "File.Replace(ignoreMetadataErrors: true)", "SetFileInformationByHandle(FileRenameInfoEx, POSIX)" }
+				: new[] { "File.Move(overwrite: true)", "File.Replace(ignoreMetadataErrors: true)" })
 			{
 				foreach (int readerCount in new[] { 0, 3 })
 				{
@@ -141,9 +147,20 @@ internal static class Probes
 			try
 			{
 				if (mode.StartsWith("File.Move", StringComparison.Ordinal))
+				{
 					File.Move(temporary, target, overwrite: true);
-				else
+				}
+				else if (mode.StartsWith("File.Replace", StringComparison.Ordinal))
+				{
 					File.Replace(temporary, target, destinationBackupFileName: null, ignoreMetadataErrors: true);
+				}
+				else if (OperatingSystem.IsWindows())
+				{
+					int error = PosixRename.Rename(temporary, target);
+
+					if (error != 0)
+						throw new IOException($"POSIX rename failed with Win32 error {error}", error | unchecked((int)0x80070000));
+				}
 
 				replaced++;
 			}
@@ -376,6 +393,12 @@ internal static class Probes
 			}
 		}
 
+		// What the inspector offers by default is both versions, to a server that speaks only 1.3.
+		foreach (string target in new[] { "self.test.local", "127.0.0.1" })
+		{
+			Console.WriteLine($"self-signed ECDSA, client offers 1.2 and 1.3, server 1.3 only, target host {target,-15}: {await HandshakeAsync(selfSigned, SslProtocols.Tls13, shapedLikeTheInspector: true, useContext: true, clientProtocols: SslProtocols.Tls12 | SslProtocols.Tls13, targetHost: target)}");
+		}
+
 		using X509Certificate2 selfSignedRsaMade = CreateRsaSelfSigned(now);
 		using X509Certificate2 selfSignedRsa = X509CertificateLoader.LoadPkcs12(selfSignedRsaMade.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
 
@@ -433,7 +456,7 @@ internal static class Probes
 		return signed.CopyWithPrivateKey(key);
 	}
 
-	private static async Task<string> HandshakeAsync(X509Certificate2 serverCertificate, SslProtocols protocol, bool shapedLikeTheInspector, bool useContext)
+	private static async Task<string> HandshakeAsync(X509Certificate2 serverCertificate, SslProtocols protocol, bool shapedLikeTheInspector, bool useContext, SslProtocols? clientProtocols = null, string? targetHost = null)
 	{
 		using TcpListener listener = new(IPAddress.Loopback, 0);
 
@@ -474,11 +497,11 @@ internal static class Probes
 
 			using CancellationTokenSource limit = new(TimeSpan.FromSeconds(15));
 
-			SslClientAuthenticationOptions options = new() { TargetHost = "localhost", EnabledSslProtocols = protocol, RemoteCertificateValidationCallback = static (_, _, _, _) => true };
+			SslClientAuthenticationOptions options = new() { TargetHost = "localhost", EnabledSslProtocols = clientProtocols ?? protocol, RemoteCertificateValidationCallback = static (_, _, _, _) => true };
 
 			if (shapedLikeTheInspector)
 			{
-				options.TargetHost = "self.test.local";
+				options.TargetHost = targetHost ?? "self.test.local";
 				options.CertificateRevocationCheckMode = X509RevocationMode.NoCheck;
 				options.CertificateChainPolicy = new X509ChainPolicy { RevocationMode = X509RevocationMode.NoCheck, DisableCertificateDownloads = true };
 			}
@@ -622,6 +645,54 @@ internal static class Probes
 		catch (OperationCanceledException)
 		{
 			return "NOTHING for 5 s: the client was not told";
+		}
+	}
+}
+
+/// <summary>A rename over a file that others have open, with the semantics that Unix has: the name moves, and the readers of the old file read on. Windows 10 version 1607 and later, on NTFS.</summary>
+internal static unsafe partial class PosixRename
+{
+	private const uint Delete = 0x00010000;
+	private const uint Synchronize = 0x00100000;
+	private const uint ShareAll = 0x7;
+	private const uint OpenExisting = 3;
+	private const uint BackupSemantics = 0x02000000;
+	private const uint OpenReparsePoint = 0x00200000;
+	private const int FileRenameInfoEx = 22;
+	private const uint ReplaceIfExists = 0x1;
+	private const uint PosixSemantics = 0x2;
+
+	[LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+	[DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+	private static partial SafeFileHandle CreateFile(string fileName, uint desiredAccess, uint shareMode, nint securityAttributes, uint creationDisposition, uint flagsAndAttributes, nint templateFile);
+
+	[LibraryImport("kernel32.dll", SetLastError = true)]
+	[DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+	[return: MarshalAs(UnmanagedType.Bool)]
+	private static partial bool SetFileInformationByHandle(SafeFileHandle file, int informationClass, byte* information, uint bufferSize);
+
+	/// <returns>0 when the file was moved, otherwise the Win32 error.</returns>
+	public static int Rename(string source, string destination)
+	{
+		using SafeFileHandle handle = CreateFile(@"\\?\" + Path.GetFullPath(source), Delete | Synchronize, ShareAll, 0, OpenExisting, BackupSemantics | OpenReparsePoint, 0);
+
+		if (handle.IsInvalid)
+			return Marshal.GetLastPInvokeError();
+
+		string target = @"\\?\" + Path.GetFullPath(destination);
+
+		// FILE_RENAME_INFO: a DWORD of flags, the handle of a root folder, the length of the name in bytes, the name.
+		int nameOffset = sizeof(nint) == 8 ? 20 : 12;
+		int lengthOffset = nameOffset - 4;
+		byte[] buffer = new byte[nameOffset + (target.Length * 2) + 2];
+
+		fixed (byte* information = buffer)
+		{
+			*(uint*)information = ReplaceIfExists | PosixSemantics;
+			*(int*)(information + lengthOffset) = target.Length * 2;
+			target.AsSpan().CopyTo(new Span<char>(information + nameOffset, target.Length));
+
+			return SetFileInformationByHandle(handle, FileRenameInfoEx, information, (uint)buffer.Length) ? 0 : Marshal.GetLastPInvokeError();
 		}
 	}
 }
