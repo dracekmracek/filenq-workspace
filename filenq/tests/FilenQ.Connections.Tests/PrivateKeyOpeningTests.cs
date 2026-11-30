@@ -241,10 +241,10 @@ public sealed class PrivateKeyOpeningTests
 		CollectionAssert.AreEqual(new[] { true }, asked, "asked once, because the passphrase that was tried is not the one");
 	}
 
-	// SSH.NET 2026.0.0 cannot read an ECDSA key in the PEM or the PKCS#8 format that the ssh-keygen of macOS writes, with or without a passphrase, whatever the curve. That is a gap of the
-	// library, not of the key: the same key in the OpenSSH format opens. The failure is an unusable key and no passphrase is asked for it again, because the passphrase is not what is wrong.
-	// The files that the ssh-keygen of Ubuntu (OpenSSH 9.6, OpenSSL) writes were opened by the library in the first run on Linux: the gap is in how a file is written, and the test then
-	// says what it saw (not executed) and checks the one thing that is left to check, that the key is usable and nothing was asked.
+	// SSH.NET 2026.0.0 cannot read an ECDSA key in the PEM or the PKCS#8 format that names its curve by its full parameters, which is how the ssh-keygen of macOS (OpenSSH 10.5, LibreSSL 3.3.6) writes
+	// every such file, with or without a passphrase, whatever the curve. That is a gap of the library, not of the key: the same key in the OpenSSH format opens. The failure is an unusable key and
+	// no passphrase is asked for it again, because the passphrase is not what is wrong. The ssh-keygen of Ubuntu (OpenSSH 9.6, OpenSSL) names the curve, and its files open (first run on Linux,
+	// 2026-11-30): what a tool writes is not the same everywhere, so this test accepts both outcomes, each with what it must show. The failure itself is tested with a file that is made here.
 	[TestMethod]
 	[DataRow(SshKeyKind.EcdsaP256, "PEM", null)]
 	[DataRow(SshKeyKind.EcdsaP384, "PEM", null)]
@@ -253,43 +253,38 @@ public sealed class PrivateKeyOpeningTests
 	[DataRow(SshKeyKind.EcdsaP521, "PKCS8", null)]
 	[DataRow(SshKeyKind.EcdsaP256, "PEM", "a passphrase for the ecdsa key")]
 	[DataRow(SshKeyKind.EcdsaP256, "PKCS8", "a passphrase for the ecdsa key")]
-	public async Task An_ecdsa_key_in_the_pem_or_pkcs8_format_is_an_unusable_key_that_no_passphrase_is_asked_for(SshKeyKind kind, string format, string? passphrase)
+	public async Task An_ecdsa_key_in_the_pem_or_pkcs8_format_that_ssh_keygen_writes_opens_or_is_an_unusable_key_and_no_passphrase_is_asked_for(SshKeyKind kind, string format, string? passphrase)
 	{
 		using TempDirectory directory = new("filenq-ecdsa");
 		string path = await MakeKeyFileAsync(directory, kind, format, passphrase);
-		int asked = 0;
 
-		PrivateKeyAuthentication authentication = new(path, _ => ValueTask.FromResult(passphrase), (_, _) =>
-		{
-			asked++;
-			return ValueTask.FromResult<string?>("another passphrase");
-		});
-
-		using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
-		limit.CancelAfter(TimeSpan.FromSeconds(30));
-
-		SshConnectionFailedException? failure = null;
-
-		try
-		{
-			using PreparedAuthentication prepared = await authentication.PrepareAsync("user", limit.Token);
-
-			Assert.IsNotNull(prepared.Method);
-		}
-		catch (SshConnectionFailedException ex)
-		{
-			failure = ex;
-		}
+		(SshConnectionFailedException? failure, int asked) = await TryOpenAsync(path, passphrase);
 
 		Assert.AreEqual(0, asked, "the passphrase is not what is wrong");
 
 		if (failure is null)
-		{
-			string header = File.ReadLines(path).FirstOrDefault() ?? string.Empty;
+			return;
 
-			Assert.Inconclusive($"SSH.NET read the key that this ssh-keygen wrote in the {format} format ({header}); the limit that this test is for was not met here.");
-		}
+		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
+		Assert.IsInstanceOfType<AsnContentException>(failure.InnerException);
+	}
 
+	[TestMethod]
+	[DataRow("PEM")]
+	[DataRow("PKCS8")]
+	public async Task An_ecdsa_key_whose_curve_is_written_as_parameters_is_an_unusable_key_that_no_passphrase_is_asked_for(string format)
+	{
+		using TempDirectory directory = new("filenq-ecdsa-explicit");
+		string path = Path.Combine(directory.Path, $"explicit-{format}.key");
+		await File.WriteAllTextAsync(path, WriteKeyWithExplicitCurve(format), TestContext.CancellationToken);
+
+		if (!OperatingSystem.IsWindows())
+			File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+		(SshConnectionFailedException? failure, int asked) = await TryOpenAsync(path, null);
+
+		Assert.AreEqual(0, asked, "the passphrase is not what is wrong");
+		Assert.IsNotNull(failure, "SSH.NET read a key whose curve is written as parameters; the limit of the library that FilenQ reports as an unusable key is gone.");
 		Assert.AreEqual(SshConnectionFailureReason.KeyLoadFailed, failure.Reason);
 		Assert.IsInstanceOfType<AsnContentException>(failure.InnerException);
 	}
@@ -478,6 +473,110 @@ public sealed class PrivateKeyOpeningTests
 		{
 			using PreparedAuthentication prepared = await authentication.PrepareAsync("user", limit.Token);
 		});
+	}
+
+	/// <summary>
+	/// Opens the key file for a login the way the connector does and reports how that ended: the failure (<see langword="null"/> when the key opened) and how often the person was asked
+	/// for another passphrase.
+	/// </summary>
+	private async Task<(SshConnectionFailedException? Failure, int Asked)> TryOpenAsync(string path, string? passphrase)
+	{
+		int asked = 0;
+
+		PrivateKeyAuthentication authentication = new(path, _ => ValueTask.FromResult(passphrase), (_, _) =>
+		{
+			asked++;
+			return ValueTask.FromResult<string?>("another passphrase");
+		});
+
+		using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+		limit.CancelAfter(TimeSpan.FromSeconds(30));
+
+		try
+		{
+			using PreparedAuthentication prepared = await authentication.PrepareAsync("user", limit.Token);
+
+			Assert.IsNotNull(prepared.Method);
+
+			return (null, asked);
+		}
+		catch (SshConnectionFailedException ex)
+		{
+			return (ex, asked);
+		}
+	}
+
+	/// <summary>
+	/// A new ECDSA key (NIST P-256) in the PEM (SEC1) or the PKCS#8 format, with its curve written as the full parameters (RFC 3279: the prime field, the coefficients, the base point, the order, the cofactor
+	/// and the seed) and not as the name of the curve, which is how the ssh-keygen of macOS writes it. The values are those of the curve in SEC 2.
+	/// </summary>
+	private static string WriteKeyWithExplicitCurve(string format)
+	{
+		using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+		ECParameters parameters = key.ExportParameters(includePrivateParameters: true);
+		byte[] point = [0x04, .. parameters.Q.X!, .. parameters.Q.Y!];
+
+		AsnWriter curve = new(AsnEncodingRules.DER);
+
+		using (curve.PushSequence())
+		{
+			curve.WriteInteger(1);
+
+			using (curve.PushSequence())
+			{
+				curve.WriteObjectIdentifier("1.2.840.10045.1.1");
+				curve.WriteIntegerUnsigned(Convert.FromHexString("FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF"));
+			}
+
+			using (curve.PushSequence())
+			{
+				curve.WriteOctetString(Convert.FromHexString("FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFC"));
+				curve.WriteOctetString(Convert.FromHexString("5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B"));
+				curve.WriteBitString(Convert.FromHexString("C49D360886E704936A6678E1139D26B7819F7E90"));
+			}
+
+			curve.WriteOctetString(Convert.FromHexString("046B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C2964FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5"));
+			curve.WriteIntegerUnsigned(Convert.FromHexString("FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551"));
+			curve.WriteInteger(1);
+		}
+
+		bool pem = format == "PEM";
+		AsnWriter ecPrivateKey = new(AsnEncodingRules.DER);
+
+		using (ecPrivateKey.PushSequence())
+		{
+			ecPrivateKey.WriteInteger(1);
+			ecPrivateKey.WriteOctetString(parameters.D!);
+
+			if (pem)
+			{
+				using (ecPrivateKey.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 0)))
+					ecPrivateKey.WriteEncodedValue(curve.Encode());
+			}
+
+			using (ecPrivateKey.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 1)))
+				ecPrivateKey.WriteBitString(point);
+		}
+
+		if (pem)
+			return PemEncoding.WriteString("EC PRIVATE KEY", ecPrivateKey.Encode());
+
+		AsnWriter pkcs8 = new(AsnEncodingRules.DER);
+
+		using (pkcs8.PushSequence())
+		{
+			pkcs8.WriteInteger(0);
+
+			using (pkcs8.PushSequence())
+			{
+				pkcs8.WriteObjectIdentifier("1.2.840.10045.2.1");
+				pkcs8.WriteEncodedValue(curve.Encode());
+			}
+
+			pkcs8.WriteOctetString(ecPrivateKey.Encode());
+		}
+
+		return PemEncoding.WriteString("PRIVATE KEY", pkcs8.Encode());
 	}
 
 	/// <summary>A key made by the generator, written in a format that the generator does not write: <c>ssh-keygen -p</c> converts it, and gives it a passphrase (or none).</summary>
