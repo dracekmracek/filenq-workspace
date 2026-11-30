@@ -660,7 +660,7 @@ public sealed class RemoteFolderListingTests
 		await using Rig rig = await Rig.StartAsync(Token);
 
 		if (await rig.Sshd.GetOpenFilesOfConnectionsAsync() is null)
-			Assert.Inconclusive("lsof is not installed, so what the server has open cannot be looked at.");
+			Assert.Inconclusive("lsof is not installed or cannot see every process of the connections (set FILENQ_TEST_LSOF_SUDO=1 where sudo needs no password), so what the server has open cannot be looked at.");
 
 		using TempDirectory folder = new("listing");
 		CreateFiles(folder, 3000);

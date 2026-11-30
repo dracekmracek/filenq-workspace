@@ -49,6 +49,8 @@ jobs:
     env:
       # A missing server tool is a failure here, never an inconclusive test.
       FILENQ_REQUIRE_INTEGRATION: '1'
+      # See filenq-ci.yml: the tests that look at what the server has open run lsof with sudo.
+      FILENQ_TEST_LSOF_SUDO: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0

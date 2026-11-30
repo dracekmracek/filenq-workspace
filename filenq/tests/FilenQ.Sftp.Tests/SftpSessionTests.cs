@@ -816,7 +816,7 @@ public sealed class SftpSessionTests
 		session.DisposeTimeout = TimeSpan.FromSeconds(3);
 
 		if (await server.Sshd.GetOpenFilesOfConnectionsAsync() is null)
-			Assert.Inconclusive("lsof is not installed, so what the server has open cannot be looked at.");
+			Assert.Inconclusive("lsof is not installed or cannot see every process of the connections (set FILENQ_TEST_LSOF_SUDO=1 where sudo needs no password), so what the server has open cannot be looked at.");
 
 		for (int attempt = 0; attempt < 3; attempt++)
 		{

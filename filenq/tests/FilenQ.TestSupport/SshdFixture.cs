@@ -381,7 +381,10 @@ public sealed class SshdFixture : IAsyncDisposable
 
 	/// <summary>
 	/// The names of the files that the processes serving the open connections have open (what the SFTP server has open on behalf of a client), as
-	/// <c>lsof</c> reports them. <see langword="null"/> when <c>lsof</c> is not installed.
+	/// <c>lsof</c> reports them. <see langword="null"/> when that cannot be looked at: <c>lsof</c> is not installed, or it cannot see one of the processes. The second
+	/// happens on Linux, where the process that serves SFTP in OpenSSH 9.6 (Ubuntu 24.04) cannot be read by the user it runs as, and <c>lsof</c> then leaves it out
+	/// without a word; a test that asserts that nothing is open would pass without having looked. <c>lsof</c> is started with <c>sudo</c> then, when the environment
+	/// variable <c>FILENQ_TEST_LSOF_SUDO</c> is <c>1</c> (the CI job sets it; a person's machine is not asked for a password).
 	/// </summary>
 	public async Task<IReadOnlyList<string>?> GetOpenFilesOfConnectionsAsync()
 	{
@@ -395,10 +398,42 @@ public sealed class SshdFixture : IAsyncDisposable
 		if (processes.Count == 0)
 			return [];
 
+		string list = string.Join(',', processes);
+
 		// Exit code 1: some of the processes are gone or have nothing open.
-		string output = await ManagedProcess.RunAsync(lsof, ["-w", "-Fn", "-p", string.Join(',', processes)], TimeSpan.FromSeconds(30), acceptedExitCodes: [0, 1]).ConfigureAwait(false);
+		string output = await ManagedProcess.RunAsync(lsof, ["-w", "-Fpn", "-p", list], TimeSpan.FromSeconds(30), acceptedExitCodes: [0, 1]).ConfigureAwait(false);
+
+		if (OperatingSystem.IsLinux() && (await FindProcessesThatWereNotSeenAsync(processes, output).ConfigureAwait(false)).Count > 0 && Environment.GetEnvironmentVariable("FILENQ_TEST_LSOF_SUDO") == "1")
+			output = await ManagedProcess.RunAsync("/usr/bin/sudo", ["-n", lsof, "-w", "-Fpn", "-p", list], TimeSpan.FromSeconds(30), acceptedExitCodes: [0, 1]).ConfigureAwait(false);
+
+		if ((await FindProcessesThatWereNotSeenAsync(processes, output).ConfigureAwait(false)).Count > 0)
+			return null;
 
 		return [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(static line => line.StartsWith('n')).Select(static line => line[1..])];
+	}
+
+	/// <summary>The processes that are alive (a zombie is not) and that <c>lsof</c> did not report at all: every process that it can read has at least its folder and its program open.</summary>
+	private static async Task<List<string>> FindProcessesThatWereNotSeenAsync(List<string> processes, string lsofOutput)
+	{
+		HashSet<string> seen = [.. lsofOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(static line => line.StartsWith('p')).Select(static line => line[1..])];
+		List<string> missing = [.. processes.Where(process => !seen.Contains(process))];
+
+		if (missing.Count == 0)
+			return missing;
+
+		// Exit code 1: none of them is alive any more.
+		string table = await ManagedProcess.RunAsync("/bin/ps", ["-o", "pid=,stat=", "-p", string.Join(',', missing)], TimeSpan.FromSeconds(10), acceptedExitCodes: [0, 1]).ConfigureAwait(false);
+		List<string> alive = [];
+
+		foreach (string line in table.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+		{
+			string[] columns = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+			if (columns.Length >= 2 && !columns[1].StartsWith('Z'))
+				alive.Add(columns[0]);
+		}
+
+		return alive;
 	}
 
 	/// <summary>

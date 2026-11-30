@@ -95,6 +95,8 @@ jobs:
       # A missing server tool or a missing probe binary is a failure here, never an inconclusive test.
       FILENQ_REQUIRE_INTEGRATION: '1'
       FILENQ_REQUIRE_AOT_PROBE: '1'
+      # The process that serves SFTP in OpenSSH 9.6 cannot be read by its own user, so the tests that look at what the server has open run lsof with sudo (the runner needs no password for it).
+      FILENQ_TEST_LSOF_SUDO: '1'
       FILENQ_AOT_PROBE_EXE: ${{ github.workspace }}/artifacts/aot-probe/FilenQ.NativeAot.Probe
 
     steps:

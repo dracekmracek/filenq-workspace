@@ -320,7 +320,7 @@ public sealed class SftpUploadTests
 		await using SftpSession session = await server.ConnectAsync(TestContext.CancellationToken);
 
 		if (await server.Sshd.GetOpenFilesOfConnectionsAsync() is null)
-			Assert.Inconclusive("lsof is not installed, so what the server has open cannot be looked at.");
+			Assert.Inconclusive("lsof is not installed or cannot see every process of the connections (set FILENQ_TEST_LSOF_SUDO=1 where sudo needs no password), so what the server has open cannot be looked at.");
 
 		// The library must not see the failure: a library that is made to throw leaves the remote file open until the session ends. It sees the end of
 		// the data instead, and the failure is thrown after it has closed the file. That end must not be taken for a complete file.
@@ -425,7 +425,7 @@ public sealed class SftpUploadTests
 		await using SftpSession session = await server.ConnectAsync(TestContext.CancellationToken);
 
 		if (await server.Sshd.GetOpenFilesOfConnectionsAsync() is null)
-			Assert.Inconclusive("lsof is not installed, so what the server has open cannot be looked at.");
+			Assert.Inconclusive("lsof is not installed or cannot see every process of the connections (set FILENQ_TEST_LSOF_SUDO=1 where sudo needs no password), so what the server has open cannot be looked at.");
 
 		// SSH.NET leaves the remote file open when it is made to throw (observed: one open file in the server per canceled upload, until the session ends).
 		// The session ends the data instead, so that the library closes the file in order.
