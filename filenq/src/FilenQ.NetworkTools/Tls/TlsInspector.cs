@@ -1,5 +1,6 @@
 // Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
 
+using System.ComponentModel;
 using System.Formats.Asn1;
 using System.Net;
 using System.Net.Security;
@@ -197,7 +198,13 @@ public sealed class TlsInspector
 		while (innermost.InnerException is { } next)
 			innermost = next;
 
-		return ReferenceEquals(innermost, failure) || string.IsNullOrWhiteSpace(innermost.Message) ? failure.Message : $"{failure.Message} {innermost.Message}";
+		if (ReferenceEquals(innermost, failure) || string.IsNullOrWhiteSpace(innermost.Message))
+			return failure.Message;
+
+		// The number of a failure of the security package of Windows (0x80090302, "The function requested is not supported") is what documentation and search engines know it by.
+		return innermost is Win32Exception native
+			? $"{failure.Message} {native.Message} (0x{(uint)native.NativeErrorCode:X8})"
+			: $"{failure.Message} {innermost.Message}";
 	}
 
 	/// <summary>

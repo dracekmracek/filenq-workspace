@@ -237,7 +237,12 @@ public sealed class OpenSshConfigImporter(IImportFileSystem files, string homeFo
 		if (!expanded || text is null)
 			return false;
 
-		text = SshConfigPaths.ToPlatformSeparators(SshConfigPaths.ExpandHome(text, homeFolder));
+		text = SshConfigPaths.ExpandHome(text, homeFolder);
+
+		// A path that starts at the home folder (written as ~ or %d, with the slashes of a configuration that was written on another system after it) is written with the separators of the
+		// platform all through; any other path stays as the person wrote it.
+		if (text.StartsWith(homeFolder, StringComparison.Ordinal))
+			text = SshConfigPaths.ToPlatformSeparators(text);
 
 		if (!Path.IsPathRooted(text) || text.Length > ProfileLimits.MaxPathLength)
 			return false;
