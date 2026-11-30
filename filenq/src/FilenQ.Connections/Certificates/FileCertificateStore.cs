@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using FilenQ.Connections.HostKeys;
+using FilenQ.Shared;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -389,7 +390,7 @@ public sealed class FileCertificateStore : ICertificateStore
 		{
 			try
 			{
-				File.Move(temporary, FilePath, overwrite: true);
+				AtomicFile.Replace(temporary, FilePath);
 
 				return;
 			}

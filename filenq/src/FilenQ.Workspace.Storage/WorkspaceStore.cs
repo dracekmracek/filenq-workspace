@@ -3,6 +3,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
+using FilenQ.Shared;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -246,8 +247,8 @@ public sealed class WorkspaceStore : IDisposable
 		if (File.Exists(_path))
 			await RetryAsync(() => File.Copy(_path, _backupPath, overwrite: true), cancellationToken).ConfigureAwait(false);
 
-		// A rename over the old file is atomic on the same volume: the file is the old one or the new one, never both and never neither.
-		await RetryAsync(() => File.Move(_tempPath, _path, overwrite: true), cancellationToken).ConfigureAwait(false);
+		// A rename over the old file is atomic on the same volume: the file is the old one or the new one, never both and never neither, and a window that is reading it does not stop it.
+		await RetryAsync(() => AtomicFile.Replace(_tempPath, _path), cancellationToken).ConfigureAwait(false);
 	}
 
 	private async Task<WorkspaceFileContent> ReadFileAsync(string path, CancellationToken cancellationToken)
@@ -327,12 +328,16 @@ public sealed class WorkspaceStore : IDisposable
 				action();
 				return;
 			}
-			catch (IOException) when (attempt < 5)
+			catch (Exception ex) when (attempt < 5 && IsTransient(ex))
 			{
 				await Task.Delay(TimeSpan.FromMilliseconds(40 * attempt), cancellationToken).ConfigureAwait(false);
 			}
 		}
 	}
+
+	/// <summary>An error that a moment can cure. On Windows, "access denied" is also what a file that another program holds without sharing it for deletion gives to a rename or a copy; on Unix it is a permission.</summary>
+	private static bool IsTransient(Exception ex)
+		=> ex is IOException || (ex is UnauthorizedAccessException && OperatingSystem.IsWindows());
 
 	private void MoveAside(string path, string reason)
 	{

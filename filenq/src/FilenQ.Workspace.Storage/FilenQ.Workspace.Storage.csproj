@@ -23,4 +23,13 @@
 		<InternalsVisibleTo Include="FilenQ.Workspace.Tests" />
 	</ItemGroup>
 
+	<!--  One source file for the libraries that save a file by replacing it (see the remarks of AtomicFile); the rename of Windows that it uses needs unsafe code.  -->
+	<PropertyGroup>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Include="..\Shared\AtomicFile.cs" Link="Shared\AtomicFile.cs" />
+	</ItemGroup>
+
 </Project>
