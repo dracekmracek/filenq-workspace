@@ -237,7 +237,7 @@ public sealed class OpenSshConfigImporter(IImportFileSystem files, string homeFo
 		if (!expanded || text is null)
 			return false;
 
-		text = SshConfigPaths.ExpandHome(text, homeFolder);
+		text = SshConfigPaths.ToPlatformSeparators(SshConfigPaths.ExpandHome(text, homeFolder));
 
 		if (!Path.IsPathRooted(text) || text.Length > ProfileLimits.MaxPathLength)
 			return false;

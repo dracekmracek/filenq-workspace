@@ -15,10 +15,17 @@ internal static class SshConfigPaths
 			return home;
 
 		if (path.StartsWith("~/", StringComparison.Ordinal) || (Path.DirectorySeparatorChar == '\\' && path.StartsWith("~\\", StringComparison.Ordinal)))
-			return Path.Combine(home, path[2..]);
+			return ToPlatformSeparators(Path.Combine(home, path[2..]));
 
 		return path;
 	}
+
+	/// <summary>
+	/// Writes a path with the separator of the platform. OpenSSH takes <c>/</c> on Windows too, and a configuration written on another system is full of it; a path that has both
+	/// kinds (<c>C:\Users\me\.ssh/key</c>) is an odd thing to show and to compare.
+	/// </summary>
+	public static string ToPlatformSeparators(string path)
+		=> Path.DirectorySeparatorChar == '/' ? path : path.Replace('/', Path.DirectorySeparatorChar);
 
 	/// <summary>
 	/// The files that a pattern of an <c>Include</c> names, in the order of their paths: a pattern without wildcards names the file when it exists, a pattern with wildcards (<c>*</c>, <c>?</c>,
