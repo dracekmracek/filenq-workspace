@@ -43,11 +43,14 @@ internal static class TlsTestCertificates
 		return request.CreateSelfSigned(notBefore ?? DateTimeOffset.UtcNow.AddDays(-30), notAfter ?? DateTimeOffset.UtcNow.AddDays(300));
 	}
 
-	/// <summary>An authority that <paramref name="issuer"/> signed, with its private key.</summary>
+	/// <summary>
+	/// An authority that <paramref name="issuer"/> signed, with its private key. Its name ends in a mark that no other has: a TLS server of Windows leaves the intermediates that it was given in the
+	/// store of the user, where every later chain looks for an issuer by name, and an intermediate of an earlier test with the same name (and another key) is then found instead of none.
+	/// </summary>
 	public static X509Certificate2 CreateIntermediate(X509Certificate2 issuer, string name, TestKeyKind kind = TestKeyKind.EcdsaP256)
 	{
 		using AsymmetricAlgorithm key = NewKey(kind);
-		CertificateRequest request = NewRequest(CommonName(name), key, kind);
+		CertificateRequest request = NewRequest(CommonName($"{name} {Guid.NewGuid().ToString("N")[..12]}"), key, kind);
 
 		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(certificateAuthority: true, hasPathLengthConstraint: false, pathLengthConstraint: 0, critical: true));
 		request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, critical: true));

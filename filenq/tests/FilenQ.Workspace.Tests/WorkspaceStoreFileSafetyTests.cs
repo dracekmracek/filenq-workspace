@@ -509,13 +509,27 @@ public sealed class WorkspaceStoreFileSafetyTests
 	{
 		int calls = 0;
 
+		await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () => await WorkspaceStore.RetryAsync(() =>
+		{
+			calls++;
+			throw new InvalidOperationException();
+		}, Token));
+
+		Assert.AreEqual(1, calls);
+	}
+
+	[TestMethod]
+	public async Task Access_denied_is_tried_again_on_Windows_where_a_scanner_can_hold_a_file_and_is_a_permission_on_Unix_where_it_is_not()
+	{
+		int calls = 0;
+
 		await Assert.ThrowsExactlyAsync<UnauthorizedAccessException>(async () => await WorkspaceStore.RetryAsync(() =>
 		{
 			calls++;
 			throw new UnauthorizedAccessException();
 		}, Token));
 
-		Assert.AreEqual(1, calls);
+		Assert.AreEqual(OperatingSystem.IsWindows() ? 5 : 1, calls);
 	}
 
 	[TestMethod]

@@ -42,6 +42,7 @@ internal sealed class TlsTestServer : IAsyncDisposable
 	private int _endedByClient;
 	private int _endedAbruptly;
 	private long _applicationBytes;
+	private string? _lastFailure;
 
 	public TlsTestServer(X509Certificate2 certificate, IReadOnlyList<X509Certificate2>? chain = null, SslProtocols protocols = SslProtocols.Tls12 | SslProtocols.Tls13, IReadOnlyList<string>? applicationProtocols = null, TlsServerBehavior behavior = TlsServerBehavior.Handshake)
 	{
@@ -71,6 +72,10 @@ internal sealed class TlsTestServer : IAsyncDisposable
 	/// <summary>How many handshakes the server saw fail.</summary>
 	public int HandshakeFailures
 		=> Volatile.Read(ref _handshakeFailures);
+
+	/// <summary>What the last failed handshake of the server was, with the exception inside; for the message of a test that expected a handshake to complete.</summary>
+	public string? LastHandshakeFailure
+		=> Volatile.Read(ref _lastFailure);
 
 	/// <summary>How many connections the client ended, after a handshake, with the message that closes TLS.</summary>
 	public int EndedByClient
@@ -186,6 +191,7 @@ internal sealed class TlsTestServer : IAsyncDisposable
 				catch (Exception ex) when (ex is AuthenticationException or IOException or NotSupportedException)
 				{
 					_ = Interlocked.Increment(ref _handshakeFailures);
+					Volatile.Write(ref _lastFailure, $"{ex.GetType().Name} 0x{ex.HResult:X8}: {ex.Message}" + (ex.InnerException is { } inner ? $" <- {inner.GetType().Name} 0x{inner.HResult:X8}: {inner.Message}" : string.Empty));
 
 					return;
 				}

@@ -154,7 +154,7 @@ public sealed class AgentAuthenticationTests
 		using TempDirectory folder = TempDirectory.CreateShort("fqk");
 		await using SilentTcpServer silent = new();
 		await using FakeAgentServer fake = FakeAgentServer.StartUnix(FakeAgentServer.AnswerWith(AgentTestData.IdentitiesAnswer([])));
-		AgentTestKey stray = await AgentKeys.GenerateAsync(folder.Path, "stray", "ed25519");
+		AgentTestKey stray = await Integration.GenerateKeyAsync(folder.Path, "stray", "ed25519");
 		string privateWithoutPublic = folder.Combine("only-private");
 		File.Copy(stray.PrivatePath, privateWithoutPublic);
 		string garbage = folder.Combine("garbage.txt");

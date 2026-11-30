@@ -441,7 +441,7 @@ public sealed class TlsInspectorTests
 
 		if (await TlsPlatform.SupportsTls13Async())
 		{
-			Assert.AreEqual(TlsInspectionOutcome.Completed, modern.Outcome, modern.FailureDetail);
+			Assert.AreEqual(TlsInspectionOutcome.Completed, modern.Outcome, $"{modern.FailureDetail} | the server saw: {server.LastHandshakeFailure ?? "no failed handshake"}");
 			Assert.AreEqual(TlsProtocolVersion.Tls13, modern.Protocol);
 		}
 		else
