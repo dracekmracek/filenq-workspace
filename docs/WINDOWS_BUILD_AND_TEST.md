@@ -2,30 +2,33 @@
 
 How to get a Windows build of this repository, what each CI job proves, and how a tester installs it.
 The developer works on macOS; WinUI 3, MSIX packaging and the C++ projects only build on Windows, so there are
-two ways to a first Windows build: **GitHub Actions** (workflow `Windows build`, the rest of this document) and **a build on an own Windows PC with Visual Studio**, which the owner chose on
-2026-11-29 (nothing is pushed to GitHub yet; the guide is [WINDOWS_LOCAL_BUILD.md](WINDOWS_LOCAL_BUILD.md), and `scripts/windows/Build-Local.ps1` checks the PC and builds). Nothing in either has been observed running yet:
-see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the current evidence.
+two ways to a Windows build: **GitHub Actions** (workflow `Windows build`, the rest of this document) and **a build on an own Windows PC with Visual Studio**
+([WINDOWS_LOCAL_BUILD.md](WINDOWS_LOCAL_BUILD.md); `scripts/windows/Build-Local.ps1` checks the PC and builds; it was written first, is untested on Windows, and is now only a fallback).
+The GitHub Actions path has run: on 2026-11-29/30 it produced a signed test package from a Mac-only workflow, installed it on a hosted runner and passed upstream's UI tests (section 6 has the run history).
+That is evidence about the build and the installer, not about FilenQ's features: see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for what is and is not shown.
 
-## 1. One-time owner actions (nothing here has been done for you)
+## 1. One-time owner actions (done on 2026-11-29, with the owner's authorization)
 
-The agent that prepared this repository did not push anything and has no access to your GitHub account.
+The owner authorized the agent to create a **public** repository on the personal account `dracekmracek` and to push to it, run workflows and install tools. What was done:
 
-1. Create an empty GitHub repository for the project (private is fine).
-2. Review `git log` and `git status`, then push `main` yourself. Pushing the tag `upstream-baseline-f6f35e7` is optional.
-3. **Disable the upstream workflows that cannot work in your repository** (GitHub > Actions > select the workflow >
+1. The repository `dracekmracek/filenq-workspace` was created (public). The default branch is `ci-bootstrap`, not `main`: the `push` triggers listen to `main` and the `pull_request` trigger of the Windows build only to pull requests into `main`, so that workflow never starts by itself, and every Windows build so far was started by hand (`workflow_dispatch`). `main` is not pushed. (The three other FilenQ workflows have a `pull_request` trigger without a branch filter: once registered, a pull request that touches their paths starts them whatever its base.)
+2. The agent pushes `main` to `ci-bootstrap` with a per-command credential helper (the token of the GitHub CLI login is not stored in any file of the repository); no force-push; no release; no tag was pushed. The GitHub CLI login has the scopes `repo`, `workflow`, `read:org` and `gist`; revoke it in GitHub > Settings > Applications when it is no longer needed.
+3. GitHub Desktop had created a fork `dracekmracek/Files` of upstream earlier; it is unused. The local remote `upstream` still points at `files-community/Files` and its push address is disabled on purpose.
+4. **Not done, recommended:** disable the upstream workflows that cannot work in your repository (GitHub > Actions > select the workflow >
    `...` > Disable workflow). Their files are intentionally left untouched so upstream merges stay clean:
 
    | Upstream workflow | Why disable |
    | :--- | :--- |
    | `Files CD (Sideload Preview/Stable)`, `Files CD (Store Preview/Stable)` | manual only, but need upstream's signing and telemetry secrets |
    | `Format XAML` | reacts to a `/format` PR comment and, with a bot token, would push commits to PR branches |
-   | `Files CI` | already skipped automatically (`github.repository_owner == 'files-community'`), leave it |
+   | `Files CI` | already skipped automatically (`github.repository_owner == 'files-community'`); it did start on the four Dependabot pull requests and finished as `skipped` |
 
-4. **Cost.** Public repositories use free hosted-runner minutes. In private repositories hosted Windows minutes have historically
+5. **Dependabot** is not a workflow file: upstream's `.github/dependabot.yml` made it open four pull requests against `ci-bootstrap` on the first day (a Windows App SDK group of four updates, `Microsoft.CodeAnalysis.CSharp` 5.9.0 to 5.12.0, `PolySharp` 1.17.0 to 1.17.1 and `System.Drawing.Common` 10.0.15 to 11.0.0).
+   None was merged or touched. This project pins its baseline on purpose and raises versions deliberately, so the pull requests should be closed; to stop new ones, disable Dependabot version updates in the repository settings or delete that file (a recorded edit of an upstream-owned file, `UPSTREAM.md`). Not decided by the owner yet.
+6. **Cost.** Public repositories use free hosted-runner minutes. In private repositories hosted Windows minutes have historically
    counted at a higher multiplier than Linux minutes and the free quota is limited; check current GitHub pricing before
-   enabling the `push`/`pull_request` triggers. A full `build-x64` plus `smoke-test-x64` run is expected to take on the order of an
-   hour of runner time, but **no run has been measured yet**. To avoid surprise bills, you can trigger only manually: remove the
-   `push` and `pull_request` blocks from `.github/workflows/windows-build.yml`.
+   making the repository private again or enabling the `push`/`pull_request` triggers. **Measured** at `50b13147c`: `build-x64` took 12 min 39 s and `smoke-test-x64` 8 min 51 s (of which the installer step took 3 min 16 s), about 21 minutes in total with the native-helpers job off.
+   To trigger only manually, remove the `push` and `pull_request` blocks from `.github/workflows/windows-build.yml`.
 
 ## 2. Running the build
 
@@ -33,13 +36,13 @@ GitHub > Actions > **Windows build** > Run workflow. Inputs:
 
 | Input | Default | Meaning |
 | :--- | :--- | :--- |
-| `configuration` | `Release` | `Release` is the configuration upstream's own CI builds; we have not run it. `Debug` packaging is untested. |
+| `configuration` | `Release` | `Release` is the configuration upstream's own CI builds, and the one every run so far used. `Debug` packaging is untested. |
 | `run_interaction_tests` | on | install the artifact with our script, then run the upstream Appium smoke tests |
 | `build_native_helpers` | off | also compile the C++ Launcher/OpenDialog/SaveDialog projects to validate the toolchain (not packaged) |
 | `use_satori_gc` | on | upstream default. Turn off to build against the stock .NET runtime, e.g. to compare memory/pauses |
 | `warnings_as_errors` | on | upstream's CI builds with `-warnaserror`. Turn it off for a first build: one run then reports every warning and still produces the package, and a green run with it off proves less (the run summary says which setting was used). A `push` or `pull_request` run always uses it |
 
-Automatic triggers: push to `main` and pull requests to `main` (documentation, spikes and `scripts/dev` are ignored).
+Automatic triggers: push to `main` and pull requests to `main` (documentation, spikes, `scripts/dev`, `filenq/tests` and `filenq/spikes` are ignored; `filenq/src` is not, because the application compiles every FilenQ library, and the first two runs failed on library code). None fires while the default branch is `ci-bootstrap`.
 Three more workflows are not part of the Windows build and have never run on GitHub either:
 `Repository checks (Linux)` validates the workflow YAML, PowerShell syntax and the script tests whenever `scripts/**` or the FilenQ workflows change;
 `FilenQ libraries` builds and tests the libraries under `filenq/` on Linux (real sshd and PostgreSQL) and on Windows (server-free tests only, because the fixtures are not ported; among them the profile store tests, which are the first test of how the profile file behaves on Windows: replace-by-rename, sharing modes, the exclusive lock, and the secret store tests, of which 17 use the real Windows Credential Manager and are required to run there, and the one test of the key files that only Windows can run: that the private key file which `SshKeyFiles` writes has a protected access list that names its owner alone (`SshKeyFilesTests`, category `WindowsOnly`; the Linux job and the macOS runs leave that category out, and the Windows job runs it);
@@ -51,7 +54,7 @@ Three more workflows are not part of the Windows build and have never run on Git
 | :--- | :--- | :--- |
 | `Repository checks (Linux)` | workflow YAML parses and passes `actionlint`; PowerShell scripts parse, are ASCII and use a Windows PowerShell 5.1-compatible subset; the cross-platform script assertions pass (the count at the last local run is in `docs/TEST_MATRIX.md`) | anything about the Windows app or Windows-only cmdlets |
 | `build-x64` | the solution restored, compiled (`-warnaserror`, as upstream, unless the input `warnings_as_errors` was turned off) and was packaged into an MSIX bundle signed with an ephemeral self-signed certificate on a hosted Windows runner; the artifact was assembled | that the app starts, or works |
-| `smoke-test-x64` | our installer script trusted the certificate, installed the package, and the **upstream** Appium tests (`SessionGetsInitialized` plus an Axe accessibility check) passed on the runner | RDP embedding, shell integration, DPI/multi-monitor, performance, correctness of any file operation |
+| `smoke-test-x64` | our installer script trusted the certificate, installed the package, and the **upstream** Appium tests (13 of them, listed in section 6; one has an empty body upstream) passed on the runner | any FilenQ feature (none of the tests touches Hosts, SFTP, Terminal, SQL or Network), RDP embedding, shell integration beyond the context menus those tests open, DPI/multi-monitor, performance, correctness of any file operation beyond zip/7z compress and extract |
 | `native-helpers` (optional) | MSVC v145 and ATL exist on the runner and the five C++ projects compile in Release | that the helpers work, or that they are packaged |
 
 A human test on a real Windows desktop is a separate, required step (see `WINDOWS_TEST_CHECKLIST.md`).
@@ -98,9 +101,33 @@ An MSIX build of Files is **not** a portable unpackaged app: the application dep
 out-of-process server, so an unpackaged self-contained build is not feasible without a deep rework (evidence in
 [ARCHITECTURE.md](ARCHITECTURE.md)).
 
-## 6. Troubleshooting a first run
+## 6. Run history and troubleshooting
 
-Nothing in `windows-build.yml` has run on GitHub yet, so the first run may fail for reasons only the runner can reveal. Where to look:
+### Run history
+
+Every run was started by hand (`workflow_dispatch`) on `ci-bootstrap`, Release, x64, on the hosted image `win25-vs2026` (20261123.321.1). Run ids link to `https://github.com/dracekmracek/filenq-workspace/actions/runs/<id>`.
+
+| Run | Commit | Result | What it showed |
+| :--- | :--- | :--- | :--- |
+| 46318800971 | `57efe1e2c` | failed in the build | CA2027 in `FilenQ.Terminal` (`ConPtySession`, a delay timer that was never cancelled). The runner image has .NET SDK 11 next to 10, `global.json` allows `rollForward: latestMajor`, so the build used SDK 11 and its newer analyzers. Fixed in `7f95badb8`: `AnalysisLevel` pinned to `10.0-recommended` in `filenq/Directory.Build.props`, and the timer is cancelled |
+| 46320908639 | `7f95badb8` | failed in the build | CS9035 in `XamlTypeInfo.g.cs`: the XAML compiler creates an instance of every public type with a parameterless constructor and cannot set `required` members (`QueryResultSet`). Fixed in `bafe442ac` by dropping `required` |
+| 46323051249 | `bafe442ac` | green with `warnings_as_errors` off; the smoke job was switched off | the first signed package; the build job took 8 min (the strict builds took 12 min 32 s and 12 min 39 s) |
+| 46323945524 | `bafe442ac` | build green with the strict flags; smoke job failed | started outside the agent's session with the default inputs. `Install-FilenQTest.ps1` and `Uninstall-FilenQTest.ps1` used `System.Security.Cryptography.X509Store`, a type that does not exist (the namespace has `.X509Certificates`). Fixed in `07e2d7574`; the PowerShell syntax gate now resolves every namespace-qualified .NET type name in the scripts |
+| 46324593105 | `9b9c3e4d6` | cancelled by the agent | carried the old installer. Its native-helpers job succeeded in 2 min 14 s first. The commit also held a wrong guess (SATORI002 excluded from the warnings-as-errors flags), reverted in `50b13147c` because the previous run had shown the strict build green without it |
+| **46325898435** | `50b13147c` | **green end to end** | build job 12 min 39 s, smoke job 8 min 51 s, 0 compile errors, 53 distinct warnings (none in FilenQ code); installer step 3 min 16 s; **13 of 13 upstream UI tests passed** |
+
+The Appium tests of run 46325898435, by name (their bodies are upstream's; from `testResults.trx`): `TestCompressAndExtractZipArchive`, `TestCompressAndExtractSevenZipArchive`, `TestWidgetContextMenus`, `TestSidebarContextMenus`, `TestItemContextMenu`, `TestImageFileContextMenu`,
+`TestOpenWithAndSendToSubMenus`, `TestPrimaryCommandRowOpensNearPointer`, `TestPrimaryCommandAcceleratorClosesMenu`, `TestFolders`, `SessionGetsInitialized` (a session exists and the accessibility check finds no errors), `VerifySettingsAreAccessible` (**empty body upstream: its code is commented out, its pass proves nothing**) and `TestShareFromToolbar`.
+
+What these runs taught, in the order they would bite again:
+
+* A hosted runner uses the newest .NET SDK it has when `global.json` allows a roll forward; analyzers and rules can appear without any change of ours. The level is pinned now (`docs/KNOWN_LIMITATIONS.md`, section AF).
+* The XAML compiler instantiates public types: public types with a parameterless constructor must not have `required` members.
+* Windows-only PowerShell code can name a type wrongly and still pass every check on macOS. The gate now catches wrong .NET type names; cmdlet parameters and behavior still show only on Windows.
+* A second dispatch while a run is in progress waits as `pending` (the concurrency group); cancel the stale run before dispatching again.
+* The first run of the installer on the runner found a defect in 3 lines that no amount of reading had found. Run the path a human takes, not a stand-in.
+
+### Where to look when a run fails
 
 1. `Machine diagnostics` steps and the `environment-*.txt` files: confirm Visual Studio, MSVC v145, ATL, SDK versions.
 2. The failing step's log, then `restore.binlog` / `build-package.binlog` from the logs artifact.
@@ -111,9 +138,9 @@ Nothing in `windows-build.yml` has run on GitHub yet, so the first run may fail 
    * Native AOT publishing of `Files.App.Server` needing MSVC/Windows SDK pieces that are missing;
    * the signing step: the manifest publisher must equal the certificate subject (the workflow reads it from the manifest);
    * `Add-AppxPackage` failures in the test job, with the hint text printed by `Install-FilenQTest.ps1`;
-   * **FilenQ's own code in `Files.App`**, which no Windows compiler has seen (`UPSTREAM.md`, `docs/KNOWN_LIMITATIONS.md`, F1): the XAML of the Hosts page (`src/Files.App/Workspace/Hosts/HostsPage.xaml`) and the `x:Bind` code generated for it,
-     the `ProjectReference` from `Files.App.csproj` to `filenq/src/FilenQ.Profiles` (a plain `net10.0` project inside a Windows application: restore, the `-warnaserror` gate, the lock files and `PublishReadyToRun` all pass through it), NativeAOT or
-     CsWinRT warnings in the new classes, and the generated command manager (`OpenHostsAction` is found by a source generator). The C# was compiled off Windows by the semantic check (section 7), so an error here is more likely in the XAML, the project reference or the generators.
+   * **FilenQ's own code in `Files.App`** (`UPSTREAM.md`, `docs/KNOWN_LIMITATIONS.md`, F1). Both compile errors of the first runs came from FilenQ-authored libraries (an analyzer rule in `FilenQ.Terminal`, `required` members in `FilenQ.Sql.PostgreSql`); none came from the XAML pages. Still the likeliest places for a new error after a new slice: the XAML and the compiled bindings of a page,
+     the `ProjectReference` entries from `Files.App.csproj` to the `filenq/src` projects (plain `net10.0` projects inside a Windows application: restore, the warning gate, the lock files and `PublishReadyToRun` all pass through them), NativeAOT or
+     CsWinRT warnings in new classes, and the generated command manager (new actions are found by a source generator). The C# is compiled off Windows by the semantic check (section 7), and since run 46325898435 the whole tree also by a Windows compiler.
 4. Send the failing step log and the diagnostics file back; do not "fix" by adding `continue-on-error`.
 
 ## 7. Local checks on macOS

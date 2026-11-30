@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Last updated: 2026-11-29 (milestone M0, in progress).
+Last updated: 2026-11-30 (milestone M0, in progress).
 
 This roadmap follows `CURSOR_MASTER_PROMPT.md` (sections 9 to 12). It lists what each milestone is for, what has to be true before it starts, the smallest first vertical slice, the evidence that closes it,
 and how it is rolled back. Current state per module: `docs/IMPLEMENTATION_STATUS.md`. The next task: `docs/NEXT_TASK.md`.
@@ -22,9 +22,9 @@ Goal: a real, buildable baseline, and honest answers to the three feasibility qu
 
 | Gate item (master prompt) | State |
 | :--- | :--- |
-| The baseline compiles on Windows CI | **NOT MET.** The workflow is written and lint-clean; it has never run |
-| A demonstrably testable artifact, or a documented signing/distribution blocker | **NOT MET.** The packaging path is written and tested only on synthetic input |
-| An explorer smoke test on Windows before core behavior is modified | **NOT MET.** No Windows test has happened |
+| The baseline compiles on Windows CI | **MET for the current tree** (run 46325898435, commit `50b13147c`, 2026-11-30; two earlier runs failed on FilenQ-authored code and were fixed). The pure upstream tag was not built on its own |
+| A demonstrably testable artifact, or a documented signing/distribution blocker | **MET (observed).** A signed MSIX bundle with tester scripts was built and installed on a hosted runner. No person has installed it yet |
+| An explorer smoke test on Windows before core behavior is modified | **PARTIAL.** Upstream's UI tests passed against the installed app (13 of 13, one empty upstream) on a hosted runner, after FilenQ's additions. A person has not tried it |
 | Architecture and RDP blockers are recorded | **PARTIAL.** Architecture is documented from code reading, the RDP experiments are planned, none has been run |
 
 Work inside M0:
@@ -32,7 +32,7 @@ Work inside M0:
 | Task | State |
 | :--- | :--- |
 | A: adopt upstream, audit architecture, licensing and dependencies | done locally (`UPSTREAM.md`, `docs/ARCHITECTURE.md`, `docs/LICENSING.md`) |
-| B: reproducible Windows CI build and test package | written, never run (`docs/WINDOWS_BUILD_AND_TEST.md`) |
+| B: reproducible Windows CI build and test package | done as far as CI can show: built, signed, installed and smoke-tested on a hosted runner (run 46325898435; `docs/WINDOWS_BUILD_AND_TEST.md`, section 6). No person has used the package yet |
 | C1: tab-host spike | design only (`docs/ARCHITECTURE.md`, 2.5); no patch, no compile |
 | C2: RDP spike | plan only (`docs/rdp-embedding-feasibility.md`); no code, no experiment |
 | C3: SSH tunnel and PostgreSQL spike | done and tested on **macOS only** (`filenq/`) |
@@ -40,7 +40,7 @@ Work inside M0:
 
 Rollback: nothing in M0 changes upstream-owned files; everything FilenQ added can be removed by deleting the added paths (`UPSTREAM.md`).
 
-**M0 closes when all four gate items are met and the owner has read the report.** The first two need a GitHub repository and a Windows runner; the third needs an authorized Windows device. None can be done from the macOS
+**M0 closes when all four gate items are met and the owner has read the report.** The first two are met by the CI run of 2026-11-30. The third needs a person on an authorized Windows device (the package is ready for it), and the fourth needs the RDP experiments, which need such a device and a synthetic RDP target. Neither can be done from the macOS
 development machine.
 
 ## Cross-cutting tracks

@@ -1,6 +1,6 @@
 # Test matrix
 
-Last updated: 2026-11-29 (milestone M0, in progress).
+Last updated: 2026-11-30 (milestone M0, in progress).
 
 What is tested, at which level, where it can run, and what has actually been observed. "Never run" means no run exists; it does not mean "expected to pass". CI cannot replace interactive graphical testing:
 RDP, shell integration and real drag and drop need a Windows tester (master prompt, section 12).
@@ -36,10 +36,28 @@ RDP, shell integration and real drag and drop need a Windows tester (master prom
 | Performance fixture generator | `scripts/perf/New-SyntheticFixture.ps1`: byte-identical output for the same seed, valid PNG files, verify mode, refusals | macOS (done, in the script harness); the Windows device (never run) | see section 2 |
 | Workflow lint | the four FilenQ workflows with `actionlint` and `shellcheck` | macOS (done) | exit 0 |
 | Documentation references | every cited path, line range and relative link in `docs/` and `filenq/` exists | macOS (done); docs-references workflow (never run) | see section 2 |
-| Upstream interaction tests (Appium) | 13 test methods in 7 classes against the installed application | Windows CI job `smoke-test-x64` (never run) | none |
+| Upstream interaction tests (Appium) | 13 test methods in 7 classes against the installed application | Windows CI job `smoke-test-x64` (ran) | run 46325898435: 13 of 13 passed; one of them (`VerifySettingsAreAccessible`) has an empty body upstream; see section 1a |
 | Windows interactive tests | the explorer baseline and, later, each feature | an authorized Windows device | none (`WINDOWS_TEST_CHECKLIST.md`, in Czech, is the form to fill in) |
 | Spikes | tab host, RDP steps S1 to S9 | Windows only | none |
 | Performance baseline | the metrics of `docs/PERFORMANCE_BUDGET.md` | Windows hardware | none |
+
+## 1a. Runs on GitHub Actions (observed on 2026-11-29 and 30)
+
+Hosted runner image `win25-vs2026` 20261123.321.1 (Windows Server 2025, Visual Studio 2026, MSBuild 18.12.3). Counters are copied from the run and from `testResults.trx`; nothing here was estimated. The history of all six runs: `docs/WINDOWS_BUILD_AND_TEST.md`, section 6.
+
+| What ran | Result |
+| :--- | :--- |
+| `Windows build`, job `Build and package (x64)`, run 46325898435, commit `50b13147c`, Release, `-warnaserror` with upstream's exemptions, Satori GC on | success in 12 min 39 s; 0 errors; 53 distinct warnings (47 CS0618, 3 CA1416 in upstream's UI test project, 1 CS0612, 1 SATORI002, 1 IL2104), none in a FilenQ path; a signed `.msixbundle` of 42,600,526 bytes |
+| the same run, job `Install and Appium smoke test (x64)` | success in 8 min 51 s: the tester installer under Windows PowerShell 5.1 (3 min 16 s), Appium 3 with the Windows driver 6, the upstream tests |
+| the upstream Appium tests of that run (`testResults.trx`) | **13 total, 13 executed, 13 passed, 0 failed**, none skipped or inconclusive; `VerifySettingsAreAccessible` has an empty body upstream, so 12 tests exercised anything. Durations from 6 ms (that empty one) to 27.5 s (`TestWidgetContextMenus`) |
+| `Windows build`, run 46324593105 (cancelled by the agent), job `Native C++ helpers` | success in 2 min 14 s: MSVC v145 and ATL are present and the five C++ projects compile in Release |
+| the FilenQ library tests (`filenq/tests`) on Windows | **never built, never run** (`filenq-ci.yml` is not registered with GitHub yet) |
+| FilenQ pages, features and libraries at run time on Windows | **no test exists** that starts one; the package contains them (inside the native executable) and the build compiled them |
+
+The last full runs on the Mac before the Windows runs (macOS, .NET SDK 10.0.404, PowerShell 7.7.0, 2026-11-29, under a load average of about 24 caused by another process): `FilenQ.Terminal.Tests` 859 total, 851 passed, 7 skipped, **1 failed**
+(`SshTerminalSessionTests.Calls_at_the_same_time_send_each_text_whole_and_never_mix_two_into_each_other`: 2 of 3 isolated reruns failed too); `FilenQ.Databases.Tests` 1185 total, 1184 passed, **1 failed**
+(`ExportJobTests.Progress_is_reported_at_most_every_quarter_of_a_second_and_never_goes_back`). Both are timing tests, neither path changed, and neither was shown to be harmless (`docs/KNOWN_LIMITATIONS.md`, AF11).
+The harness of the CI scripts (`scripts/ci/tests/Test-CiScripts.ps1`) passed with **347 assertions** (343 before the check of .NET type names in PowerShell scripts, which has its own assertions: a wrong namespace fails the gate and a correct name is not reported).
 
 ## 2. Exact runs on the development machine
 

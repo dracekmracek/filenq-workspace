@@ -1,6 +1,8 @@
 # Architecture
 
-Last updated: 2026-11-29 (milestone M0, in progress; the SFTP storage items and the opening of their files, 2.4.2, the permission editor, 2.4.3, public keys and the key section, 2.3 and 2.4.4, the terminal, 2.3 and 2.4.5, and the databases, 2.3 and 2.4.6, were added; the logic of the object explorer was added to 2.3 on 2026-11-23, and on the same day the page reader and the table viewer to 2.3 and the panes of the object tree, the structure and the rows of a table to 2.4.6).
+Last updated: 2026-11-30 (milestone M0, in progress; the SFTP storage items and the opening of their files, 2.4.2, the permission editor, 2.4.3, public keys and the key section, 2.3 and 2.4.4, the terminal, 2.3 and 2.4.5, and the databases, 2.3 and 2.4.6, were added; the logic of the object explorer was added to 2.3 on 2026-11-23, and on the same day the page reader and the table viewer to 2.3 and the panes of the object tree, the structure and the rows of a table to 2.4.6).
+
+**Note of 2026-11-30 on the words "UNCOMPILED" and "never run on Windows" below:** they were written before the first Windows build. The application and all FilenQ libraries that it references have since been compiled and packaged as Native AOT on Windows CI (run 46325898435), and the package installed and started there; the words now mean "built on CI, never run by a test of a FilenQ feature or by a person" (`docs/IMPLEMENTATION_STATUS.md`, "How to read the labels"). Every statement about how a design behaves at run time on Windows is still unverified.
 
 This document has two halves. Part 1 describes the **adopted upstream baseline** (Files at `f6f35e7`, tag
 `upstream-baseline-f6f35e7`) as it was read in the source. Part 2 is the **FilenQ design**: what is implemented and tested,

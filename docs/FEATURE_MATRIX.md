@@ -1,10 +1,11 @@
 # Feature matrix
 
-Last updated: 2026-11-29 (milestone M0, in progress).
+Last updated: 2026-11-30 (milestone M0, in progress).
 
 One row per capability of the master prompt (features F1 to F8) and of the owner's kickoff message. **Upstream** says what the adopted Files code has, where the audit established it (`docs/ARCHITECTURE.md`);
-"not audited" means nobody has looked. **FilenQ state** uses the project vocabulary: `NOT STARTED`, `IN PROGRESS`, `BUILT UNTESTED`, `TESTED ON WINDOWS`, `VERIFIED`, `BLOCKED`. No row is `BUILT UNTESTED` or higher,
-because **nothing has been built or tested on Windows**. "Library, macOS tests" means a UI-independent library whose tests passed on macOS. "UNCOMPILED" means code of `Files.App` that only the semantic check on macOS compiled (C# without the XAML compiler) and that nobody ran.
+"not audited" means nobody has looked. **FilenQ state** uses the project vocabulary: `NOT STARTED`, `IN PROGRESS`, `BUILT UNTESTED`, `TESTED ON WINDOWS`, `VERIFIED`, `BLOCKED`. The rows below were written before the first Windows build and keep their labels. **Since 2026-11-30** the whole tree that `Files.App` references has been compiled on Windows CI (run 46325898435, `docs/IMPLEMENTATION_STATUS.md`, "What happened on Windows"),
+so a row that says "UNCOMPILED" now means compiled on CI and never run, which is `BUILT UNTESTED` in the vocabulary (`docs/TEST_MATRIX.md`, section 3); no row is `TESTED ON WINDOWS` or higher, because no test of a FilenQ feature has run on Windows
+and no person has tried one. "Library, macOS tests" means a UI-independent library whose tests passed on macOS (and which has since been built on Windows, not tested there). "UNCOMPILED" originally meant code of `Files.App` that only the semantic check on macOS compiled (C# without the XAML compiler) and that nobody ran.
 
 ## F1 Explorer
 

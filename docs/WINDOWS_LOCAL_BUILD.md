@@ -2,7 +2,8 @@
 
 How to build `src/Files.App` on a Windows PC that you are allowed to use, with Visual Studio, and how to get the result back to the agent.
 This is the second way to a first Windows build; the first is the GitHub workflow in [WINDOWS_BUILD_AND_TEST.md](WINDOWS_BUILD_AND_TEST.md).
-The owner chose this one on 2026-11-29; nothing is pushed to GitHub yet.
+The owner chose this one first on 2026-11-29, then asked for the GitHub route the same day; **the GitHub build has since run green and produced an installable package**
+(`docs/WINDOWS_BUILD_AND_TEST.md`, section 6), so this guide is now only a fallback, for example for a build with local changes.
 
 **Status: nothing in this document or in `scripts/windows/Build-Local.ps1` has been run on Windows.** Both were written on macOS from the files of this
 repository and from the upstream instructions (<https://files.community/docs/contributing/building-from-source>, read on 2026-11-29). The script was run

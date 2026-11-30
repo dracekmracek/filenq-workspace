@@ -1,6 +1,6 @@
 # Licensing
 
-Last updated: 2026-11-25 (milestone M0, in progress).
+Last updated: 2026-11-30 (milestone M0, in progress).
 
 **This document records facts and flags. It is not legal advice and it is not a clearance.** Nobody with legal training has reviewed it.
 Where a license text was not read beyond its first lines, the entry says so. Obtain a legal review before distributing a build to anyone
@@ -18,6 +18,18 @@ which points here and promises nothing else. Consequences the owner should weigh
 * `LICENSE-MPL` is file-level copyleft: a file that carries the MPL-2.0 identifier stays MPL-2.0 when modified and distributed. Section 3 shows where those files are.
   New files that FilenQ adds in separate files can carry another license.
 * Several dependencies are LGPL, GPL-with-exception or MPL-1.1 (section 4). Shipping them brings notice, source-offer or relinking duties that must be planned, not assumed.
+
+**The repository is public since 2026-11-29 (OWNER DECISION, recorded; no legal review has happened).** The owner chose a new **public** repository on the personal account,
+`dracekmracek/filenq-workspace` (the GitHub-hosted Windows build was the way to get a Windows package from a Mac; public repositories have no minute limit for standard runners).
+What that means, as facts and flags:
+
+* **OBSERVED:** the repository holds upstream's source with its notices (`LICENSE-MIT`, `LICENSE-MPL`, `.github/NOTICE.md`) unchanged, and FilenQ's files with the header above. It has **no `LICENSE` file for the FilenQ-authored files and no `README.md`**,
+  so no license is granted for them beyond what copyright law and the upstream licenses of the files they modify allow. Anyone can read and fork it, and a fork of a public repository is allowed by GitHub's terms.
+* **OBSERVED:** the CI artifacts of a public repository can be downloaded by any signed-in GitHub user while they last (14 days for the tester package, 7 for the logs). The tester package holds the compiled app with
+  its third-party components (section 4: LGPL, GPL with exception, MPL-1.1), so publishing it is the kind of distribution that the paragraph at the top asks to review first. **UNVERIFIED:** whether the notices of the package are enough.
+  If that is not acceptable, the repository can be made private again in its settings (the runs then use the minutes of the account's plan) and the artifacts deleted; nothing in the code depends on the visibility.
+* **OBSERVED:** the commit e-mail address of the history (`lukeadam3@gmail.com`) is visible in the public history; a scan of every reachable blob for token and key patterns found nothing (2026-11-29, only object ids were printed).
+* **OWNER DECISION still open:** the license of the FilenQ-authored files and the name of the product (section 1). Until then the repository should not be advertised or given a README that suggests otherwise.
 
 ## 2. Upstream provenance (OBSERVED)
 
