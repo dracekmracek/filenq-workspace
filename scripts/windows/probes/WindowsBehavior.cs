@@ -889,19 +889,37 @@ internal static class Probes
 		Console.WriteLine($"a handshake with that context: {client}; {await serving}");
 		Console.WriteLine($"after the handshake: the intermediate is in: {Holders()}; chain of the leaf with the intermediate not presented: {ChainOfTheLeaf()}");
 
-		// What the test machine is left with is removed again: a probe changes nothing that it can put back.
-		using (X509Store store = new(StoreName.CertificateAuthority, StoreLocation.CurrentUser))
+		// What the machine is left with is removed again, through each view of the store, and what each removal said is printed.
+		foreach (StoreLocation location in new[] { StoreLocation.CurrentUser, StoreLocation.LocalMachine })
 		{
-			store.Open(OpenFlags.ReadWrite);
-
-			foreach (X509Certificate2 found in store.Certificates.Find(X509FindType.FindByThumbprint, intermediate.Thumbprint, validOnly: false))
+			try
 			{
-				store.Remove(found);
-				Console.WriteLine("removed the intermediate from CurrentUser\\CA again");
+				using X509Store store = new(StoreName.CertificateAuthority, location);
+
+				store.Open(OpenFlags.ReadWrite | OpenFlags.OpenExistingOnly);
+
+				foreach (X509Certificate2 found in store.Certificates.Find(X509FindType.FindByThumbprint, intermediate.Thumbprint, validOnly: false))
+				{
+					try
+					{
+						store.Remove(found);
+						Console.WriteLine($"removed the intermediate through the {location} view of the CA store");
+					}
+					catch (CryptographicException ex)
+					{
+						Console.WriteLine($"could not remove it through the {location} view: {Describe(ex)}");
+					}
+				}
 			}
+			catch (CryptographicException ex)
+			{
+				Console.WriteLine($"could not open the {location} view for writing: {Describe(ex)}");
+			}
+
+			Console.WriteLine($"after the attempt through {location}: the intermediate is in: {Holders()}");
 		}
 
-		Console.WriteLine($"after the removal: the intermediate is in: {Holders()}; chain: {ChainOfTheLeaf()}");
+		Console.WriteLine($"at the end: chain of the leaf with the intermediate not presented: {ChainOfTheLeaf()}");
 	}
 
 	// ---- unixsocket: how a connect to a Unix domain socket fails when the file is not there, so that "no agent" can be told from "agent that does not answer" ----
