@@ -572,21 +572,28 @@ internal static class Probes
 			return X509CertificateLoader.LoadPkcs12(signed.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
 		}
 
-		foreach (bool disabled in new[] { true, false })
+		foreach (bool customRoot in new[] { true, false })
 		{
-			using X509Certificate2 leaf = NewLeaf("chain-" + disabled);
-			int before = await address.CountAsync();
-			using X509Chain chain = new();
-			X509ChainPolicy policy = chain.ChainPolicy;
+			foreach (bool disabled in new[] { true, false })
+			{
+				using X509Certificate2 leaf = NewLeaf($"chain-{customRoot}-{disabled}");
+				int before = await address.CountAsync();
+				using X509Chain chain = new();
+				X509ChainPolicy policy = chain.ChainPolicy;
 
-			policy.RevocationMode = X509RevocationMode.NoCheck;
-			policy.DisableCertificateDownloads = disabled;
-			policy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-			policy.CustomTrustStore.Add(X509CertificateLoader.LoadCertificate(root.RawData));
+				policy.RevocationMode = X509RevocationMode.NoCheck;
+				policy.DisableCertificateDownloads = disabled;
 
-			bool built = chain.Build(leaf);
+				if (customRoot)
+				{
+					policy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+					policy.CustomTrustStore.Add(X509CertificateLoader.LoadCertificate(root.RawData));
+				}
 
-			Console.WriteLine($"X509Chain, intermediate not presented, downloads disabled={disabled,-5}: Build={built,-5} elements={chain.ChainElements.Count}; the address was asked {await address.CountAsync() - before} time(s)");
+				bool built = chain.Build(leaf);
+
+				Console.WriteLine($"X509Chain, intermediate not presented, custom root={customRoot,-5} downloads disabled={disabled,-5}: Build={built,-5} elements={chain.ChainElements.Count}; the address was asked {await address.CountAsync() - before} time(s)");
+			}
 		}
 
 		using (X509Certificate2 leaf = NewLeaf("context"))
@@ -595,6 +602,18 @@ internal static class Probes
 
 			_ = SslStreamCertificateContext.Create(leaf, null, offline: true);
 			Console.WriteLine($"SslStreamCertificateContext.Create(offline: true): the address was asked {await address.CountAsync() - before} time(s)");
+		}
+
+		// The server alone: a real ClientHello that a client wrote is replayed by a bare socket that then goes away, so that no client ever looks at the certificate.
+		byte[] hello = await RecordClientHelloAsync();
+
+		foreach (bool serverContext in new[] { true, false })
+		{
+			using X509Certificate2 leaf = NewLeaf($"server-only-{serverContext}");
+			int before = await address.CountAsync();
+			string result = await ServerOnlyAsync(leaf, serverContext, hello);
+
+			Console.WriteLine($"server alone, context offline={serverContext,-5}: {result}; the address was asked {await address.CountAsync() - before} time(s)");
 		}
 
 		// The server either gets a certificate context that is made offline, or the certificate alone (and makes its own context); the client either gives the chain policy of the inspector or not.
@@ -609,6 +628,81 @@ internal static class Probes
 				Console.WriteLine($"handshake, server context offline={serverContext,-5} client gives a policy without downloads={clientPolicy,-5}: {result}; the address was asked {await address.CountAsync() - before} time(s)");
 			}
 		}
+	}
+
+	private static async Task<byte[]> RecordClientHelloAsync()
+	{
+		RecordingStream recording = new();
+
+		try
+		{
+			using SslStream ssl = new(recording, false);
+
+			await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "self.test.local", RemoteCertificateValidationCallback = static (_, _, _, _) => true });
+		}
+		catch (Exception ex) when (ex is AuthenticationException or IOException)
+		{
+			// The stream refuses the first write on purpose: the bytes of the ClientHello are what was wanted.
+		}
+
+		return recording.Written;
+	}
+
+	private static async Task<string> ServerOnlyAsync(X509Certificate2 leaf, bool serverContext, byte[] hello)
+	{
+		using TcpListener listener = new(IPAddress.Loopback, 0);
+
+		listener.Start();
+
+		Task<string> serving = Task.Run(async () =>
+		{
+			try
+			{
+				using TcpClient accepted = await listener.AcceptTcpClientAsync();
+				using SslStream ssl = new(accepted.GetStream(), false);
+				SslServerAuthenticationOptions options = new() { ClientCertificateRequired = false };
+
+				if (serverContext)
+					options.ServerCertificateContext = SslStreamCertificateContext.Create(leaf, null, offline: true);
+				else
+					options.ServerCertificate = leaf;
+
+				using CancellationTokenSource limit = new(TimeSpan.FromSeconds(10));
+
+				await ssl.AuthenticateAsServerAsync(options, limit.Token);
+
+				return "server ok";
+			}
+			catch (Exception ex)
+			{
+				return "server ended: " + Describe(ex);
+			}
+		});
+
+		using (TcpClient raw = new())
+		{
+			await raw.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+
+			NetworkStream stream = raw.GetStream();
+
+			await stream.WriteAsync(hello);
+
+			byte[] buffer = new byte[16384];
+			using CancellationTokenSource wait = new(TimeSpan.FromSeconds(5));
+			int received = 0;
+
+			try
+			{
+				received = await stream.ReadAsync(buffer, wait.Token);
+			}
+			catch (OperationCanceledException)
+			{
+			}
+
+			Console.Write($"[the server answered with {received} byte(s)] ");
+		}
+
+		return await Task.WhenAny(serving, Task.Delay(TimeSpan.FromSeconds(12))) == serving ? await serving : "server did not finish";
 	}
 
 	private static async Task<string> AiaHandshakeAsync(X509Certificate2 leaf, bool serverContext, bool clientPolicy)
@@ -899,4 +993,56 @@ internal sealed class AddressCounter : IAsyncDisposable
 		_listener.Stop();
 		await _loop;
 	}
+}
+
+/// <summary>Keeps what is written first and refuses it, so that a client stops after its ClientHello.</summary>
+internal sealed class RecordingStream : Stream
+{
+	private byte[]? _written;
+
+	public byte[] Written => _written ?? [];
+
+	public override bool CanRead => true;
+
+	public override bool CanSeek => false;
+
+	public override bool CanWrite => true;
+
+	public override long Length => throw new NotSupportedException();
+
+	public override long Position
+	{
+		get => throw new NotSupportedException();
+		set => throw new NotSupportedException();
+	}
+
+	public override void Flush()
+	{
+	}
+
+	public override int Read(byte[] buffer, int offset, int count)
+		=> throw new IOException("nothing to read");
+
+	public override long Seek(long offset, SeekOrigin origin)
+		=> throw new NotSupportedException();
+
+	public override void SetLength(long value)
+		=> throw new NotSupportedException();
+
+	public override void Write(byte[] buffer, int offset, int count)
+	{
+		_written ??= buffer.AsSpan(offset, count).ToArray();
+
+		throw new IOException("refused on purpose");
+	}
+
+	public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+	{
+		_written ??= buffer.ToArray();
+
+		throw new IOException("refused on purpose");
+	}
+
+	public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+		=> throw new IOException("nothing to read");
 }
