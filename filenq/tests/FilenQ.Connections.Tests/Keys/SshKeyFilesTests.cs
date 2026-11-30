@@ -491,7 +491,7 @@ public sealed class SshKeyFilesTests
 	{
 		if (!OperatingSystem.IsWindows())
 		{
-			Assert.Inconclusive("The access list exists on Windows only. This test has not been run on Windows yet.");
+			Assert.Inconclusive("The access list exists on Windows only; the Windows job of filenq-ci.yml runs this test.");
 
 			return;
 		}
