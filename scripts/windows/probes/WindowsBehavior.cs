@@ -1,0 +1,423 @@
+// Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+//
+// A probe, not a test: it prints how the operating system it runs on behaves in the places where the FilenQ tests disagreed between Linux and
+// Windows (the first run of the Windows job of filenq-ci.yml, 2026-11-30). It decides nothing and touches only a temporary folder and loopback.
+// Run by .github/workflows/windows-probe.yml in a temporary folder, so that the build settings of the repository do not apply:  dotnet run WindowsBehavior.cs
+
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+
+Console.WriteLine($"OS: {Environment.OSVersion}  runtime: {Environment.Version}  64-bit process: {Environment.Is64BitProcess}");
+
+string[] wanted = args.Length == 0 ? ["replace", "chain", "tls13", "reset"] : args;
+
+foreach (string section in wanted)
+{
+	Console.WriteLine();
+	Console.WriteLine($"##### {section}");
+
+	try
+	{
+		switch (section)
+		{
+			case "replace":
+				Probes.Replace();
+				break;
+			case "chain":
+				Probes.Chains();
+				break;
+			case "tls13":
+				await Probes.Tls13Async();
+				break;
+			case "reset":
+				await Probes.ResetAsync();
+				break;
+			default:
+				Console.WriteLine("unknown section");
+				break;
+		}
+	}
+	catch (Exception ex)
+	{
+		Console.WriteLine($"SECTION FAILED: {Probes.Describe(ex)}");
+	}
+}
+
+internal static class Probes
+{
+	public static string Describe(Exception ex)
+	{
+		StringBuilder text = new();
+
+		for (Exception? current = ex; current is not null; current = current.InnerException)
+		{
+			if (text.Length > 0)
+				text.Append(" <- ");
+
+			text.Append(CultureInvariant($"{current.GetType().FullName} 0x{current.HResult:X8} \"{current.Message}\""));
+		}
+
+		return text.ToString();
+	}
+
+	private static string CultureInvariant(FormattableString text)
+		=> FormattableString.Invariant(text);
+
+	// ---- replace: what a rename over a file does while readers have it open ----
+
+	public static void Replace()
+	{
+		string directory = Path.Combine(Path.GetTempPath(), "filenq-probe-" + Guid.NewGuid().ToString("N"));
+
+		Directory.CreateDirectory(directory);
+
+		try
+		{
+			foreach (string mode in new[] { "File.Move(overwrite: true)", "File.Replace(ignoreMetadataErrors: true)" })
+			{
+				foreach (int readerCount in new[] { 0, 3 })
+				{
+					Console.WriteLine(Replace(directory, mode, readerCount));
+				}
+			}
+		}
+		finally
+		{
+			Directory.Delete(directory, recursive: true);
+		}
+	}
+
+	private static string Replace(string directory, string mode, int readerCount)
+	{
+		string target = Path.Combine(directory, "target.json");
+		string temporary = Path.Combine(directory, "target.json.tmp");
+
+		File.WriteAllText(target, new string('x', 60_000));
+
+		using CancellationTokenSource stop = new();
+		int reads = 0;
+		ConcurrentDictionary<string, int> readerErrors = new();
+
+		Task[] readers = [.. Enumerable.Range(0, readerCount).Select(_ => Task.Run(
+			() =>
+			{
+				byte[] buffer = new byte[100_000];
+
+				while (!stop.IsCancellationRequested)
+				{
+					try
+					{
+						using FileStream stream = new(target, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan);
+
+						_ = stream.Read(buffer, 0, buffer.Length);
+						_ = Interlocked.Increment(ref reads);
+					}
+					catch (Exception ex)
+					{
+						_ = readerErrors.AddOrUpdate($"{ex.GetType().Name} 0x{ex.HResult:X8}", 1, static (_, count) => count + 1);
+					}
+				}
+			}))];
+
+		int replaced = 0;
+		Dictionary<string, int> writerErrors = [];
+
+		for (int i = 0; i < 100; i++)
+		{
+			File.WriteAllText(temporary, new string('y', 60_000 + i));
+
+			try
+			{
+				if (mode.StartsWith("File.Move", StringComparison.Ordinal))
+					File.Move(temporary, target, overwrite: true);
+				else
+					File.Replace(temporary, target, destinationBackupFileName: null, ignoreMetadataErrors: true);
+
+				replaced++;
+			}
+			catch (Exception ex)
+			{
+				string key = $"{ex.GetType().Name} 0x{ex.HResult:X8}";
+
+				writerErrors[key] = writerErrors.GetValueOrDefault(key) + 1;
+			}
+		}
+
+		stop.Cancel();
+		Task.WaitAll(readers);
+
+		string errors = writerErrors.Count == 0 ? "none" : string.Join(", ", writerErrors.Select(static pair => $"{pair.Key} x{pair.Value}"));
+		string readErrors = readerErrors.IsEmpty ? "none" : string.Join(", ", readerErrors.Select(static pair => $"{pair.Key} x{pair.Value}"));
+
+		return $"{mode,-42} readers={readerCount}: replaced {replaced}/100 (failures: {errors}); reads={reads} (reader failures: {readErrors})";
+	}
+
+	// ---- chain: how the platform judges a chain whose intermediate is missing, and how long a chain it builds ----
+
+	public static void Chains()
+	{
+		DateTimeOffset now = DateTimeOffset.UtcNow;
+
+		using X509Certificate2 root = CreateAuthority("Probe Root", null, now);
+		using X509Certificate2 intermediate = CreateAuthority("Probe Intermediate", root, now);
+		using X509Certificate2 leaf = CreateLeaf("Probe Leaf", intermediate, now);
+
+		foreach (bool withPolicy in new[] { true, false })
+		{
+			foreach (bool presented in new[] { false, true })
+			{
+				using X509Chain chain = new();
+				X509ChainPolicy policy = chain.ChainPolicy;
+
+				policy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+				policy.CustomTrustStore.Add(X509CertificateLoader.LoadCertificate(root.RawData));
+				policy.RevocationMode = X509RevocationMode.NoCheck;
+				policy.DisableCertificateDownloads = true;
+				policy.VerificationFlags = X509VerificationFlags.NoFlag;
+
+				if (withPolicy)
+					policy.ApplicationPolicy.Add(new Oid("1.3.6.1.5.5.7.3.1", "Server Authentication"));
+
+				if (presented)
+					policy.ExtraStore.Add(X509CertificateLoader.LoadCertificate(intermediate.RawData));
+
+				bool built = chain.Build(leaf);
+				string statuses = string.Join(", ", chain.ChainStatus.Select(static status => status.Status.ToString()));
+
+				Console.WriteLine($"server-auth policy={withPolicy,-5} intermediate presented={presented,-5}: Build={built,-5} elements={chain.ChainElements.Count} statuses=[{statuses}]");
+			}
+		}
+
+		// A long chain: the inspector describes up to 16 elements, and the test wants 16 of 20.
+		List<X509Certificate2> authorities = [root];
+		X509Certificate2 parent = root;
+
+		for (int level = 1; level <= 18; level++)
+		{
+			parent = CreateAuthority($"Probe CA {level}", parent, now);
+			authorities.Add(parent);
+		}
+
+		using X509Certificate2 deepLeaf = CreateLeaf("Probe Deep Leaf", parent, now);
+		using X509Chain longChain = new();
+
+		longChain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+		longChain.ChainPolicy.CustomTrustStore.Add(X509CertificateLoader.LoadCertificate(root.RawData));
+		longChain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+		longChain.ChainPolicy.DisableCertificateDownloads = true;
+
+		foreach (X509Certificate2 authority in authorities.Skip(1))
+			longChain.ChainPolicy.ExtraStore.Add(X509CertificateLoader.LoadCertificate(authority.RawData));
+
+		bool deepBuilt = longChain.Build(deepLeaf);
+
+		Console.WriteLine($"chain of 20 certificates: Build={deepBuilt} elements={longChain.ChainElements.Count} statuses=[{string.Join(", ", longChain.ChainStatus.Select(static status => status.Status.ToString()))}]");
+
+		foreach (X509Certificate2 authority in authorities.Skip(1))
+			authority.Dispose();
+	}
+
+	private static X509Certificate2 CreateAuthority(string name, X509Certificate2? issuer, DateTimeOffset now)
+	{
+		using RSA key = RSA.Create(2048);
+		CertificateRequest request = new($"CN={name}", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+
+		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+		request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
+		request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
+
+		if (issuer is null)
+			return request.CreateSelfSigned(now.AddHours(-1), now.AddDays(30));
+
+		using X509Certificate2 signed = request.Create(issuer, now.AddMinutes(-30), now.AddDays(29), RandomNumberGenerator.GetBytes(8).Select(static b => (byte)(b & 0x7F)).Prepend((byte)1).ToArray());
+
+		return signed.CopyWithPrivateKey(key);
+	}
+
+	private static X509Certificate2 CreateLeaf(string name, X509Certificate2 issuer, DateTimeOffset now)
+	{
+		using RSA key = RSA.Create(2048);
+		CertificateRequest request = new($"CN={name}", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+
+		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+		request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, true));
+		request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false));
+
+		SubjectAlternativeNameBuilder names = new();
+
+		names.AddDnsName("localhost");
+		request.CertificateExtensions.Add(names.Build());
+
+		using X509Certificate2 signed = request.Create(issuer, now.AddMinutes(-20), now.AddDays(28), RandomNumberGenerator.GetBytes(8).Select(static b => (byte)(b & 0x7F)).Prepend((byte)1).ToArray());
+
+		return signed.CopyWithPrivateKey(key);
+	}
+
+	// ---- tls13: whether a TLS 1.3 server with a certificate made the way the tests make it is reached ----
+
+	public static async Task Tls13Async()
+	{
+		DateTimeOffset now = DateTimeOffset.UtcNow;
+
+		using X509Certificate2 root = CreateAuthority("Probe Root", null, now);
+
+		foreach (string kind in new[] { "RSA, as the tests make it (private key kept in memory)", "RSA, exported and loaded again as a PFX", "ECDSA nistP256, exported and loaded again as a PFX" })
+		{
+			using X509Certificate2 made = kind.StartsWith("ECDSA", StringComparison.Ordinal) ? CreateEcdsaLeaf(root, now) : CreateLeaf("localhost", root, now);
+			using X509Certificate2 server = kind.Contains("PFX", StringComparison.Ordinal)
+				? X509CertificateLoader.LoadPkcs12(made.Export(X509ContentType.Pfx, "probe"), "probe", X509KeyStorageFlags.Exportable)
+				: made;
+
+			foreach (SslProtocols protocol in new[] { SslProtocols.Tls13, SslProtocols.Tls12 })
+			{
+				Console.WriteLine($"{kind,-60} {protocol}: {await HandshakeAsync(server, protocol)}");
+			}
+		}
+	}
+
+	private static X509Certificate2 CreateEcdsaLeaf(X509Certificate2 issuer, DateTimeOffset now)
+	{
+		using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+		CertificateRequest request = new("CN=localhost", key, HashAlgorithmName.SHA256);
+
+		request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+		request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+		request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false));
+
+		SubjectAlternativeNameBuilder names = new();
+
+		names.AddDnsName("localhost");
+		request.CertificateExtensions.Add(names.Build());
+
+		// The issuer is an RSA authority and the key of this certificate is not: the signature is made by the issuer's key through a generator.
+		using RSA issuerKey = issuer.GetRSAPrivateKey()!;
+		X509SignatureGenerator generator = X509SignatureGenerator.CreateForRSA(issuerKey, RSASignaturePadding.Pkcs1);
+
+		using X509Certificate2 signed = request.Create(issuer.SubjectName, generator, now.AddMinutes(-20), now.AddDays(28), RandomNumberGenerator.GetBytes(8).Select(static b => (byte)(b & 0x7F)).Prepend((byte)1).ToArray());
+
+		return signed.CopyWithPrivateKey(key);
+	}
+
+	private static async Task<string> HandshakeAsync(X509Certificate2 serverCertificate, SslProtocols protocol)
+	{
+		using TcpListener listener = new(IPAddress.Loopback, 0);
+
+		listener.Start();
+
+		Task<string> serving = Task.Run(async () =>
+		{
+			try
+			{
+				using TcpClient accepted = await listener.AcceptTcpClientAsync();
+				using SslStream ssl = new(accepted.GetStream(), false);
+
+				await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = serverCertificate, EnabledSslProtocols = protocol, ClientCertificateRequired = false });
+
+				return "server ok";
+			}
+			catch (Exception ex)
+			{
+				return "server failed: " + Describe(ex);
+			}
+		});
+
+		string client;
+
+		try
+		{
+			using TcpClient connection = new();
+
+			await connection.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+
+			using SslStream ssl = new(connection.GetStream(), false, static (_, _, _, _) => true);
+
+			using CancellationTokenSource limit = new(TimeSpan.FromSeconds(15));
+
+			await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "localhost", EnabledSslProtocols = protocol }, limit.Token);
+
+			client = $"client ok ({ssl.SslProtocol}, {ssl.NegotiatedCipherSuite})";
+		}
+		catch (Exception ex)
+		{
+			client = "client failed: " + Describe(ex);
+		}
+
+		string server = await Task.WhenAny(serving, Task.Delay(TimeSpan.FromSeconds(10))) == serving ? await serving : "server did not finish";
+
+		return $"{client}; {server}";
+	}
+
+	// ---- reset: what a client sees when a server closes the connection in the ways the test servers do ----
+
+	public static async Task ResetAsync()
+	{
+		foreach (string variant in new[]
+		{
+			"TcpClient disposed after LingerState(true, 0) (the test server's way)",
+			"Socket.Close(0) after LingerState(true, 0)",
+			"NetworkStream disposed after LingerState(true, 0)",
+			"TcpClient disposed without linger (an orderly close)",
+		})
+		{
+			Console.WriteLine($"{variant,-72} -> {await ObserveAsync(variant)}");
+		}
+	}
+
+	private static async Task<string> ObserveAsync(string variant)
+	{
+		using TcpListener listener = new(IPAddress.Loopback, 0);
+
+		listener.Start();
+
+		using Socket client = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+
+		await client.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+
+		TcpClient accepted = await listener.AcceptTcpClientAsync();
+
+		switch (variant)
+		{
+			case var _ when variant.StartsWith("TcpClient disposed after", StringComparison.Ordinal):
+				accepted.Client.LingerState = new LingerOption(true, 0);
+				accepted.Dispose();
+				break;
+			case var _ when variant.StartsWith("Socket.Close(0)", StringComparison.Ordinal):
+				accepted.Client.LingerState = new LingerOption(true, 0);
+				accepted.Client.Close(0);
+				accepted.Dispose();
+				break;
+			case var _ when variant.StartsWith("NetworkStream disposed", StringComparison.Ordinal):
+				accepted.Client.LingerState = new LingerOption(true, 0);
+				await accepted.GetStream().DisposeAsync();
+				accepted.Dispose();
+				break;
+			default:
+				accepted.Dispose();
+				break;
+		}
+
+		byte[] buffer = new byte[16];
+		using CancellationTokenSource limit = new(TimeSpan.FromSeconds(5));
+
+		try
+		{
+			int read = await client.ReceiveAsync(buffer, SocketFlags.None, limit.Token);
+
+			return $"read returned {read} byte(s)";
+		}
+		catch (SocketException ex)
+		{
+			return $"SocketException {ex.SocketErrorCode} ({ex.NativeErrorCode})";
+		}
+		catch (OperationCanceledException)
+		{
+			return "NOTHING for 5 s: the client was not told";
+		}
+	}
+}

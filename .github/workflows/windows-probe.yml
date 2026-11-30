@@ -1,0 +1,62 @@
+# Copyright (c) FilenQ Workspace. Licensing status of FilenQ-authored files: see docs/LICENSING.md.
+#
+# A behavior probe for Windows, started by hand. It runs scripts/windows/probes/WindowsBehavior.cs, a single C# file that prints how the
+# platform behaves where the FilenQ tests disagreed between Linux and Windows (replacing a file that readers have open, how a certificate chain
+# with a missing intermediate is judged, TLS 1.3 with the certificates the tests make, what a client sees when a server resets a connection).
+# It decides nothing and is not a test: a minute of runner time that tells which of two fixes to make, instead of one full run of
+# filenq-ci.yml per guess. No secrets, no repository write access, nothing leaves the runner except the log of the job.
+
+name: Windows probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      sections:
+        description: 'Sections of the probe, separated by blanks (replace, chain, tls13, reset). Empty: all of them.'
+        required: false
+        default: ''
+        type: string
+
+run-name: Windows probe
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-probe-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Windows - behavior probe
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup .NET (version from global.json)
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+
+      - name: Run the probe
+        shell: pwsh
+        env:
+          SECTIONS: ${{ inputs.sections }}
+        run: |
+          # A copy in a temporary folder with a global.json of its own: the Directory.Build.props and the settings of the repository do not apply to it.
+          $folder = Join-Path $env:RUNNER_TEMP 'probe'
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          Copy-Item -LiteralPath 'scripts/windows/probes/WindowsBehavior.cs' -Destination $folder
+          Set-Content -LiteralPath (Join-Path $folder 'global.json') -Value '{ "sdk": { "version": "10.0.403", "rollForward": "latestFeature" } }'
+          Push-Location $folder
+          try {
+            dotnet --version
+            $sections = @($env:SECTIONS -split '\s+' | Where-Object { $_ })
+            # A build error or an unhandled exception ends the step with the exit code of dotnet; the probe itself catches the failures it reports.
+            dotnet run WindowsBehavior.cs -- @sections
+          }
+          finally {
+            Pop-Location
+          }
