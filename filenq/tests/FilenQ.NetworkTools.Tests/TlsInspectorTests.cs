@@ -31,6 +31,32 @@ public sealed class TlsInspectorTests
 	private Task<TlsInspection> InspectAsync(TlsTestServer server, TlsInspectionOptions? options)
 		=> new TlsInspector().InspectAsync(Local(server.Port), options, TestContext.CancellationToken);
 
+	/// <summary>
+	/// One connection that takes no part in what a test measures. The TLS server of Windows asks the address that its certificate names for the issuer, once, when it first uses the
+	/// certificate (observed on a hosted runner: a server alone, without any client looking at the certificate, made that request); a test that counts the requests to that address
+	/// would count the server's own.
+	/// </summary>
+	private async Task WarmUpAsync(TlsTestServer server, X509Certificate2 presented)
+	{
+		using TcpClient connection = new();
+
+		await connection.ConnectAsync(IPAddress.Loopback, server.Port, TestContext.CancellationToken);
+
+		using SslStream tls = new(connection.GetStream(), leaveInnerStreamOpen: false);
+
+		await tls.AuthenticateAsClientAsync(
+			new SslClientAuthenticationOptions
+			{
+				TargetHost = "app.test.local",
+				AllowTlsResume = false,
+				RemoteCertificateValidationCallback = (_, certificate, _, _) => certificate is not null && certificate.GetRawCertData().AsSpan().SequenceEqual(presented.RawData),
+			},
+			TestContext.CancellationToken);
+
+		// The request of the server, if there is one, reaches the address a moment after the handshake that caused it is over.
+		await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.CancellationToken);
+	}
+
 	private static string Fingerprint(X509Certificate2 certificate)
 		=> TlsCertificateFingerprint.Compute(certificate.RawData);
 
@@ -596,12 +622,16 @@ public sealed class TlsInspectorTests
 
 		await using TlsTestServer server = new(leaf);
 
+		await WarmUpAsync(server, leaf);
+
+		int madeByTheServer = issuerAddress.Accepted;
+
 		TlsInspection result = await InspectAsync(server, Trusting(root));
 
 		Assert.AreEqual(TlsInspectionOutcome.Completed, result.Outcome);
 		Assert.IsFalse(result.Accepted);
 		Assert.AreEqual(TlsCertificateProblems.UnknownAuthority, result.Problems, TlsDiagnostics.ChainStatuses(leaf, [TlsTestCertificates.PublicPart(root)]));
-		Assert.AreEqual(0, issuerAddress.Accepted, "The inspection fetched the issuer from the address that the certificate of the server named.");
+		Assert.AreEqual(madeByTheServer, issuerAddress.Accepted, "The inspection fetched the issuer from the address that the certificate of the server named.");
 	}
 
 	[TestMethod]
@@ -705,6 +735,7 @@ public sealed class TlsInspectorTests
 		Assert.IsTrue(options.CertificateChainPolicy.DisableCertificateDownloads, "A missing intermediate would be fetched from an address that the server chose, before the callback is called.");
 		CollectionAssert.AreEqual(new[] { "h2", "http/1.1" }, options.ApplicationProtocols!.Select(static protocol => System.Text.Encoding.ASCII.GetString(protocol.Protocol.Span)).ToArray());
 		Assert.IsNull(options.ClientCertificates, "No certificate of this computer is offered to a server that was not trusted.");
+		Assert.IsFalse(options.AllowTlsResume, "Every inspection is a full handshake: a kept session would show a certificate of an earlier one, and on Windows it makes the first handshake with another server of the same name fail when that server speaks only TLS 1.3.");
 		Assert.IsNull(options.LocalCertificateSelectionCallback);
 		Assert.AreSame(callback, options.RemoteCertificateValidationCallback);
 		Assert.IsNull(TlsInspector.CreateAuthentication("name.test", new TlsInspectionOptions(), callback).ApplicationProtocols, "No protocol was asked for.");
