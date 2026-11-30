@@ -600,7 +600,7 @@ public sealed class TlsInspectorTests
 
 		Assert.AreEqual(TlsInspectionOutcome.Completed, result.Outcome);
 		Assert.IsFalse(result.Accepted);
-		Assert.AreEqual(TlsCertificateProblems.UnknownAuthority, result.Problems);
+		Assert.AreEqual(TlsCertificateProblems.UnknownAuthority, result.Problems, TlsDiagnostics.ChainStatuses(leaf, [TlsTestCertificates.PublicPart(root)]));
 		Assert.AreEqual(0, issuerAddress.Accepted, "The inspection fetched the issuer from the address that the certificate of the server named.");
 	}
 
@@ -840,8 +840,12 @@ public sealed class TlsInspectorTests
 
 			TlsInspection result = await InspectAsync(server, Trusting(root));
 
+			// The inspector describes the chain that the platform built, up to its own limit. Windows builds no chain of more than 13 certificates (twenty were offered and 13 were built
+			// on a Windows runner, 2026-11-30), so there the limit of the platform is reached before that of the inspector.
+			int expected = OperatingSystem.IsWindows() ? Math.Min(13, TlsInspector.MaxChainLength) : TlsInspector.MaxChainLength;
+
 			Assert.AreEqual(TlsInspectionOutcome.Completed, result.Outcome);
-			Assert.AreEqual(TlsInspector.MaxChainLength, result.Chain.Count);
+			Assert.AreEqual(expected, result.Chain.Count);
 			Assert.AreEqual(Fingerprint(leaf), result.Chain[0].FingerprintSha256);
 			Assert.AreEqual(Fingerprint(authorities[^1]), result.Chain[1].FingerprintSha256);
 		}

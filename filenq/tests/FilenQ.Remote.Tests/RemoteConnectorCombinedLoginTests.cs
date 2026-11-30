@@ -56,7 +56,7 @@ public sealed class RemoteConnectorCombinedLoginTests
 	public async Task A_key_and_then_the_code_log_in_in_that_order_and_nothing_but_the_code_is_asked()
 	{
 		using TempDirectory directory = new("filenq-combined-login");
-		AgentTestKey key = await AgentKeys.GenerateAsync(directory.Path, "client", "ed25519");
+		AgentTestKey key = await Integration.GenerateKeyAsync(directory.Path, "client", "ed25519");
 		await using TcpEchoServer echo = new();
 		await using SshOracleFixture oracle = await StartAsync(KeyThenCode(key));
 		Harness harness = new();
@@ -80,7 +80,7 @@ public sealed class RemoteConnectorCombinedLoginTests
 	public async Task A_key_of_an_agent_and_then_the_code_log_in_and_the_private_key_is_never_read()
 	{
 		await using SshAgentFixture agent = await Integration.RequireAsync(() => SshAgentFixture.StartAsync());
-		AgentTestKey key = await AgentKeys.GenerateAsync(agent.Folder, "from-agent", "ed25519");
+		AgentTestKey key = await Integration.GenerateKeyAsync(agent.Folder, "from-agent", "ed25519");
 		await agent.AddAsync(key.PrivatePath);
 		await using TcpEchoServer echo = new();
 		await using SshOracleFixture oracle = await StartAsync(KeyThenCode(key));
@@ -144,7 +144,7 @@ public sealed class RemoteConnectorCombinedLoginTests
 	public async Task A_person_who_declines_the_code_after_the_key_ends_the_connection_without_an_error_and_sends_nothing()
 	{
 		using TempDirectory directory = new("filenq-combined-login");
-		AgentTestKey key = await AgentKeys.GenerateAsync(directory.Path, "client", "ed25519");
+		AgentTestKey key = await Integration.GenerateKeyAsync(directory.Path, "client", "ed25519");
 		await using SshOracleFixture oracle = await StartAsync(KeyThenCode(key));
 		Harness harness = new();
 		harness.Interaction.OnQuestions = _ => null;
@@ -164,8 +164,8 @@ public sealed class RemoteConnectorCombinedLoginTests
 	public async Task A_key_that_the_server_refuses_ends_the_login_before_the_questions()
 	{
 		using TempDirectory directory = new("filenq-combined-login");
-		AgentTestKey authorized = await AgentKeys.GenerateAsync(directory.Path, "authorized", "ed25519");
-		AgentTestKey other = await AgentKeys.GenerateAsync(directory.Path, "other", "ed25519");
+		AgentTestKey authorized = await Integration.GenerateKeyAsync(directory.Path, "authorized", "ed25519");
+		AgentTestKey other = await Integration.GenerateKeyAsync(directory.Path, "other", "ed25519");
 		await using SshOracleFixture oracle = await StartAsync(KeyThenCode(authorized));
 		Harness harness = new();
 		(HostProfile profile, SshEndpoint endpoint) = TestProfiles.Make(oracle, customize: context => context.Base with { Authentication = SshAuthMethod.PrivateKey, PrivateKeyPath = other.PrivatePath, ThenQuestions = true });
@@ -182,7 +182,7 @@ public sealed class RemoteConnectorCombinedLoginTests
 	public async Task A_server_that_wants_only_the_key_is_not_asked_for_a_code_that_it_never_asks_for()
 	{
 		using TempDirectory directory = new("filenq-combined-login");
-		AgentTestKey key = await AgentKeys.GenerateAsync(directory.Path, "client", "ed25519");
+		AgentTestKey key = await Integration.GenerateKeyAsync(directory.Path, "client", "ed25519");
 		await using TcpEchoServer echo = new();
 		await using SshOracleFixture oracle = await StartAsync(new SshOracleOptions { Steps = [["publickey"]], AuthorizedKeys = [key.PublicLine], Forwarding = true });
 		Harness harness = new();
@@ -200,7 +200,7 @@ public sealed class RemoteConnectorCombinedLoginTests
 	public async Task A_server_that_takes_the_key_or_a_code_gets_the_key_and_the_person_is_not_asked_for_a_code_that_is_not_needed()
 	{
 		using TempDirectory directory = new("filenq-combined-login");
-		AgentTestKey key = await AgentKeys.GenerateAsync(directory.Path, "client", "ed25519");
+		AgentTestKey key = await Integration.GenerateKeyAsync(directory.Path, "client", "ed25519");
 		await using TcpEchoServer echo = new();
 		await using SshOracleFixture oracle = await StartAsync(new SshOracleOptions
 		{

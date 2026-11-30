@@ -396,9 +396,10 @@ public sealed class FtpTlsTests
 					while (true)
 					{
 						// Closed with a reset: the library does not tell an orderly close from a slow server, and waits for its whole time limit for the greeting, but it does see a reset.
+						// The zero timeout of Close sends one on every system; a client that is only disposed after a zero linger ends in an orderly close on Windows.
 						using TcpClient client = await listener.AcceptTcpClientAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
-						client.Client.LingerState = new LingerOption(true, 0);
+						client.Client.Close(0);
 					}
 				}
 				catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or SocketException)

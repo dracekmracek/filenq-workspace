@@ -29,6 +29,10 @@ internal static class Integration
 		}
 	}
 
+	/// <summary>A key made with ssh-keygen. A test that makes its key before it starts a server needs it: a machine without ssh-keygen (or a Windows run) is not told by a failure.</summary>
+	public static Task<AgentTestKey> GenerateKeyAsync(string folder, string name, string type, int bits = 0)
+		=> RequireAsync(() => AgentKeys.GenerateAsync(folder, name, type, bits));
+
 	/// <summary>Finds an external tool the same way: a missing one is inconclusive locally and a hard failure when FILENQ_REQUIRE_INTEGRATION is set.</summary>
 	public static T Require<T>(Func<T> find)
 	{

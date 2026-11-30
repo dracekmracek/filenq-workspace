@@ -142,7 +142,7 @@ public sealed class CombinedAuthenticationTests
 	public async Task A_key_and_then_a_code_log_in()
 	{
 		using TempDirectory directory = new("filenq-combined");
-		AgentTestKey key = await AgentKeys.GenerateAsync(directory.Path, "client", "ed25519");
+		AgentTestKey key = await Integration.GenerateKeyAsync(directory.Path, "client", "ed25519");
 
 		await using SshOracleFixture oracle = await Integration.RequireAsync(() => SshOracleFixture.StartAsync(KeyThenCode(key)));
 		List<KeyboardInteractiveRequest> seen = [];
@@ -183,7 +183,7 @@ public sealed class CombinedAuthenticationTests
 	public async Task The_order_of_the_parts_does_not_matter_when_the_server_names_the_next_login_each_time()
 	{
 		using TempDirectory directory = new("filenq-combined");
-		AgentTestKey key = await AgentKeys.GenerateAsync(directory.Path, "client", "ed25519");
+		AgentTestKey key = await Integration.GenerateKeyAsync(directory.Path, "client", "ed25519");
 
 		await using SshOracleFixture oracle = await Integration.RequireAsync(() => SshOracleFixture.StartAsync(KeyThenCode(key)));
 		List<KeyboardInteractiveRequest> seen = [];
@@ -199,8 +199,8 @@ public sealed class CombinedAuthenticationTests
 	public async Task A_key_that_the_server_refuses_ends_the_login_before_any_question()
 	{
 		using TempDirectory directory = new("filenq-combined");
-		AgentTestKey known = await AgentKeys.GenerateAsync(directory.Path, "known", "ed25519");
-		AgentTestKey other = await AgentKeys.GenerateAsync(directory.Path, "other", "ed25519");
+		AgentTestKey known = await Integration.GenerateKeyAsync(directory.Path, "known", "ed25519");
+		AgentTestKey other = await Integration.GenerateKeyAsync(directory.Path, "other", "ed25519");
 
 		await using SshOracleFixture oracle = await Integration.RequireAsync(() => SshOracleFixture.StartAsync(KeyThenCode(known)));
 		List<KeyboardInteractiveRequest> seen = [];
@@ -218,7 +218,7 @@ public sealed class CombinedAuthenticationTests
 	public async Task A_right_key_and_a_wrong_code_fail_the_login()
 	{
 		using TempDirectory directory = new("filenq-combined");
-		AgentTestKey key = await AgentKeys.GenerateAsync(directory.Path, "client", "ed25519");
+		AgentTestKey key = await Integration.GenerateKeyAsync(directory.Path, "client", "ed25519");
 
 		await using SshOracleFixture oracle = await Integration.RequireAsync(() => SshOracleFixture.StartAsync(KeyThenCode(key)));
 		CapturingLogger logger = new();

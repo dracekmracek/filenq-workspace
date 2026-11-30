@@ -313,7 +313,9 @@ internal sealed class FakeFtpServer : IAsyncDisposable
 
 				if (ResetOn?.Invoke(command) is true)
 				{
-					client.LingerState = new LingerOption(true, 0);
+					// Closing with a timeout of zero sends a reset on every system. A client that is only disposed after a zero linger ends in an orderly close on Windows, because
+					// the stream shuts the connection down before it closes it (probe on a Windows runner, 2026-11-30).
+					client.Client.Close(0);
 
 					return;
 				}

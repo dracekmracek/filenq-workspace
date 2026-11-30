@@ -87,7 +87,7 @@ public sealed class TlsCertificateValidatorTests
 		TlsCertificateVerdict withIt = Evaluate(leaf, roots: TrustedRoots(), presented: presented);
 
 		Assert.IsFalse(withoutIt.Accepted);
-		Assert.AreEqual(TlsCertificateProblems.UnknownAuthority, withoutIt.Problems);
+		Assert.AreEqual(TlsCertificateProblems.UnknownAuthority, withoutIt.Problems, TlsDiagnostics.ChainStatuses(leaf, TrustedRoots()));
 		Assert.IsTrue(withIt.Accepted);
 		Assert.AreEqual(TlsCertificateProblems.None, withIt.Problems);
 	}

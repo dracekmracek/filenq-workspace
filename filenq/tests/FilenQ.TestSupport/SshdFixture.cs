@@ -133,6 +133,9 @@ public sealed class SshdFixture : IAsyncDisposable
 	{
 		options ??= new SshdFixtureOptions();
 
+		// First, so that a Windows run shows the tests as not executed: the checks of the options below are about paths that only a Unix sshd takes, and fail on a Windows path.
+		ToolLocator.EnsureFixturesSupportedOnThisOs();
+
 		// Both go into a line of sshd_config, where a blank ends the word and a percent sign starts a token.
 		ThrowIfNotUsableInConfig(options.SftpStartDirectory, nameof(options.SftpStartDirectory));
 		ThrowIfNotUsableInConfig(options.ExtraAuthorizedKeysFile, nameof(options.ExtraAuthorizedKeysFile));

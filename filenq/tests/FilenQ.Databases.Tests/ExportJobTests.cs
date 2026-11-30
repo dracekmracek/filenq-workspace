@@ -649,7 +649,8 @@ public sealed class ExportJobTests
 		(LogLevel level, _, string text) = reported.Entries.Single(static entry => entry.EventId is 524);
 
 		Assert.AreEqual(LogLevel.Warning, level);
-		Assert.MatchesRegex(@"^The file system failed an export with System\.IO\.PathTooLongException, error number -?\d+\.$", text);
+		// The exception that names a name that is too long depends on the system: PathTooLongException on Unix, an IOException (ERROR_INVALID_NAME) on Windows.
+		Assert.MatchesRegex(@"^The file system failed an export with System\.IO\.(PathTooLongException|IOException), error number -?\d+\.$", text);
 		Assert.DoesNotContain("nnnn", reported.AllText, StringComparison.Ordinal, "the name of the file is not logged");
 		Assert.DoesNotContain(folder.Path, reported.AllText, StringComparison.Ordinal);
 		CollectionAssert.AreEqual(new[] { "exists.csv" }, folder.Names(), "nothing was left behind");

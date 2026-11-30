@@ -1149,7 +1149,9 @@ public sealed class RemoteEditRecoveryTests
 		// reported as in use (it is looked at as one that cannot be read).
 		string tooLong = work.Combine(new string('a', 5000));
 
-		_ = Assert.Throws<PathTooLongException>(() => EditFolderLock.TryTake(tooLong));
+		// Which exception names it depends on the system: a path that is too long on Unix, a folder that is not found on Windows. Both are IOExceptions, and a sharing
+		// violation, the one thing that means "somebody holds it", is not reported by throwing.
+		_ = Assert.Throws<IOException>(() => EditFolderLock.TryTake(tooLong));
 	}
 
 	[TestMethod]

@@ -402,7 +402,29 @@ public sealed class SshKeyFilesTests
 		await using (FileStream stream = SshKeyFiles.OpenNew(path, secret: true))
 		{
 			Assert.IsTrue(stream.CanWrite);
-			Assert.IsFalse(stream.CanRead);
+
+			if (OperatingSystem.IsWindows())
+			{
+				// The handle is opened with the right to write and none to read, but the stream that wraps it is not told so and says that it can read; the system refuses the read
+				// (seen on a Windows runner, 2026-11-30).
+				bool refused = false;
+
+				try
+				{
+					_ = stream.ReadByte();
+				}
+				catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or NotSupportedException)
+				{
+					refused = true;
+				}
+
+				Assert.IsTrue(refused, "A file that is created to be written cannot be read through the same handle.");
+			}
+			else
+			{
+				Assert.IsFalse(stream.CanRead);
+			}
+
 			Assert.AreEqual(0, stream.Length);
 
 			if (!OperatingSystem.IsWindows())

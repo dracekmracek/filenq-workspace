@@ -38,6 +38,10 @@ internal static class Integration
 		}
 	}
 
+	/// <summary>A key made with ssh-keygen. A test that makes its key before it starts a server needs it: a machine without ssh-keygen (or a Windows run) is not told by a failure.</summary>
+	public static Task<AgentTestKey> GenerateKeyAsync(string folder, string name, string type, int bits = 0)
+		=> RequireAsync(() => AgentKeys.GenerateAsync(folder, name, type, bits));
+
 	public static Task<SshdFixture> StartSftpServerAsync(SshdFixtureOptions? options = null)
 		=> RequireAsync(() => SshdFixture.StartAsync(options ?? new SshdFixtureOptions { EnableSftp = true }));
 }

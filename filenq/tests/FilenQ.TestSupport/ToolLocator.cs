@@ -148,7 +148,7 @@ public static class ToolLocator
 	/// been run on Windows (see docs/NEXT_TASK.md), they say so, so Windows runs show these tests as not executed rather than
 	/// green or randomly red. With <c>FILENQ_REQUIRE_INTEGRATION</c> set that becomes a failure, as for any missing prerequisite.
 	/// </summary>
-	private static void EnsureFixturesSupportedOnThisOs()
+	public static void EnsureFixturesSupportedOnThisOs()
 	{
 		if (OperatingSystem.IsWindows())
 			throw new IntegrationPrerequisiteMissingException("The sshd and PostgreSQL test fixtures have not been ported to Windows yet, so this integration test was not executed.");

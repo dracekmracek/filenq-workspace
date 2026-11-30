@@ -178,18 +178,19 @@ public sealed class TransferGuardTests
 		Harness harness = new();
 		using CancellationTokenSource cancel = new();
 		TaskCompletionSource never = new();
-		CancellationToken stop = default;
-		CancellationToken forced = default;
+		TaskCompletionSource<(CancellationToken Stop, CancellationToken Forced)> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
 		Task run = harness.RunAsync(
 			(first, second) =>
 			{
-				stop = first;
-				forced = second;
+				started.SetResult((first, second));
 
 				return never.Task;
 			},
 			cancel.Token);
+
+		// The work starts on a thread of the pool, and the guard sets its timer before that: waiting for the timer alone lets the test read tokens that the work has not been given yet.
+		(CancellationToken stop, CancellationToken forced) = await started.Task.WaitAsync(TestContext.CancellationToken);
 
 		await harness.Time.WaitForPendingTimersAsync(1, TestContext.CancellationToken);
 		Assert.IsFalse(stop.IsCancellationRequested);
@@ -213,17 +214,18 @@ public sealed class TransferGuardTests
 	{
 		Harness harness = new();
 		TaskCompletionSource never = new();
-		CancellationToken stop = default;
-		CancellationToken forced = default;
+		TaskCompletionSource<(CancellationToken Stop, CancellationToken Forced)> started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
 		Task run = harness.RunAsync(
 			(first, second) =>
 			{
-				stop = first;
-				forced = second;
+				started.SetResult((first, second));
 
 				return never.Task;
 			});
+
+		// The work starts on a thread of the pool, and the guard sets its timer before that (seen on a Windows runner: the tokens were still the defaults when they were read).
+		(CancellationToken stop, CancellationToken forced) = await started.Task.WaitAsync(TestContext.CancellationToken);
 
 		await harness.Time.WaitForPendingTimersAsync(1, TestContext.CancellationToken);
 		harness.Time.Advance(Limit);
