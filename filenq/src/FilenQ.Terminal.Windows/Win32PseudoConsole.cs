@@ -248,6 +248,11 @@ internal sealed unsafe class Win32PseudoConsole : IPseudoConsole
 			startup.StartupInfo.cb = (uint)sizeof(STARTUPINFOEXW);
 			startup.lpAttributeList = list;
 
+			// Standard handles that are stated, and are none: without this the program writes to the standard handles of this process when those are redirected (a service, a test
+			// host, a process that was started with pipes), and nothing reaches the console. The first run on Windows showed it: the output of cmd.exe appeared in the log of the test
+			// host and the pseudo-console stayed empty.
+			startup.StartupInfo.dwFlags = STARTUPINFOW_FLAGS.STARTF_USESTDHANDLES;
+
 			// The command line must be memory that the system may change, and ends with a NUL.
 			char[] commandLine = new char[start.CommandLine.Length + 1];
 
