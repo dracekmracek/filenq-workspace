@@ -563,11 +563,18 @@ internal static class Probes
 
 		using X509Certificate2 root = EcAuthority("Aia Root", null, now, keyIdentifier: true);
 		using X509Certificate2 intermediate = EcAuthority("Aia Intermediate " + Guid.NewGuid().ToString("N")[..8], root, now, keyIdentifier: true);
-		using X509Certificate2 signedLeaf = EcLeaf(intermediate, now, $"http://127.0.0.1:{address.Port}/intermediate.cer");
-		using X509Certificate2 leaf = X509CertificateLoader.LoadPkcs12(signedLeaf.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+
+		// Every try has a certificate of its own with an address of its own: a platform may remember what it fetched or failed to fetch under an address.
+		X509Certificate2 NewLeaf(string tag)
+		{
+			using X509Certificate2 signed = EcLeaf(intermediate, now, $"http://127.0.0.1:{address.Port}/intermediate-{tag}.cer");
+
+			return X509CertificateLoader.LoadPkcs12(signed.Export(X509ContentType.Pfx), null, X509KeyStorageFlags.Exportable);
+		}
 
 		foreach (bool disabled in new[] { true, false })
 		{
+			using X509Certificate2 leaf = NewLeaf("chain-" + disabled);
 			int before = await address.CountAsync();
 			using X509Chain chain = new();
 			X509ChainPolicy policy = chain.ChainPolicy;
@@ -582,16 +589,96 @@ internal static class Probes
 			Console.WriteLine($"X509Chain, intermediate not presented, downloads disabled={disabled,-5}: Build={built,-5} elements={chain.ChainElements.Count}; the address was asked {await address.CountAsync() - before} time(s)");
 		}
 
-		int beforeContext = await address.CountAsync();
+		using (X509Certificate2 leaf = NewLeaf("context"))
+		{
+			int before = await address.CountAsync();
 
-		_ = SslStreamCertificateContext.Create(leaf, null, offline: true);
-		Console.WriteLine($"SslStreamCertificateContext.Create(offline: true): the address was asked {await address.CountAsync() - beforeContext} time(s)");
+			_ = SslStreamCertificateContext.Create(leaf, null, offline: true);
+			Console.WriteLine($"SslStreamCertificateContext.Create(offline: true): the address was asked {await address.CountAsync() - before} time(s)");
+		}
 
-		// A handshake with the options of the inspector; the server is given the certificate and no context, so that the server builds no chain.
-		int beforeHandshake = await address.CountAsync();
-		string handshake = await HandshakeAsync(leaf, SslProtocols.Tls12 | SslProtocols.Tls13, shapedLikeTheInspector: true, useContext: false);
+		// The server either gets a certificate context that is made offline, or the certificate alone (and makes its own context); the client either gives the chain policy of the inspector or not.
+		foreach (bool serverContext in new[] { true, false })
+		{
+			foreach (bool clientPolicy in new[] { true, false })
+			{
+				using X509Certificate2 leaf = NewLeaf($"handshake-{serverContext}-{clientPolicy}");
+				int before = await address.CountAsync();
+				string result = await AiaHandshakeAsync(leaf, serverContext, clientPolicy);
 
-		Console.WriteLine($"handshake, server without a context, client with downloads disabled: {handshake}; the address was asked {await address.CountAsync() - beforeHandshake} time(s)");
+				Console.WriteLine($"handshake, server context offline={serverContext,-5} client gives a policy without downloads={clientPolicy,-5}: {result}; the address was asked {await address.CountAsync() - before} time(s)");
+			}
+		}
+	}
+
+	private static async Task<string> AiaHandshakeAsync(X509Certificate2 leaf, bool serverContext, bool clientPolicy)
+	{
+		using TcpListener listener = new(IPAddress.Loopback, 0);
+
+		listener.Start();
+
+		Task<string> serving = Task.Run(async () =>
+		{
+			try
+			{
+				using TcpClient accepted = await listener.AcceptTcpClientAsync();
+				using SslStream ssl = new(accepted.GetStream(), false);
+				SslServerAuthenticationOptions options = new() { ClientCertificateRequired = false };
+
+				if (serverContext)
+					options.ServerCertificateContext = SslStreamCertificateContext.Create(leaf, null, offline: true);
+				else
+					options.ServerCertificate = leaf;
+
+				await ssl.AuthenticateAsServerAsync(options);
+
+				return "server ok";
+			}
+			catch (Exception ex)
+			{
+				return "server failed: " + Describe(ex);
+			}
+		});
+
+		string seen = "the callback was not called";
+		string client;
+
+		try
+		{
+			using TcpClient connection = new();
+
+			await connection.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+
+			using SslStream ssl = new(connection.GetStream(), false);
+			using CancellationTokenSource limit = new(TimeSpan.FromSeconds(15));
+
+			SslClientAuthenticationOptions options = new()
+			{
+				TargetHost = "self.test.local",
+				CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
+				RemoteCertificateValidationCallback = (_, _, chain, errors) =>
+				{
+					seen = $"callback saw errors={errors}, {chain?.ChainElements.Count} chain element(s), policy without downloads={chain?.ChainPolicy.DisableCertificateDownloads}";
+
+					return true;
+				},
+			};
+
+			if (clientPolicy)
+				options.CertificateChainPolicy = new X509ChainPolicy { RevocationMode = X509RevocationMode.NoCheck, DisableCertificateDownloads = true };
+
+			await ssl.AuthenticateAsClientAsync(options, limit.Token);
+
+			client = $"client ok ({ssl.SslProtocol})";
+		}
+		catch (Exception ex)
+		{
+			client = "client failed: " + Describe(ex);
+		}
+
+		string server = await Task.WhenAny(serving, Task.Delay(TimeSpan.FromSeconds(10))) == serving ? await serving : "server did not finish";
+
+		return $"{client}; {server}; {seen}";
 	}
 
 	// ---- unixsocket: how a connect to a Unix domain socket fails when the file is not there, so that "no agent" can be told from "agent that does not answer" ----
